@@ -1017,7 +1017,12 @@ for it?" (I did → paid to their own account, the student's invoice untouched; 
 (owner, 16 Nov): yes, the instructor is paid back on their own account; and "Fuel and oil claims" stays its own page reached from
 Invoices. Same sums as the office page (`work()` = `pay()`). Walk: scratchpad `mc/bkr_walk.js` (28).
 
-**Vouchers (16 Nov 2026, awaiting review; nothing built): THREE linked mockups, split by who needs what.** One product name
+**Vouchers: ALL FIVE mockups APPROVED (owner, 19 Nov 2026; vouchers, voucher-setup, voucher-customer, voucher-book-in,
+voucher-certificates), not built yet** (usual terms: as drawn on that day, i.e. WITH the shared pickers of the uniformity pass:
+"Sell" → which flight and "From another seller" → who sold it are `MCPick`, a code's "Some flights" and the certificate's courses
+are `MCPick` multi, "Aircraft that can fly it" is `MCAc.pick`; open decisions take what is drawn; built with their "Build with this
+page" lists only when the owner says so; the three default wordings still need a solicitor and an aviation insurer before any club
+relies on them). **Drawn 16 Nov as THREE linked mockups, split by who needs what.** One product name
 everywhere: **"voucher flight"** (today's "air experiences" / "experiences"). Shared: `voucher-world.js` (`VW.*`: the sample club, flights,
 codes, 16 vouchers, `VW.state(v)` = the ONE status per voucher (`grp` needs | open | booked | done), `VW.ticket(v, f, look)` = the printed
 voucher, `VW.qr`, `VW.pic` CSS sky pictures, `VW.shop(theme, flights, act)` = the widget's first screen, `VW.themeVars`) and
@@ -1247,7 +1252,8 @@ flown within a set time".** `manage-club/packages.html` (the office) + `my-accou
   selling by card and by direct debit, on hold → card, a failed debit cancelled, more time, convert / refund as money and as credit,
   moving hours, giving; the member's on-hold package paid by card).
 
-**club-documents.html (17 Nov 2026, awaiting review; nothing built):** Manage Club → Ops → Documents → Club documents (today: a
+**club-documents.html is APPROVED (owner, 19 Nov 2026), not built yet** (usual terms: as drawn on that day, with the shared pickers of the uniformity pass; the open decisions in its notes take what is drawn;
+built with its "Build with this page" list only when the owner says so): Manage Club → Ops → Documents → Club documents (today: a
 table + separate add / edit pages, `ClubDocumentsController`, `club_documents` = title, description, ONE file). One file, `css/club-documents.css`
 (`cdo-`), listed in its own section of the index. A SHELF: sections the club names (name + icon, ordered; "Other documents" / "All
 documents" for what has none), a **cover** per document (`cover(d, n)`: a sheet of paper drawn in CSS at 168 × 224 and scaled by `--n`,
@@ -1283,7 +1289,9 @@ staff, Admin staff, managers and super admins. Walk: scratchpad `docs/walk.js` (
 through the file input and a simulated drop, the "see it as" views read inside the nested frame, names / confirming / the terms
 notice); `docs/look.js <name> <frame> <page> <scen> <theme> [steps]` = one screenshot.
 
-**Airfield (17 Nov 2026, awaiting review; nothing built): THREE linked mockups for today's "Airfield Bookout System" + "AirfieldHub (PPR)".**
+**Airfield: ALL THREE mockups APPROVED (owner, 19 Nov 2026; airfield.html, airfield-public.html, my-account/book-out-airfields.html),
+not built yet (usual terms, as drawn on that day: the pilot form's aircraft and where-to, the tower board's "Add a movement"
+registration and the "Change home airfield" dialog use the shared pickers): THREE linked mockups for today's "Airfield Bookout System" + "AirfieldHub (PPR)".**
 The question they answer: does the airfield know about my flights? for BOTH ends of a flight. Words: **tower board** + **pilot form** =
 today's Airfield Bookout (`airfield_bookouts`, per AIRFIELD, lines worked New → Copied → Confirmed); **AirfieldHub** = the ToAviate-owned
 tower / PPR platform (a book-out sends a departure to the origin and a PPR to the destination, `afh_flights`; answers come back by webhook).
@@ -1351,11 +1359,99 @@ Today page estimates endurance (fuel at the pre-flight check ÷ this aircraft's 
 for charging. Build: `club_planes.tacho_hour_fuel` / `fuel_capacity` / `endurance` exist, are set on none of the 39 local aircraft and
 are read by nothing; use or replace them, in US gallons (the check dialog's unit). Check: scratchpad `round4/lead/fuel.js` (18).
 
+**The uniformity pass (owner, 19 Nov 2026: "check all the aircraft selection to include smart drop-downs … make sure all the
+components and css for the manage club are uniformed and in line with the v2 designs"; every Manage Club mockup, the other session's
+five included; nothing built, no design decision changed):** ONE shared layer, drawn on `../mockups/manage-club/components.html`
+(on the index as "Shared pieces of Manage Club"). **Aircraft are chosen with `MCAc.pick` (`ac-pick.js`)** = picker B (`.ta-combo`)
+with aircraft rows: opens only when asked, the fleet grouped by type, "mtj" / "gbmtj" / "152" / "pa28" narrow it, ↑ ↓ Enter Esc,
+full screen on phones; options `list [{reg, type, model, c, sub, r, off}]` (`off` = shown grey with the reason, not selectable),
+`none` ("All aircraft": a list filter), `multi` (+ chips), `types` ("Every Cessna 152" = `type:C152`; `later: false` = today's
+aircraft only), `typeNames`, `all`, `recent`, `bar`, `wide`, `error`, `disabled`, and `free` (a registration NOT on the list can be
+typed and used: "Use G-ABCD"; Tab / a click away keeps it). The value reaches the page through a hidden `data-change` input.
+Where it went: flights (list filter, the phone's sheet, Add a flight), packages "Flown on" (`multi + types`), voucher-setup "Aircraft
+that can fly it", trackers (Tell ToAviate ×2, the staff fit / move dialog), training (import row, Move records), bs-sync ("Match it"),
+airfield-public (pilot form question 1 and the tower board's "Add a movement", both `free`). No chooser existed in aircraft,
+maintenance, instructors, memberships, members, invoices-payments, accounting, statistics, lubricant-receipts, booked-out, airfield,
+settings, home, safety (its generic form has a field type `ac`, unused), courses (TYPES only), schedule-display, club-documents:
+a list where each aircraft is a ROW is not a chooser. **`world.js` now holds one copy of each small piece:** `MC.runway(text, steps,
+{full, step, bar})` / `MC.fly(ctx, n, done, scope)` / `MC.float`, `MC.skel`, `MC.tiles(items, 'mc-tiles--3|4|5' [+ ' mc-tiles--lead'
+= a page's headline row, large on paper])`, `MC.steps`, `MC.delta(rows, title | false, 'stack')`, `MC.effects`, `MC.empty`,
+`MC.view` (the compact Chart | Table switch, `.mc-view`), `MC.roles(keys, default, note)` + `MC.person(ctx)` over `MC.PEOPLE`
+(super Jo Marsh · admin Ellie Novak · ops Mia Laurent · accounts Ruth Adeyemi · manager Dan Whitfield · instructor Kate Ellis ·
+safety Kate Ellis · staff Hana Kimura; the key is `accounts`, never `accounting`; none is a sample MEMBER: Tom Okafor and Hana Sato
+are). The per-mockup copies are GONE (`PW / BK / TW / ACX / SW / SU / STU / AW .runway` and `.fly`, local `ROLES`, own tiles,
+skeletons, delta boxes); `PW.runway / fly` remain only for my-account/packages.html, which does not load world.js. `css/club.css`
+gained `.mc-acp*`, `.mc-skelrow`, `.mc-tile--act / --on`, `.mc-tiles--N / --lead`, `.mc-view` and **`--mc-on`** (ink on a solid
+colour or gradient; each stylesheet's `--xxx-on` points at it; proposed for ta-base as `--ta-on-fill`). Stylesheets: no literal
+colours in rules any more (424 → 0; an own palette = ONE block of custom properties at the top of its section: the voucher / the
+certificate / the widget `--vp-* --pic-* --vcf-* --tav-*`, the tower board `--tb-*`, document covers `--cdo-c-*`, safety bands
+`--sfy-band-*`, home areas `--mch-*`, statistics chart colours `--stt-c-*`), no `body.night-mode` outside the two documented token
+blocks (club.css zone, statistics chart colours), shadows / fonts on tokens, own keyframes only where ta-base has none. Lint:
+scratchpad `uniform/lint.py [name] [-v]`; brief `uniform/BRIEF.md`; picker tests `uniform/acp_test.js` (98) + `free_test.js` (24).
+**Walks moved** (the older paths no longer match the pages): scratchpad `uniform/fleet/walk.js` (168, aircraft + maintenance; +
+`snap.js` / `snapdiff.py` = a text snapshot of every page, tab and dialog) · `uniform/people1/pkg_walk.js` (207) + `walk_im.js` (38,
+instructors + memberships) · `uniform/people2/acc_walk.js <file> <out>` (86) + `mbr_walk.js` (75) · `uniform/money/walks/acc_walk.js
+desktop|phone a|b` (284), `stt_walk.js desktop|phone` (104 each), `lub_walk.js` (66), `extra_walk.js` (60) · `uniform/vouchers/walks/*`
++ `acp_walk.js <file> <out>` (89) + `extra_walk.js` · `uniform/ops/walk_bko.js` (337), `walk_af.js` (192, about 3 min) ·
+`uniform/ops2/trk_walk.js desktop|phone 1…6` (850), `trk_acp.js` (56), `tv_walk.js` (86), `docs_walk.js desktop|phone` (115 each) ·
+`uniform/admin/walk/settings_walk.js`, `home_walk.js` (`FRAMES=desktop|phone`), `home_smoke.js`, `own_walk.js` (110) ·
+`uniform/safety/walk.js <1..9>` (158) + `walk_ac.js` (36) · `uniform/flights/walk_flights.js desktop|phone` (70 / 72), `walk_shop.js`
+(86) · `uniform/training/walk_training.js` (65), `walk_bs.js` (60), `walk_courses.js` (32). ⚠️ A walk that counts console errors
+fails with no internet (the Font Awesome CDN): that is not the mockup. **Left for the owner:** a desk-recorded safety report can't
+name an aircraft (a member's can); courses choose aircraft types with a select / chips / tiles; other long lists still on native
+selects or chips (members, instructors, airfields, "which tracker", the chart of accounts); `MC.steps` has no second line or
+per-step state (`acc-steps`, `vch-line`, `sfy-stages`, `trk-track--you` stay own); three pages draw the same undo strip / live dot /
+row chevron under their own prefix.
+
+**Pass 2, no old-fashioned drop-downs (owner, 19 Nov 2026: "make them super-smart search drop-downs, I dont think any dropdowns
+should be the old fashioned manual select"):** NO Manage Club mockup has a native `<select>` any more (`grep "<select"` over
+`manage-club/*.html *.js` finds only the picker's own comment), and no growing list is chosen from chips. `ac-pick.js` also defines
+**`MCPick.pick`** = the SAME field, list and behaviour as `MCAc.pick`, fed with any list `[{ v, t, s, r, q, grp, off, c, av, ic,
+lead, cs }]`: typing matches the name, the second line, `q`, and INITIALS ("ke" = Kate Ellis), accents and case ignored, several
+words in any order; options `none`, `recent` (+ `recentLabel`), `free` (a value not on the list: the words under "Use “…”"),
+`more` (a big set: "Showing 12 of 312…", the app searches the rest: `members/search`), `multi` + `all`, `clear`, `pin` (a row always
+at the bottom: "Someone new"), `closedSub`, `searchSub: false`, `label` (aria), `noun`, `icon`, `bar` / `tight` / `wide`, `error`,
+`disabled`; feeds `MCPick.people([...])` (an INSTRUCTOR = the coloured initials, anyone else the grey person: the app's visual rule),
+`MCPick.airfields({...})` (name or code), `MCPick.times(from, to, step)` ("930" finds 09:30; `<ta-time>` at build),
+`MCPick.simple([...])`; `MCPick.open(id)`. The picker lays its list over the window (fixed) whenever the field sits in something
+that would cut it off (a dialog, a list or card with hidden overflow), under the field or above it, and keeps a wide list inside the
+right edge; while open the field says "Type to search" and the chosen value is hidden. Drawn on components.html → "Choosing anything
+else"; tests scratchpad `uniform/gen_test.js` (50). Brief: `uniform/BRIEF2.md`. LEFT as they are, on purpose: status filter chips;
+2–5 fixed option rows / segments that ARE the question; switches, steppers, tabs, date stand-ins; chip grids where each chip is its
+own on / off (courses "and also for"); the shop's "Who is it for?" member search and the home page's search (each already a smart
+search with behaviour of its own); instructors' "Who teaches it" tick list (each tick saves at once; it is how the page is edited on
+a phone); the period picker A (`.ta-pick`) on statistics / invoices. **Converted from cards or chips to the picker, for the owner to
+judge (the old markup is in each agent's scratch `orig2/`):** vouchers "Sell" → which flight (rows keep the flight's picture, `lead`)
+and "From another seller" → who sold it; members Invite + Change membership → the membership type (were option cards with the
+price; a hint now says the price); accounting connect → "Which organisation". **Safety:** a report recorded at the desk can name an
+aircraft (owner, 19 Nov; field type `ac` in `SU.openForm`; also `person` and `choose`). **Aircraft switcher (owner: "design this and
+I can then re-approve it"; RE-APPROVED by the owner on 19 Nov 2026, so aircraft.html and maintenance.html stand approved WITH
+it, the fleet-wide "Record a check" and the engineer pickers; not built):** `FL.switcher` (fleet-core.js) puts ‹ [aircraft picker] › beside Back in the
+hero of One aircraft (aircraft.html) and One aircraft / Record a check / Logbook (maintenance.html): fleet order, each aircraft's
+ONE status (+ what is left on the maintenance pages), same page and tab for the other aircraft (a logbook → the same logbook, else
+airframe; Record a check → a fresh check), arrows stop at the ends, unsaved edits ask first (`.ta-confirm`), a half-recorded check
+never moves its entries; viewer setting `hop` = "With the switcher (proposed)" | "As approved"; What's due has a fleet-wide "Record
+a check" ("Which aircraft was checked?"). Navigation only: no backend. Not drawn: "Who maintains them → Change" for several
+aircraft. Engineers ("Released by", "Signed off by", "Granted by") are `MCPick.people` of those on past checks + `free`; choosing a
+known one fills an empty licence number (the agent's addition). `MC.runway`'s bar follows the app's rule ((step + 0.6) ÷ steps,
+full on the last). **Walks (pass 2):** `uniform/fleet/walk2.js` (222) + `walk.js` (168) · `uniform/people1/pkg_walk.js` (223),
+`walk_im.js` (63) · `uniform/people2/mbr_walk.js <file> <out>` (141), `acc_walk.js` (86) · `uniform/money/walks/extra_walk.js` (112),
+`acc_walk.js` (284), `stt_walk.js` (104 each), `lub_walk.js` (66) · `uniform/vouchers/pick2_walk.js <dir> <out>` (55) + the pass-1
+set · `uniform/ops/walk_af.js` (205), `walk_bko.js` (337) · `uniform/ops2/trk_walk.js` (850), `trk_acp.js` (92), `docs_walk.js
+desktop|phone` (122 each), `tv_walk.js` (86) · `uniform/admin/walk/settings_walk.js` (`FRAMES=desktop|phone`, 165 each), `own_walk.js`
+(172), `home_walk.js`, `home_smoke.js` · `uniform/safety/walk.js <1..9>` (158), `walk_pick.js <out>` (135) ·
+`uniform/flights/walk_flights.js desktop|phone` (109 / 111), `walk_shop.js` (86) · `uniform/training/walk_training.js` (233),
+`walk_bs.js` (130), `walk2_courses.js` (330), `walk_courses.js` (32). ⚠️ Driving a picker in Playwright: click
+`.ta-combo__box[for="<id>"]` (the input of a field with a value can't be clicked until it is open), then `fill` + Enter.
+`CHROME=…/uniform/lead/chrome_offline.sh` = the same Chrome with the icon-font download refused (walks independent of the internet).
+⚠️ A load average in the hundreds (seen 19 Nov, not from the walks) makes every page time out: check `uptime` before blaming a mockup.
+
 **Approvals on 18 Nov 2026 (owner; usual terms, nothing built):** booked-out, settings, safety, statistics, home (the Manage Club
 dashboard), invoices-payments, `my-account/packages.html`, and two mockups drawn by ANOTHER session, `manage-club/shop.html` and
 `manage-club/flights.html` (their notes are not in this file: read each mockup's own notes before building). Still awaiting the
-owner's word: accounting (changed for Sage), trackers (redrawn in two stages), `instructor-dashboard/caa-form.html`, courses, training,
-`manage-club/packages.html`, club-documents, the airfield set, the voucher set, bs-sync. The mockup index shows "Approved · 18 Nov".
+owner's word: trackers (redrawn in two stages), `instructor-dashboard/caa-form.html`, courses, training,
+`manage-club/packages.html`, (the aircraft switcher in aircraft / maintenance was re-approved on 19 Nov).
+Approved on 19 Nov: the voucher set (five), accounting, club-documents, the airfield set (three), bs-sync. The mockup index shows "Approved · 18 Nov".
 
 **Round 4 (owner, 18 Nov 2026: "build the remaining mockups for Manage Club"; drawn by eight agents from ONE shared brief, scratchpad
 `round4/BRIEF.md`; all awaiting review, nothing built):** `instructor-dashboard/caa-form.html` (the CAA form page itself), and in
@@ -1363,7 +1459,8 @@ owner's word: accounting (changed for Sage), trackers (redrawn in two stages), `
 (every club setting, booking slots included), `safety.html`, `booked-out.html`, `trackers.html`, `home.html` (the Manage Club
 dashboard with search). Listed on the Manage Club index under "The rest of Manage Club" (`REST`, `#ix-rest`) as each is finished.
 Still to mock after it: the sign-up flows (owner: next), Reminders, Email log, Automations, Rental items, the maintenance-organisation
-workspace, ToAviate's staff area. `bs-sync.html` (BookedScheduler sync) was drawn by another session.
+workspace, ToAviate's staff area. `bs-sync.html` (BookedScheduler sync) was drawn by another session; APPROVED by the owner on 19 Nov 2026 (usual terms; its
+notes are in the mockup, not in this file).
 
 **caa-form.html (18 Nov 2026, awaiting review; nothing built): the page ONE CAA form opens on** (`dashboard.caa_form`, shared by
 instructors, the Head of Training and the student) **and the public signing page** (`/caa_form_confirm/:token`):
@@ -1530,7 +1627,8 @@ opens the page) and five for v2.1 (what a failed payment stops, who orders, the 
 round-4 world files do not share one fleet (trackers draws five aircraft, booked-out eight). Walk: scratchpad
 `round4/trackers/walk.js` (850; run `desktop|phone` with sections `1`, `2`, `3`, `4`, `56`).
 
-**accounting.html (18 Nov 2026, awaiting review; nothing built):** Manage Club → Accounting: today's "Accounting Export" + Settings
+**accounting.html is APPROVED (owner, 19 Nov 2026), not built yet** (usual terms: as drawn on that day, with the shared pickers of the uniformity pass; the open decisions in its notes take what is drawn;
+built with its "Build with this page" list only when the owner says so): Manage Club → Accounting: today's "Accounting Export" + Settings
 → Accounting as ONE unit of four tabs: The books · Export · Codes · the connection to Xero or QuickBooks (new; no integration exists; the tab reads "Connect" until one is
 connected, then its name; **Sage gets a file for now**, owner 18 Nov). Files
 `accounting-world.js` (`ACX.*`: reads `ACC.build` of accounts-world.js and never changes it; `docs()` = every entry, `books(d, range,

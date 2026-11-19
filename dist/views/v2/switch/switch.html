@@ -1,0 +1,146 @@
+<!-- ═══════════════════════════════════════════════════════════════════════
+     v2 TAKE ANOTHER AIRCRAFT (dashboard.v2.switch_aircraft) — design: mockups/my-account/switch-aircraft.html.
+     SwitchV2Controller (js/v2/switch/switch.js), styles css/v2/switch.css (.swa-*) on ta-base.css.
+     Why not this aircraft · which aircraft · what happens. Nothing is changed until Continue.
+     Reads GET bookout_switch/{booking}; Continue = POST bookout_switch/{booking}, then the normal book-out page.
+     ═══════════════════════════════════════════════════════════════════════ -->
+<main class="ta-page swa" ng-class="{'swa--bar': vm.o && vm.o.fleet.length}" data-e2e="swa-page">
+
+  <section class="ta-bar">
+    <div class="ta-bar__row">
+      <div class="ta-bar__title">
+        <span class="ta-bar__icon" aria-hidden="true"><i class="fas fa-exchange-alt"></i></span>
+        <div><h2>Take another aircraft</h2><p>Same flight, different aircraft</p></div>
+      </div>
+      <a class="ta-back" href="" ng-click="vm.back()" no-busy-guard aria-label="Back"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="ta-back__txt">Back</span></a>
+    </div>
+    <div class="ta-steps" ng-if="vm.o && vm.o.fleet.length" aria-label="Step {{ vm.step() }} of 3">
+      <span class="ta-steps__s" ng-class="vm.step() > 1 ? 'ta-steps__s--done' : 'ta-steps__s--now'"><i></i>Why</span>
+      <span class="ta-steps__line" ng-class="{'ta-steps__line--done': vm.step() >= 2}"></span>
+      <span class="ta-steps__s" ng-class="{'ta-steps__s--now': vm.step() === 2}"><i></i>Which aircraft</span>
+      <span class="ta-steps__line"></span>
+      <span class="ta-steps__s"><i></i>Check it and book out</span>
+    </div>
+  </section>
+
+  <!-- loading / cannot -->
+  <section class="ta-card" ng-if="vm.loading" aria-busy="true"><ta-runway text="Checking the club's aircraft for your slot" compact="true"></ta-runway></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.error" data-e2e="swa-error">
+    <div class="ta-note ta-note--warn"><i class="fas fa-info-circle"></i><div><b>{{ vm.error }}</b></div></div>
+    <div><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button></div>
+  </section>
+  <section class="ta-card" ng-if="!vm.loading && vm.o && !vm.o.fleet.length" data-e2e="swa-none">
+    <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>{{ vm.o.from.registration }} is the club's only aircraft.</b> There is no other aircraft to take for this flight.</div></div>
+    <div><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button></div>
+  </section>
+
+  <div class="swa-flight" ng-if="vm.o && vm.o.fleet.length" aria-label="Your flight">
+    <span><i class="fas fa-clock"></i><b>{{ vm.slot }}</b> {{ vm.dayWord }}</span>
+    <span ng-if="vm.o.booking.kind === 'dual'"><i class="fas fa-user-friends"></i><span><b>{{ vm.o.booking.pilot.name }}</b> with <b>{{ vm.o.booking.instructor.name }}</b></span></span>
+    <span ng-if="vm.o.booking.kind !== 'dual'"><i class="fas fa-user"></i><span><b>{{ vm.o.booking.pilot.name }}</b>, flying alone</span></span>
+    <span ng-if="vm.o.booking.route"><i class="fas fa-map-marker-alt"></i>{{ vm.o.booking.route }}</span>
+    <span ng-if="vm.o.booking.lesson"><i class="fas fa-book-open"></i>{{ vm.o.booking.lesson }}</span>
+    <span class="swa-flight__old">instead of <span class="swa-old"><span class="ta-ac" style="{{ vm.o.from.colour ? '--ac: ' + vm.o.from.colour : '' }}">{{ vm.o.from.registration }}<span ng-if="vm.o.from.type">{{ vm.o.from.type }}</span></span></span></span>
+  </div>
+
+  <div class="ta-note ta-note--bad" ng-if="vm.problem" role="alert" data-e2e="swa-problem"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.problem }}</b> The list below is up to date.</div></div>
+
+  <!-- 1 · why -->
+  <section class="ta-card" id="swa-why" ng-if="vm.o && vm.o.fleet.length" ng-class="{'ta-card--attn': vm.showErr && (!vm.why || vm.textMissing())}">
+    <div class="ta-card__hd">
+      <span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.why && !vm.textMissing()}"><i class="fas" ng-class="vm.why && !vm.textMissing() ? 'fa-check' : 'fa-question'"></i><span class="ta-card__step">1</span></span>
+      <div class="ta-card__ttl"><h3>Why not {{ vm.o.from.registration }}?</h3><p>So the next crew and the club know</p></div>
+    </div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.showErr && !vm.why}">
+      <div class="ta-stack" role="radiogroup" aria-label="Why not {{ vm.o.from.registration }}">
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on swa-opt--open': vm.why === 'fault'}" ng-click="vm.setWhy('fault')" no-busy-guard role="radio" aria-checked="{{ vm.why === 'fault' }}" data-e2e="swa-why-fault">
+          <span class="ta-opt__ic"><i class="fas fa-tools"></i></span>
+          <span><span class="ta-opt__t">Something is wrong with it</span><span class="ta-opt__s">Found on the check, on start-up or while taxiing</span></span><span class="ta-opt__dot"></span>
+        </button>
+        <div class="swa-sub" ng-if="vm.why === 'fault'">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.showErr && vm.textMissing()}">
+            <label class="ta-label" for="swa-what">What did you find?</label>
+            <textarea class="ta-textarea" id="swa-what" ng-model="vm.text" maxlength="1000" placeholder="For example: left magneto drop over 200 rpm on the power check" data-e2e="swa-what"></textarea>
+            <span class="ta-field__msg" ng-if="vm.showErr && vm.textMissing()">Say what you found, in a few words</span>
+            <span class="ta-hint" ng-if="!(vm.showErr && vm.textMissing())">This is reported as a defect on {{ vm.o.from.registration }}. The club's engineers and managers see it straight away.</span>
+          </div>
+          <label class="ta-check"><input type="checkbox" ng-model="vm.noFly" ng-change="vm.refresh()" data-e2e="swa-nofly">I think it should not fly until someone has looked at it</label>
+        </div>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on swa-opt--open': vm.why === 'other'}" ng-click="vm.setWhy('other')" no-busy-guard role="radio" aria-checked="{{ vm.why === 'other' }}" data-e2e="swa-why-other">
+          <span class="ta-opt__ic"><i class="fas fa-check"></i></span>
+          <span><span class="ta-opt__t">Nothing is wrong with it</span><span class="ta-opt__s">Another reason: fuel, loading, a late return, a change of plan</span></span><span class="ta-opt__dot"></span>
+        </button>
+        <div class="swa-sub" ng-if="vm.why === 'other'">
+          <div class="ta-field">
+            <label class="ta-label" for="swa-note">The reason <em>(optional)</em></label>
+            <input class="ta-input" id="swa-note" type="text" ng-model="vm.text" maxlength="1000" placeholder="For example: not enough fuel for the navigation exercise" data-e2e="swa-note">
+            <span class="ta-hint">Kept on the booking's history. No defect is reported.</span>
+          </div>
+        </div>
+      </div>
+      <span class="ta-field__msg" ng-if="vm.showErr && !vm.why">Choose one</span>
+    </div>
+  </section>
+
+  <!-- 2 · which aircraft -->
+  <section class="ta-card" id="swa-which" ng-if="vm.o && vm.o.fleet.length" ng-class="{'ta-card--attn': vm.showErr && (!vm.picked || (vm.picked.needs_ack && !vm.ack))}">
+    <div class="ta-card__hd">
+      <span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.picked && (!vm.picked.needs_ack || vm.ack)}"><i class="fas" ng-class="vm.picked && (!vm.picked.needs_ack || vm.ack) ? 'fa-check' : 'fa-plane'"></i><span class="ta-card__step">2</span></span>
+      <div class="ta-card__ttl"><h3>Which aircraft?</h3><p>For {{ vm.slot }} {{ vm.dayWord }}</p></div>
+    </div>
+    <div class="ta-note ta-note--warn" ng-if="!vm.anyFree"><i class="fas fa-info-circle"></i><div>No aircraft is free for {{ vm.slot }}. {{ vm.anyTakeable ? 'You can still take one that is booked, if it is back or you have agreed it.' : 'None of the others can be taken.' }}</div></div>
+
+    <div class="swa-tools">
+      <label class="ta-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="swa-q" ng-model="vm.q" ng-change="vm.refresh()" ng-keydown="vm.searchKey($event)" placeholder="Registration or type, for example {{ vm.example }}" aria-label="Search the club's aircraft" autocomplete="off" autocapitalize="characters" spellcheck="false" data-e2e="swa-q"></label>
+      <div class="ta-chips" role="group" aria-label="Aircraft type" ng-if="vm.types.length > 1">
+        <button type="button" class="ta-chip" ng-class="{'ta-chip--on': !vm.ty}" ng-click="vm.setType('')" no-busy-guard aria-pressed="{{ !vm.ty }}">All types<span class="ta-chip__n">{{ vm.o.fleet.length }}</span></button>
+        <button type="button" class="ta-chip" ng-repeat="t in vm.types track by t.t" ng-class="{'ta-chip--on': vm.ty === t.t}" ng-click="vm.setType(t.t)" no-busy-guard aria-pressed="{{ vm.ty === t.t }}" data-e2e="swa-type">{{ t.label }}<span class="ta-chip__n">{{ t.n }}</span></button>
+      </div>
+      <div class="swa-found" ng-if="vm.filtering" aria-live="polite">
+        <span><b>{{ vm.visCount }}</b> of {{ vm.o.fleet.length }} aircraft<span ng-if="vm.ty"> · {{ vm.ty }}</span><span ng-if="vm.qText"> · matching “{{ vm.qText }}”</span></span>
+        <button type="button" class="ta-link" ng-click="vm.clearFind()" no-busy-guard data-e2e="swa-clear">Show all aircraft</button>
+      </div>
+    </div>
+
+    <div class="ta-field" ng-class="{'ta-field--error': vm.showErr && !vm.picked}">
+      <div class="ta-stack" role="radiogroup" aria-label="Aircraft">
+        <div ng-repeat-start="g in vm.groups track by g.key" class="swa-grp"><span class="ta-sec-k"><i class="fas" ng-class="g.icon"></i>{{ g.label }} · {{ g.total }}</span><small>{{ g.note }}</small></div>
+        <button type="button" class="ta-opt swa-ac" ng-repeat-start="a in g.shown track by a.plane_id" ng-class="{'ta-opt--on': vm.pick === a.plane_id, 'swa-ac--ask': vm.pick === a.plane_id && a.needs_ack}"
+                ng-click="vm.choose(a)" ng-disabled="!a.can_take" no-busy-guard role="radio" aria-checked="{{ vm.pick === a.plane_id }}" data-e2e="swa-ac" data-reg="{{ a.registration }}">
+          <span class="swa-ac__badge" style="{{ a.colour ? '--ac: ' + a.colour : '' }}"><i class="fas fa-plane"></i></span>
+          <span class="swa-ac__body">
+            <span class="swa-ac__reg">{{ a.registration }}<small>{{ a.model }}</small><span class="swa-best" ng-if="a.closest"><i class="fas fa-star"></i>Closest match</span></span>
+            <span class="swa-ac__when" ng-class="a.can_take && a._tone ? 'swa-ac__when--' + a._tone : ''">{{ a._when }}</span>
+            <span class="swa-ac__facts" ng-if="a.can_take && a._facts.length"><span class="swa-fact" ng-repeat="f in a._facts track by $index" ng-class="f.tone ? 'swa-fact--' + f.tone : ''"><i class="fas" ng-class="f.icon"></i>{{ f.text }}</span></span>
+          </span>
+          <span class="ta-opt__dot"></span>
+        </button>
+        <div ng-repeat-end ng-show="vm.pick === a.plane_id && a.needs_ack" class="swa-ask" ng-class="{'swa-ask--bad': vm.showErr && !vm.ack}" role="group" aria-label="Confirm taking a booked aircraft">
+          <b>{{ a._askTitle }}</b><span>{{ a._askText }}</span>
+          <label class="ta-check"><input type="checkbox" ng-model="vm.ack" ng-change="vm.refresh()" data-e2e="swa-ack">Yes, I have checked. We can take {{ a.registration }}.</label>
+        </div>
+        <button type="button" ng-repeat-end ng-show="g.hidden > 0" class="swa-more" ng-click="vm.showMore(g.key)" no-busy-guard data-e2e="swa-more"><i class="fas fa-chevron-down"></i>{{ g.moreText }}</button>
+        <div class="ta-note" ng-if="!vm.visCount"><i class="fas fa-search"></i><div>No aircraft matches<span ng-if="vm.qText"> “{{ vm.qText }}”</span><span ng-if="vm.ty"> in {{ vm.ty }}</span>. <button type="button" class="ta-link" ng-click="vm.clearFind()" no-busy-guard>Show all aircraft</button></div></div>
+      </div>
+      <span class="ta-field__msg" ng-if="vm.showErr && !vm.picked">Choose an aircraft</span>
+    </div>
+  </section>
+
+  <!-- 3 · what happens -->
+  <section class="ta-card" ng-if="vm.o && vm.o.fleet.length">
+    <div class="ta-card__hd">
+      <span class="ta-card__icon"><i class="fas fa-list-ul"></i><span class="ta-card__step">3</span></span>
+      <div class="ta-card__ttl"><h3>What happens when you continue</h3><p>Nothing is changed until you press Continue</p></div>
+    </div>
+    <ul class="swa-next">
+      <li ng-repeat="e in vm.effects track by $index"><i class="fas" ng-class="e.icon"></i><span><span ng-repeat="s in e.parts track by $index"><b ng-if="s.b">{{ s.t }}</b><span ng-if="!s.b">{{ s.t }}</span></span></span></li>
+    </ul>
+  </section>
+
+  <div class="swa-bar" ng-if="vm.o && vm.o.fleet.length">
+    <span class="swa-bar__txt" ng-if="vm.ready()">Next: check <b>{{ vm.picked.registration }}</b> and book out.</span>
+    <span class="swa-bar__txt" ng-if="!vm.ready()">Say why, then choose an aircraft.</span>
+    <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.back()" ng-disabled="vm.busy" no-busy-guard>Back</button>
+    <button type="button" class="ta-btn" ng-class="vm.ready() ? 'ta-btn--primary' : 'ta-cta--wait'" ng-click="vm.go()" ng-disabled="vm.busy" data-e2e="swa-continue">{{ vm.picked ? 'Continue with ' + vm.picked.registration : 'Continue' }}<i class="fas fa-arrow-right"></i></button>
+  </div>
+</main>

@@ -70,9 +70,20 @@
           </div>
         </div>
         <!-- keeps what was filled in: the amended booking comes back here -->
-        <a class="bo-amend" ui-sref="dashboard.edit_from_bookout({booking_id: vm.bookout.booking_id})" ng-click="vm.saveDraft()"><i class="fas fa-pen"></i> Amend booking</a>
+        <span class="bov2-hero__acts">
+          <button type="button" class="bo-amend bov2-swbtn" ng-if="vm.bo_can_switch()" ng-click="vm.bo_open_reject()" no-busy-guard data-e2e="bo-not-taking"><i class="fas fa-exchange-alt"></i> Not taking {{ vm.bookout.plane.registration }}?</button>
+          <a class="bo-amend" ui-sref="dashboard.edit_from_bookout({booking_id: vm.bookout.booking_id})" ng-click="vm.saveDraft()"><i class="fas fa-pen"></i> Amend booking</a>
+        </span>
       </div>
     </section>
+
+    <!-- ═════ after "Take another aircraft": what was carried over, what is left ═════ -->
+    <div class="bo-note bo-note--info bov2-switched" ng-if="vm.bo_sw.pending" role="status" data-e2e="bo-switched">
+      <i class="fas fa-exchange-alt"></i>
+      <div><b>You switched from {{ vm.bo_sw.pending.from.registration }} to {{ vm.bookout.plane.registration }}.</b>
+        Your flight details are carried over. Read {{ vm.bookout.plane.registration }}'s status and defects, do its check and book out.
+        <span ng-if="vm.bo_sw.pending.bookout_cancelled">The check you did on {{ vm.bo_sw.pending.from.registration }} stays on its record and does not count for {{ vm.bookout.plane.registration }}.</span></div>
+    </div>
 
     <!-- ═════ AIRCRAFT STATUS BAND — the state before anything else ═════ -->
     <section class="bo-band" aria-label="Aircraft status">
@@ -502,8 +513,8 @@
               <h2>Aircraft</h2>
               <p>{{ vm.bookout.plane.registration }} — reported state and paperwork</p>
             </div>
-            <span class="bo-chip bo-card__chip" ng-if="vm.bo_defects_loaded && vm.bo_defects_count() > 0" ng-class="vm.bookout.accept_defects === true ? 'bo-chip--ok' : 'bo-chip--wait'">
-              <i class="fas fa-tools"></i> {{ vm.bo_defects_count() }} defect{{ vm.bo_defects_count() == 1 ? '' : 's' }}
+            <span class="bo-chip bo-card__chip" ng-if="vm.bo_defects_loaded && vm.bo_defects_count() > 0" ng-class="vm.bookout.accept_defects === true ? 'bo-chip--ok' : (vm.bo_no_fly_count() > 0 ? 'bo-chip--no' : 'bo-chip--wait')">
+              <i class="fas" ng-class="vm.bo_no_fly_count() > 0 ? 'fa-ban' : 'fa-tools'"></i> {{ vm.bo_no_fly_count() > 0 ? 'Reported: do not fly' : vm.bo_defects_count() + ' defect' + (vm.bo_defects_count() == 1 ? '' : 's') }}
             </span>
             <span class="bo-chip bo-chip--ok bo-card__chip" ng-if="vm.bo_defects_loaded && !vm.bo_defects_error && vm.bo_defects_count() === 0"><i class="fas fa-check"></i> No defects</span>
           </header>
@@ -527,12 +538,15 @@
               <div class="bo-defect" ng-repeat="defect in vm.reported_defects" ng-class="'bo-defect--' + vm.bo_defect_tone(defect)">
                 <div class="bo-defect__main">
                   <div class="bo-defect__txt">
+                    <div class="bov2-nofly" ng-if="vm.bo_defect_tone(defect) === 'bad'" data-e2e="bo-nofly"><i class="fas fa-ban"></i> Do not fly, says the pilot who reported it</div>
                     <div class="bo-defect__t">{{ defect.defect }}</div>
                     <div class="bo-defect__meta">
                       <span class="bo-chip" ng-class="'bo-chip--' + vm.bo_defect_chip(defect)" title="{{ defect.severity }}">{{ vm.bo_defect_sev(defect) }}</span>
                       <span><i class="far fa-clock"></i> {{ defect.created_at | myDateTime }}</span>
+                      <span ng-if="defect.reported_by"><i class="far fa-user"></i> {{ defect.reported_by }}</span>
                       <span ng-if="defect.status">{{ defect.status }}</span>
                     </div>
+                    <div class="bov2-rejected" ng-if="defect.rejected_at_bookout">{{ defect.reported_by || 'The crew' }} rejected {{ vm.bookout.plane.registration }} at book-out<span ng-if="defect.rejected_at_bookout.to_registration"> and took {{ defect.rejected_at_bookout.to_registration }}</span>. Nobody from the club has cleared this report yet.</div>
                     <div class="bo-defect__del" ng-if="defect.can_delete">
                       <button type="button" class="bo-linkbtn bo-linkbtn--danger" ng-if="!defect._confirmDelete" ng-click="defect._confirmDelete = true"><i class="fas fa-trash-alt"></i> Delete my entry</button>
                       <span class="bo-defect__confirm" ng-if="defect._confirmDelete">
@@ -554,7 +568,7 @@
             </div>
 
             <!-- decision: accept to fly with them, or reject the aircraft -->
-            <div class="bo-decide" id="accept_defects" ng-if="vm.bo_defects_count() > 0 && !vm.bookout.accept_defects">
+            <div class="bo-decide" id="accept_defects" ng-if="vm.bo_defects_count() > 0 && !vm.bookout.accept_defects && vm.bo_no_fly_count() === 0">
               <div class="bo-decide__t">
                 <i class="fas fa-exclamation-triangle"></i>
                 <div><b>Read the reported defects before you fly.</b> Accept them to book out — or reject the aircraft.</div>
@@ -567,9 +581,30 @@
                 </button>
               </div>
             </div>
-            <div class="bo-decided" ng-if="vm.bo_defects_count() > 0 && vm.bookout.accept_defects == true">
+            <!-- a "do not fly" report (14 Nov 2026): the club has not taken the aircraft offline, so the pilot in command
+                 decides. Reject is the main button; accepting needs a tick, is recorded with the book-out, and the club is told. -->
+            <div class="bo-decide bov2-nf" id="accept_defects" ng-if="vm.bo_defects_count() > 0 && !vm.bookout.accept_defects && vm.bo_no_fly_count() > 0" data-e2e="bo-nf-decide">
+              <div class="bo-decide__t">
+                <i class="fas fa-ban"></i>
+                <div><b>{{ vm.bo_no_fly_who() }} thinks {{ vm.bookout.plane.registration }} should not fly.</b> The club has not taken it offline, so the decision is yours as the pilot in command. If you are not sure, reject it<span ng-if="vm.bo_can_switch()"> and take another aircraft</span>.</div>
+              </div>
+              <label class="bov2-nf__tick" ng-class="{'bov2-nf__tick--bad': vm.bo_nf_err && !vm.bo_nf_tick}">
+                <input type="checkbox" ng-model="vm.bo_nf_tick" data-e2e="bo-nf-tick">
+                <span>I have read the “do not fly” report and I am taking {{ vm.bookout.plane.registration }} anyway</span>
+              </label>
+              <div class="bo-decide__btns">
+                <button type="button" class="bo-btn bo-btn--primary" ng-click="reject_defects()" data-e2e="bo-defects-reject"><i class="fas fa-ban"></i> Reject {{ vm.bookout.plane.registration }}</button>
+                <button type="button" class="bo-btn bo-btn--quiet bov2-nf__accept" ng-class="{'bov2-nf__accept--wait': !vm.bo_nf_tick}" ng-click="accept_defects()" data-e2e="bo-defects-accept"><i class="fas fa-check"></i> Accept and fly anyway</button>
+              </div>
+            </div>
+            <div class="bo-decided" ng-if="vm.bo_defects_count() > 0 && vm.bookout.accept_defects == true && !vm.bookout.no_fly_ack">
               <i class="fas fa-check-circle"></i>
               <div>You have accepted to fly {{ vm.bookout.plane.registration }} despite the known defect{{ vm.bo_defects_count() == 1 ? '' : 's' }} reported by previous pilots.
+                <button type="button" class="bo-linkbtn" ng-click="reject_defects()">Reject this aircraft instead</button></div>
+            </div>
+            <div class="bo-decided bov2-nf__done" ng-if="vm.bo_defects_count() > 0 && vm.bookout.accept_defects == true && vm.bookout.no_fly_ack" data-e2e="bo-nf-accepted">
+              <i class="fas fa-exclamation-triangle"></i>
+              <div>You accepted {{ vm.bookout.plane.registration }} with a “do not fly” report on it. That is recorded with your book-out, and the club is told.
                 <button type="button" class="bo-linkbtn" ng-click="reject_defects()">Reject this aircraft instead</button></div>
             </div>
             <input type="hidden" ng-model="vm.bookout.accept_defects" />
@@ -914,30 +949,11 @@
   </div>
 
   <!-- reject the aircraft (defects): keep / amend / cancel -->
-  <div class="bo-scrim" ng-if="vm.bo_reject.visible" ng-click="vm.bo_close_reject()">
-    <div class="bo-dialog" role="dialog" aria-modal="true" aria-labelledby="bo-reject-ttl" ng-click="$event.stopPropagation()" data-e2e="bo-reject-sheet">
-      <div class="bo-dialog__grab" aria-hidden="true"></div>
-      <div class="bo-dialog__hd bo-dialog__hd--bad">
-        <span class="bo-dialog__hd-ic"><i class="fas fa-ban"></i></span>
-        <div><h3 id="bo-reject-ttl">Reject {{ vm.bookout.plane.registration }}?</h3><p>Because of its reported defects</p></div>
-        <button type="button" class="bo-dialog__x" ng-click="vm.bo_close_reject()" ng-disabled="vm.bo_reject.working" aria-label="Close"><i class="fas fa-times"></i></button>
-      </div>
-      <div class="bo-dialog__body">
-        <p>You won't fly this aircraft. Amend the booking to another aircraft, or cancel it.</p>
-        <div class="bo-note bo-note--muted bo-note--top">
-          <i class="fas fa-info-circle"></i>
-          <div>Cancelling records the reason as <b>Plane Unserviceable</b> — no cancellation fee applies.</div>
-        </div>
-      </div>
-      <div class="bo-dialog__ft">
-        <button type="button" class="bo-btn bo-btn--quiet" ng-click="vm.bo_close_reject()" ng-disabled="vm.bo_reject.working" data-e2e="bo-reject-keep">Keep it</button>
-        <button type="button" class="bo-btn bo-btn--quiet" ng-click="vm.bo_reject_amend()" ng-disabled="vm.bo_reject.working" data-e2e="bo-reject-amend"><i class="fas fa-exchange-alt"></i> Amend booking</button>
-        <button type="button" class="bo-btn bo-btn--force" ng-click="vm.bo_reject_cancel()" ng-disabled="vm.bo_reject.working" data-e2e="bo-reject-cancel-booking">
-          <i class="fas" ng-class="vm.bo_reject.working ? 'fa-spinner fa-spin' : 'fa-times'"></i> {{ vm.bo_reject.working ? 'Cancelling…' : 'Cancel booking' }}
-        </button>
-      </div>
-    </div>
-  </div>
+  <!-- "Reject G-…?" — the same sheet My Account opens for "Not flying G-…?" (<swa-not-flying>, js/v2/switch):
+       take another aircraft (kept: what is filled in) · change the booking · cancel the booking -->
+  <swa-not-flying ng-if="vm.bo_reject.visible" before="true" reg="{{ vm.bookout.plane.registration }}" sub="You have not booked out yet"
+                  can-switch="vm.bo_can_switch()" busy="vm.bo_reject.working"
+                  on-switch="vm.bo_reject_switch()" on-amend="vm.bo_reject_amend()" on-cancel="vm.bo_reject_cancel()" on-close="vm.bo_close_reject()"></swa-not-flying>
 
   <!-- ═══ Airworthiness / insurance book-out warning ═══
        Shown when the book-out endpoint flags an airworthiness issue (per the club's

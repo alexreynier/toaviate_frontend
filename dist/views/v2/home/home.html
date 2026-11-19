@@ -107,7 +107,8 @@
         <span class="hmc-acts">
           <!-- in the air -->
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'bookout'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'bookin')" no-busy-guard data-e2e="hm-bookin"><i class="fas fa-plane-arrival"></i>Book in</button>
-          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="r.type === 'bookout'" ng-click="vm.askCancelBookout(r)" no-busy-guard>Cancel book-out</button>
+          <!-- "Not flying G-…?" (owner, 14 Nov 2026): take another aircraft first, else cancel the book-out — one sheet -->
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-line" ng-if="r.type === 'bookout'" ng-click="vm.askCancelBookout(r)" no-busy-guard data-e2e="hm-notflying"><i class="fas fa-times-circle"></i>Not flying {{ r.b.aircraft.reg || 'it' }}?</button>
           <!-- booked in, not paid -->
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'topay'" ng-class="{'ta-btn--primary': r.lead && !r.blockedBy}" ng-disabled="!!r.blockedBy" title="{{ r.blockedBy ? 'Book in ' + r.blockedBy + ' first' : '' }}" ng-click="vm.act(r, 'finish')" no-busy-guard><i class="fas fa-receipt"></i>Finish &amp; pay</button>
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'topay'" ng-click="vm.act(r, 'leg')" no-busy-guard>Another leg</button>
@@ -121,15 +122,7 @@
           <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="(r.type === 'booking' || r.type === 'next' || r.type === 'split') && r.b.can_cancel" ng-click="vm.startCancel(r)" no-busy-guard data-e2e="hm-cancel">Cancel</button>
         </span>
       </div>
-      <div class="hmc-confirm" ng-repeat-end ng-show="r.type === 'bookout' && vm.cbo === r.key">
-        <div class="ta-confirm" role="group" aria-label="Confirm cancelling the book-out" ng-if="r.type === 'bookout' && vm.cbo === r.key">
-          <span><b>Cancel the book-out?</b> The flight record is deleted and the booking goes back to “ready to book out”.</span>
-          <div class="ta-confirm__btns">
-            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.keepBookout()" no-busy-guard ng-disabled="vm.cboBusy">Keep it</button>
-            <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.cancelBookout(r)" ng-disabled="vm.cboBusy" data-e2e="hm-cbo-yes">Cancel book-out</button>
-          </div>
-        </div>
-      </div>
+      <div class="hmc-confirm" ng-repeat-end ng-show="false"></div>
 
     <div class="hmc-next" ng-if="vm.comingUp.length">
       <span class="hmc-next__k">Coming up</span>
@@ -167,4 +160,7 @@
   </div>
 
   <bkg-cancel-dialog ng-if="vm.cx" booking="vm.cx" viewer-id="vm.user.id" on-done="vm.cancelled(result)" on-close="vm.closeCancel()"></bkg-cancel-dialog>
+  <swa-not-flying ng-if="vm.nf" reg="{{ vm.nf.b.aircraft.reg || 'this aircraft' }}" sub="{{ vm.nf.outAt ? 'Booked out at ' + vm.nf.outAt : 'You are booked out' }}"
+                  can-switch="vm.nfCanSwitch(vm.nf)" busy="vm.cboBusy"
+                  on-switch="vm.nfSwitch(vm.nf)" on-cancel="vm.cancelBookout(vm.nf, reason)" on-close="vm.keepBookout()"></swa-not-flying>
 </main>

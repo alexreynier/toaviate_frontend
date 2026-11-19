@@ -131,7 +131,7 @@
           </div>
           <div class="bs-form-group">
             <label>Password <span class="bs-required">*</span></label>
-            <input type="password" class="bs-input" ng-model="vm.setupConfigForm.api_password" placeholder="••••••••" />
+            <input type="password" class="bs-input" ng-model="vm.setupConfigForm.api_password" placeholder="••••••••" autocomplete="new-password" />
           </div>
         </div>
 
@@ -139,12 +139,12 @@
         <div class="bs-form-row" ng-if="vm.setupConfigForm.auth_method === 'api_key'">
           <div class="bs-form-group">
             <label>API ID <span class="bs-required">*</span></label>
-            <input type="text" class="bs-input" ng-model="vm.setupConfigForm.api_id" placeholder="436d70f3e2b36f450e535cfb5ff1a3ff..." />
+            <input type="text" class="bs-input" ng-model="vm.setupConfigForm.api_id" placeholder="The API ID from BookedScheduler" />
             <span class="bs-form-hint">Found in BookedScheduler: My Account &rarr; Profile &rarr; Generate API Key</span>
           </div>
           <div class="bs-form-group">
             <label>API Key <span class="bs-required">*</span></label>
-            <input type="password" class="bs-input" ng-model="vm.setupConfigForm.api_key" placeholder="bec10ced0b68ed85da621c10cf9107571c..." />
+            <input type="password" class="bs-input" ng-model="vm.setupConfigForm.api_key" placeholder="The API key from BookedScheduler" autocomplete="new-password" />
             <span class="bs-form-hint">Keep this secret. Generate from your BS profile.</span>
           </div>
         </div>
@@ -586,6 +586,89 @@
         </div>
       </div>
 
+      <!-- ── Bookings changed in ToAviate (2026-11-18) ──
+           The sync no longer moves a booking back when it was changed here: a part changed in ToAviate (time, aircraft,
+           instructor, owner) is kept until BookedScheduler itself changes that part. This switch also WRITES the change
+           to BookedScheduler (bs_sync_config.push_changes). Hidden until the backend migration has run
+           (status.local_changes.supported). The same switch is on Manage Club → Settings. -->
+      <div class="bs-config-bar bs-push" ng-if="vm.status.local_changes && vm.status.local_changes.supported">
+        <div class="bs-push__main">
+          <label class="bs-toggle-row">
+            <span class="bs-toggle-row__label">When a booking is changed in ToAviate, update BookedScheduler</span>
+            <label class="snazzy-toggle">
+              <input type="checkbox" ng-checked="vm.config.push_changes == 1" ng-click="vm.togglePush()" ng-disabled="vm.pushSaving" />
+              <span class="snazzy-toggle__slider"></span>
+            </label>
+            <span class="bs-toggle-row__status" ng-class="{'bs-text--green': vm.config.push_changes == 1}">
+              {{ vm.config.push_changes == 1 ? 'On' : 'Off' }}
+            </span>
+          </label>
+          <p class="bs-push__help" ng-if="vm.config.push_changes == 1">
+            A new time, another aircraft or instructor that BookedScheduler also has, or a new owner it knows, is sent to BookedScheduler at the next sync (within a few minutes).
+            What it has no place for is written as a dated note at the start of the reservation's description. A booking cancelled in ToAviate is not deleted there:
+            its title is flagged &ldquo;CANCELLED IN TOAVIATE&rdquo;. If BookedScheduler refuses a change, the booking stays as it is in ToAviate and the reason is listed below.
+          </p>
+          <p class="bs-push__help" ng-if="vm.config.push_changes != 1">
+            Off: a booking you change in ToAviate stays as you left it and is not moved back by the sync, but BookedScheduler is not told,
+            so the two calendars can show different times. A later change made in BookedScheduler still comes in.
+          </p>
+        </div>
+      </div>
+
+      <div class="bs-panel" ng-if="vm.status.local_changes && vm.status.local_changes.supported && (vm.status.local_changes.kept > 0 || vm.status.local_changes.refused > 0 || vm.status.local_changes.cancelled > 0)">
+        <div class="bs-panel__header">
+          <h3><i class="fas fa-exchange-alt"></i> Changed in ToAviate
+            <span class="bs-badge bs-badge--orange" ng-if="vm.status.local_changes.refused > 0">{{ vm.status.local_changes.refused }} refused by BookedScheduler</span>
+            <span class="bs-badge bs-badge--grey" ng-if="vm.status.local_changes.kept > 0">{{ vm.status.local_changes.kept }} kept as changed here</span>
+            <span class="bs-badge bs-badge--grey" ng-if="vm.status.local_changes.cancelled > 0">{{ vm.status.local_changes.cancelled }} cancelled here, still in BookedScheduler</span>
+          </h3>
+          <button class="bs-btn bs-btn--ghost" ng-click="vm.loadLocalChanges()">
+            <i class="fa fa-sync-alt" ng-class="{'fa-spin': vm.loading.local}"></i> Refresh
+          </button>
+        </div>
+        <div class="bs-panel__body">
+          <div class="bs-loading" ng-if="vm.loading.local && !vm.localChanges.length"><i class="fa fa-spinner fa-spin"></i> Loading...</div>
+          <div class="bs-local" ng-repeat="c in vm.localChanges track by (c.kind + c.booking_id)" ng-class="{'bs-local--refused': c.push_state === 'failed'}">
+            <!-- a booking changed here -->
+            <div class="bs-local__who" ng-if="c.kind !== 'cancelled'">
+              <strong>{{ c.name || 'Booking ' + c.booking_id }}</strong>
+              <span>{{ c.registration || 'No aircraft' }} · {{ vm.localWhen(c.start, c.end) }}</span>
+              <span ng-if="c.instructor">Instructor: {{ c.instructor }}</span>
+            </div>
+            <div class="bs-local__bs" ng-if="c.kind !== 'cancelled'">
+              <span class="bs-local__k">BookedScheduler says</span>
+              <span ng-if="c.time_differs">{{ vm.localWhen(c.bs_start, c.bs_end) }}</span>
+              <span ng-if="c.bs_registration">{{ c.bs_registration }}</span>
+              <span ng-if="c.bs_instructor">Instructor: {{ c.bs_instructor }}</span>
+              <span ng-if="c.bs_owner">Booked for {{ c.bs_owner }}</span>
+              <span ng-if="!c.time_differs && !c.bs_registration && !c.bs_instructor && !c.bs_owner">the same{{ c.kept.aircraft ? '; the airframe was chosen here' : '' }}</span>
+            </div>
+            <!-- a booking cancelled here whose reservation is still over there -->
+            <div class="bs-local__who" ng-if="c.kind === 'cancelled'">
+              <strong>{{ c.name || 'Booking ' + c.booking_id }}</strong>
+              <span>Cancelled in ToAviate</span>
+            </div>
+            <div class="bs-local__bs" ng-if="c.kind === 'cancelled'">
+              <span class="bs-local__k">BookedScheduler still has it</span>
+              <span>{{ vm.localWhen(c.bs_start, c.bs_end) }}</span>
+              <span>Cancel it there to free the slot.</span>
+            </div>
+            <div class="bs-local__state">
+              <span class="bs-badge bs-badge--orange" ng-if="c.push_state === 'failed'">Refused</span>
+              <span class="bs-badge bs-badge--green" ng-if="c.push_state === 'pushed' && !c.time_differs && !c.bs_registration && !c.bs_instructor && !c.bs_owner">Sent</span>
+              <span class="bs-badge bs-badge--blue" ng-if="c.push_state === 'noted'">Noted in its description</span>
+              <span class="bs-badge bs-badge--blue" ng-if="c.push_state === 'cancel_noted'">Flagged in its title</span>
+              <span class="bs-badge bs-badge--grey" ng-if="c.kind === 'cancelled' && c.push_state !== 'cancel_noted' && c.push_state !== 'failed'">Not flagged there</span>
+              <span class="bs-badge bs-badge--grey" ng-if="c.kind !== 'cancelled' && c.push_state !== 'failed' && (c.kept.time || c.kept.aircraft || c.kept.instructor || c.kept.owner)">Kept here</span>
+              <span class="bs-local__why" ng-if="c.push_state === 'failed'">{{ c.push_error }}</span>
+            </div>
+          </div>
+          <p class="bs-push__help" ng-if="vm.localChanges.length >= 30">
+            Showing the next {{ vm.localChanges.length }}, soonest first.
+          </p>
+        </div>
+      </div>
+
       <!-- Configuration Panel -->
       <div class="bs-panel">
         <div class="bs-panel__header">
@@ -608,6 +691,11 @@
                 <span class="bs-badge bs-badge--blue" ng-if="vm.config.auth_method === 'api_key'">API Key</span>
                 <span class="bs-badge bs-badge--grey" ng-if="vm.config.auth_method !== 'api_key'">Session</span>
               </span>
+            </div>
+            <!-- the secret itself never reaches the page (2026-11-18): only whether one is saved, and the key's last four -->
+            <div class="bs-config-item">
+              <span class="bs-config-item__label">{{ vm.config.auth_method === 'api_key' ? 'API Key' : 'Password' }}</span>
+              <span class="bs-config-item__value">{{ vm.savedSecretLabel() }}</span>
             </div>
             <div class="bs-config-item">
               <span class="bs-config-item__label">Sync Interval</span>
@@ -647,7 +735,11 @@
               </div>
               <div class="bs-form-group">
                 <label>Password</label>
-                <input type="password" class="bs-input" ng-model="vm.configForm.api_password" placeholder="••••••••" />
+                <!-- empty unless a NEW password is typed: the saved one is never sent to the page. autocomplete="new-password"
+                     stops the browser dropping the admin's own ToAviate password in here. -->
+                <input type="password" class="bs-input" ng-model="vm.configForm.api_password" autocomplete="new-password"
+                       ng-attr-placeholder="{{ vm.config.has_api_password == 1 ? 'Saved — leave empty to keep it' : 'Password' }}" />
+                <span class="bs-form-hint" ng-if="vm.config.has_api_password == 1">A saved password is never shown. Type one only to replace it.</span>
               </div>
             </div>
 
@@ -655,11 +747,13 @@
             <div class="bs-form-row" ng-if="vm.configForm.auth_method === 'api_key'">
               <div class="bs-form-group">
                 <label>API ID</label>
-                <input type="text" class="bs-input" ng-model="vm.configForm.api_id" placeholder="436d70f3e2b36f450e535cfb5ff1a3ff..." />
+                <input type="text" class="bs-input" ng-model="vm.configForm.api_id" placeholder="The API ID from BookedScheduler" autocomplete="off" />
               </div>
               <div class="bs-form-group">
                 <label>API Key</label>
-                <input type="password" class="bs-input" ng-model="vm.configForm.api_key" placeholder="bec10ced0b68ed85da621c10cf9107571c..." />
+                <input type="password" class="bs-input" ng-model="vm.configForm.api_key" autocomplete="new-password"
+                       ng-attr-placeholder="{{ vm.config.has_api_key == 1 ? 'Saved — leave empty to keep it' : 'Paste the API key' }}" />
+                <span class="bs-form-hint" ng-if="vm.config.has_api_key == 1">A saved key is never shown{{ vm.config.api_key_last4 ? ' (it ends ' + vm.config.api_key_last4 + ')' : '' }}. Paste one only to replace it.</span>
               </div>
             </div>
 
@@ -1210,7 +1304,8 @@
           <div class="bs-danger-section__info">
             <h4>Delete Synced Bookings</h4>
             <p class="bs-danger-text">
-              Remove <strong>all</strong> synced bookings. This permanently deletes every TA booking that was imported from BookedScheduler.
+              Remove the synced bookings. This permanently deletes every TA booking that was imported from BookedScheduler,
+              <strong>except one that has been flown or invoiced</strong>: those are kept, so no flight or invoice is left without its booking.
             </p>
           </div>
           <button class="bs-btn bs-btn--danger" ng-click="vm.confirmDeleteBookings()" ng-if="!vm.showDeleteConfirm">
@@ -1236,8 +1331,14 @@
           <div class="bs-danger-section__info">
             <h4>Purge All Imported Data</h4>
             <p class="bs-danger-text">
-              <strong>Nuclear option.</strong> This removes ALL imported users, resource mappings, user mappings, and synced bookings.
+              <strong>Nuclear option.</strong> This removes the imported (temporary) users, resource mappings, user mappings, sync history and synced bookings.
               Your configuration will be preserved so you can re-run setup afterwards.
+            </p>
+            <!-- 2026-11-18: the purge used to delete every temporary member and every synced booking, and left their flights,
+                 training records and invoices pointing at nobody. It now keeps whatever a record still names. -->
+            <p class="bs-danger-text">
+              <strong>Kept:</strong> a temporary member who has a training record, a flight, an invoice or an open invitation, and a booking that has been flown or invoiced.
+              Their records stay whole.
             </p>
           </div>
           <button class="bs-btn bs-btn--danger" ng-click="vm.openPurge()" ng-if="!vm.showPurgeConfirm">
@@ -1267,6 +1368,10 @@
                   {{ vm.purgeResult.users_deleted || 0 }} users,
                   {{ vm.purgeResult.resources_deleted || 0 }} resources,
                   {{ vm.purgeResult.bookings_deleted || 0 }} bookings removed
+                </span>
+                <span ng-if="vm.purgeResult.imported_users_kept > 0 || vm.purgeResult.bookings_kept > 0">
+                  Kept because a record still names them: {{ vm.purgeResult.imported_users_kept || 0 }} temporary members,
+                  {{ vm.purgeResult.bookings_kept || 0 }} bookings
                 </span>
               </div>
             </div>
