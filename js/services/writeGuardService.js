@@ -166,6 +166,10 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // pilot-checks dialogs or toasts and scrolls to the pre-flight check card itself.
         airworthiness: 1, pilot_checks: 1, aircraft_check_required: 1, booking_invalid: 1, not_allowed: 1,
         already_booked_out: 1, save_failed: 1, booking_waiting_list: 1, booking_not_approved: 1,
+        // "Take another aircraft" (bookout_switch, 14 Nov 2026): the switch page says each of these in the page and
+        // redraws its list; the book-out page scrolls to the "do not fly" report it still needs a tick for.
+        NOT_SWITCHABLE: 1, ALREADY_FLOWN: 1, PLANE_NOT_AVAILABLE: 1, ACK_REQUIRED: 1, BOOKING_CHANGED: 1, SWITCH_FAILED: 1,
+        no_fly_ack_required: 1,
         // Book-in v2 (be-alex-3e C4: context / quote / commit): the v2 book-in page shows its own message for each.
         QUOTE_CHANGED: 1, INCOMPLETE: 1, IN_PROGRESS: 1, SPLIT_NOT_SUPPORTED: 1, ALREADY_BOOKED_IN: 1, NOT_BUILT: 1,
         // …and C26 ("looks like yours"): a booking that can't take the flight — the page says so and books it in on its own.

@@ -295,13 +295,24 @@ app.filter('bov2PlaneModel', function () {
         // reported by previous pilots") is on the decision panel the pilot
         // presses "Accept & fly" in, so the press itself is the acceptance.
         $scope.accept_defects = function(){
+            // a "do not fly" report needs its own tick first (14 Nov 2026): recorded with the book-out, the club is told
+            if (vm.bo_no_fly_count() > 0 && !vm.bo_nf_tick) {
+                vm.bo_nf_err = true;
+                ToastService.highlightField('accept_defects');
+                ToastService.warning('Read the “do not fly” report', 'Tick the box to say you have read it and are taking the aircraft anyway, or reject the aircraft.');
+                return;
+            }
+            vm.bo_nf_err = false;
             vm.bookout.accept_defects = true;
+            vm.bookout.no_fly_ack = vm.bo_no_fly_count() > 0;
         }
 
         // Reject → a sheet: Keep it / Amend booking / Cancel booking. The old
         // confirm("Would you like to cancel this booking?") did nothing on OK.
         $scope.reject_defects = function(){
             vm.bookout.accept_defects = false;
+            vm.bookout.no_fly_ack = false;
+            vm.bo_nf_tick = false;
             vm.bo_reject = { visible: true, working: false };
         }
 
@@ -1142,6 +1153,9 @@ app.filter('bov2PlaneModel', function () {
                     if(data.success){
                         // //console.log("success");
                         vm.booking = data.booking;
+                        // "Take another aircraft" (14 Nov 2026): is there another aircraft, and the switch that led here
+                        vm.bo_sw = angular.isObject(data.booking['switch']) ? data.booking['switch'] : { available: false, other_aircraft: 0, pending: null, done: null };
+                        vm.bo_sw_done_list = boSwitchDone(vm.bo_sw.done, data.booking);
                         MemberService.GetAllByPicsBookinout(data.booking.id, data.booking.club_id, vm.user.id)
                             .then(function (pics) {
                                     // a failed call resolves {success:false} — never an array
@@ -1685,7 +1699,8 @@ app.filter('bov2PlaneModel', function () {
             // once everything the form needs has arrived, put back what the
             // pilot had filled in (only on the book-out page itself — booked_out
             // shares this controller).
-            $q.all(bo_loads).then(boRestoreDraft, boRestoreDraft);
+            var bo_after_loads = function(){ boSeedDraftFromSwitch(); boRestoreDraft(); };
+            $q.all(bo_loads).then(bo_after_loads, bo_after_loads);
 
         }
 
@@ -2030,7 +2045,11 @@ app.filter('bov2PlaneModel', function () {
                     parking_note: vm.bookout.parking_note,
                     estimated_departure: vm.bookout.departure,
                     routing_via_id: (vm.bookout.routing_via) ? vm.bookout.routing_via.id : 0,
-                    lesson_id: vm.bookout.lesson_id || 0
+                    lesson_id: vm.bookout.lesson_id || 0,
+                    // who accepted the open defects is kept with the book-out (14 Nov 2026); an open "do not fly"
+                    // report needs no_fly_ack too, or the server answers reason 'no_fly_ack_required'
+                    defects_accepted: (vm.bookout.accept_defects === true && vm.bo_defects_count() > 0) ? 1 : 0,
+                    no_fly_ack: (vm.bookout.accept_defects === true && vm.bookout.no_fly_ack === true) ? 1 : 0
                 }
 
 
@@ -2133,6 +2152,13 @@ app.filter('bov2PlaneModel', function () {
                             // C5 (8 Nov): a booking still awaiting approval can't be booked out
                             vm.bookout_airworthiness.working = false;
                             ToastService.error('Awaiting Approval', data.message || 'This booking has not been approved yet. It can be booked out once the instructor or club approves it.');
+                        } else if (data.reason === 'no_fly_ack_required') {
+                            // a "do not fly" report came in (or was not ticked): read it again before flying
+                            vm.bookout_airworthiness = { visible: false };
+                            vm.bookout_pilot_checks = { visible: false };
+                            vm.bookout.accept_defects = false; vm.bookout.no_fly_ack = false; vm.bo_nf_tick = false;
+                            ToastService.warning('A “do not fly” report', 'This aircraft has a “do not fly” report. Read it, then accept or reject the aircraft.');
+                            boLoadDefects().then(function(){ vm.bo_goto('aircraft'); });
                         } else if (data.reason === 'aircraft_check_required') {
                             // Server gate: no Check A / Transit Check recorded for this
                             // booking. Back to the check card, with a fresh lookup.
@@ -3077,7 +3103,10 @@ OLD VERSION FOR LEGACY PURPOSES
                 if (!plane_id) { vm.bo_defects_loaded = true; return $q.when(); }
                 return PlaneService.GetOpenIssues(plane_id).then(function (data) {
                     if (angular.isArray(data)) {
-                        vm.reported_defects = data;
+                        // a "do not fly" report is read first (stable otherwise)
+                        var nf = [], rest = [];
+                        for (var i = 0; i < data.length; i++) { (vm.bo_defect_tone(data[i]) === 'bad' ? nf : rest).push(data[i]); }
+                        vm.reported_defects = nf.concat(rest);
                         vm.bo_defects_error = false;
                     } else {
                         // never treat "couldn't load" as "no defects"
@@ -3104,6 +3133,19 @@ OLD VERSION FOR LEGACY PURPOSES
                 });
             };
             vm.bo_defects_count = function(){ return angular.isArray(vm.reported_defects) ? vm.reported_defects.length : 0; };
+            vm.bo_no_fly_count = function(){
+                var list = angular.isArray(vm.reported_defects) ? vm.reported_defects : [], n = 0;
+                for (var i = 0; i < list.length; i++) { if (vm.bo_defect_tone(list[i]) === 'bad') { n++; } }
+                return n;
+            };
+            // "Sam thinks G-BMTJ should not fly": the first reporter's first name
+            vm.bo_no_fly_who = function(){
+                var list = angular.isArray(vm.reported_defects) ? vm.reported_defects : [];
+                for (var i = 0; i < list.length; i++) {
+                    if (vm.bo_defect_tone(list[i]) === 'bad' && list[i].reported_by) { return String(list[i].reported_by).split(' ')[0]; }
+                }
+                return 'The pilot who reported it';
+            };
             vm.bo_defect_tone = function(d){
                 var s = String((d && d.severity) || '').toLowerCase();
                 if (s.indexOf('no fly') > -1) { return 'bad'; }
@@ -3457,6 +3499,15 @@ OLD VERSION FOR LEGACY PURPOSES
                 if (vm.bo_reject.working) { return; }
                 vm.bo_reject = { visible: false, working: false };
             };
+            // "Take another aircraft": the same flight on another aircraft; what is filled in is kept (the draft)
+            vm.bo_can_switch = function(){ return !!(vm.bo_sw && vm.bo_sw.available && vm.bo_sw.other_aircraft > 0 && vm.bookout.booking_id); };
+            vm.bo_open_reject = function(){ vm.bo_reject = { visible: true, working: false }; };
+            vm.bo_reject_switch = function(){
+                if (vm.bo_reject.working) { return; }
+                vm.bo_reject = { visible: false, working: false };
+                vm.saveDraft();
+                $state.go('dashboard.v2.switch_aircraft', { booking_id: vm.bookout.booking_id });
+            };
             vm.bo_reject_amend = function(){
                 if (vm.bo_reject.working) { return; }
                 vm.bo_reject = { visible: false, working: false };
@@ -3542,6 +3593,7 @@ OLD VERSION FOR LEGACY PURPOSES
                     departure: b.departure ? b.departure.time : null,
                     is_current: !!b.is_current,
                     accept_defects: b.accept_defects === true,
+                    no_fly_ack: b.no_fly_ack === true,
                     defects: boDefectSig()
                 };
                 try {
@@ -3602,7 +3654,11 @@ OLD VERSION FOR LEGACY PURPOSES
                 vm.solo_intent = (d.solo_intent === 'student_solo' || d.solo_intent === 'solo_check') ? d.solo_intent : null;
                 b.authorised_solo = !!d.authorised_solo;
                 b.is_current = !!d.is_current;
-                if (same_plane && d.accept_defects && d.defects === boDefectSig()) { b.accept_defects = true; }
+                if (same_plane && d.accept_defects && d.defects === boDefectSig() && (vm.bo_no_fly_count() === 0 || d.no_fly_ack)) {
+                    b.accept_defects = true;
+                    b.no_fly_ack = vm.bo_no_fly_count() > 0;
+                    vm.bo_nf_tick = b.no_fly_ack;
+                }
 
                 // Biggin Hill extras
                 var fr = boFind(vm.flight_rules, 'id', d.flight_rule_id);
@@ -3635,7 +3691,78 @@ OLD VERSION FOR LEGACY PURPOSES
                 // Biggin Hill block + AirfieldHub note for the restored route
                 if (b.from_airfield) { $scope.selected_airfield_check(); }
 
-                ToastService.success("We kept what you'd filled in", 'Your book-out form is as you left it.', { confetti: false });
+                // after a switch the banner under the hero says it (and names the aircraft)
+                if (!(vm.bo_sw && vm.bo_sw.pending)) {
+                    ToastService.success("We kept what you'd filled in", 'Your book-out form is as you left it.', { confetti: false });
+                }
+            }
+
+            // ── "Take another aircraft" (14 Nov 2026) ──
+            // The crew booked out, rejected the aircraft and switched: the server kept what was on the cancelled
+            // book-out (booking.switch.pending.carried). Turned into this page's own draft, so ONE restore path
+            // fills the form; the check and the defects acceptance belong to the other aircraft and are not carried.
+            function boHM(mins){
+                var n = parseInt(mins, 10);
+                if (isNaN(n) || n <= 0) { return null; }
+                var m = n % 60;
+                return Math.floor(n / 60) + ':' + (m < 10 ? '0' : '') + m;
+            }
+            function boSeedDraftFromSwitch(){
+                var p = vm.bo_sw && vm.bo_sw.pending, c = p && p.carried;
+                if (!c || $state.current.name !== 'dashboard.v2.bookout_with_booking') { return; }
+                try { if ($window.sessionStorage.getItem(boDraftKey())) { return; } } catch (e) { return; }   // their own draft is newer
+                var aboard = {}, pax = vm.bookout.passengers || [], ids = angular.isArray(c.aboard_invitation_ids) ? c.aboard_invitation_ids : [];
+                for (var i = 0; i < pax.length; i++) {
+                    if (pax[i].id) { aboard[boPaxKey(pax[i])] = ids.indexOf(Number(pax[i].id)) > -1; }
+                }
+                var rule = boFind(vm.flight_rules, 'title', c.flight_rules);
+                var dep = (typeof c.departure === 'string' && c.departure) ? c.departure.replace(/^0(\d)/, '$1') : null;
+                var draft = {
+                    at: new Date().getTime(),
+                    plane_id: c.plane_id,                       // the aircraft given up: never this one
+                    pic_user_id: c.pic_user_id,
+                    flight_type_id: c.flight_type_id,
+                    from_airfield: c.from_airfield || null,
+                    to_airfield: c.to_airfield || null,
+                    aboard: aboard,
+                    check_form: null,
+                    solo_intent: c.solo_intent || null,
+                    authorised_solo: !!c.authorised_solo,
+                    course_id: null,
+                    tuition_id: c.tuition_id || null,
+                    flight_rule_id: rule ? rule.id : null,
+                    routing_via_id: c.routing_via_id || null,
+                    additional_details: c.flight_notes || '',
+                    parking_note: c.parking_note || '',
+                    en_route: boHM(c.enroute_minutes),
+                    endurance: boHM(c.endurance_minutes),
+                    departure: dep,
+                    is_current: !!c.is_current,
+                    accept_defects: false,
+                    defects: ''
+                };
+                try { $window.sessionStorage.setItem(boDraftKey(), angular.toJson(draft)); } catch (e) {}
+            }
+            // what the switch did, for the booked-out page ("what was done", line by line)
+            function boSwitchDone(done, booking){
+                if (!done) { return []; }
+                var old = done.from.registration, now = done.to_registration, li = [];
+                var b = function(t){ return { b: true, t: t }; }, t = function(x){ return { t: x }; };
+                if (done.bookout_cancelled) { li.push([b(old + ':'), t(' your book-out was cancelled. No flight is recorded on it and nothing is charged.')]); }
+                if (done.why === 'fault') { li.push([b(old + ':'), t(' what you found is on its defect list, where the club sees it' + (done.no_fly ? ', marked “do not fly”.' : '.'))]); }
+                li.push([b('Your booking'), t(' moved to '), b(now), t(': same time, same people, same lesson. ' + old + ' is free in the diary for your slot.')]);
+                if (done.airfield_lines > 0) {
+                    var names = (done.airfields || []).join(' and ') || 'The airfield';
+                    li.push([b(names), t(' was told ' + old + ' is not flying; your book-out there is now for ' + now + '.')]);
+                }
+                if (done.taken && done.taken.name) {
+                    li.push(done.taken.state === 'booked'
+                        ? [b(done.taken.name), t('’s booking on ' + now + ' is not changed. They and the club’s ops team were told you took the aircraft.')]
+                        : [b(done.taken.name), t(' and the club’s ops team were told you took ' + now + ' before it was booked in.')]);
+                }
+                var end = booking && booking.end ? moment(booking.end) : null;
+                li.push([b(now), t(' is booked out to you' + (end && end.isValid() ? ' until ' + end.format('HH:mm') : '') + '.')]);
+                return li;
             }
 
 

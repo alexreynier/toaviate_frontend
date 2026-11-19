@@ -5021,7 +5021,9 @@ app.directive('bkiPickField', function () {
             t: { off: '', to: '', ld: '', on: '' },
             pk: null,                 // the open picker { f, q, hi, chip, limit, model }
             pick: null,               // the tracker flight highlighted in the claim panel
-            dlg: null,                // 'mismatch' | 'defect' | 'machine'
+            dlg: null,                // 'mismatch' | 'defect' | 'machine' | 'free'
+            free: null,               // an admin made this a free (non-revenue) flight: { reason, was }
+            fr: null,                 // the "are you sure this was a free flight?" dialog { reason, was }
             df: null,                 // the defect being reported
             up: null,                 // the add-an-uplift panel
             ready: { items: [], opt: [], left: [], total: 0, done: 0, pct: 0, all: false },
@@ -5264,6 +5266,8 @@ app.directive('bkiPickField', function () {
                 claimed_fox_plane_log_sheet_id: (vm.split_flight_confirmation == 1) ? null : ((vm.has_used_claimed_flight && vm.claimed_flight && vm.claimed_flight.id) || null),
                 // C46 (owner, 10 Nov): a confirmed split's part 1 is charged up to the picked split point, with no overlap with part 2
                 split: split_quote(),
+                // an admin's free (non-revenue) flight (owner, 17 Nov 2026): the server checks who is asking
+                free_flight: vm.bk_free_on() ? true : undefined, free_reason: vm.bk_free_on() ? vm.bk.free.reason : undefined,
                 receipt_ids: (vm.lubricant_receipts || []).filter(function(r){ return r.reimbursement == 1; }).map(function(r){ return r.id; }),
                 _local: {
                     units: units, charge_type: pc.charge_type, tpc: is_tpc_charging(), claimed: !!vm.has_used_claimed_flight,
@@ -5918,6 +5922,39 @@ app.directive('bkiPickField', function () {
             return { 'ta-ck--opt': !!opt, 'ta-ck--done': i.done, 'ta-ck--bad': !i.done && !opt && vm.bk.showErr };
         };
 
+        /* ═════ a free (non-revenue) flight — a club admin's call (owner, 17 Nov 2026) ═════
+           The server offers it (context sheet.can_mark_free: a manager / super-admin of the club, ToAviate staff; never a split)
+           and prices it (quote free_flight + free_reason → every charge 0, no package hours, free_waived = what it would have
+           cost). The page only asks "are you sure?" with a reason, and sends the two keys with every quote and the commit. */
+        function free_split(){ return !!(vm.split_flight == 1 || vm.split_flight_confirmation == 1 || vm.split_prev_leg || vm.is_split_flight == 1); }
+        vm.bk_free_offered = function(){ return !!(vm.ctx && vm.ctx.sheet && vm.ctx.sheet.can_mark_free) && !vm.free_flight && !vm.bk.committed && !vm.bk.legacy; };
+        vm.bk_free_can = function(){ return vm.bk_free_offered() && !free_split(); };
+        vm.bk_free_on = function(){ return !!(vm.bk.free && vm.bk_free_can()); };
+        vm.bk_free_blocked = function(){ return !!(vm.bk.free && vm.bk_free_offered() && free_split()); };   // made free, then split: said, never silent
+        vm.bk_free_reasons = ['Air test', 'Positioning flight', 'Club business'];
+        vm.bk_free_was = function(){
+            var q = vm.quote || {};
+            if(vm.bk_free_on() && q.free_flight && q.free_waived > 0){ return q.free_waived; }
+            if(vm.bk_free_on()){ return (vm.bk.free && vm.bk.free.was) || 0; }
+            return (q.complete && !q.free_flight && q.flight_total > 0) ? q.flight_total : 0;
+        };
+        vm.bk_free_ask = function(){
+            if(!vm.bk_free_can()){ return; }
+            vm.bk.pk = null;
+            vm.bk.fr = { reason: (vm.bk.free && vm.bk.free.reason) || '', was: vm.bk_free_was(), edit: !!vm.bk.free };
+            vm.bk.dlg = 'free';
+            $timeout(function(){ var el = document.getElementById('bki-free-why'); if(el){ el.focus(); } }, 60);
+        };
+        vm.bk_free_ok = function(){ return !!(vm.bk.fr && String(vm.bk.fr.reason || '').trim().length >= 3); };
+        vm.bk_free_yes = function(){
+            if(!vm.bk_free_ok()){ return; }
+            vm.bk.free = { reason: String(vm.bk.fr.reason).trim().replace(/\s+/g, ' ').slice(0, 255), was: vm.bk.fr.was };
+            vm.bk.fr = null; vm.bk.dlg = null;
+            schedule_quote();
+        };
+        vm.bk_free_no = function(){ vm.bk.fr = null; vm.bk.dlg = null; };
+        vm.bk_free_off = function(){ if(!vm.bk.free){ return; } vm.bk.free = null; schedule_quote(); };
+
         /* ═════ finishing: the one button (Finish card on desktop, the bottom bar on phones) ═════ */
         function viewer_is_payer(){ return !!(vm.bookout && vm.user.id == vm.bookout.payer_id); }
         function staff_here(){
@@ -5958,8 +5995,8 @@ app.directive('bkiPickField', function () {
                 return vm.bk_debriefs() ? { ic: 'fa-clipboard-check', t: 'Finish part 1 & debrief ' + vm.bk_student_first(), s: 'Part 2 waits as an open flight' }
                                         : { ic: 'fa-cut', t: 'Book in part 1', s: 'Then part 2 · paid when the flight is finished' };
             }
-            if(mode === 'free'){ return { ic: vm.bk_debriefs() ? 'fa-clipboard-check' : 'fa-flag-checkered', t: vm.bk_debriefs() ? 'Finish & debrief ' + vm.bk_student_first() : 'Finish · nothing to pay',
-                                        s: package_used_line() || (vm.bk_debriefs() ? 'Nothing to pay' : 'Back to My Account') }; }
+            if(mode === 'free'){ return { ic: vm.bk_debriefs() ? 'fa-clipboard-check' : 'fa-flag-checkered', t: vm.bk_debriefs() ? 'Finish & debrief ' + vm.bk_student_first() : (vm.bk_free_on() ? 'Finish · free flight' : 'Finish · nothing to pay'),
+                                        s: vm.bk_free_on() ? 'Nothing is charged' : (package_used_line() || (vm.bk_debriefs() ? 'Nothing to pay' : 'Back to My Account')) }; }
             if(mode === 'credit'){ return { ic: 'fa-flag-checkered', t: 'Finish · ' + money(-q.booking_total) + ' credit', s: vm.bk_debriefs() ? 'Then the debrief' : 'Back to My Account' }; }
             if(mode === 'pay' && vm.bk.committed && vm.pay && vm.pay.after){ return { ic: 'fa-lock', t: 'Pay ' + money(q.booking_total) + ' with the card', s: 'The flight is booked in' }; }
             if(mode === 'pay'){ return { ic: 'fa-lock', t: 'Finish & pay ' + money(q.booking_total), s: vm.pay ? vm.pay.words() : '' }; }
@@ -6046,10 +6083,11 @@ app.directive('bkiPickField', function () {
                     if(vm.quote && bad.length){ vm.quote.error = 'VALIDATION_ERROR'; vm.quote.fields = bad; vm.quote.complete = false; }
                     // the server's message names fields ("tacho_end must be …"): say it in the pilot's words, the fields turn red
                     var FW = { tacho_start: 'the start meter reading', tacho_end: 'the end meter reading', brakes_off: 'the brakes-off time', brakes_on: 'the brakes-on time', takeoff: 'the takeoff time', landing: 'the landing time',
-                               full_stop_landings: 'the landings', touch_and_go: 'the touch & goes', payer_id: 'who pays', tuition_id: 'the tuition', pic_id: 'the pilot in command', put_id: 'the student', instructor_id: 'the instructor' };
+                               full_stop_landings: 'the landings', touch_and_go: 'the touch & goes', free_reason: 'why the flight is free', free_flight: 'the free flight', payer_id: 'who pays', tuition_id: 'the tuition', pic_id: 'the pilot in command', put_id: 'the student', instructor_id: 'the instructor' };
                     var words = bad.map(function(f){ return FW[f] || null; }).filter(Boolean);
                     ToastService.warning('Check the flight', 'Nothing was saved: check ' + (words.length ? words.join(' and ') : 'the details') + ', then finish again.');
                     if(bad.indexOf('tacho_start') > -1 || bad.indexOf('tacho_end') > -1){ vm.bk.showErr = true; vm.bk_goto('meters'); }
+                    if(bad.indexOf('free_reason') > -1 || bad.indexOf('free_flight') > -1){ vm.bk_goto('charges'); }
                     return { ok: false, error: code };
                 }
                 // a server error / no connection: the body is the server's, not words for a pilot
@@ -6127,7 +6165,7 @@ app.directive('bkiPickField', function () {
             var pay = vm.pay && vm.pay.paidWith;
             var sub;
             if(o === 'pay' && pay){ sub = pay.method === 'direct-debit' ? money(due) + ' added to your direct debit' : pay.method === 'card-machine' ? 'Paid ' + money(due) + ' at the card machine' : 'Paid ' + money(due) + ' ' + pay.words; }
-            else if(o === 'free'){ sub = package_used_line() ? 'Nothing to pay · ' + package_used_line() : 'Nothing to pay'; }
+            else if(o === 'free'){ sub = vm.bk.free ? 'Free flight · nothing charged' : (package_used_line() ? 'Nothing to pay · ' + package_used_line() : 'Nothing to pay'); }
             else if(o === 'credit'){ sub = money(-due) + ' credited to the account'; }
             else if(o === 'invoice'){ sub = money(due) + ' invoiced to ' + payer; }
             else if(o === 'machine_unpaid'){ sub = money(due) + ' to pay — it is on an invoice to ' + payer; }
@@ -6991,7 +7029,7 @@ app.directive('bkiPickField', function () {
         function on_key(ev){
             if(ev.key !== 'Escape'){ return; }
             if(vm.bk.pk){ $scope.$applyAsync(function(){ vm.bk.pk = null; }); return; }
-            if(vm.bk.dlg && vm.bk.dlg !== 'machine'){ $scope.$applyAsync(function(){ if(vm.bk.dlg === 'mismatch'){ vm.bk_mismatch_back(); } else { vm.bk.dlg = null; } }); }
+            if(vm.bk.dlg && vm.bk.dlg !== 'machine'){ $scope.$applyAsync(function(){ if(vm.bk.dlg === 'mismatch'){ vm.bk_mismatch_back(); } else if(vm.bk.dlg === 'free'){ vm.bk_free_no(); } else { vm.bk.dlg = null; } }); }
         }
         document.addEventListener('keydown', on_key);
         $scope.$on('$destroy', function(){

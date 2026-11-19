@@ -212,7 +212,10 @@ app.directive('taTime', ['$timeout', function ($timeout) {
             // The list opens when you ASK for it — a click / tap on the field, typing, or an arrow key — never on focus
             // alone: tabbing through a form, or a page that focuses the field with an error, must not drop a list over
             // the next field or the Save button. Focus only selects the text, so typing replaces it.
-            inp.on('focus', function () { $timeout(function () { try { input().select(); } catch (e) {} }, 0, false); });
+            // …only while it STILL has the focus: select() on a field that has lost it takes the focus back (Chrome), so two
+            // time fields focused within the same instant stole it from each other for ever, and from everything else on
+            // the page (17 Nov 2026)
+            inp.on('focus', function () { $timeout(function () { try { if (root.ownerDocument.activeElement === input()) { input().select(); } } catch (e) {} }, 0, false); });
             inp.on('click', function () { scope.$evalAsync(function () { if (!scope.open) { openAll(); } }); });
             inp.on('blur', function () { scope.$evalAsync(function () { commit(); close(); }); });
             inp.on('keydown', function (e) {

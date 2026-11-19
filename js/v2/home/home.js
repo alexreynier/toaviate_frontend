@@ -46,10 +46,10 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 app.controller('HomeV2Controller', HomeV2Controller);
 HomeV2Controller.$inject = ['$rootScope', '$scope', '$state', '$location', '$timeout', '$q', '$http', 'BookingsV2Data', 'BookingService', 'BookoutService',
     'MemberService', 'PaymentModeService', 'PaymentService', 'VoucherService', 'CourseAssignmentService', 'CourseService',
-    'ExamSalesService', 'CaaFormsService', 'ToastService', 'SalesEnquiryService', 'EnquiryAsk'];
+    'ExamSalesService', 'CaaFormsService', 'ToastService', 'SalesEnquiryService', 'EnquiryAsk', 'SwitchV2Data'];
 function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $http, BookingsV2Data, BookingService, BookoutService,
     MemberService, PaymentModeService, PaymentService, VoucherService, CourseAssignmentService, CourseService,
-    ExamSalesService, CaaFormsService, ToastService, SalesEnquiryService, EnquiryAsk) {
+    ExamSalesService, CaaFormsService, ToastService, SalesEnquiryService, EnquiryAsk, SwitchV2Data) {
 
     var vm = this;
     var D = vm.D = BookingsV2Data;
@@ -85,8 +85,11 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     vm.openUp = function (b) { $state.go('dashboard.v2.bookings', { open: b.id }); };
     vm.reload = loadRows;
     vm.act = act;
-    vm.askCancelBookout = function (row) { vm.cbo = row.key; };
-    vm.keepBookout = function () { vm.cbo = null; };
+    // "Not flying G-…?" (14 Nov 2026): one sheet — take another aircraft (when the club has one) · cancel the book-out
+    vm.askCancelBookout = function (row) { vm.cbo = row.key; vm.nf = row; };
+    vm.keepBookout = function () { vm.cbo = null; vm.nf = null; };
+    vm.nfCanSwitch = function (row) { return !!(row && row.b && row.b.id && row.raw && row.raw['switch'] && row.raw['switch'].other_aircraft > 0); };
+    vm.nfSwitch = function (row) { vm.nf = null; vm.cbo = null; $state.go('dashboard.v2.switch_aircraft', { booking_id: row.b.id }); };
     vm.cancelBookout = cancelBookout;
     vm.startCancel = function (row) { vm.cx = row.b; };
     vm.closeCancel = function () { vm.cx = null; };
@@ -227,7 +230,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
         vm.rows = rows;
         vm.todayCount = rows.filter(function (r) { return r.type !== 'next'; }).length;
         vm.comingUp = future.slice(0, COMING_UP_MAX);
-        if (vm.cbo && !rows.some(function (r) { return r.key === vm.cbo; })) { vm.cbo = null; }
+        if (vm.cbo && !rows.some(function (r) { return r.key === vm.cbo; })) { vm.cbo = null; vm.nf = null; }
     }
 
     // a v1 row (bookings.* + registration) on its own, or merged into its v2 twin
@@ -280,12 +283,12 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
         else if (what === 'sched') { $state.go('dashboard.scheduler_v2', { date: b.date }); }
     }
 
-    function cancelBookout(row) {
+    function cancelBookout(row, reason) {
         vm.cboBusy = true;
-        BookoutService.CancelBookout(row.raw.id).then(function (data) {
+        SwitchV2Data.CancelBookout(row.raw.id, reason).then(function (data) {
             vm.cboBusy = false;
             if (data && data.success) {
-                vm.cbo = null;
+                vm.cbo = null; vm.nf = null;
                 ToastService.success('Book-out cancelled', (row.b.aircraft ? row.b.aircraft.reg : 'The aircraft') + ' is back to ready to book out.', { confetti: false });
                 loadRows();
             } else {

@@ -16,6 +16,13 @@
    member's OWN booking on that aircraft that was never booked out (last 60 days). Those flights go first, in the
    mockup's "Looks like yours" card with a "Your 09:00–10:30 booking" pill, and "This was me" opens the book-in WITH the
    booking (dashboard.my_account.book_in { id: sheet, booking_id }) so the book-in links it instead of creating one.
+   "Not me" (owner, 17 Nov 2026): a flight in that card can be sent back to the list below. Kept ON THE SERVER, per
+   member and flight (POST fox/not_mine/{pls} and …/undo; table claim_not_mine), so it follows the member to every
+   browser: match_booking.not_me (bool) comes back on fox/user and fox/plane. The match stays on the row, so "This was
+   me" from the list still links the booking, and the opened row offers "It was me after all". Only while the backend
+   has no such table (no not_me key, the routes answer NOT_AVAILABLE) is it remembered in this browser instead
+   (localStorage toaviate_claim_not_me_<user id>). The card's rows also say their DAY (the list below has day
+   headers, the card has none).
    ═══════════════════════════════════════════════════════════════════════════ */
 app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, DesignRoutesProvider) {
     $stateProvider
@@ -58,6 +65,7 @@ function ClaimV2Data($http, $window, LgbFmt) {
     service.AmendTimes = AmendTimes;
     service.RevertTimes = RevertTimes;
     service.TimesHistory = TimesHistory;
+    service.NotMine = NotMine;
     service.form = form;
     service.check = check;
     service.body = body;
@@ -138,6 +146,9 @@ function ClaimV2Data($http, $window, LgbFmt) {
     // GET fox/claim_times/{pls}/history → { success, history: [{ action, by_id, by_name, at, reason, before, after }] } (newest first)
     function TimesHistory(plsId) { return $http.get('/api/v1/fox/claim_times/' + plsId + '/history').then(handleSuccess, handleError2); }
 
+    // POST fox/not_mine/{pls} | fox/not_mine/{pls}/undo → { success, not_me } — "that flight in my booking was not me"
+    function NotMine(plsId, undo) { return $http.post('/api/v1/fox/not_mine/' + plsId + (undo ? '/undo' : ''), {}).then(handleSuccess, handleError2); }
+
     function handleSuccess(res) { return res.data; }
     function handleError2(res) {
         var d = res.data;
@@ -206,6 +217,12 @@ function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastSer
     vm.howOpen = false;
     vm.dlg = null;
     vm.loadingMore = false;
+    /* "Not me" before the backend can keep it (see the header): the flights said in THIS browser. The server's
+       match_booking.not_me wins whenever it is sent. */
+    var NM_KEY = 'toaviate_claim_not_me_' + (vm.user && vm.user.id), notMe = [];
+    try { var nmRaw = JSON.parse($window.localStorage.getItem(NM_KEY) || '[]'); notMe = angular.isArray(nmRaw) ? nmRaw.map(String) : []; } catch (e) { notMe = []; }
+    function nmKey(f) { return String(f.plane_log_sheet_id); }
+    function nmSave() { notMe = notMe.slice(-200); try { $window.localStorage.setItem(NM_KEY, JSON.stringify(notMe)); } catch (e) { /* private window: kept for this visit only */ } }
     /* the times dialog's words, as approved in the mockup (the modes themselves stay TimeDisplayService's) */
     var MODE_COPY = {
         block_rounded:    { title: 'Brakes off → brakes on', sub: 'Rounded to the nearest 5 minutes — the logbook convention' },
@@ -285,8 +302,8 @@ function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastSer
         var hm = function (s) { var x = /(\d{1,2}):(\d{2})(?::\d{2})?\s*$/.exec(String(s || '')); return x ? (x[1].length === 1 ? '0' : '') + x[1] + ':' + x[2] : ''; };
         var from = hm(m.start), to = hm(m.end), day = String(m.start || '').slice(0, 10);
         var other = /^\d{4}-\d{2}-\d{2}$/.test(day) && day !== f.flight_date;   // a booking that started the day before
-        return { id: m.booking_id, kind: m.kind || '', instructor: m.instructor || null,
-            label: 'Your ' + (other ? F.fDay(day) + ' ' : '') + (from && to ? from + '–' + to + ' ' : '') + 'booking' };
+        var words = (other ? F.fDay(day) + ' ' : '') + (from && to ? from + '–' + to + ' ' : '') + 'booking';
+        return { id: m.booking_id, kind: m.kind || '', instructor: m.instructor || null, label: 'Your ' + words, inText: 'your ' + words };
     }
     function amendedOf(f) { return ClaimV2Data.amendedOf(f, f._tpc); }
     /* the route line, built once per row (escaped) — the mockup puts it straight into .ta-row__sub, no wrapper span */
@@ -316,6 +333,9 @@ function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastSer
         f._route = (!a && !b) ? null : { from: a || '?', fromName: f.from_airfield_name || (a ? '' : 'unknown'), to: b || '?', toName: f.to_airfield_name || (b ? '' : 'unknown'), local: !!a && a === b };
         f._canReplay = f.has_track === true;
         f._match = matchOf(f);
+        var said = f.match_booking ? f.match_booking.not_me : undefined;
+        f._notMe = !!(f._match && (said === true || (said === undefined && notMe.indexOf(nmKey(f)) > -1)));
+        f._day = (f.flight_date === vm.T ? 'Today · ' : '') + F.fDay(f.flight_date);   // said on the row in "Looks like yours"
         f._tpc = p.tpc; f._pad = p.pad;
         f._canAmend = f.can_amend_times === true;   // the backend's answer for this viewer (setting + role + an unclaimed, unsplit flight)
         f._amended = amendedOf(f);
@@ -427,7 +447,7 @@ function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastSer
         var shown = vm.all.filter(function (f) { return regs[f.plane_id]; }).sort(function (a, b) { return b._stamp.localeCompare(a._stamp); });
         vm.shownN = shown.length;
         // flights in the member's own bookings go first ("Looks like yours"), the rest by day
-        var mine = shown.filter(function (f) { return f._match; }), rest = shown.filter(function (f) { return !f._match; });
+        var mine = shown.filter(function (f) { return f._match && !f._notMe; }), rest = shown.filter(function (f) { return !f._match || f._notMe; });
         vm.mine = mine.map(function (f) { return { k: f._k, f: f }; });
         vm.restN = rest.length;
         var days = [], byDay = {};
@@ -496,6 +516,38 @@ function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastSer
         // booking_id is a query param of the v2 book-in only (the v1 state has no such param, so a mapped jump would drop it)
         if (f._match && DesignService.isV2()) { $state.go('dashboard.v2.book_in', { id: f.plane_log_sheet_id, booking_id: f._match.id }); return; }
         $state.go('dashboard.my_account.book_in', { id: f.plane_log_sheet_id });
+    };
+    /* "Not me": out of "Looks like yours", back under its day in the list. Kept on the server (every device); the flight
+       itself, the booking and everyone else's list are untouched. The row moves at once and comes back if the save fails. */
+    function nmLocal(f, on) {
+        var i = notMe.indexOf(nmKey(f));
+        if (on && i < 0) { notMe.push(nmKey(f)); nmSave(); }
+        if (!on && i > -1) { notMe.splice(i, 1); nmSave(); }
+    }
+    function nmSet(f, on) { f._notMe = on; if (f.match_booking && f.match_booking.not_me !== undefined) { f.match_booking.not_me = on; } vm.open = null; view(); }
+    function nmSend(f, on, done) {
+        if (f._nmBusy) { return; }
+        f._nmBusy = true;
+        nmSet(f, on);
+        return ClaimV2Data.NotMine(f.plane_log_sheet_id, !on).then(function (data) {
+            f._nmBusy = false;
+            if (data && data.success) { nmLocal(f, false); done(); return; }
+            if (data && data.error === 'NOT_AVAILABLE') { nmLocal(f, on); done(); return; }   // backend not migrated yet: this browser only
+            ToastService.handledInline();
+            if (data && data.error === 'NOT_FOUND') { ToastService.warning('This flight has gone', 'Someone has claimed or booked it in. The list has been refreshed.'); load(); return; }
+            nmSet(f, !on);
+            ToastService.error('Not saved', 'That wasn’t saved, so the flight is back where it was. Try again in a moment.');
+        });
+    }
+    vm.notMe = function (f) {
+        if (!f._match || f._notMe) { return; }
+        nmSend(f, true, function () {
+            ToastService.success('Moved to the list below', f.registration + ' on ' + F.fDay(f.flight_date) + ' is with everyone’s flights again. Open it there if it was you after all.', { confetti: false });
+        });
+    };
+    vm.wasMe = function (f) {
+        if (!f._match || !f._notMe) { return; }
+        nmSend(f, false, angular.noop);
     };
     vm.replay = function (f, ev) {
         if (ev) { ev.stopPropagation(); }

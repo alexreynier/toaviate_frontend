@@ -112,6 +112,7 @@ module.exports = function (grunt) {
                     'css/v2/security.css',
                     'css/v2/safety.css',
                     'css/v2/bookout.css',
+                    'css/v2/switch.css',
                     'css/v2/enquiries.css',
                     'css/v2/enquiries_admin.css',
                     'css/v2/login.css',

@@ -792,6 +792,36 @@ per-browser switch. Nothing v1 changes when the switch is off. Build log, owners
   `ClaimV2Data` (js/v2/claim) holds the calls + `form / check / body / whyOf / amendedOf` (its refusal table sits BEFORE
   `return service` on purpose). ⚠️ The amend / revert reply `flight` is a tracker-list row whose `id` is the tracker entry, not
   the sheet — copy its time fields, never the row. NOT_CLAIMABLE / SPLIT_LEG / NOT_AMENDED / *_FAILED are in HANDLED_CODES.
+- **Free (non-revenue) flight at book-in (owner, 17 Nov 2026; v2 only):** a club ADMIN (manager / club super-admin / ToAviate staff; not
+  an instructor) books a flight in at no charge from the Charges card of the v2 book-in — which is where "This was me" on Claim a Flight
+  lands. The server offers it (`context.sheet.can_mark_free`, added after the context hash) and prices it: the quote and the commit take
+  `free_flight: true` + `free_reason` (`quote_inputs()` sends them only while `vm.bk_free_on()`); every charge is 0, NO package hours are
+  used, a fuel / oil claim the pilot paid is still credited; the quote answers `free`, `free_flight`, `free_waived` (what it would have
+  cost). Anyone else → FORBIDDEN; a split → VALIDATION_ERROR `free_flight` (the page says "charged as normal", `vm.bk_free_blocked()`);
+  the commit needs the reason (VALIDATION_ERROR `free_reason`), keeps who / when / why / the amount in `free_flights` (one row per sheet,
+  migration `2026_11_17_110000`; replaced or removed when the sheet is booked in again; `BookInCalculator::free_flight_of`) and closes the
+  zero invoice as `free` (v1's free finish) — any other £0 v2 book-in (maintenance booking, package) still leaves its invoice `issued` at
+  0.00 as before. Page: `.bki-free` offer → dialog `vm.bk.dlg === 'free'` ("Are you sure this was a free flight?", before → after,
+  required reason + three suggestions; a `<form>` so Enter confirms) → amber note with "Charge it after all" / "Change the reason"; the
+  finish button reads "Finish · free flight". Unmigrated backend: `can_mark_free` false, nothing shown. Nowhere else shows the record yet
+  (Manage Club → Flights / a report was not asked for). Tests `BookInFreeFlightTest` (4); walk scratchpad `free/walk.js` (76: a real
+  free book-in in a throwaway club, the pilot refused, phone + night; fixtures `free/fix.php make|clean`).
+  ⚠️ Found on the way, fixed in js/v2/core/timefield.js: `<ta-time>` selected its text a tick after focus WITHOUT checking it still had
+  the focus; `select()` on a blurred field takes the focus back (Chrome), so two time fields focused within the same instant stole it
+  from each other for ever and nothing else on the page could be typed in. A script hits it (click + fill + Tab with no pause); it made
+  walks flaky ("the quote never completes", "the dialog's field is empty after fill").
+- **Claim a Flight, "Looks like yours" (owner, 17 Nov 2026):** each row of the card says its DAY (`f._day`, `.cj-day`; the list below
+  has day headers, the card has none) and has **"Not me"** beside "This was me" (on phones the card's buttons show under the row).
+  "Not me" is kept ON THE SERVER, per member and flight, so it follows them to every browser: `POST fox/not_mine/{pls}` and
+  `…/undo` (`Fox::not_mine`, table `claim_not_mine`, migration `2026_11_17_100000`; safe to repeat; NOT_FOUND when the sheet is not a
+  tracker flight), and `match_booking.not_me` (bool) on `fox/user` + `fox/plane` (`Fox::booking_matches`, behind
+  `Fox::not_mine_available`). Nothing about the flight, the booking or anyone else's list changes: the flight goes back under its day
+  with a "You said not you" pill, `f._match` stays on the row (so "This was me" from the list still links the booking) and the opened
+  row offers "It was me after all" (`vm.wasMe`). The row moves at once and comes back with a "Not saved" toast if the save fails.
+  Only an UNMIGRATED backend (no `not_me` key, NOT_AVAILABLE) falls back to this browser's localStorage
+  `toaviate_claim_not_me_<user id>` (sheet ids). The booking itself still reads "never booked out" for the club. Tests:
+  `ClaimNotMineTest` (2); walks scratchpad `claim/walk2.js` (25: real matches, a second fresh browser, undo, a failed save) and
+  `claim/walk.js` (60: layout at three sizes + the unmigrated fallback).
 - **Sign-in, two-factor and password reset v2 (owner 10 Nov, mockups/login/login.html):** PUBLIC states `login_v2` (`/v2/login`),
   `password_reset_v2`, `password_reset2_v2` (`/v2/password_reset[/:token]`) in js/v2/login/login.js map the classic `login` /
   `password_reset` / `password_reset2` (e-mailed reset links and the services' 401 → `/login` open whichever design the switch
@@ -847,7 +877,7 @@ per-browser switch. Nothing v1 changes when the switch is off. Build log, owners
   be-alex-3e C10; pay facts `machine.members_allowed` / `can_use`; v2 book-in + invoices honour it); SMS bulletins take
   `valid_from` / `valid_until` (C11; admin form sends plain YYYY-MM-DD, members see validity / Upcoming / Expired).
 
-## Manage Club v2 mockups — stage 3 (12 Nov 2026, awaiting the owner's review; nothing built)
+## Manage Club v2 mockups — stage 3 (12 Nov 2026; aircraft, maintenance, instructors, members, lubricant-receipts APPROVED 16 Nov, memberships 14 Nov; courses + invoices-payments awaiting review; nothing built)
 
 `../mockups/manage-club/index.html`: **aircraft.html** (fleet, one aircraft, add), **maintenance.html** (what's due, one aircraft,
 record a check, a logbook), **members.html** (list, one member, joining, invite, import), **memberships.html** (types, one type,
@@ -890,39 +920,799 @@ on show; the logbook tables' `entry_type` is `flights` | `maintenance_check` onl
 `checked_by`. Also found: the engineers' workspace Issues tab (`views/maintenance/fleet.html`) reads `title / description /
 reporter_name` while `maintenance_access/issues` sends `defect / first_name / last_name` (read in code, not seen in a browser).
 
+**Owner's review, round 4 (14 Nov, maintenance.html):** "Replace the engine / propeller" draws the swap FIRST — two tiles and an arrow
+(`.flt-swap`, css/club-fleet.css: coming off = grey, dashed, minus; going on = green, plus; the right tile fills in as make / serial /
+hours are typed) — and each group of fields sits in a panel of the same colour and sign (`.flt-swapsec--off` / `--on`).
+The logbook page has a FOURTH tab, **Journey log** (`vJourneyBook`, `.flt-jl*`): every flight grouped by day (brakes off → on, crew, route,
+landings, flight time, tacho before → after, fuel uplift, replay), and a flying day in any of the three logbooks opens its flights there
+("See the 3 flights", `jday`). Build = the member journey log's read (`planes/get_journey_log`) and rows inside the Manage Club page.
+
+**memberships.html is APPROVED (owner, 14 Nov 2026), not built yet:** the three pages as drawn; its open "Decisions needed" take
+what is drawn until the owner says otherwise (see the mockup's first note). **aircraft.html, maintenance.html, instructors.html and
+members.html are APPROVED too (owner, 16 Nov 2026), same terms:** as drawn, open decisions take what is drawn, not built until the
+owner says so, each with its "Build with this page" list in the same release. The index shows "Approved · 16 Nov" on each.
+courses.html and invoices-payments.html are still awaiting review.
+Same day: `MC.bar` (world.js) draws **Back on the right of every Manage Club page bar** (`back: {t, v}` = a page of the mockup, left out =
+"← Manage Club"; guidelines 4.1 — it was missing from all four mockups), and the types page starts with the "Needs you" strip (`needsOf`).
+Header rule for the Manage Club set (owner, 14 Nov: "like My logbook, the buttons separated vertically"), drawn ONCE in `MC.bar`: row 1 =
+icon + zone tag over the title + hint, Back alone on the right; row 2 under a divider = the section's tabs left (`o.tools`), the page's
+actions right (`o.acts` → `.mc-baracts`, full-size buttons); row 3 = "Needs you" (`o.extra`). Phones: Back = 36px arrow, actions full width under the tabs. aircraft.html's Reorder mode is DRAG AND DROP (pointer events: mouse + finger; `.flt-grip` handle,
+`.flt-sortrow`, action `moveTo`; rows in between slide, Esc cancels) with the arrows kept for the keyboard.
+
+**invoices-payments.html is APPROVED (owner, 18 Nov 2026), not built yet** (usual terms: as drawn, the open decisions in its notes take what is drawn, built with its "Build with this page" list only
+when the owner says so): Accounting → Invoices + Payments, and Ops → Take payment
+(the same page; the "Opened from" switch draws it: opens on To pay, no figures, no tabs). Files: `accounts-world.js` (`ACC.build`: one
+sample month whose invoices and payments add up; weekly Monday collections), `css/club-accounts.css` (`acc-`), and it LOADS
+`member-money.js` + `club-members.css` for Take payment and the card machine (the page supplies `M(ctx)` = `state.payM`, `nm`, and
+overrides `payable` / `paySettle` so a card payment also appears on the Payments tab) — at build those two dialogs are one shared
+component. Invoices: "Invoiced" for the period + ONE bar split five ways (paid · with the bank · next direct debit, hatched · to pay ·
+failed or on hold; the legend tiles filter the list; voided / refunded are left out and listed apart), rows open in place (flight,
+billing summary with VAT, the payments that paid it), a direct debit on hold = "Is this the same money?" with three answers, Void
+with a required reason. Payments: came in by method, on its way / not paid / refunded, "came in − fees = reaches the club", each
+payment with what it paid, a direct debit's three moments, fees, and a two-step refund. Status words are the member page's
+(`INV_ST`). Its notes list what the app lacks (take payment on Failed / Cancelled, ask the bank again, void with a reason, record
+cash / transfer as real credit, the summary reads, paging) and what mapping found — FIRST: `invoice_pdf/get_ad_hoc_invoice/{id}` has
+NO access check (any login downloads any club's invoice); also the PDF recomputes lines (a credit prints as a charge), flight details
+hidden since Aug 2025 (`membership_id == 0` vs NULL), `GET payment_mode/{club}` + `cards/check_payment` unchecked. **Owner, 15 Nov:** VOID (any unpaid invoice, a flight's included, with a reason), the
+FEES (Stripe, GoCardless, ToAviate, "reaches the club") and "COLLECT NOW" = club super admins + ACCOUNTING STAFF only. Accounting
+staff = the role already planned in `../backend/ops/plans/PROPOSAL_MANAGE_CLUB_STRUCTURE.md` §2.4 / §5.2 (step 4: `member_roles` +
+`AccessControl::holdsArea`; NOT built) — until it ships this means super admins only, and the reads must leave fees out for everyone
+else. Cash or bank transfer only, NO cheques; refunds stay as today (managers too); "Failed" stays the word. A THIRD TAB "Direct
+debit" (`vCollection`, new URL `/manage_club/direct_debit`): the next collection (date, asked from the banks, covered by credit, one
+row per member with "take it now instead"), "Not going on Monday" (on hold · under £1.00 · refused · cancelled, each opening its
+invoice), earlier collections, and "Collect now" (a dialog that lists what goes; the backend's on-demand run exists with no screen
+and is open to any manager today). "Signed in as" = super admin · accounting staff · club manager · ops staff (`sup(ctx)`; ops staff
+always get the Ops → Take payment variant). `zone.js` gained the roles `accounts` ("Accounting staff") and `ops`. Walk: scratchpad
+`mc/acc_walk.js` (77). The failed bar segment is `--ta-grad-bad` on purpose (plain red beside amber fails the colour check).
+members.html had a name clash with member-money.js (both used `S.inv` and the action `invF`): the Invite page drew blank after a
+Member · … page and the Money tab's invoice filter did nothing. Fixed 16 Nov: the invite form is `S.ivt` / action `ivF`; `S.inv` /
+`invF` belong to the Money tab. Scratchpad `node_modules` can vanish overnight: `NODE_PATH=~/.npm/_npx/e41f203b7505f1fb/node_modules`.
+
+**lubricant-receipts.html (16 Nov 2026; APPROVED by the owner the same day; nothing built):** today's "Lubricant receipts" + "Lubricant approval"
+(`/manage_club/receipts`, `/receipt_approval`) as ONE unit named "Fuel and oil" (fuel in litres, oil in quarts), `css/club-lubricants.css`
+(`lub-`), one file. Tab 1 "To check" = a desk: the queue (flagged first, newest flag on top, then oldest; "Waiting for the pilot"
+last) beside ONE receipt: the photo on a dark ground (click = the app's lightbox, via the new `MCDoc.image({title, url})` in
+doc-view.js), the three things the office can correct (quantity, price + currency, seller's receipt number; "X entered … Put it
+back"), the flight and its invoice, and "What approving does" recalculated as you type (claim · money · the aircraft's record ·
+email). The button says what it does ("Approve and invoice Luca £8.46") and asks once more when money or the record changes;
+Decline = required reason + two switches (take the credit back, ON by default · take the uplift off the record); "Ask for a clearer
+photo" and "Approve the N with nothing claimed" are NEW. Tab 2 "All receipts": four totals (two filter by type), oil / fuel by
+aircraft, chips + search, rows open in place. Phone: list → one receipt, Approve / Decline in the fixed action bar. Motion is a class
+for ONE render (`S.anim` → `lub-in` / `lub-stamp` / `lub-leaving`, cleared at the end of render so typing never replays it), off under
+reduced motion; keys A / D / arrows (ignored in fields and dialogs). How it works today (mapped): a claim is CREDITED ON THE FLIGHT'S
+INVOICE AT BOOK-IN, approval only invoices / credits the difference, decline claws back only if a box is ticked. Found, in its
+notes: a live Wise API key hard-coded in `lubricant_receipts.model.php` (move out + rotate); a claim without a flight is never paid;
+a price correction on an unclaimed record credits the whole price; approve / reject overwrite the flight's WHOLE uplift total;
+photos shrunk to 500px with the original discarded; three reads unchecked. **Home-price rule (owner, 16 Nov: "TPC pays £2.27 a
+litre; Bob buys at Oxford at £2.35: paid back at £2.27, not all he paid"):** a club setting, on / off, with a home price per litre
+of fuel and per quart of oil (VAT included); paid back = min(what was paid in pounds, quantity × home price) — `pay()` / `recap()` /
+`calc()` in the page; cheaper than home = in full; foreign currency converted first; flagging counts what is PAID BACK. Shown on each receipt ("£2.35 a litre. Your home price is
+£2.27, so Bob is paid back £90.80 of the £94.00 paid"), in "What approving does" (paid · pays back · own share), in the queue
+footer, the header button ("Pays back up to £2.27 a litre") and "the rules" dialog (with the flag amount). The viewer's "The club
+pays back" switch shows both worlds. Build: three club settings + per-receipt rate / paid / paid back, applied at filing and on
+every correction, and the pilot must see the limit at book-in and in the emails (My Account side, not drawn). **Dated prices
+(owner, 16 Nov, later the same day):** a home price STARTS ON A DAY (`d.cap.hist[item] = [{from, p}]`, `priceOn` / `rateOn`); the
+limit follows the day the fuel was BOUGHT, never the day filed or checked, so every receipt gets a "Bought on" date (NEW: today only
+`created_at` exists; it starts as the flight's date, the office can correct it: `modified_bought`). A price change asks "from which
+day it changed" (may be in the past). DECIDED (owner, 16 Nov): THE DAY OF THE CHANGE IS STILL AT THE OLD PRICE ("up to and including
+the day of change = previous price; after midnight, the new price"), so `from` in the history = the day AFTER the change; a change
+dated in the past reaches only receipts NOT APPROVED YET, approved ones are never changed. A price set today starts tomorrow: the
+header keeps today's price and the queue footer says "Fuel becomes £2.40 from Sat 7 Nov" (`priceNext`). Every home price is labelled "up to, inc. VAT". Managers and super admins set
+the rules. `dayPick()` is a mockup stand-in for `<ta-date-picker>`. ⚠️ `cut()`-style edits by marker removed four helpers once:
+check with the sweep after any block replacement. Walk: scratchpad `mc/lub_walk.js` (66).
+
+**The pilot's side of fuel and oil (16 Nov 2026; APPROVED by the owner the same day; nothing built): `../mockups/my-account/book-in-fuel-oil.html`.**
+Both fuel and oil mockups are approved on the usual terms (as drawn; open decisions take what is drawn; built together, with both
+"Build with this page" lists, only when the owner says so). `switch-aircraft.html` was confirmed approved again on 16 Nov (built 14 Nov).
+It draws the BUILT v2 book-in page with the app's own `css/v2/bookin.css` (other cards shown closed) and changes only card 3 "Fuel &
+oil" and what it does to Charges / Finish. Three pages: a member hiring (Bob: 40 L at Oxford, £94.00 → £90.80 back), an instructor
+booking a student's lesson in, and "Afterwards" (a NEW My Account page "Fuel and oil claims": one card per claim with the receipt,
+paid / paid back / why, the club's decision, and "Add a new photo" when the club asked). New on the card: "Bought on" (starts as
+the flight's day), the limit as you type (`bkr-limit`: "You get back £90.80 of the £94.00 you paid … up to £2.27 a litre inc. VAT,
+its own price on Fri 6 Nov. £3.20 stays with you"), the attached receipt shown and zoomable, the charges line "Fuel claim · 40 L ·
+£90.80 of £94.00 paid: up to £2.27 a litre", and a corrected sentence (the credit is given AT BOOK-IN; the live card says "once the
+club approves"). **Found:** `lubricant_receipts` POST credits the claim on THE FLIGHT'S invoice "whoever its payer is" (comment in
+the model), so an instructor who buys fuel on a student's lesson pays for the student; drawn = the instructor is asked "Who paid
+for it?" (I did → paid to their own account, the student's invoice untouched; the student did → off the invoice). DECIDED
+(owner, 16 Nov): yes, the instructor is paid back on their own account; and "Fuel and oil claims" stays its own page reached from
+Invoices. Same sums as the office page (`work()` = `pay()`). Walk: scratchpad `mc/bkr_walk.js` (28).
+
+**Vouchers (16 Nov 2026, awaiting review; nothing built): THREE linked mockups, split by who needs what.** One product name
+everywhere: **"voucher flight"** (today's "air experiences" / "experiences"). Shared: `voucher-world.js` (`VW.*`: the sample club, flights,
+codes, 16 vouchers, `VW.state(v)` = the ONE status per voucher (`grp` needs | open | booked | done), `VW.ticket(v, f, look)` = the printed
+voucher, `VW.qr`, `VW.pic` CSS sky pictures, `VW.shop(theme, flights, act)` = the widget's first screen, `VW.themeVars`) and
+`css/club-vouchers.css` (`vch-` staff pages, `vtk-` the printed voucher, sized in cqw, `tav-` the widget, which carries its own tokens
+`--tav-accent / --tav-go / --tav-go-ink` so it can live on a club's website, `vcu-` the public pages).
+- **`vouchers.html` = USING them (Ops; the Sales tab is Accounting's).** The list: "Needs you" first (a date asked for · did it fly? · to
+  rebook · email did not arrive · runs out soon), chips by where it stands, a source filter (your website · at the desk · other sellers),
+  one main button per row. One voucher: the NEXT step first (`nextCard`), five moments (sold · sent · claimed · booked · flown), who it is
+  for, money (invoice + billing code), the voucher itself (Print it / Email it again), More (give more time, refund). Dialogs: book / move a
+  date (free slots = aircraft that can fly it + an instructor who teaches it), "Yes, it flew", "No" with a reason (weather, aircraft,
+  instructor, could not come → back to "to rebook", nothing used, 30 more days when it was about to run out; did not turn up → the club MAY
+  count it as used), resend with a corrected address, print, change who it is for, refund (reason, then asked once more; accounting staff +
+  super admins). **Sell at the desk** (four steps: flight · who · how they get it: print / email now / email on a day · code and payment:
+  card machine, card typed in, cash or transfer, nothing to pay) ends on the voucher ready to print. **From another seller** (Into The
+  Blue, Virgin Experience Days, Red Letter Days: their number, checked for repeats, which flight, who, their expiry; it gets a ToAviate code
+  and then behaves like any voucher; "what you are paid" comes from Setup → Rules). **Sales**: sold · still to fly · flown · expired
+  unflown · refunded, by source, every sale with invoice and billing code, export. Role switch ops · accounting · super.
+- **`voucher-setup.html` = SETTING them up (Admin: managers + super admins).** Five tabs: Voucher flights (cards with on-sale switches for
+  website / desk; the form in five steps with the card preview; "Take it off sale" when vouchers were sold, Delete only when none were),
+  Discount codes (worth: % off / £ off / a set price; for every flight or some; between two dates; a number of uses; one status per code;
+  the customer is told WHY a code failed), Website widget (the lines to paste, allowed websites, how people buy: a voucher / a date first /
+  either, hold minutes, colour, corners, lettering, light / dark, cards / list, words; live preview computer + phone), The voucher (paper +
+  email look), Rules (per-day limit, notice, who confirms a requested date, 30 more days after a cancelled flight, no-show, other sellers
+  with their share and billing code, billing codes).
+- **`voucher-customer.html` = the CUSTOMER (public pages, no app menu; kit pages now take `host:` for the address bar).** Buying in the
+  widget on the club's site (list → "Who is it for?" gift / me → times with the hold → details + how they get it + code → pay → the
+  voucher, Print / Download). What they hold: the printed page (club name + colour lead; QR square, code, three ways to book: scan · type
+  the code at toaviate.com/voucher · ring the club; ToAviate small at the foot) and the email. Claiming at toaviate.com/voucher: the code
+  (already typed from the QR) → "Emma, you are going flying" (from whom, their message, the flight) → a date → one screen of details →
+  asked / booked; a wrong, used, expired code says why and gives the club's number. Setting "the code typed when claiming" draws each.
+- **Found while mapping (in the notes; none fixed):** the voucher / experience / discount endpoints have no club or role check, and
+  `get_from_email2` hands out codes; deleting a discount hides an experience; editing a discount is broken; a refunded voucher still books;
+  the desk's card payment cannot work; staff cannot book a voucher for someone or mark one flown today; no printable voucher, QR, claim-by-
+  code page or other-seller support exists; the widget's preview makes REAL sales, its dark mode is unreadable, it blocks a customer after 5
+  tries a day per address, and a flight's description can inject script into the club's site; claiming is eight steps over two emails.
+- **Owner's decisions (16 Nov 2026, drawn):** the name is "voucher flight"; a paper voucher works for whoever holds it; a no-show = the
+  office decides each time and a cancelled flight gives 30 more days by itself (anything longer = "Give more time" by hand) — NEITHER is a
+  setting (Rules shows them as statements); other sellers' vouchers are always typed in; free vouchers = Ops, Admin staff, super admins;
+  refunds = accounting staff + super admins; changing who it is for = the office only; a flight has a youngest age and a heaviest weight
+  and NO passenger field (an admin + the instructor decide on the day; nothing promised online or on the voucher); **ONE discount code per
+  purchase, always** (a second replaces the first; server-side, online and at the desk) plus a per-code "once per customer" switch (by the
+  buyer's email; `c.once`); reminders at 60 / 14 days + the thank-you stay switches, on by default; the widget's look is enough.
+  **The person flying agrees to THREE things by name** (claim page, one tick each, each readable in a dialog): the voucher's terms (the
+  buyer also agrees before paying), the flight's terms, informed consent; Setup → Rules → "What people agree to" holds the three wordings
+  (ToAviate's or the club's own) and each voucher keeps who agreed, when, to which wording (`v.ok {on, by, rel, age}`; shown on the
+  voucher as "Terms and consent"; "not yet" warns on a booked flight and on "Yes, it flew"). **Under 18:** a parent or guardian block
+  replaces the emergency contact (name, parent / legal guardian, email, mobile) and the agreements read "For Emma: …"; **under the
+  flight's youngest age:** no date online, ring the club. A dated purchase ("for me") ends with "One thing left before you fly" → the
+  same details step. "Email me a link for later" and "Ask the club to call me" are steps of the claim page; a call request is the state
+  `call` ("Wants a call", in "Needs you", buttons Book a date / I have rung). Roles in the mockups: `CZ.ROLES.admin` = "Admin staff".
+- **Decided the same day, round 2:** Setup = Admin staff + Ops staff + super admins (super admins alone connect card payments). **The
+  address is toaviate.com/voucher**: the main website forwards it to the app, the QR holds toaviate.com/voucher/CODE, and the code is
+  carried onto the claim page and into the account that is created (never typed twice). **An under-18's parent or guardian confirms FROM
+  THEIR OWN EMAIL:** the young person's details step asks only the parent's name / relationship / email (not the young person's own) /
+  mobile and ends "Over to Sarah"; the parent's email opens a page (4th page of voucher-customer.html, "The parent confirms": who, when,
+  where, the weight tick and the three agreements "For Emma: …", or "I don't agree"); nothing is asked of the club until they confirm.
+  On the staff side that voucher reads "Waiting for a parent" (`v.wait`, "Send it again"). **At the desk it is a paper form for now:**
+  "Print the form" + "The paper form is signed" on the voucher (`v.ok.paper`); book-out is not blocked; later an iPad or the QR scanned
+  on their own phone. **ToAviate's three default wordings are written**: `VW.WORDING` in voucher-world.js (headed clauses), read in the
+  customer's dialogs and in Setup → Rules → "What people agree to" (keep ToAviate's or write your own). ⚠️ They are plain-English DRAFTS:
+  a solicitor and an aviation insurer must read them before any club relies on them (the setup mockup's last note lists what to check);
+  the 48 hours / 30 days / 14 days in them come from the club's rules at build.
+- **At the desk (owner, 16 Nov: "lets design the iPad + QR code options"; drawn in vouchers.html, page "At the desk"):** a voucher with
+  no agreement has ONE button, "Get it signed at the desk" (also "Sign at the desk" on a booked flight's next step) → a dialog with three
+  ways asking the same things. **On this iPad:** "Hand it over" turns the screen into only that voucher's form (`vKiosk`, `S.kiosk`,
+  `.vch-kiosk*`; no menu, a quiet "Staff" lock): details, emergency contact, the shared `VW.agreeBlock` (weight + three agreements, each
+  readable) and a finger signature (`.vch-sig`; the app has `<sig-pad>`); under 18 = a parent who is THERE fills in and signs (no email);
+  too young = "hand this back"; ends "Thank you, hand this back to the desk"; staff unlock with password or passkey (unlocking early saves
+  nothing). Build = a page opened by a one-time desk link with the staff session locked behind it (step-up to unlock). **On their own
+  phone:** a QR on the staff screen (`.vch-deskqr`), the dialog updates by itself when they finish; the phone lands on the claim page's
+  "booked already: one thing left" entry (voucher-customer.html, code setting "Booked, at the desk", `K.desk`), ticks only, ends "Tell the
+  desk you have finished". **On paper:** print the form, "It is signed". The voucher records the way (`v.ok.desk: 'ipad' | 'phone'`,
+  `v.ok.paper`). The agreement pieces are shared in voucher-world.js: `VW.AGREE`, `VW.ageOf`, `VW.agreeBlock(M, pre, v, f, forWho, e)`
+  (the page defines `<pre>Ok`, `<pre>Ag`, `cRead`, `cAgree`, `close`), `VW.readDlg(key, agreeBtn)`. A time is held 24 hours while a parent
+  confirms (decided).
+- **Signature everywhere (owner, 16 Nov):** after the three ticks, on the online claim, the parent's page, a phone at the desk and the
+  iPad: `VW.signBlock(M, pre, e)` + `VW.signed(M)` + `VW.signActs(pre, getM)` (merged into a page's actions with `Object.assign`); drawn
+  with a finger or the mouse, or "type my name instead" (`M.sig / sigType / sigName`, box id `#vsig`). A parent who is AT the desk fills in
+  and signs on the iPad (decided); the email to confirm is for a parent who is not there. Getting back into the office after the iPad is
+  handed back = the staff member's own passkey or password ("Back to the office": it is still their login underneath); no desk PIN.
+- **The desk code is ONE one-time QR** (owner, 16 Nov, later the same day; this replaces "on their own phone" above): the desk dialog
+  opens straight on "Scan a code": one QR on the office screen for the club's iPad OR the person's own phone, **good for 15 minutes,
+  single use** (a random token, not the voucher code), "Make a new code"; states `X.qs` wait → open ("Scanned at 14:02", dead for
+  anyone else) → done, or old ("This code has run out"). It opens the FORM itself with nothing to type (claim page, setting "The voucher
+  is" = "Scanned at the desk" → `K.desk`, step `you` with a "booked for today" banner; "A desk code that ran out" → step `deskold`).
+  Under 18 on that page = the parent who is there fills in and signs (`#vcu-guard-here`, no email). "Hand over this screen" (the locked
+  kiosk) stays as the second way, for staff working on the iPad themselves; paper is third. **Scanning never asks for a code:** the
+  printed voucher's QR opens the voucher itself (claim setting "They arrive by": scanning → step `yours`; typing the address → the
+  code screen; a scanned voucher that is used / expired / unknown lands on the code screen with its reason).
+  `voucher-certificates.html` = the four certificate looks side by side at full size (a gallery for review, not an app page).
+- **The certificate looks real (owner, 16 Nov):** The Pilot Centre's own logo (`mockups/manage-club/img/club-logo-tpc.jpg`, copied from
+  the club's uploaded invoice logo `backend/api/clb_lgo/…lgo` with the white margin trimmed; `clubs.logo` is NULL for club 3, only
+  `invoice_logo` is set), ToAviate's real logo (`img/toaviate-logo.png` = `frontend/images/main_logo.png`; turned white on the Night
+  look), and TWO REAL TRACKS (`TRACKS` in voucher-world.js: fox_flight_data_files 2936, a local flight from Denham, and 2892, Denham to
+  Turweston; each reduced from ~300 positions to ~30 and smoothed; the outline only). `look.name` (default off) writes the club's name
+  beside a logo that does not already say it; the certificate's default colour is the club's red (`CLUB.red`). **The logbook strip is ONE
+  line of ten cells:** Date · Aircraft · Registration · From · To · Brakes off · Brakes on · Time · Captain · Ldg — no airfield code, no
+  "UTC" per cell ("Times are UTC" once in the foot), nothing wraps (names ellipsis). Brakes times are to the nearest 5 minutes.
+- **A voucher's length is BRAKES OFF TO BRAKES ON** (owner, 16 Nov): Setup's field is "The flight · brakes off to brakes on" and the
+  customer wording says "minutes in the aircraft" (it said "in the air"). **`voucher-book-in.html` (new; the instructor's book-in for a
+  voucher flight, drawn on the built v2 page with `frontend/css/v2/bookin.css`, own styles `vbi-`):** the Times card gets a voucher block;
+  when the flight is within **10 minutes** of the voucher's length either way (65 or 70 on a 60, 35 on a 40) the instructor can "Round
+  it to the voucher's N minutes": offered ALREADY CHOSEN and ONLY on a voucher flight ("Keep" records as flown; no other flight is
+  ever rounded); brakes on moves; the brakes times before rounding are kept with who rounded them. **THE RULE (owner, 16 Nov): rounded
+  times are BRAKES TO BRAKES and count for everything that uses brakes to brakes (the person's record, the certificate, the instructor's
+  hours, the charge). They NEVER override the AIRBORNE time (take-off to landing), which stays the tracker's own and is what the journey
+  log, the engine / propeller / airframe logbooks and the maintenance checks use; no tracker on the flight → the times entered.** The
+  Times card shows the four times and the two totals apart, each with what uses it. A flight well over the voucher is recorded as flown
+  and NOTHING is charged automatically: the club's admin / ops / super admins decide on the day (a manual invoice for a custom item).
+  Booking in marks the voucher flown and makes the certificate with the brakes-to-brakes times. Scenarios: 65 on 60 · 70 on 60 · 35 on
+  40 · exactly 60 · 85 on 60 · no tracker · not a voucher flight. Walk: scratchpad `mc/vbi_walk.js` (17).
+- **The signed paper form can be attached** (owner, 16 Nov): in the desk dialog's "On paper" way, or later from the voucher ("Add the
+  signed form"): a photo taken with the device or a scanned file (`scanDrop`, `.vch-scan`, `v.ok.file`); kept on the voucher AND in the
+  person's documents; "See the signed form" opens it full screen (use the app's document viewer). Ops, Admin staff, managers, super admins.
+- **The flight certificate** (owner, 16 Nov; drawn, not built): `VW.cert(c, look)` in voucher-world.js, styles `vcf-` (A4 landscape, every
+  size in cqw). ONE markup, FOUR looks by CSS: `modern` (the track in a tinted panel), `classic` (cream, fine double border, serif, the
+  track as a watermark), `night` (dark, the track glowing), `sky` (a band of sky across the top). On it: the club's logo + name,
+  "Certificate of flight", the person's name, one sentence (aircraft type + registration, from / to BY NAME, the instructor, the date), an
+  optional line from the club, the logbook strip (date · aircraft · from · to · brakes off · brakes on · time · captain · landings; the
+  airfield code small beside the name), the instructor's name as a signature, and "Powered by ToAviate" very small bottom-right. The track
+  is drawn when one is on file (`c.track`), a compass when not. `VW.certData(v, f)` reads the flight as booked in (`v.fx {off, on, from,
+  to, ldg, track}`); a flight marked flown by hand has no `fx`, so the logbook strip is left out. **Setup → "The certificate"** (6th tab,
+  `vCert`): on / off, choose a look (four true miniatures), colour, switches (track · logbook details · signature), the club's line, how
+  they get it; preview for a local flight / another airfield / no track. **Ops:** a flown voucher has "The certificate" (card + dialog:
+  print, email again). **The student:** voucher-customer.html page "After the flight" (the email that evening; in their account the
+  certificate with Download / Print / Share, the logbook details again as plain text readable on a phone, "Replay the flight on a map",
+  and "Learning to fly"); settings switch the look and the track. **Decided (owner, 16 Nov):** WHO GETS ONE = voucher flights AND a
+  student's first flight on a chosen ab-initio course (PPL, LAPL to start: two switches + course chips, `look.on / first / courses`;
+  `c.course` changes the sentence to "flew the first lesson of the PPL(A) course…"); **times are UTC, always** (`fx.off / on` are UTC;
+  "UTC" small beside each time); the wording is a plain **"For your logbook"** (no claim about what the flight counts towards); THE
+  SIGNATURE = the instructor's own when they have saved one in the Instructor Dashboard (`c.sig`, `.vcf__sigimg`), else their name in a
+  handwriting letter. Not drawn yet: Instructor Dashboard → "My signature" (draw once with the signature pad), and where a student finds
+  a first-course-flight certificate (My Account → Training, on that flight).
+  Walks: scratchpad `mc/vch_walk.js` (37) + `mc/vch_walk2.js` (26) + `mc/desk_walk.js` (38) + `mc/cert_walk.js` (47),
+  `mc/vst_walk.js` (19), `mc/vcu_walk.js` (89; run it alone, it takes about two minutes).
+
+**schedule-display.html is APPROVED (owner, 17 Nov 2026), not built yet** (usual terms: as drawn, open decisions take what is drawn, built with its "Build with this page" list only when the owner says so): the club-house TV's settings page (built 11 Nov from
+`../mockups/schedule-display/settings.html`, see "Schedule display (clubhouse TV) v2" below) redrawn INSIDE the Manage Club set. Every
+option, value and default is the built one (15 keys incl. `day_switch`, `badge`); only the frame changes. `css/club-display.css` keeps
+the built prefix `sdx-` (→ `frontend/css/v2/club-display.css`). **Owner's decisions (17 Nov): ONE SCROLLING PAGE, not tabs; Ops staff +
+Admin staff + club super admins do everything on it (the planned roles; managers + super admins until they exist); counting the screens
+that use the link is not needed.** `MC.bar` (area Ops, Back right; row 2 = "On this page" links `.sdx-jump` that scroll to Layout ·
+Rows · Bookings · The day · Extras · TVs, + actions "Open full screen" / "Return to default", which keep their words on phones via
+`.sdx-act`; row 3 = `MC.needs`: no TV paired · a TV waiting after its square was scanned · Club logo chosen with none uploaded, else
+"The TV link is on, showing today / pinned to …"), `CZ.who`, two columns (the cards left, sticky side right: Preview + "On the TV
+now"). What is not saved = the shared `.mc-delta` box in the preview card, each change before → after (six, then "and N more"),
+Discard / Save there on a computer and in the phone action bar (which gains an eye button back up to the preview). "Return to default"
+and "Turn off the link" are DIALOGS (`.mc-delta` of every option before → after; `.mc-effects` of what happens to every TV). "On the
+TV now" (the `show_date` pin) is its own card: acts at once, quotes the SAVED rule with "Change the rule" (scrolls to it), and Return
+to default no longer un-pins. "Aircraft on bookings" = five `.ta-opt.sdx-regopt` rows (the sample booking in a fixed first column, so
+they compare); "Moving on to tomorrow" = three `.ta-opt` rows with a sentence each. Arriving from the TV's QR (`?pair_tv=`, scenario
+"Scanned the TV's square") = a card ABOVE the two columns with the code and ONE button, then "TV paired". The preview is
+`../schedule-display/tv.html?frame=tv…` and is drawn even with no link (build: a preview read for a signed-in manager). **Found in
+the running app while mapping:** on phones the preview is squeezed to a sliver (a classic rule gives the 1920px iframe `max-width:
+100%` = 290px before the scale; fix = `max-width: none` on `.sdx-tv__screen iframe`); the page bar's h2 has the classic 20px bottom
+margin (title floats above its icon); the page sits under the Ops hub's three rows with two Back controls; 3- and 4-option segments
+wrap (the built template sets no `--seg-n`); the TV's pairing screen says "Manage Club → Aircraft → Schedule display". Walk: scratchpad
+`tv/walk.js` (86); helpers `tv/env.sh` (CHROME, NODE, NODE_PATH), `tv/mint.py q "<SQL>"` | `mint <user> <UA>` (reads the local DB
+settings itself, prints no secret), `tv/live.js` (screenshots of the live settings / TV / pairing pages with a minted session).
+
+**Packages (17 Nov 2026, owner's decisions drawn; the MEMBER's page `my-account/packages.html` APPROVED by the owner on 18 Nov 2026,
+the office page `manage-club/packages.html` not yet named as approved; nothing built): TWO linked mockups, "hours bought ahead, to be
+flown within a set time".** `manage-club/packages.html` (the office) + `my-account/packages.html` (the member; a NEW page), sharing
+`manage-club/package-world.js` (`PW.*`) and `manage-club/css/club-packages.css` (`pkg-`); both on the Manage Club index under "Packages".
+- **Today (mapped; as far as the local DB and the July production dump show, NO package has ever been sold):** `packages` (title,
+  description, url, price, `difference` = what a dual hour is worth above a solo hour, `validity` in DAYS with no unit on the form,
+  hours_dual, hours_solo, `available` which nothing reads) + `package_planes` (specific aircraft only); a member's copy is
+  `member_packages` (remaining dual / solo, NO expiry column) + `package_tracking` (uses; its time is never saved). Sold ONLY by an
+  admin in the Shop (`payments/custom` → `complete_custom`). Used at book-in: the PAYER's packages that list the aircraft, oldest
+  first, dual when the sheet has an instructor else solo, in the aircraft's billable units; a fully covered flight has no tuition;
+  landings are always charged. Screens: `dashboard.manage_club.package` (+ add / edit), the member page's cards + "Manage" (split
+  dual ↔ solo, refund to credit), "Flying packages" on v2 Invoices, the book-in package line.
+- **THE OWNER'S RULES (17 Nov 2026):** (1) hours not flown by the use-by date are LOST unless an admin gives more time (before the
+  date or after it) or converts what is left: no per-package "credit at the end" setting, and nothing for the office to "close";
+  (2) sold AT THE DESK only: members see the offers with "ask at the desk"; (3) paid by DIRECT DEBIT, a package can be flown on only
+  AFTER THE MONEY HAS CLEARED, and that must be obvious (said on the payment choice, under it, on the package, in its status, at the
+  top of the member's page); the payment can be switched to a card for immediate use; (4) when two fit a flight the one that RUNS OUT
+  FIRST is used; (5) it can't be passed to someone else; a REFUND is at a rate agreed with an admin: it starts as the price paid LESS
+  THE HOURS FLOWN AT THE FULL ORDINARY PRICES (aircraft, + instructor for dual), the amount is editable, and it goes back as account
+  credit or as money; (6) "EVERY Cessna 152 / 172 / PA28" as well as single aircraft (a type takes in aircraft added later);
+  (7) a package pays for the aircraft, and the instructor on dual hours, nothing else; (8) WHOEVER SELLS OR GIVES ONE IS PROMPTED,
+  managers and super admins included: a tick "Bob knows it must be flown by 6 Nov 2027" before the sale goes through; (9) Packages is
+  its own page.
+- **AND (18 Nov 2026):** a direct debit has CLEARED when GoCardless has collected the payment in full (the collection succeeded):
+  that unlocks the hours by itself; the pages give the usual day ("usually about Thu 12 Nov") but wait for the confirmation. A
+  SUPERVISED SOLO IS DUAL: it uses the same hours as a lesson, so the two kinds are named **Instruction** (lessons + supervised solo,
+  instructor included; data key `dual`) and **Self-fly hire** (a pilot on their own licence; key `solo`), never "with an instructor /
+  on your own" (a student sent solo IS on their own). WHEN A FLIGHT IS CORRECTED the package follows by itself: the hours the flight
+  took go back, the corrected hours come off (10:00–11:00 → 10:05–10:55 = 1:00 back, 0:50 off), and anything beyond what the package
+  has left is invoiced at the standard prices: no correcting by hand (history entry `edit`, "A flight was corrected: 1:00 given back,
+  0:50 taken"). ROLES for now: Ops staff, Admin staff and club super admins do everything on members' packages (sell, give, more
+  time, move, refund); only Admin staff and super admins add / change / delete a package (`ROLES`, `canEdit(ctx)`; the viewer's
+  "Signed in as → Ops staff" hides Add / Edit and turns the form's page into the list with a note). More time is asked for at the desk.
+- **`PW`:** `offers(kind)` (`types` + `regs`; `PW.regsOf`, `acChips`, `acWords`, `TYPES`, `ofType`), `held(kind, offs)` (remaining
+  hours are DERIVED from each package's flights, `PW.left`), `byHour(p)` (the same hours from the price list; a range when the
+  aircraft differ), `worth(p)` (INSIDE the package: solo = (price − dual × diff) ÷ all hours, dual = solo + diff; used only to move
+  hours and for "still to fly £"), `flown(h)` / `back(h)` (a REFUND: flights at full prices; price − that, never below 0),
+  `usable(h)`, `status(h)` = ONE status + a group (needs | wait | soon | live | ran | done: Payment failed · On hold: waiting for
+  the money · Runs out in N days · Ran out N days ago · In use · Not started · All flown · Refunded · Converted to credit · Sale
+  cancelled), and the shared drawings `PW.ring`, `PW.pass(h, o)` (ring, the two pots "With an instructor" / "On your own", the
+  on-hold line `.pkg-hold`, the clock bought → today → use by), `PW.offer(p, o)`, `PW.history(h, staff)`, `PW.runway` + `PW.fly`.
+- **The office** (pages Packages · One package · Members' packages · One member's package · Selling one): `MC.bar` (area Admin; two
+  tabs; "How packages work" + "Add a package", or "Give one" + "Sell a package"), "Needs you" (a failed direct debit · runs out within
+  14 days), four tiles (Still to fly in hours and £, counting only PAID packages · Running out in 30 days · Sold in the last year ·
+  Ran out unflown "the hours are lost"). The form: name / picture · hours by stepper · "Flown on" = a button per TYPE then per
+  aircraft (an aircraft covered by its type is shown ticked and locked) · price with the "flown by the hour" sum and the saving (or a
+  warning that it costs MORE) · how long it lasts (3 / 6 / 12 / 24 months / never) with the three fixed consequences · On sale; beside
+  it "What a member sees" and a save box (changes stacked before → after + "the N already held keep their hours, price and use-by
+  date"). **Sell a package** = ONE dialog (member search, package, what they get + the date, Paid by card machine | direct debit |
+  cash or transfer, the tick) → runway → the new row, open. A held package opens in place: notes for failed (Take a card now · Ask the
+  bank again · Cancel the sale) / on hold (Take a card instead) / ran out (lost unless you act); actions Refund (or "Convert what is
+  left" when it ran out: the working, an editable amount with "Put it back", credit | money, a reason) · Move hours · Give more time.
+  "Give one" = free, with a reason and the same tick.
+- **The member** (pages My packages · One package · What the club offers): on hold / running out / ran out is said FIRST in words;
+  a pass per package (a button → every flight it paid for + "the rules of this package"); the offers with "Ask at the desk";
+  "Pay by card instead, and fly on it today" for a direct-debit package (dialog → runway → unlocked).
+- **Found (read in code, not run):** a package paid by DIRECT DEBIT is never granted (the grant needs status `paid`); the use-by date
+  is display only and moves when the package is edited; hours are never given back (flight edit, cancel claim, void); a solo package
+  never closes at 0 and hours can go negative; the classic book-in can spend one on an aircraft it does not list; a maintenance flight
+  uses hours; "move hours" probably fails once any are used; Delete on the list calls a function that does not exist; any club member
+  can read another member's packages; Packages is in the hub menu twice.
+- **Still to decide (in the notes):** whether the reminders can be switched off · what today's club managers may do until the roles
+  exist (drawn: everything) · whether "Pay by card instead" is offered to the member themselves (drawn: yes).
+- ⚠️ Twice in this mockup an ERROR message replaced the hint that held the way out (the aircraft shortcut, "Put it back"): keep the
+  recovery link outside the error / hint switch.
+- Walk: scratchpad `pkg/walk.js` (199, both files, both widths, incl. the Ops view, a corrected flight and a supervised solo in a history: the sums, types, a saved edit leaving a held package untouched,
+  selling by card and by direct debit, on hold → card, a failed debit cancelled, more time, convert / refund as money and as credit,
+  moving hours, giving; the member's on-hold package paid by card).
+
+**club-documents.html (17 Nov 2026, awaiting review; nothing built):** Manage Club → Ops → Documents → Club documents (today: a
+table + separate add / edit pages, `ClubDocumentsController`, `club_documents` = title, description, ONE file). One file, `css/club-documents.css`
+(`cdo-`), listed in its own section of the index. A SHELF: sections the club names (name + icon, ordered; "Other documents" / "All
+documents" for what has none), a **cover** per document (`cover(d, n)`: a sheet of paper drawn in CSS at 168 × 224 and scaled by `--n`,
+coloured by file type, a different inside for manual / form / card / sheet / map / photo / video), ONE status each (`st()`: Hidden ·
+Review due · New version · New) beside who can see it. Rows open in place: facts, "Opened by 141 of 304" (a count, no names; signatures
+= Safety → Documents, said on the page), **Who can see it** as a 4-way segment that SAVES AT ONCE (`AUD`: everyone · members who fly =
+not passenger-only · instructors and staff · hidden), versions, Open / Copy a link / Remove / Edit details / Replace the file. Dialogs:
+**Add documents** (several files; titles from file names via `titleOf`; one section + one audience for the batch; a real file input and
+the WHOLE PAGE as a drop target, `.cdo-dropall`), **Replace the file** (before → after, optional "what changed", optional email; the old
+file kept as a version; the same dialog adds / replaces the three TERMS, drawn as the page's first section), **Edit details** (title,
+description, section, "Check it again on"), a section (new / rename / remove → its documents go to Other documents), **See it as** (a
+member · a passenger · an instructor: the member's own page in a phone, an `<iframe>` of the SAME file `?frame=phone&page=member` handed
+the current shelf through `set.snap`, + "Not shown to them"). **Arrange** = the fleet page's drag (pointer events) + arrows + a
+`<select>` per row to change section; sections have arrows. **Removed** tab: put back (returns HIDDEN) / delete for good (super admins).
+Page 5 `member` = My Account → Club documents (the built v2 page, drawn with the app's own `css/v2/documents.css`) with the one new
+thing, section headings `.cdo-msec`. The runway flies while files go up: `fly(ctx, n, done)` ticks the steps in the DOM WITHOUT a
+redraw (a redraw sends the aeroplane back to the threshold). Scenarios: a working shelf · nothing waiting · the day it goes live (no
+sections, no dates: "Date not recorded", "Not counted yet") · a new club; settings: role, who the member's page is seen by, loaded /
+loading (grey rows + `.ta-runway-float`) / not loading. **Found** (read, not tried in a browser): a file can never be replaced (PUT =
+title + description only); a passenger-only member reads every document (`can_read_club` = `isClubMember`); every local row's
+`created_at` is 0000-00-00; deleted rows go to `archived_club_documents` (9 locally) with no screen and no who / when; no ORDER BY; the
+form's BACK goes to My Account; classic downloads are saved under the stored random name; the edit URL is `/documents/documents/:id`.
+**Owner's decisions (17 Nov 2026, drawn; the page itself not yet approved):** new documents start as "Everyone"; the three terms are
+managed HERE (Settings links here); replacing terms asks nobody to agree again but EVERY MEMBER IS TOLD ON THEIR ACCOUNT (a notice on My
+Account and on the terms in their list until opened: `terms.told`, "Members told" pill); opens are shown WITH NAMES (`folk(d, x)`, the
+"who" dialog: Opened · Not opened, a name search) and a club document can go on Safety's **"To acknowledge"** list: the switch
+"Members confirm they have read it" (`x.ack {due, asked, done}`; turning it ON asks first with a date, OFF saves at once) → Confirmed ·
+Opened, not confirmed · Not opened by name, "Remind the 33 who haven't", overdue ones under "Needs you", a replaced file asks everyone
+again. Build = `sms_acknowledgements` is already generic (`entity_type` + `entity_id` + user ids + `due_date` + `signature_name`), so a
+club document is one more entity type; `pending_for_user` must learn its title and link. The replace email is off unless switched on;
+Remove keeps the file in the system (the Removed tab, "like a hide") and only a club super admin deletes it altogether; managed by Ops
+staff, Admin staff, managers and super admins. Walk: scratchpad `docs/walk.js` (229: both widths; every dialog, drag, a real file
+through the file input and a simulated drop, the "see it as" views read inside the nested frame, names / confirming / the terms
+notice); `docs/look.js <name> <frame> <page> <scen> <theme> [steps]` = one screenshot.
+
+**Airfield (17 Nov 2026, awaiting review; nothing built): THREE linked mockups for today's "Airfield Bookout System" + "AirfieldHub (PPR)".**
+The question they answer: does the airfield know about my flights? for BOTH ends of a flight. Words: **tower board** + **pilot form** =
+today's Airfield Bookout (`airfield_bookouts`, per AIRFIELD, lines worked New → Copied → Confirmed); **AirfieldHub** = the ToAviate-owned
+tower / PPR platform (a book-out sends a departure to the origin and a PPR to the destination, `afh_flights`; answers come back by webhook).
+Shared: `airfield-world.js` (`AW.*`: `FIELDS` with `hub / brief / asks / tel / nm`, `lines()` = the board's day, `flights()` = the club's
+flights with both ends, `LINE_ST`, `PPR`, `state(f)` = ONE status per flight (grp needs | wait | ok | done), `route({from, to, home, away,
+fly})`, `routeWords`, `qr`), `css/club-airfield.css` (`arf-`: the route, the three-stop flow `.arf-flow / .arf-node / .arf-link`, flight
+rows `.arf-fl` that open to `.arf-ends` + `.arf-log`, `.arf-scr`, `.arf-steps`, `.arf-poster`), `css/airfield-public.css` (`apf-` pilot
+form, `atb-` tower board with its own dark tokens `--tb-*`).
+- **Owner's review, round 1 (17 Nov 2026):** (1) **PPR at the destination is, and stays, the captain's responsibility**; where it can be
+  filed through AirfieldHub, good, but the office is not to be burdened with following it. So in airfield.html a movement's ONE status
+  is what OUR OWN airfield has done with it (`homeSt`): home tower on ToAviate's board → Sent to the tower → With the tower → Confirmed by
+  the tower (when the tower marks it there); home airfield on AirfieldHub → Sent to Denham → OK at Denham. No "Needs you" for PPR, no
+  destination status, no PPR list on the AirfieldHub page (a note says why). **PPR tracking for the office is a LATER stage**, kept in the
+  mockup behind the setting "PPR at the destination → Later" (`LATER`, set per render with `TOWER` from the setting "Your home tower works
+  from"). The pilot's own page (book-out-airfields.html) is unchanged. (2) **The pilot form's list is a TABLE, as today**: Reg · Type · PIC
+  · Outbound to · Inbound from · POB · Time (`table()`, `.apf-table`; LOCAL / CCTS / the code + small name), "Add a new book-out" UNDER it,
+  then "Change or cancel an existing book-out"; ≤ 700px the same seven facts stack per row (`.apf-rows`) and the button is sticky at the
+  bottom (`.apf-under`).
+- **`airfield.html` = Manage Club → Ops → Airfield** (one unit, `MC.bar`, three tabs; phone tab label "Tower" via ta-desk-only /
+  ta-phone-only). **Today**: "How a book-out travels" (your club → your tower → AirfieldHub, live dots, moving dashes; the two nodes are
+  buttons) + "Today's flights" (chips All · Needs you · Waiting · Fine; a row = off time · aircraft + who · the route · one status; opens
+  to both ends + the log; "Send it again" on a PPR that never got there; refused shows the airfield's words). **Tower board and pilot
+  form**: home airfield (Change = a dialog with search + `.mc-effects`; says which other clubs share it), the pilot form (link, Copy, Open,
+  the square to scan, "Print a poster", what a pilot sees first), the tower's screens (a NAMED link per position, "Open now / last open",
+  Turn off = dialog), the airfield's two rules as switches that save at once. **AirfieldHub**: ONE switch (off asks first), "Getting
+  connected" in four steps, "Where it works" with a search, "PPRs" (the same rows). Scenarios: working · AirfieldHub off · nothing set up.
+  "Environment" and the five "rollout stages" are NOT on the club's page (drawn: ToAviate staff's; only 0 vs ≥ 1 does anything today).
+- **`airfield-public.html` = the two public pages** (app menu hidden, full-bleed; body class `atb-body` for the board). Pilot form
+  `/bookout/:icao`: today's list → "Book out" → four numbered questions (aircraft with based-aircraft chips · captain's surname · the
+  flight as four tiles local / circuits / to another airfield / arriving here + where + "coming back today" · people on board + a note)
+  → the tick + the code → "Change or cancel mine" (code → the movement → Change it / Cancel it with a reason). Tower board
+  `/bookout-display/:token`: New first, then Copied, Confirmed, Cancelled; the four counts are filters; one main button per line (Copy →
+  Confirm); the student solo indented under its flight; "Add a movement" panel (a tower line starts as Copied); day arrows + "A past
+  day"; the bell; cards under 1,100px. Scenarios: normal · a movement arrives (slides in after 2 s) · nothing yet · connection lost.
+  Settings = the airfield's three rules.
+- **`../my-account/book-out-airfields.html` = the pilot's side.** Booking out: under the route, "When you book out" = one line per
+  airfield (home tower always; destination on AirfieldHub → arrival time stepper, what it can arrange as ticks, the briefing tick REQUIRED
+  before a PPR is sent; not on it → "Arrange PPR yourself" + number; check failed → warning that claims neither way). Booked out: "The
+  airfields" = two large ends + the log; the answer arrives live (waiting ring → approved pop, or refused with the airfield's words and
+  Fly somewhere else · Ring them · Not flying; never got there → Try again).
+- ⚠️ **Motion in kit mockups:** every action redraws the page, so an entrance animation on a plain class replays on every keystroke.
+  Gate it with a one-render flag (`S.enter`, `S.anim`, `S.justOpen`, `S.flash`, cleared in a `setTimeout(…, 0)` at the end of render) and
+  a modifier class (`apf-col--in`, `arf-fl__body--in`, `atb-add--in`, `apr-know--in`). All motion is off under prefers-reduced-motion.
+- **Found while mapping (in the notes; none fixed). Seen in the running app:** the board's date box prints a raw date in quotes and
+  loads nothing (arrows work); on a phone the board is a table cut off sideways. **Read in code:** the pilot's AirfieldHub check never
+  matches (`airfieldHubService.js` reads `af.icao || af.code`, the API sends `icao_code`) so every pilot is told "arrange directly"; the
+  PPR answer never reaches the pilot; the public `/today` list returns every row's `edit_code` (`SELECT *`); edit-by-code opens an empty
+  form (the model nests under `bookout`, the controller reads the top level); a club can set ANY airfield as home and then change its
+  shared rules / mint a token; a refused PPR cancels the home tower's departure line; the arrival leg carries the departure time;
+  `pilot_briefing_accepted` is hard-coded true; edits are never sent on (`queue_patch` has no caller); a dead outbox row leaves the
+  flight "Pending" for ever; club page "Last synced" / Airfield column read fields the API never sends; member lines store the two
+  places the wrong way round; old `airfieldhub.model.php` has hard-coded access details in comments and calls a function PHP lacks.
+- Decisions in the notes: environment + stage off the club's page · who (drawn: Ops + Admin staff + super admins) · whose rules when
+  clubs share an airfield · confirming a change of home · book out before the PPR answer (drawn: yes, as today) · the briefing tick ·
+  what the public list shows (drawn: surnames) · New first on the board · "Arriving here" on the form · the tower's sound.
+- Walk: scratchpad `af/walk.js` (143, all three files; ~3 min, run alone); live screenshots `af/live.js`, `af/live2.js`, `af/live3.js`
+  (public form on `/bookout/EGLD`, board token id 1 of `airfield_bookout_tokens`; every write blocked by route).
+
+**A usual fuel burn PER AIRCRAFT (owner, 18 Nov 2026: "per aircraft, as two aircraft of the same type COULD have different fuel
+burns"; added to the approved aircraft.html, nothing built):** One aircraft → Details → a "Fuel" card: usual fuel burn (US gallons an
+hour) + usable fuel with full tanks → "Full tanks last about 4:05, no reserve taken off"; refuses anything outside 1–60; the type's
+usual figure (`FL.TYPE_BURN`) is only a "Start from 6.0" shortcut, never used for a sum. In `fleet-core.js`: `fuel_burn` /
+`fuel_usable` per aircraft (G-BXTP has none, to show "not entered"), `FL.burnOf(p)`, `FL.endur(p, gal)`. Its ONE use: the office's
+Today page estimates endurance (fuel at the pre-flight check ÷ this aircraft's burn) when the pilot left it blank at book-out; never
+for charging. Build: `club_planes.tacho_hour_fuel` / `fuel_capacity` / `endurance` exist, are set on none of the 39 local aircraft and
+are read by nothing; use or replace them, in US gallons (the check dialog's unit). Check: scratchpad `round4/lead/fuel.js` (18).
+
+**Approvals on 18 Nov 2026 (owner; usual terms, nothing built):** booked-out, settings, safety, statistics, home (the Manage Club
+dashboard), invoices-payments, `my-account/packages.html`, and two mockups drawn by ANOTHER session, `manage-club/shop.html` and
+`manage-club/flights.html` (their notes are not in this file: read each mockup's own notes before building). Still awaiting the
+owner's word: accounting (changed for Sage), trackers (redrawn in two stages), `instructor-dashboard/caa-form.html`, courses, training,
+`manage-club/packages.html`, club-documents, the airfield set, the voucher set, bs-sync. The mockup index shows "Approved · 18 Nov".
+
+**Round 4 (owner, 18 Nov 2026: "build the remaining mockups for Manage Club"; drawn by eight agents from ONE shared brief, scratchpad
+`round4/BRIEF.md`; all awaiting review, nothing built):** `instructor-dashboard/caa-form.html` (the CAA form page itself), and in
+`manage-club/`: `accounting.html` (the books, export, Xero / QuickBooks; owns the accounting codes), `statistics.html`, `settings.html`
+(every club setting, booking slots included), `safety.html`, `booked-out.html`, `trackers.html`, `home.html` (the Manage Club
+dashboard with search). Listed on the Manage Club index under "The rest of Manage Club" (`REST`, `#ix-rest`) as each is finished.
+Still to mock after it: the sign-up flows (owner: next), Reminders, Email log, Automations, Rental items, the maintenance-organisation
+workspace, ToAviate's staff area. `bs-sync.html` (BookedScheduler sync) was drawn by another session.
+
+**caa-form.html (18 Nov 2026, awaiting review; nothing built): the page ONE CAA form opens on** (`dashboard.caa_form`, shared by
+instructors, the Head of Training and the student) **and the public signing page** (`/caa_form_confirm/:token`):
+`../mockups/instructor-dashboard/caa-form.html` + `caa-form-world.js` (`CW.*`, seven sample forms continuing the two list mockups) +
+`caa-form-pad.js` (`CPad`, a working pad standing in for `<sig-pad>`) + `css/instructor-caa-form.css` (prefix **`cff-`**: `cfm-`
+belongs to the built list page; build file = `css/v2/caa-form.css`, the page is shared with My Account and the public link). Viewer
+setting "Seen by" (default = whoever the form is waiting for); scenarios draft · waiting for the student · for the instructor · for an
+outside examiner · with the Head of Training · declined · completed; settings for the e-mailed link's state, a lapsed membership,
+loading / could not load / changed after locking. Page order: hero → "where it is" (`cff-now`: ONE status in the lists' words via
+`where(f, V)`, who it waits for, what happens next, one button, the people track) → the form's sections with a source chip per line
+(profile · licence on file · logbook with its flight count · typed by a named person) and amber "prints blank" rows → evidence
+(revalidation check, course hours, skill-test grid, certified documents) → rail: signatures (`cff-box`, ink always dark on white
+paper in BOTH themes: the one exception to tokens-only, it prints on a white form) · "As it will print" (thumbnail → the document
+viewer) · "Something wrong with it?"; a draft swaps the rail for `.ta-ready` with Save / Send and adds "Who signs it" (me · another
+instructor · any instructor · someone outside by e-mail); history in sentences below. Signing = one sheet (what you sign · the
+declaration tick · name / number · a note when a revalidation check failed · pad or saved signature), the runway while saving, then
+"what happens now"; on phones the sheet's footer is NOT sticky (it covered the pad). Everything with a consequence asks first and
+names who is e-mailed and whose signatures go. ⚠️ `.ta-ready__remind` is hidden ≤ 991px: never put an action in it. **Found (read in
+code):** e-mail buttons point at `caa_forms/{id}` / `caa_forms/hot_queue`, which are not app addresses (the pages are
+`/dashboard/caa_form/:id`, `/dashboard/manage_user/caa_forms`) so they fall to `/login`; nobody is e-mailed when a form is declined,
+taken back or cancelled (the public page says "the club has been notified"); the audit endpoint gives every actor's IP and browser to
+anyone who can open the form, the student included; signing-link tokens come from `rand()`; the Head of Training can countersign what
+they signed as instructor; "Send to external" silently takes the box from a named colleague. 12 decisions in its notes. Proposals:
+`.mc-delta` / `.mc-effects` → ta-base as `.ta-delta` / `.ta-effects`; `doc-view.js` → `_kit/`. Walk: scratchpad `round4/caa/walk.js` (226).
+
+**booked-out.html is APPROVED (owner, 18 Nov 2026, after two rounds of review the same day), not built yet** (usual terms: as
+drawn, the remaining open points take what is drawn, built with its "Build with this page" list only when the owner says so): Manage Club → Ops →
+Today (`/manage_club/flying`, today's "Booked Out" table of open book-outs with two icons, loaded once) as the ops-desk screen. One
+file + `booked-out-world.js` (`BK.*`) + `css/club-booked-out.css` (`bko-`); loads `fleet-core.js` and `airfield-world.js` read-only;
+the moment is Fri 6 Nov 14:20. **Built only on what can be known (owner, 18 Nov):** the book-out (what the pilot entered, plus the
+pre-flight check's fuel in US gal and oil in quarts), the booking's end (= due back, the crew's "Return by"), the TRACKER'S ONE RECORD
+when a flight ENDS (`fox_entries`: where it shut down, usually within minutes of master off), and ADS-B (a last position by
+`aircraft.icao_hex`, on file for 31 of 39 local aircraft; never guaranteed; an extra line and a picture, never what sets a status).
+⚠️ The fitted (v11) trackers report NOTHING during a flight: `fox_planes.send_airborne_location` is 0 on all 26, `fox_locations` ends
+in Oct 2024, the `*_status` columns last changed in spring 2025. Never draw "taxiing / airborne / heard 35 s ago" from a tracker, and
+there is no "booked out, not moved" (the first draft had both). Every "Last known" names its source (`bko-src`: tracker's record ·
+ADS-B · only what the pilot entered); the scope is drawn ONLY for an ADS-B sighting; viewer setting "ADS-B" (below). ONE status per flight (`BK.state`): Booked out · Due back soon (15 min before) · Due back now (the 15 minutes of GRACE after its
+time, `BK.GRACE`: calm, not in "Needs you", no "Where is…?") · Landed away (the record ended at another airfield) · Overdue (from 15
+minutes past) → Not returned · Back, not booked in (the record ended at home). **Never "Flying now"** (owner, 18 Nov: a booked-out
+aircraft may still be on the ramp; nothing here can say it is airborne, so no status, tile or sentence claims it; an ADS-B sighting
+says what it saw in its own line and never sets a status). **A flight past its due-back time is an amber
+row, never an alarm on load (owner: "you're two buttons away from that screen"):** opening it shows "Where is G-…?" (tracker, ADS-B
+with the ADS-B Exchange link, the tower pill, "look outside: an aircraft that is back and not booked in looks exactly like this")
+with the ordinary actions; press 1 "The aircraft has not returned" shows the last known position and "fuel until about … at the
+earliest"; press 2 "Start the overdue actions" is the only thing that draws the red numbered card (crew, destination + home tower,
+next of kin + emergency plan); "Stand down" undoes either; both presses are logged on the flight. Scenario "Late, and the tracker
+explains it" = shut down at Wycombe, "It is not missing", no alarm. Endurance = what the pilot entered, else an ESTIMATE (dashed tag):
+fuel at the check, less flown since, ÷ THAT AIRCRAFT'S usual burn (per aircraft, set on Aircraft → Details → Fuel; `BK.burn` reads
+`FL.burnOf`; never a per-type figure); it can't know about fuel added later, and an aircraft with no burn entered gets no estimate
+("No fuel burn is entered for G-WARV …" + a link to its page). The opened row is short facts ("The book-out": booked out · due back ·
+fuel and oil at the check · endurance · Denham tower as a PILL in the Airfield page's words · the pilot's note if any; a small "what
+has happened" of knowable events only), never repeating destination or kind. One page, no tabs: live pill (30 s check; a band and
+disabled writes when the connection drops) → Needs you → fleet strip (`BK.acNow`) → Out now → Next (`BK.nextState`) → Today so far
+(the chase first). Dialogs: change the due-back time (reason; **it moves the booking when the time after it is free** for the aircraft and the instructor: "The
+booking 12:00–16:00 → 12:00–16:30"; when not, only the due-back time moves, the dialog names what is in the way with a number to ring
+(`clashes(d, f, t)`), and that booking shows a quiet "Aircraft running late" / "Instructor running late" under Next (`b.runsLate`);
+an earlier time shortens the booking. Build: the change calls the ordinary booking edit with its clash rules, no override), book in for the crew,
+cancel (reason; not once the record or ADS-B shows it flew), ring or message. No "They are back" button (owner: pointless; the record
+or the book-in says so). Roles: "Signed in as" Ops staff · Admin staff · club manager · club super admin · instructor. **"The aircraft has not returned",
+"Start the overdue actions" and "Stand down" are the office's only (owner, 18 Nov, for now):** an instructor sees the late flight
+and "Where is G-…?", can ring and look it up, gets "Only the office can mark it as not returned: managers, Ops staff, Admin staff and
+super admins" in place of the button, and sees the office's press 1 and press 2 read only; otherwise an instructor changes only
+flights they are on. **ADS-B is free and ASKED FOR (owner, 18 Nov 2026):** adsb.lol, looked up only on demand and kept 60 s, plus the link to ADS-B
+Exchange's own map (new tab, always there). Viewer setting "ADS-B" = `ask` (default: an opened flight has "Look for G-… on ADS-B" →
+"Looking…" → the scope + its age + "Looked up at 14:20. Kept for a minute." + "Look again" + the credit "Position from adsb.lol
+contributors (ODbL)", or "…not seen. Not every aircraft shows…"; an OVERDUE flight is looked up by itself when its
+row is opened; the list and fleet strip read ADS-B only for flights looked up in this visit, `d.looked`) · `link` (no look-up, the
+link only) · `live` (every aircraft out kept current: NOT free, a feeder key or a sponsor plan) · `spent` ("ADS-B look-ups are used
+up for today: use the link"). `BK.adsb` returns seen | unseen | ask | spent | nohex | off; no address on file = no button, no link.
+adsb.lol's terms as read on its own docs that day: ODbL 1.0, 500 requests a day per server address without a key (so shared by ALL
+clubs), 1,000 with a free "ad hoc" key (apply by form), 7,200 for a feeder, HTTP 429 over the allowance, credit required; its key
+form reserves "commercial terms" for sponsors and says nothing explicit about commercial use of the free tier: ask them before
+building. ADS-B Exchange's DATA needs written permission for commercial use, so it stays a link. Counted (measured on the response headers, 18 Nov) per internet address, 500 per 24 h resetting at 00:00 UTC
+(`x-ratelimit-limit / -remaining / -reset`), per key with a key; the API sends no cross-origin header, so a browser can't ask it and
+every look-up goes through ToAviate's ONE server: the 500 is shared by all clubs (the server reads `x-ratelimit-remaining`; a
+per-club fair share is suggested, not decided). adsb.fi / airplanes.live / OpenSky
+= non-commercial.
+**Found:** passengers' phone read under the wrong key (`telephone_number` vs `phone_number`: always "unknown"); the crew's own numbers
+are never sent (`get_short_user`); book-outs never booked in stay listed as out for ever (seven locally, the oldest from July);
+nothing compares the booking's end with the clock and the page never refreshes; "Cancel the flight" deletes any open book-out, one
+that flew included, behind `confirm()` with no reason; the route guard admits admins only while the server lets any instructor read,
+cancel and book in; `club_planes.tacho_hour_fuel / endurance / fuel_capacity` are set on no aircraft. **Decided (owner, 18 Nov):** ADS-B free on demand; nobody outside
+the page is told at either press (for now; press 2 could text the managers later); the presses are the office's; "Landed away" is
+its own status; next of kin show by themselves only once the overdue actions are open; the chime is off by default; fuel burn per
+aircraft; "Booked out" not "Flying now"; a 15-minute grace before Overdue; the due-back time moves the booking when free; an
+instructor changes only flights they are on; cancelling as drawn; the nudge by hand (for now); booked-in-not-paid not here; PPR left
+off (for now). Still open: who may spend a look-up (and a fair share per club); the BUILT v2 My Account home still says "Flying now" and has no
+grace; three readings to confirm ("Due back now" as the word in the grace, a not-free change still moves the due-back time, an
+earlier time shortens the booking). ⚠️
+`fleet-core.js` and `airfield-world.js` disagree about G-BYEM / G-BXTP: the page follows `FL`. Walk: scratchpad
+`round4/booked-out/walk.js` (337; about 3 minutes, run with a longer timeout).
+
+**settings.html is APPROVED (owner, 18 Nov 2026), not built yet** (usual terms: as drawn, the open decisions in its notes take
+what is drawn, built with its "Build with this page" list only when the owner says so): Manage Club → Admin → Settings, with booking slots, the scheduled
+jobs (`/settings/automations`) and the two Stripe return pages folded in. Files: `settings-world.js` (`SW`: ONE catalogue `SW.SET`, a
+row per setting = stable id, group, name, the one sentence of consequence, search words, default, who may change it, `ask`, column),
+`settings-ui.js` (`CST`), `settings-pages.js` (`CSTP`), `settings-notes.js` (notes + the coverage table), `css/club-settings.css`
+(`cst-`). Four pages: All settings (search + seven groups: the club · bookings and the diary · flying and aircraft rules · members ·
+money and payments · emails and reports · connections; a row = name · sentence · answer · "Default … · Changed … by … · who can"),
+Opening hours and booking slots (the week as a picture that follows the draft, a day per row, slots with overlap / outside-hours
+warnings, the slot rules), How the club is paid (Stripe · GoCardless · card machine · live or test · ToAviate's fees; what a break
+stops; connect / continue / reconnect), Changed recently (who · when · before → after · "Put it back"). Every setting has an address
+`/manage_club/settings#<id>` (e.g. `#cancellation-fees`, `#double-booking`); arriving on one opens its group, opens it and marks it
+once; the home page's search uses the same ids. Each setting saves BY ITSELF: a harmless switch at once, anything touching money / who
+can / what members see through one confirm dialog (`change()` → `.mc-delta` + `.mc-effects` with counts → runway). Things with their
+own page (memberships, terms, vouchers, fuel and oil, safety, accounting codes, trackers, TV, reminders, prices) are `link` rows that
+say where. Levels in `SW.LEVEL` (super · money · admin · both · ops · toaviate); a setting you can't change is read-only and says who
+can. A new club gets a set-up card (six needed + two optional). **Found (read in code, not run):** commit `c38fafd` cut from
+`views/manageclub/settings.html` the four policy selects (airworthiness at booking / at book-out / in reminders, pilot checks at
+book-out), the pre-solo requirements editor and the payment-mode card, while the controller still loads them and the backend still
+obeys the columns, so no club can change them (the mockup restores the policies; pre-solo is in courses.html); a new pre-flight check
+type cannot be added (`vm.availableCodeOptions` / `vm.isSystemCode` do not exist, and the role the backend needs is not on the form);
+ONE Save sends the whole club row (two admins overwrite each other) and nothing saves without Trading As + Email + Registered Address;
+GoCardless can be connected only from the club sign-up wizard; the hub map's "Cancellation fees" card points at `booking-edit-limits`;
+`allow_aircraft_selection` and `max_daily_voucher_flights` have no screen, `show_instructors` and `hide_invoice_surchages` are read by
+nothing; booking slots are barely validated (a slot can end before it starts). Build first: per-key saves, a settings history table, an
+impact read ("17 bookings ahead are outside the new hours"), GoCardless connect from here, the planned roles. 12 decisions in its
+notes. ⚠️ `.ta-row__main` becomes a column table from 769px: a setting row uses its own grid inside `.ta-row`. Walk: scratchpad
+`round4/settings/walk.js` (330; about 4 min, run alone).
+
+**trackers.html (18 Nov 2026, redrawn in TWO STAGES after the owner's review the same day; awaiting review; nothing built):**
+`../mockups/manage-club/trackers.html` + `trackers-world.js` (`TW.*`, `TW.build(kind, stage)`) + `trackers-ui.js` +
+`css/club-trackers.css` (`trk-`, also the classic `css/trackers.css` prefix: that file goes with v1). **Owner (18 Nov): "Step 1 (aka
+v2) is only the view / stats / contact ToAviate … then v2.1 includes the sales of trackers, returns policy, tracking … the swapping
+should ALWAYS be a ToAviate admin for now."** Viewer setting "Stage". **v2** (default) = ONE page, no tab row (owner, 18 Nov: "in v2 lets hide activity as well"): one row per
+AIRCRAFT then trackers not set to one; ONE status (`TW.state`: Recording · Quiet for N days · Not flown lately · Battery low · **Not charging** ·
+Signal problem · Aircraft not set · Not fitted · Nothing from it yet; when two apply the more urgent wins: Quiet → Battery low (under
+20%) → Not charging → Signal problem; quiet is a problem only when the aircraft has flown since); a row opens
+to read-only figures (last flight, this month, battery after the last flight, flights with no position, 14-day bars, about it, where
+it has been); every "Needs you" ends in ONE way out, **"Tell ToAviate"** (`tellDlg`: five choices, the aircraft where it matters, a
+few words, who to ring, the figures ToAviate is sent) → runway → a quiet line "Told ToAviate on … · name · TT-…" (`t.told`, every message in
+`d.tells`; the reference format is invented), never a second pill; the tracker leaves "Needs you" for the "Told ToAviate" filter
+("Fault reported" is no longer a status). **It stays told until ToAviate OR the club closes it (owner, 18 Nov):** the club's opened
+row has "It is sorted: close this" (optional word, any role); ToAviate closes with one required line, shown on the club's row for a
+week (`closedLately`, `closedLine`) and in Activity; setting or moving a tracker does not close a message. **Where it lands (owner):**
+an e-mail to ToAviate (the address is in the mockup's build notes only, never on a club screen) AND a "Support" list in the ToAviate
+staff area; drawn for review as a "Support · trackers" card under "Signed in as → ToAviate staff" (`support(ctx)`: Reply by e-mail ·
+Fit or move it · Close it); the real inbox is not mocked and takes every kind of message. **Not charging** (owner: "if the aircraft
+has flown it should recharge, at least a bit, on every flight") = the battery ended lower after two flights running
+(`TW.notCharging`, `t.batt`; only `end_battery_percent` is stored, so ends are compared with ends; the count is to confirm); the
+battery tile shows the last three figures with an arrow each. **In v2 the dialog has NO "We have an aircraft that needs one" and no
+aircraft chooser for an unset tracker** (`tellKinds`, `tellAircraft`): saying which aircraft a NEW tracker is for is v2.1 only
+(owner); "Aircraft not set" / "Not fitted" read "ToAviate's to do" and are not under "Needs you" in v2. Today's club shop / orders /
+billing / returns pages are hidden until v2.1 (decided). In v2 nothing points at Activity: the club's own close is confirmed by a toast
+only, and ToAviate's closing line is gone from the club's view after its week on the row (to confirm); the record is still kept from
+v2 on. ToAviate staff keep an "Activity · staff only" tab in v2 (`canLog`; to confirm). No club role fits, moves, orders, returns or pays, and nobody sees a price. **v2.1** = v2 + Orders and returns
+(shop page, step track `TW.track`, "Send it back" opening with the returns policy in five lines) + Paying (failed payment first, the
+monthly figure tracker by tracker, two ways to pay, invoices) + Activity (four tabs); money roles as before (Accounting + super admins; Ops never see a
+price); a delivered tracker's next step is still "Tell ToAviate which aircraft" and a return ends "ToAviate takes it out of G-…".
+**Fit / move / swap / take out** (`plan(d, M)`, the before → after picture, each recorded flight with its fate; rule: a flight belongs
+to the aircraft the tracker was in at brakes off, unclaimed follow the tracker, claimed / booked-in never move) is reachable ONLY as
+"Signed in as → ToAviate staff"; the actions refuse every club role. Kit pages "v2.1 · Orders and returns / Order trackers / Paying / Activity" and "ToAviate staff · Fit or move one" (`noPage(ctx, pg)`
+decides); a
+page that does not exist for the stage / role shows a `kit-stage` note and the v2 list. Not drawn on purpose: self-checks (nothing
+mapped says which are true and safe), anything "live" (a tracker sends one record when a flight ends). **Mapped / found (read in
+code):** which aircraft, health and assign are ToAviate staff's pages only (`super_admin.tracker_planes`), yet
+`fox_trackers/assign|unassign|swap|by_club` accept a club manager (close them to clubs to match the decision); a back-dated unassign /
+swap floats the recordings of flights ALREADY claimed (`float_entries_after`) and a later assign makes a second sheet;
+`enums.unitStatus` ≠ the DB enum; a returned tracker keeps its aircraft; a failed payment stops nothing and says nothing;
+`end_battery_percent` / `gps_fail` stored, never shown; locally every commerce table is empty (30 registry trackers, 25 assigned), so
+buying / returning was read in code only. Notes split "Build with v2" / "Build with v2.1"; 12 decisions: seven "to confirm" readings of the owner's 18 Nov answers (the staff Support card, a week for the closing line, who
+may close, v2 without "needs one", "we would like trackers" kept in v2 for a club with none, Not charging after two flights, who
+opens the page) and five for v2.1 (what a failed payment stops, who orders, the returns wording, buy vs rent, VAT words). ⚠️ The
+round-4 world files do not share one fleet (trackers draws five aircraft, booked-out eight). Walk: scratchpad
+`round4/trackers/walk.js` (850; run `desktop|phone` with sections `1`, `2`, `3`, `4`, `56`).
+
+**accounting.html (18 Nov 2026, awaiting review; nothing built):** Manage Club → Accounting: today's "Accounting Export" + Settings
+→ Accounting as ONE unit of four tabs: The books · Export · Codes · the connection to Xero or QuickBooks (new; no integration exists; the tab reads "Connect" until one is
+connected, then its name; **Sage gets a file for now**, owner 18 Nov). Files
+`accounting-world.js` (`ACX.*`: reads `ACC.build` of accounts-world.js and never changes it; `docs()` = every entry, `books(d, range,
+vatOn)`, `monthState`, `exportFiles`, `SYS` = the three systems' words (`xero`, `quickbooks`, `sage` = Sage ACCOUNTING, the online one), ALL assumptions: no internet when it was drawn),
+`accounting-notes.js`, `css/club-accounting.css` (`acx-`). The books: a ribbon of months with ONE status each (Open · Ready to close ·
+Closed · Closed, N late entries), five figures (sales before VAT · VAT to declare · money in · fees · still unpaid), sales by code /
+by VAT rate, money in by method down to "reaches the bank", and every entry with ONE status for how far it has got (`docState`:
+Exported · Not exported yet · Late entry · Needs a code, or In Xero · Goes tonight · Rejected). A month CLOSES (dialog: checks, before
+→ after, effects; blocked while a line has no code); afterwards a correction is a credit note dated the day it is made, listed as
+"happened since"; reopen needs a reason. Export: dates · what · for (Sage 50 / Xero / QuickBooks / plain) · three switches beside a
+live preview of the file; "only what has not been exported before" is on; the runway; the history. Codes: a line takes its own code →
+its kind's → none (held back under "Needs you", never slipped into Other income); 12 kinds opening to aircraft / types / items, where
+money lands, fees, VAT, customer references, the chart of accounts; edits collect and save through a before → after dialog.
+Connection: one status, what is sent (switches save at once), when (asks first), tracking, tax-rate match, the log with rejected
+first, pause, disconnect (and what it does not undo). Roles drawn: super admins + Accounting staff run the books, only a super admin
+connects, managers read without fees. The sample month matches invoices-payments.html (Last 30 days = £3,560.24 / £3,920.24) except
+credit note CN0007, added in "A working month". **Found (read in code, not run):** an invoice raised in one month and paid in the next
+is in NEITHER export (taken by the day raised and, by default, only if paid when exporting; nothing marks what was exported);
+refunded / voided invoices vanish with no reversal (`credit_notes` is never read); a direct debit only ASKED for is exported as money
+received; codes come from WORDS in the line's title (`get_invoice_items_with_codes`; none of 379 local lines has a stored code); the
+Accounting Codes tab's Items list is always empty (`rental_items` / `tuition_charges` vs `items` / `instructor_charges`), membership
+codes "0 updated" (`id` vs `membership_id`), format + prefix never saved, auto-generate ignores its options; a blank "Card Machine"
+exports card receipts with an empty account; EVERY "Accounting Ref" field (member, aircraft, membership, shop item, rental item,
+voucher flight, the four on Settings) is read by nothing; a VAT rate of `-1` (109 of 379 lines) goes out as exempt. 12 decisions in its notes (who exports, whether months close at all, when a direct debit is "money in", Xero or QuickBooks
+first; whether Sage Accounting imports the plain file as it stands is among the assumptions to check). **Decided (owner, 18 Nov):** connections all, built one
+at a time; Sage = the Sage 50 file for now, Sage Accounting later; no third-party bridge for Sage 50.
+**Sage asks one question first** ("Which Sage do you have?", `S.sage` ask | fifty | online, action `sageQ`, viewer setting "Choosing
+Sage"): Sage 50 (a program on an office computer) has no web API, so its answer says there is nothing to connect, gives three things
+to know (someone imports it each time · only what has not been exported before · take a Sage backup first, an import can't be undone
+there) and its main button is "Export for Sage 50" (`exSage50`); the Export tab's Sage 50 choice carries "How to import this into
+Sage 50" (`sage50Help`). Sage Accounting (online; API v3.1, OAuth) is "not connected yet: it is planned" (no date promised) and is told the
+plain spreadsheet is available now: "Export a plain spreadsheet" (`exPlain`; confirmed by the owner, 18 Nov). There is no "tell
+us" button (owner: removed for now). Its
+CONNECTION is a later stage, drawn and kept behind the viewer settings "Choosing Sage → Later" / "Accounting system → Later: Sage
+Accounting connected" (`sageLater(ctx)`; `SYS.sage`). Sage facts are from third-party write-ups: check Sage's own developer pages
+before building.
+Walk: scratchpad `round4/accounting/walk.js desktop|phone a|b` (284).
+
+**safety.html is APPROVED (owner, 18 Nov 2026), not built yet** (usual terms: as drawn, the open decisions in its notes take what is drawn, built with its "Build with this page" list only
+when the owner says so): Manage Club → Safety, the staff side of the SMS (today's 15
+`dashboard.manage_club.sms*` screens), as ONE mockup: `safety.html` + `safety-world.js` (`SW.*`: sample club, ONE status helper per
+thing: `repSt` = the member's four words Received · Under review · Action taken · Closed, `actSt`, `riskSt`, `findSt`, `ackSt`,
+`bulSt`; `SW.work(d)` = the worklist) + `safety-ui.js` (`SU.*`: `can(ctx, 'manage' | 'posts' | 'sign' | 'approve')`, `bar`, the area
+map, `matrix`, the generic form `openForm` / `SAVE`, `fly`) + `safety-reports.js` / `-register.js` / `-assurance.js` / `-notes.js`,
+`css/club-safety.css` (`sfy-`). ⚠️ `SW` here is NOT settings-world.js's `SW`: the two files are never loaded together, rename one at
+build. The first page is a WORKLIST (Nobody has it yet · Overdue · Waiting for a sign-off · Next 14 days; each line with who has it;
+"Mine and unowned" / "Everyone's"), then "Are we getting safer?" (reports a month, risks before / now, days to close, actions on
+time). The fifteen screens are SIX areas (Worklist · Reports · Risks & actions · Checks · Members · Posts): tabs + a second row on a
+computer, one "All of Safety" map button on phones. Hazards + occurrences = one "Reports" list; ONE report = one page in life order
+(reported → who has it → risk before / after → what was found → actions → what the reporter was told → closed; six steps, a "waiting
+for" line, never a second pill). The risk matrix `.sfy-mx` is tapped (one tap = likelihood + severity; the server scores), bands =
+colour + hatching + number + word. A finding is fixed by one person and signed off by another; a change is approved by the
+accountable manager only (drawn; today any safety admin). "To acknowledge" = bulletins + safety documents + club documents in one list
+(Confirmed · Opened, not confirmed · Not opened, Remind). People & posts: a card per post; a change of holder asks first and shows
+what moves (reports + risks with the post, actions stay with the person) and who gains / loses the Safety pages. Auditor's view =
+read only, nine evidence blocks, no reporter named, "Make the evidence pack". Roles: super admin · safety manager · another post
+holder · club admin with no post · an instructor ("yours to do" only). **Found (read in code, not run):** `set_status` (occurrences,
+audits, findings, changes) and `link_risk` / `add_mitigation` (hazards) check the club in the URL then update BY ID ALONE: a safety
+admin of club A can change club B's records; every club member can read every report with names through the API; an anonymous hazard
+keeps `created_by` (and the first audit line with IP) and returns it to every safety admin = every club manager; a bulletin marked
+"requires sign-off" asks nobody (no `user_ids` sent); NOTHING in the SMS ever emails or notifies anyone; a post holder keeps Safety
+rights after their membership ends; "Report Occurrence" throws and "New change" goes to a state that does not exist; status lists the
+server refuses; many columns read fields the API never sends; 33 `SmsService` calls have no screen. 14 decisions in its notes.
+Proposed: `--ta-band-low|medium|high|extreme` tokens, `display: block` on `.ta-meter`, a "Safety post holders" role in `CZ.ROLES`.
+Walk: scratchpad `round4/safety/walk2.js <1..9>` (158).
+
+**statistics.html is APPROVED (owner, 18 Nov 2026), not built yet** (usual terms: as drawn, the open decisions in its notes take what is drawn, built with its "Build with this page" list only
+when the owner says so): Manage Club → Accounting → Reports → Club statistics (today
+`dashboard.manage_club.club_stats`, `ClubStatsService`, `club_stats.model.php`: four cards + Instructors / Aircraft / Members /
+Financial tabs with a pop-up each). Files `statistics-world.js` (`STW.build(kind)`: two made-up years generated flight by flight from
+one seed; `STW.agg(D, from, to, clock)` is the ONE place sums are made, so every tile, row, chart and list agrees; `period`, `compare`,
+`series`), `statistics-ui.js` (`STU`: `now(ctx)`, the scope strip, `colChart`, `splitBar` + `legs`, `fig`, `delta`),
+`statistics-views.js` (`STV`), `statistics-more.js` (`STM`), `css/club-statistics.css` (`stt-`). ONE scope strip (period · compared
+with · hours counted as: brakes / airborne / charged) decides every figure, with a sentence saying in words what is showing;
+`rescope()` holds the last picture dimmed (`.stt-hold` + the floating runway) for 650 ms: walks wait ~950 ms after a scope change.
+Five tabs: At a glance (4 tiles with an arrow against the comparison, a column chart with a table view, "Worth a look" = `looks(N)`,
+up to five sentences the data raises itself, "Choose what to look at" = nine questions each with a live one-line answer) · Aircraft
+(each / by type; Used = flown ÷ the club's opening hours on days not in maintenance, drawn as ONE bar flown · maintenance hatched ·
+free; income = hire + landing fees + voucher flights flown in it, NOT the instructor's fee; costs = fuel at book-in × home price +
+maintenance bills, a NEW field entered in a `.mc-delta` dialog; "what it made") · Instructors (lessons / supervised solos / voucher
+flights; diary = bookings flown or cancelled ÷ time offered) · Money (income = lines RAISED in the period, VAT left out, paid or not,
+"still to come in" apart; both comparisons) · More to look at (Members, a busiest-times grid, Cancellations, Courses, Membership
+types, Voucher flights). Any `.stt-fig`, column, cell or bar part opens `behindOf(N, key)` ("Behind this figure": Counts / Leaves out
++ ten rows + export). Roles drawn (`STU.ROLES`): super admins + Accounting staff see all; a manager hours + income, no costs; Ops /
+Admin staff hours only (the walk asserts no "£"). Chart colours are `--stt-c-*` at the top of the CSS, validated with the dataviz
+script for #ffffff and #1e293b IN ORDER hire · voucher · instruction · membership · landing · other (proposed `--ta-viz-*` in
+ta-base; its ONE `body.night-mode` token block is the exception to the page-CSS rule, like club.css's zone tokens); no pie, no dual
+axis, every value also in a table. ⚠️ Any edit to `STW.build` shifts the random stream and the story with it: re-read the sums with
+scratch `testworld.js`. ⚠️ Kit shots can catch bars mid-growth: use `reducedMotion: 'reduce'` in own shots. ⚠️ Its prices follow
+accounts-world.js (hire £159 + instruction £30), not fleet-core.js (`tacho_hour_fee: 189`), and it loads neither. **Found:** "Highest
+spend" is a SQL error (orders by `total_spend`, never selected; run locally: MySQL 1054); the Members tab ranks INSTRUCTORS (it groups
+by pilot in command, the instructor on a lesson: 13,084 of 13,086 local lesson sheets) and a dual-only student never appears;
+supervised solos are in no instructor's figures (`instructor_id > 0`, solos carry `authorised_by`); `direct_debit` invoices are
+neither revenue nor "Outstanding"; a collected debit (`paid_out`) drops out of "Payment methods"; one page shows two different
+revenue figures for the same aircraft (by flight date vs by invoice date); unclaimed tracker flights count as flights (5,561 local
+sheets); "Active members" ignores the dates; Custom range binds `type=date` to a string (read, not tried); access is `is_manager`
+only. 10 decisions in its notes (who sees money, what income is, what an aircraft earns, which costs, "used" against what). Walk:
+scratchpad `round4/statistics/walk.js desktop|phone` (104 each).
+
+**home.html is APPROVED (owner, 18 Nov 2026), not built yet (usual terms): the Manage Club home, with search** (owner: "with search functionality
+for particular functions"). Files: `home-index.js` (`MCH.*`: the ONE map area → section → page that replaces `MC_AREAS`, plus 68
+actions, 45 single settings with the Settings mockup's own ids, sample people / aircraft, the word list `SAYS` (83 everyday words:
+"dd" → direct debit, "trial lesson" → voucher, "u/s" → offline, "tv" → schedule display …) and `MCH.search(q, role)`), `home-world.js`
+(the sample day), `home-notes.js`, `css/club-home.css` (`mch-`). Three pages: the home, "Search, open", and "On any page". The home is
+a `.ta-hero` (club name, then the search = picker B `.ta-combo`, then pins), "Needs the club" (ONE list from every area, ranked by the
+server: safety of flight → people waiting → money → housekeeping; "Now: these can't wait" / "Waiting for you"; nothing is ticked off
+here, a row leaves when it is sorted out where it lives), a small "Today at a glance" + "Pick up where you left off", then the area
+cards (Ops · Accounting · Admin · Safety · Super admin) whose badges are counted from the same needs list; "A to Z" = today's Flat
+view. Search results: action (outlined circle) · page (filled square) · setting (grey square + its value now: "No-show fee · £50.00")
+· person · aircraft; synonyms said once ("'dd' means direct debit"), "also called", "Did you mean", "Look inside a list" (members,
+invoices, flights, vouchers keep their own search), and locked results last, greyed, with who can. Keys: `/` or Ctrl / Cmd + K, ↑ ↓
+Enter Esc; arrows move a class and never redraw. On arrival the cursor is in the box and the list is shut; nothing is focused on a
+phone. Roles are six (`MCH.ROLES`: super, admin = Admin + Ops + Safety, ops, accounts, safety post holder, manager today);
+`MCH.can(entry, role)` is the one gate; Ops sees no totals of money. Area colours are PROPOSED fixed colours (`--mch-*`: Accounting
+violet, Safety sky blue, because today's green / amber are the status colours and a failed direct debit got a green edge; the viewer
+setting "Area colours" compares). "On any page" = a PROPOSAL for `MC.bar` (not added to world.js): the zone tag becomes a menu
+(`.ta-pickmenu`: this area's sections with counts, then your other areas) and a Search button sits beside Back. **Found:** today's
+Flat view matches a page's name, tab and area only ("fuel", "refund", "dd", "opening hours", a registration, a member's name all find
+nothing: run against the real areaHubController.js in node); a page two areas list is kept once under the first (60 entries → 55 rows;
+Accounting has no "Invoices", "experiences" finds nothing); 4 of 15 safety screens findable; Enter opens the first match with no sign
+of which row, arrows do nothing; Accounting → "Cancellation fees" opens `#booking-edit-limits`; the Safety tile enters the Admin area
+(`mc-area-tile="admin"`); every admin is shown every tile (a manager opens Automations and is then refused). Build first: `GET
+manage_club/home` (the needs list, gathered server-side), the shipped index, deep links for every setting and action, pins + recents
+per person on the server, the roles, a home for safety post holders. 14 decisions in its notes. Its busy day was re-aligned with the
+finished siblings (G-BSDP 50 min overdue as in booked-out, the two unpicked safety reports, FOX-014 quiet, 8 fuel receipts, the failed
+payments of accounts-world.js): 19 things, 5 of them "Now". Sample worlds that still disagree with EACH OTHER (not fixed): who has a
+failed payment (packages: Aisha Rahman; accounts-world: Helen Brooks + Owen Pryce; members: Mia Patel), members 312 vs 304. ⚠️ Kit shots catch the home
+mid-entrance (the search box looks missing on the phone): take own shots after ~2 s. Walk: scratchpad `round4/home/walk.js` (277; run as two halves),
+`smoke.js` (576 views), `today.js` (runs the real areaHubController.js in node).
+
 **Build list (owner, 12 Nov: "implement this at the same time"):** each of the four mockups' notes STARTS with "Build with this page
 (the app does not do these yet)" — everything the drawing promises that the app lacks, backend included (removing an aircraft cancels
 its bookings and emails the members; ending a membership cancels later bookings and, once nothing is owed, the direct debit; the
 readiness read; "Back online"; …). When a page is approved, build that list in the same release, and tick items off there.
 
-## Take another aircraft — mockup (14 Nov 2026, awaiting the owner's review; nothing built)
+## Take another aircraft (BUILT 14 Nov 2026 — v2 only; mockup `../mockups/my-account/switch-aircraft.html`, approved the same day)
 
-`../mockups/my-account/switch-aircraft.html` (prefix `swa-`, listed on the My Account index): a crew rejects the aircraft they booked
-(after the check, on start-up) and takes another for the SAME flight. Starts from My Account ("Cancel book-out" becomes "Not flying
-G-…?": take another aircraft · cancel the book-out) or from the book-out page's Reject sheet (new first choice). One page: why (something
-is wrong → a defect report on the rejected aircraft with the reporter's "should not fly" tick · nothing wrong → optional reason), which
-aircraft (same type free · another type free with the price difference · BOOKED during the slot, "booked for X from … until … Are you
-sure?" + a tick · cannot be taken), what happens. Then the normal book-out page for the new aircraft with crew / flight / passengers
-carried over and only the aircraft cards left (status, defects, Check A on its first flight of the day or a transit check, which must
-be FILLED IN). Its notes hold the build list. **Owner's answers (14 Nov):** the reason as drawn; any pilot on the booking may switch (a
-solo student too); a booked aircraft follows the club's double-booking setting (instructors / admins where the club says so), the other
-pilot + ops are both e-mailed; the flight's CREW and the club's instructors / admins may cancel its book-out / switch, never a passenger (today `can_cancel_bookout` = creator, pilot, PIC,
-instructor, club staff: add the pilot under training); an aircraft not yet booked in may be taken (stronger warning, the crew reads the meter); any type the pilot /
-instructor may fly; no ground-run entry; later crews on the rejected aircraft see the reporter's "do not fly" report first on their
-book-out page and may still accept it with a tick (recorded, club told) until the club takes it offline (mockup page 5); the book-in page
-is not a starting point. The Today row in the mockup is the app's own (`hmc-`), only its second button changes ("Not flying G-…?", outlined in RED — owner: the quiet
-`.ta-btn--danger` did not read as a button; proposed ta-base variant `.ta-btn--danger-line`). **Finding an aircraft** (owner, 14 Nov: the search view is the DEFAULT at every club with more than one aircraft; scenario "A club
-with 20 aircraft"): the free aircraft are ranked (same type · same price · Check A done · no defects · hours left) with a "Closest match" tag on the first (not
-pre-chosen: the owner confirmed a tap), a search (registration or type, over EVERY aircraft; Enter takes a single match) and a chip per type always, and, from seven
-aircraft only, groups that show three and fold the booked / unavailable ones away. A club with ONE aircraft has nothing to switch to: "Not flying G-…?" there offers only
-"Cancel the book-out" (owner, 14 Nov). **Today's app, for the build** (read in the code): `PlaneLogSheets::delete` (cancel book-out)
-deletes the sheet and resets `bookings.booked_out` only — the `airfield_bookouts` lines (departure, student-solo child, arrival / PPR),
-the AirfieldHub records and `plane_passengers` stay, although `AirfieldBookouts::cancel_bookout` exists; it takes no reason. A booked-out
-booking can be edited by a club manager only (`is_user_allowed_edit`), and changing its aircraft moves `bookings.plane_id` alone (sheet,
-airfield lines, checks stay on the old aircraft); no route changes a sheet's `plane_id`. `accept_defects` is checked in the browser only,
-never sent or stored. No read says who holds an aircraft and until when (`get_planes` = free ones; a taken one is a waiting-list resource
-with a count). A waiting-list booking cannot be booked out (`bookout_booking_integrity`), so taking a booked aircraft needs a new kind of
-overlap. An `aircraft_checks` row needs `booking.plane_id == check plane_id`, so the booking must move before the new check.
+A crew gives up on the aircraft of their booking (after the check, on start-up, at the hold) and takes another for the SAME flight.
+- **Where it starts:** v2 My Account, the flight you are booked out on: "Cancel book-out" is now the red-outlined **"Not flying G-…?"**
+  (`.ta-btn--danger-line`, new in ta-base). And the v2 book-out page: the hero's "Not taking G-…?" and the defects card's Reject. Both
+  open ONE sheet, `<swa-not-flying reg sub before can-switch busy on-switch on-amend on-cancel(reason) on-close>` (js/v2/switch): take
+  another aircraft · (before booking out) change the booking · cancel. A club with ONE aircraft has no "Take another aircraft"
+  (`switch.other_aircraft` on `plane_log_sheets/incomplete` rows and on `bookings/for_bookout`'s `booking.switch`).
+- **The page:** `dashboard.v2.switch_aircraft` (`/dashboard/v2/my_account/switch_aircraft/:booking_id`, v2-only: `DesignRoutes.classic`
+  → the classic book-out page), `SwitchV2Controller` + `SwitchV2Data` (js/v2/switch/switch.js), `views/v2/switch/`, `css/v2/switch.css`
+  (`.swa-*`). Why (fault → words + "should not fly" tick · nothing wrong → optional reason) · which aircraft · what happens. The search
+  and a chip per type are ALWAYS there (owner); groups fold (three shown, booked / unavailable behind a row) only from seven aircraft
+  (`FOLD_FROM`). The list arrives in the server's "closest match" order and is never re-sorted; the first free one carries the tag and is
+  NOT pre-chosen (owner). A booked / still-out aircraft opens an "are you sure?" box with a tick. Lists are rebuilt in `refresh()` (never
+  a function in an ng-repeat). A refusal is said in the page and the list reloaded.
+- **Backend** (`Models\BookoutSwitch`, controller `bookout_switch`, migration `2026_11_14_100000`: `bookout_rejections`,
+  `bookout_defect_acceptances`; everything behind `BookoutSwitch::ready`): `GET bookout_switch/{booking}` = booking, `from`, `airfield
+  {lines, names}`, `may_take_booked`, `fleet[]` {plane_id, registration, type, model, colour, same_type, state free | booked | out |
+  offline, free_until, held {by, with, from, to}, out {by, at (UTC), due}, offline {until, notes}, can_take, why_not offline | not_cleared |
+  no_instruct | staff_only, needs_ack, rate, rate_diff, hours_left (null = unknown), defects, no_fly, check {needed check_a | transit |
+  none, a_at, a_by}, closest}. `POST bookout_switch/{booking}` {plane_id, from_plane_id, why fault | other, text, no_fly, ack} = ONE
+  transaction: the open book-out is cancelled (`BookoutSwitch::cancel_open_sheet`: airfield lines + solo children soft-cancelled, aboard
+  rows and the sheet deleted, booking back to "ready to book out"), a defect is filed on the old aircraft when something was wrong
+  (severity "No Fly Item…" with the tick, else "Unsure of severity"), `bookings.plane_id` moves (waiting_list stays 0, so a taken booked
+  aircraft is a REAL booking beside the other one — the scheduler packs the two in lanes), the row is kept. After the commit: AirfieldHub
+  withdrawal, booking history, waiting-list promotion on the freed slot, the no-fly alert, e-mails (`bookout_switch.ops` to `clubs.email`,
+  else the managers; `bookout_switch.taken` to the pilot whose aircraft was taken). Codes: NOT_SWITCHABLE, ALREADY_FLOWN, SPLIT_LEG,
+  PLANE_NOT_AVAILABLE, ACK_REQUIRED, DOUBLE_BOOKING_NOT_ALLOWED, BOOKING_CHANGED, SWITCH_FAILED, VALIDATION_ERROR + field (in HANDLED_CODES).
+- **Who** (owner): the flight's CREW (pilot, PIC, pilot under training, instructor, whoever booked it out) and the club's instructors /
+  admins; never a passenger. `PlaneLogSheets::can_cancel_bookout` follows the same list. A booked aircraft follows `clubs.double_booking_by`.
+- **The airfield** (changed from the mockup's words): the line for the aircraft given up is WITHDRAWN at the switch ("Change of
+  aircraft: … is not flying"); the new line is sent by the normal book-out of the new aircraft. Never a line for an aircraft the crew may
+  still reject.
+- **The new book-out = the normal page.** `booking.switch.pending` (for 12 h, until booked out) draws the banner and carries what the
+  cancelled book-out held (`carried`): `boSeedDraftFromSwitch` turns it into the page's OWN draft (`bo_draft_<booking>`), so one restore
+  path fills the form; the check and the defects acceptance belong to the other aircraft and are not carried. Rejected BEFORE booking
+  out = the page's own draft (saved on the way to the switch page). `booking.switch.done` → "What was done" on the booked-out page.
+- **"Do not fly" at book-out:** `plane_tech_log_sheets/open_issues` rows carry `reported_by`, `no_fly`, `rejected_at_bookout {at,
+  to_registration}`; the report is first and red, Reject is the main button, "Accept and fly anyway" needs a tick. The v2 book-out sends
+  `defects_accepted` + `no_fly_ack`; the server refuses `reason: 'no_fly_ack_required'` without the tick (only when the key is sent:
+  classic is not asked), stores who accepted which open defects, and e-mails the no-fly recipients (`bookout_switch.no_fly_accepted`).
+- **The plain "Cancel the book-out"** (`DELETE plane_log_sheets/{id}?reason=`) now withdraws the airfield lines and the aboard rows too
+  (it left the airfield expecting the flight), and keeps who / when / why in `bookout_rejections` (kind `cancel`). Classic gets the fix too.
+- ⚠️ Two `ng-if` buttons that swap overlap for a moment under ngAnimate: the sheet's main button is ONE element whose words follow the choice.
+- Tests `BookoutSwitchTest` (11); walks scratchpad `sw/walk1.js` (26, nothing sent), `walk2.js` (30, the real switch → book-out →
+  booked-out, the next crew, a cancel with a reason), `walk3.js` (14, phone), `walk4.js` (6, classic + night); fixtures `sw/fix.php make|clean`
+  (their own club, nine aircraft). Not built: a v1 screen (v1 is frozen), an entry on the book-in page (owner: not a starting point).
 
 ## Member import, membership aircraft prices, unsaved fields (fixed 12 Nov 2026)
 

@@ -380,6 +380,16 @@
           <span class="bki-sub" ng-if="vm.invoices.length">{{ vm.invoices.length === 1 ? 'Leg 1 is' : 'The earlier legs are' }} already invoiced and still to pay; paying now settles {{ vm.invoices.length === 1 ? 'both legs' : 'the whole booking' }}.</span>
           <span class="bki-sub" ng-if="vm.free_flight"><i class="fas fa-wrench"></i> A maintenance booking: the flight is free.</span>
         </div>
+        <!-- a free (non-revenue) flight: a club admin's call (owner, 17 Nov 2026). The server offers it and prices it. -->
+        <div class="bki-free" ng-if="vm.bk_free_can() && !vm.bk.free" data-e2e="bki-free-offer">
+          <span class="bki-free__ic"><i class="fas fa-user-shield"></i></span>
+          <div class="bki-free__txt"><b>Was this a free flight?</b><span>Club admins only. An air test or a positioning flight, say: nothing is charged.</span></div>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.bk_free_ask()" no-busy-guard data-e2e="bki-free-ask"><i class="fas fa-hand-holding-usd"></i>Make it a free flight</button>
+        </div>
+        <div class="ta-note ta-note--warn bki-free-on" ng-if="vm.bk_free_on()" data-e2e="bki-free-on"><i class="fas fa-hand-holding-usd"></i>
+          <div><b>Free flight: nothing is charged.</b> <span ng-if="vm.bk_free_was() > 0">It would have been {{ vm.bk_money(vm.bk_free_was()) }}. </span>No package hours are used. Your reason is kept with the flight: “{{ vm.bk.free.reason }}”
+            <div class="bki-row bki-row--mt"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.bk_free_off()" no-busy-guard data-e2e="bki-free-off"><i class="fas fa-undo"></i>Charge it after all</button><button type="button" class="ta-link" ng-click="vm.bk_free_ask()" data-e2e="bki-free-edit">Change the reason</button></div></div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.bk_free_blocked()" data-e2e="bki-free-blocked"><i class="fas fa-exclamation-triangle"></i><div><b>This flight is charged as normal.</b> A split flight can't be booked in as a free flight here.</div></div>
       </section>
 
       <!-- ═════ FINISH (& PAY) — the summary, the pay choice and the ONE button ═════ -->
@@ -441,6 +451,27 @@
       <div><div class="ta-dlg__title" id="bki-mm-t">This flight is from {{ vm.bk_fday(vm.claimed_flight.flight_date) }}</div><div class="ta-dlg__sub">Your booking is on {{ vm.bk_fday(vm.bookout.flight_date) }}.</div></div><button type="button" class="ta-dlg__x" ng-click="vm.bk_mismatch_back()" aria-label="Close">×</button></div>
       <div class="ta-dlg__body"><p>Are you sure the tracker flight <b>{{ vm.bk_flight_txt(vm.claimed_flight).t }}</b> ({{ vm.bk_flight_txt(vm.claimed_flight).s }}) is the one you're booking in?</p></div>
       <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.bk_mismatch_back()"><i class="fas fa-arrow-left"></i>Go back</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.bk_claim_force()" data-e2e="bki-claim-force"><i class="fas fa-check"></i>Use this flight</button></div></div>
+  </div>
+
+  <!-- an admin makes it a free (non-revenue) flight: asked once, with a reason -->
+  <div class="ta-dlg-scrim" ng-if="vm.bk.dlg === 'free'" ng-click="$event.target === $event.currentTarget && vm.bk_free_no()">
+    <form class="ta-dlg" role="alertdialog" aria-modal="true" aria-labelledby="bki-free-t" ng-submit="vm.bk_free_yes()" novalidate no-busy-guard data-e2e="bki-free-dlg"><div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--warn"><span class="ta-dlg__ic"><i class="fas fa-hand-holding-usd"></i></span>
+      <div><div class="ta-dlg__title" id="bki-free-t">{{ vm.bk.fr.edit ? 'Why is this flight free?' : 'Are you sure this was a free flight?' }}</div><div class="ta-dlg__sub">{{ vm.bk_reg() }} · {{ vm.bk_fday((vm.claimed_flight && vm.has_used_claimed_flight && vm.claimed_flight.flight_date) || vm.bookout.flight_date) }}</div></div><button type="button" class="ta-dlg__x" ng-click="vm.bk_free_no()" aria-label="Close">×</button></div>
+      <div class="ta-dlg__body">
+        <div class="bki-freeswap" ng-if="vm.bk.fr.was > 0" data-e2e="bki-free-swap"><div class="bki-freeswap__c"><span>Charged as normal</span><b>{{ vm.bk_money(vm.bk.fr.was) }}</b></div><i class="fas fa-long-arrow-alt-right"></i><div class="bki-freeswap__c bki-freeswap__c--free"><span>As a free flight</span><b>{{ vm.bk_money(0) }}</b></div></div>
+        <ul class="bki-freelist">
+          <li><i class="fas fa-times"></i>Nothing is charged for the aircraft, the instructor or the landings.</li>
+          <li><i class="fas fa-times"></i>No hours come off a package.</li>
+          <li><i class="fas fa-check"></i>The flight is still recorded: logbooks, the aircraft's hours and the journey log.</li>
+          <li><i class="fas fa-check"></i>Fuel or oil the pilot paid for is still paid back.</li>
+        </ul>
+        <div class="ta-field"><label class="ta-label" for="bki-free-why">Why is it free?</label>
+          <input type="text" class="ta-input" id="bki-free-why" ng-model="vm.bk.fr.reason" maxlength="255" autocomplete="off" placeholder="e.g. Air test after the 50-hour check" data-e2e="bki-free-why">
+          <div class="bki-freechips"><button type="button" class="ta-chip" ng-repeat="r in vm.bk_free_reasons" ng-click="vm.bk.fr.reason = r" ng-class="{'ta-chip--on': vm.bk.fr.reason === r}">{{ r }}</button></div>
+          <span class="ta-hint">Kept with the flight, with your name and the time.</span></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.bk_free_no()" data-e2e="bki-free-no">{{ vm.bk.fr.edit ? 'Cancel' : 'No, charge it' }}</button><span class="ta-sp"></span>
+        <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="!vm.bk_free_ok()" title="{{ vm.bk_free_ok() ? '' : 'Say why it is free first' }}" data-e2e="bki-free-yes"><i class="fas fa-check"></i>{{ vm.bk.fr.edit ? 'Save the reason' : 'Yes, it was free' }}</button></div></form>
   </div>
 
   <!-- report a defect -->
