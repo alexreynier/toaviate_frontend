@@ -26,11 +26,16 @@
  *
  * 1.3.1 (2026-11-09): the time axis reads in 24-hour club time ("07:00", "13:00") like every booking time in the app
  * (it said "7AM", "1PM"). `labels.am` / `labels.pm` are kept for hosts that still pass them, but no longer used.
+ *
+ * 1.3.2 (2026-11-18): the first scroll to "now" waits until the timeline has a width (ResizeObserver + a slow poll),
+ * however long the page takes to appear. It used to give up after 60 frames, and the Scheduler's own route takes
+ * longer than that, so the day stayed at its first hour. A change of the hours shown (settings.day_start / day_end)
+ * scrolls again.
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.3.1';
+    var VERSION = '1.3.2';
     var ROOT = 'tas';
     var STORAGE_KEY = 'tas.groups';
     var LIST_BREAKPOINT = 700;
@@ -316,9 +321,11 @@
     Scheduler.prototype.setData = function (resp) {
         this.data = resp || null;
         if (resp && resp.settings) {
-            var st = resp.settings;
+            var st = resp.settings, hadStart = this.o.dayStart, hadEnd = this.o.dayEnd;
             if (st.day_start) { this.o.dayStart = st.day_start; }
             if (st.day_end) { this.o.dayEnd = st.day_end; }
+            // other hours (another club chosen, a booking that widened the day): the old scroll position means another time now
+            if (this.data && (hadStart !== this.o.dayStart || hadEnd !== this.o.dayEnd)) { this.scrolledToNow = false; }
             if (+st.slot_minutes > 0) { this.o.slotMinutes = +st.slot_minutes; }
             if (st.can_create !== undefined) { this.o.canCreate = !!st.can_create; }
             if (st.is_staff !== undefined) { this.o.isStaff = !!st.is_staff; }
@@ -375,19 +382,40 @@
         if (dayDiff(this.geo.date0, this.now) < 0 || dayDiff(this.geo.date0, this.now) >= this.geo.days) { return; }
         if (this.scrollToNow()) { this.scrolledToNow = true; return; }
         if (this._nowRetry) { return; }
-        var tries = 0;
-        this._nowRetry = function tick() {
-            if (self.destroyed || self.scrolledToNow) { self._nowRetry = null; return; }
-            if (self.scrollToNow() || ++tries > 60) { self.scrolledToNow = self.scrolledToNow || tries <= 60; self._nowRetry = null; return; }
-            (window.requestAnimationFrame || function (f) { setTimeout(f, 32); })(tick);
+        // The grid has no width yet (a route still appearing, a hidden tab). Wait for it for as long as it takes:
+        // until 1.3.2 this gave up after 60 frames (about a second) and nothing tried again, so a page that took
+        // longer to appear (the Scheduler's own route does) stayed at the start of the day.
+        var started = Date.now();
+        var finish = function () {
+            self._nowRetry = null;
+            if (self._nowRO) { try { self._nowRO.disconnect(); } catch (e) {} self._nowRO = null; }
         };
-        (window.requestAnimationFrame || function (f) { setTimeout(f, 32); })(this._nowRetry);
+        // true = nothing more to do (scrolled, or no longer wanted)
+        var attempt = function () {
+            if (!self._nowRetry) { return true; }
+            if (self.destroyed || self.scrolledToNow || !self.now || self.state.mode !== 'timeline') { finish(); return true; }
+            if (dayDiff(self.geo.date0, self.now) < 0 || dayDiff(self.geo.date0, self.now) >= self.geo.days) { finish(); return true; }
+            if (self.scrollToNow()) { self.scrolledToNow = true; finish(); return true; }
+            if (Date.now() - started > 60000) { finish(); return true; }   // the next render starts again
+            return false;
+        };
+        var poll = function () { if (!attempt()) { setTimeout(poll, 120); } };
+        this._nowRetry = attempt;
+        if (typeof window.ResizeObserver === 'function') {
+            var sc = this.el.querySelector('.tas__scroll');
+            if (sc) {
+                try { this._nowRO = new window.ResizeObserver(function () { attempt(); }); this._nowRO.observe(sc); } catch (e) { this._nowRO = null; }
+            }
+        }
+        setTimeout(poll, 30);
     };
     Scheduler.prototype.getState = function () { return { date: this.state.date, days: this.state.days, mode: this.state.mode }; };
     Scheduler.prototype.destroy = function () {
         this._cancelDrag();
         this._unbind();
         if (this._hlTimer) { clearTimeout(this._hlTimer); }
+        this._nowRetry = null;
+        if (this._nowRO) { try { this._nowRO.disconnect(); } catch (e) {} this._nowRO = null; }
         this.el.innerHTML = '';
         this.el.classList.remove(ROOT, ROOT + '--timeline', ROOT + '--list', 'is-dragging', 'is-stale');
         this.el.removeAttribute('data-tas-version');

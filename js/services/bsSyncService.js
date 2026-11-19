@@ -12,6 +12,7 @@ app.factory('BsSyncService', BsSyncService);
         service.GetStatus          = GetStatus;
         service.GetConfig          = GetConfig;
         service.UpdateConfig       = UpdateConfig;
+        service.GetLocalChanges    = GetLocalChanges;    // GET bs_sync/local_changes/{club} — bookings changed in ToAviate: kept here / refused by BookedScheduler / sent (18 Nov)
 
         // ── Resources ──
         service.GetResources       = GetResources;
@@ -59,6 +60,11 @@ app.factory('BsSyncService', BsSyncService);
 
         function UpdateConfig(club_id, data) {
             return $http.put('/api/v1/bs_sync/config/' + club_id, data)
+                .then(handleSuccess, handleError);
+        }
+
+        function GetLocalChanges(club_id, limit) {
+            return $http.get('/api/v1/bs_sync/local_changes/' + club_id + '?limit=' + (limit || 50))
                 .then(handleSuccess, handleError);
         }
 

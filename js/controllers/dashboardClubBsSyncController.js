@@ -411,6 +411,9 @@ app.controller('DashboardClubBsSyncController', DashboardClubBsSyncController);
                     vm.configForm.sync_start_date = parseDate(vm.configForm.sync_start_date);
                     vm.configForm.sync_end_date = parseDate(vm.configForm.sync_end_date);
                     vm.noConfig = false;
+                    // bookings changed in ToAviate: fetch the rows only when there are any (18 Nov)
+                    var lc = data.local_changes;
+                    if (lc && lc.supported && (lc.kept > 0 || lc.refused > 0 || lc.cancelled > 0)) { vm.loadLocalChanges(); } else { vm.localChanges = []; }
                 } else {
                     // No config found — show setup wizard
                     vm.status = null;
@@ -457,6 +460,53 @@ app.controller('DashboardClubBsSyncController', DashboardClubBsSyncController);
             });
         };
 
+        // ── Bookings changed in ToAviate (2026-11-18) ──
+        // "When a booking is changed in ToAviate, update BookedScheduler" (bs_sync_config.push_changes). The same switch
+        // is on Manage Club → Settings. The checkbox is ng-checked, so a refused save simply leaves it where it was.
+        vm.pushSaving = false;
+        vm.localChanges = [];
+        vm.togglePush = function() {
+            if (vm.pushSaving) { return; }
+            var newVal = vm.config.push_changes == 1 ? 0 : 1;
+            vm.pushSaving = true;
+            BsSyncService.UpdateConfig(vm.club_id, { push_changes: newVal }).then(function(data) {
+                vm.pushSaving = false;
+                if (data && data.success) {
+                    vm.config.push_changes = newVal;
+                    ToastService.success(newVal ? 'BookedScheduler Will Be Updated' : 'BookedScheduler Is No Longer Updated',
+                        newVal ? 'Bookings changed in ToAviate are sent to BookedScheduler at the next sync.'
+                               : 'Bookings changed in ToAviate stay as they are here; BookedScheduler is not told.');
+                } else {
+                    ToastService.error('Not Saved', (data && data.message) || 'The setting could not be saved.');
+                }
+            }, function() {
+                vm.pushSaving = false;
+                ToastService.error('Not Saved', 'Could not connect to the server.');
+            });
+        };
+
+        // the bookings ToAviate and BookedScheduler disagree on (kept here / refused over there)
+        vm.loadLocalChanges = function() {
+            vm.loading.local = true;
+            BsSyncService.GetLocalChanges(vm.club_id, 30).then(function(data) {
+                vm.loading.local = false;
+                if (data && data.success) {
+                    vm.localChanges = data.rows || [];
+                    if (vm.status && vm.status.local_changes) {
+                        vm.status.local_changes.kept = data.kept; vm.status.local_changes.refused = data.refused; vm.status.local_changes.pushed = data.pushed;
+                        vm.status.local_changes.noted = data.noted; vm.status.local_changes.cancelled = data.cancelled;
+                    }
+                }
+            }, function() { vm.loading.local = false; });
+        };
+
+        // "Fri 20 Nov, 10:00 – 11:30" from two club-local "YYYY-MM-DD HH:mm:ss" strings
+        vm.localWhen = function(start, end) {
+            var s = moment(start, 'YYYY-MM-DD HH:mm:ss'), e = moment(end, 'YYYY-MM-DD HH:mm:ss');
+            if (!s.isValid()) { return ''; }
+            return s.format('ddd D MMM, HH:mm') + (e.isValid() ? ' – ' + e.format(e.isSame(s, 'day') ? 'HH:mm' : 'ddd D MMM, HH:mm') : '');
+        };
+
         vm.quickSync = function() {
             vm.syncRunning = true;
             BsSyncService.RunSync(vm.club_id, { sync_type: 'manual' }).then(function(data) {
@@ -488,6 +538,10 @@ app.controller('DashboardClubBsSyncController', DashboardClubBsSyncController);
             vm.configForm.sync_start_date = parseDate(vm.configForm.sync_start_date);
             vm.configForm.sync_end_date = parseDate(vm.configForm.sync_end_date);
             vm.configForm.auth_method = vm.configForm.auth_method || 'session';
+            // The saved password / API key never reach the page (2026-11-18): the status answers has_api_password,
+            // has_api_key and api_key_last4 instead. The two boxes start empty and only carry a NEW secret.
+            vm.configForm.api_password = '';
+            vm.configForm.api_key = '';
             vm.configEditing = true;
         };
 
@@ -495,7 +549,27 @@ app.controller('DashboardClubBsSyncController', DashboardClubBsSyncController);
             vm.configEditing = false;
         };
 
+        // "Saved · ends 4f2a" / "Saved" / "Not set" for the connection panel (the secret of the method in use).
+        vm.savedSecretLabel = function() {
+            var c = vm.config || {};
+            if (c.auth_method === 'api_key') {
+                return c.has_api_key == 1 ? ('Saved' + (c.api_key_last4 ? ' · ends ' + c.api_key_last4 : '')) : 'Not set';
+            }
+            return c.has_api_password == 1 ? 'Saved' : 'Not set';
+        };
+
         vm.saveConfig = function() {
+            // Switching to a method whose secret has never been saved needs that secret now: an empty box means
+            // "keep the saved one", and there is none to keep.
+            var method = vm.configForm.auth_method || 'session';
+            if (method === 'api_key' && !vm.configForm.api_key && vm.config.has_api_key != 1) {
+                ToastService.warning('API Key Needed', 'No API key is saved for this club yet — paste the key to use API Key sign-in.');
+                return;
+            }
+            if (method !== 'api_key' && !vm.configForm.api_password && vm.config.has_api_password != 1) {
+                ToastService.warning('Password Needed', 'No password is saved for this club yet — type it to use Username/Password sign-in.');
+                return;
+            }
             vm.loading.config = true;
             var payload = {
                 sync_enabled: vm.configForm.sync_enabled ? 1 : 0,
@@ -506,7 +580,8 @@ app.controller('DashboardClubBsSyncController', DashboardClubBsSyncController);
             };
             if (payload.auth_method === 'api_key') {
                 payload.api_id = vm.configForm.api_id;
-                payload.api_key = vm.configForm.api_key;
+                // only a newly typed key is sent; nothing sent = the saved key is kept (the server ignores an empty one too)
+                if (vm.configForm.api_key) payload.api_key = vm.configForm.api_key;
             } else {
                 if (vm.configForm.api_username) payload.api_username = vm.configForm.api_username;
                 if (vm.configForm.api_password) payload.api_password = vm.configForm.api_password;
@@ -790,7 +865,12 @@ app.controller('DashboardClubBsSyncController', DashboardClubBsSyncController);
                 if (data.success) {
                     vm.purgeResult = data.stats || data;
                     vm.showPurgeConfirm = false;
-                    ToastService.success('Purged', 'All imported data has been removed. Config is preserved.');
+                    // the purge keeps a temporary member / a booking that a flight, a training record, an invoice or an open
+                    // invitation still names (2026-11-18), and says how many
+                    var keptPeople = +(vm.purgeResult.imported_users_kept || 0), keptBookings = +(vm.purgeResult.bookings_kept || 0);
+                    ToastService.success('Purged', (keptPeople || keptBookings)
+                        ? ('Imported data removed. Kept because a record still names them: ' + keptPeople + ' temporary member(s), ' + keptBookings + ' booking(s). Config is preserved.')
+                        : 'All imported data has been removed. Config is preserved.');
                     vm.loadStatus();
                 } else {
                     ToastService.error('Error', data.message || 'Purge failed.');
@@ -1226,7 +1306,10 @@ app.controller('DashboardClubBsSyncController', DashboardClubBsSyncController);
                 vm.deleting = false;
                 vm.showDeleteConfirm = false;
                 if (data.success) {
-                    ToastService.success('Deleted', 'All synced bookings have been removed.');
+                    // a flown or invoiced booking is kept (2026-11-18)
+                    ToastService.success('Deleted', +(data.bookings_kept || 0) > 0
+                        ? ((data.bookings_deleted || 0) + ' synced booking(s) removed. ' + data.bookings_kept + ' kept because they have been flown or invoiced.')
+                        : 'All synced bookings have been removed.');
                     vm.loadStatus();
                 } else {
                     ToastService.error('Error', data.message || 'Failed to delete bookings.');

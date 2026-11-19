@@ -518,7 +518,9 @@
                 <p class="snazzy-setting-description">
                   When the club is open each day. Used softly: the scheduler <strong>shades</strong> the hours
                   outside these for your aircraft and the booking form <strong>warns</strong> when a slot falls
-                  outside them &mdash; a booking is never blocked by this. Switch a day off for "closed all day";
+                  outside them &mdash; a booking is never blocked by this. When the scheduler shows this club on
+                  its own, its day runs from an hour before opening to an hour after closing (wider when something
+                  is booked outside that). Switch a day off for "closed all day";
                   leave the times empty for "not set". Use 00:00 as the closing time for midnight.
                 </p>
               </div>
@@ -1169,6 +1171,44 @@
              dashboard.manage_club.schedule_display / .voucher_widget (Vouchers hub) /
              .bs_sync / .data_import / .airfield_bookout + .airfield_hub (Airfield hub). -->
 
+
+        <!-- ── BookedScheduler (18 Nov 2026): for a club that syncs its bookings from BookedScheduler.
+             One switch, saved as it is flipped (bs_sync_config.push_changes); the same switch is on
+             Super-admin → Integrations → BookedScheduler sync. Hidden for a club that is not connected. ── -->
+        <div class="club_docs_all" id="bookedscheduler" ng-if="vm.bs.connected && vm.bs.supported">
+          <h2><i class="fas fa-calendar-alt" style="margin-right:8px;color:#1e3a5f;"></i> BookedScheduler
+            <span class="das-badge das-badge--on"  ng-if="vm.bs.push">On</span>
+            <span class="das-badge das-badge--off" ng-if="!vm.bs.push">Off</span>
+          </h2>
+          <p class="help-block">Your bookings come in from BookedScheduler every few minutes. A booking you change in ToAviate (its time, its aircraft, its instructor or who it is for) is kept as you left it: the sync only brings in what was changed in BookedScheduler since, and the latest change wins.</p>
+          <div class="center_if_large das-section">
+            <div class="das-panel">
+              <div class="das-toggle-row">
+                <div class="das-toggle-info">
+                  <span class="das-toggle-label">When a booking is changed in ToAviate, update BookedScheduler</span>
+                  <span class="das-toggle-desc" ng-if="vm.bs.push">On: a new time, another aircraft or instructor that BookedScheduler also has, or a new owner it knows, is sent to BookedScheduler at the next sync, so both calendars agree. What it has no place for is written as a dated note in the reservation's description, and a booking cancelled in ToAviate is flagged &ldquo;CANCELLED IN TOAVIATE&rdquo; in its title there (it is not deleted). If BookedScheduler refuses a change, the booking stays as it is in ToAviate and the reason is shown on the BookedScheduler sync page.</span>
+                  <span class="das-toggle-desc" ng-if="!vm.bs.push">Off: the booking stays as you left it in ToAviate, but BookedScheduler is not told, so the two calendars can show different times until someone changes it there too.</span>
+                </div>
+                <label class="das-switch" ng-class="{'das-switch--disabled': vm.bs.saving}">
+                  <input type="checkbox" id="field-bs_push_changes"
+                         ng-model="vm.bs.push"
+                         ng-change="vm.bsTogglePush()"
+                         ng-disabled="vm.bs.saving" />
+                  <span class="das-switch-slider"></span>
+                </label>
+              </div>
+              <div class="das-inline-error" ng-if="vm.bs.refused > 0">
+                <i class="fa fa-exclamation-circle"></i> BookedScheduler refused {{ vm.bs.refused }} change{{ vm.bs.refused === 1 ? '' : 's' }}.
+                <a ui-sref="dashboard.manage_club.bs_sync">See why on the BookedScheduler sync page</a>
+              </div>
+              <p class="help-block" ng-if="vm.bs.kept > 0 && vm.bs.refused === 0" style="margin:10px 0 0;">
+                {{ vm.bs.kept }} booking{{ vm.bs.kept === 1 ? ' is' : 's are' }} kept as changed in ToAviate.
+                <a ui-sref="dashboard.manage_club.bs_sync">See them on the BookedScheduler sync page</a>
+              </p>
+            </div>
+          </div>
+        </div>
+        <!-- End BookedScheduler -->
 
         <!-- ── Daily Aircraft Status Report ── -->
         <div class="club_docs_all" id="daily-aircraft-status" ng-if="vm.is_manager">

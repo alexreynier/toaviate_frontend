@@ -1,8 +1,49 @@
  app.controller('DashboardClubSettingsController', DashboardClubSettingsController);
 
-    DashboardClubSettingsController.$inject = ['UserService', 'ClubService', 'PaymentService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$window', '$http', '$log', 'ToastService', 'AircraftChecksService', 'DailyAircraftStatusService', 'PaymentModeService', '$uibModal', 'SoloRequirementsService', 'CourseService', 'QuestionnaireService', 'MedicalService', 'TimeDisplayService', 'CancellationFeesService'];
-    function DashboardClubSettingsController(UserService, ClubService, PaymentService, $rootScope, $location, $scope, $state, $stateParams, $window, $http, $log, ToastService, AircraftChecksService, DailyAircraftStatusService, PaymentModeService, $uibModal, SoloRequirementsService, CourseService, QuestionnaireService, MedicalService, TimeDisplayService, CancellationFeesService) {
+    DashboardClubSettingsController.$inject = ['UserService', 'ClubService', 'PaymentService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$window', '$http', '$log', 'ToastService', 'AircraftChecksService', 'DailyAircraftStatusService', 'PaymentModeService', '$uibModal', 'SoloRequirementsService', 'CourseService', 'QuestionnaireService', 'MedicalService', 'TimeDisplayService', 'CancellationFeesService', 'BsSyncService'];
+    function DashboardClubSettingsController(UserService, ClubService, PaymentService, $rootScope, $location, $scope, $state, $stateParams, $window, $http, $log, ToastService, AircraftChecksService, DailyAircraftStatusService, PaymentModeService, $uibModal, SoloRequirementsService, CourseService, QuestionnaireService, MedicalService, TimeDisplayService, CancellationFeesService, BsSyncService) {
         var vm = this;
+
+        // ── BookedScheduler (18 Nov 2026) ──
+        // One switch for a club that syncs with BookedScheduler: "when a booking is changed in ToAviate, update
+        // BookedScheduler" (bs_sync_config.push_changes — the same switch as on Super-admin → Integrations →
+        // BookedScheduler sync). It saves by itself, not with the page's Save. The card only shows for a club that is
+        // connected (the status has a config) and once the backend knows the setting (local_changes.supported).
+        vm.bs = { connected: false, supported: false, push: false, saving: false, kept: 0, refused: 0 };
+        vm.bsLoad = function () {
+            var cu = $rootScope.globals && $rootScope.globals.currentUser, cid = cu && cu.current_club_admin ? cu.current_club_admin.id : null;
+            if (!cid) { return; }
+            vm.bs.club_id = cid;
+            BsSyncService.GetStatus(cid).then(function (data) {
+                if (!data || !data.config) { return; }   // not connected, or not this person's to see
+                var lc = data.local_changes || {};
+                vm.bs.connected = true;
+                vm.bs.supported = !!lc.supported;
+                vm.bs.push = data.config.push_changes == 1;
+                vm.bs.kept = +lc.kept || 0;
+                vm.bs.refused = +lc.refused || 0;
+            });
+        };
+        vm.bsTogglePush = function () {
+            var want = !!vm.bs.push;   // ng-model has already flipped it
+            vm.bs.saving = true;
+            BsSyncService.UpdateConfig(vm.bs.club_id, { push_changes: want ? 1 : 0 }).then(function (data) {
+                vm.bs.saving = false;
+                if (data && data.success) {
+                    ToastService.success(want ? 'BookedScheduler Will Be Updated' : 'BookedScheduler Is No Longer Updated',
+                        want ? 'Bookings changed in ToAviate are sent to BookedScheduler at the next sync.'
+                             : 'Bookings changed in ToAviate stay as they are here; BookedScheduler is not told.');
+                } else {
+                    vm.bs.push = !want;   // put the switch back: nothing was saved
+                    ToastService.error('Not Saved', (data && data.message) || 'The setting could not be saved.');
+                }
+            }, function () {
+                vm.bs.saving = false;
+                vm.bs.push = !want;
+                ToastService.error('Not Saved', 'Could not connect to the server.');
+            });
+        };
+        vm.bsLoad();
 
         vm.user = null;
         vm.allUsers = [];
