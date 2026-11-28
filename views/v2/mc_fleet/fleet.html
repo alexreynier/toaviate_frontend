@@ -1,0 +1,94 @@
+<!-- Manage Club v2 › Ops › Aircraft › Fleet (mockup manage-club/aircraft.html "Fleet") — McFleetListController as vm -->
+<main class="ta-page flt-page" data-e2e="flt-fleet">
+  <mc-bar icon="fa-plane" area="ops" title="Aircraft" sub="{{ vm.rows.length ? vm.fmt.plural(vm.rows.length, 'aircraft', 'aircraft') + ' at ' + vm.clubTitle + ' · ' + vm.shown() + ' on the scheduler' : 'The aircraft your members book and fly' }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div ng-include="'views/v2/mc_fleet/_subnav.html'" ng-init="on = 'fleet'"></div>
+      <span class="mc-baracts" ng-if="vm.can.manage">
+        <button type="button" class="ta-btn" ng-if="vm.rows.length > 1" ng-click="vm.toggleReorder()" ng-disabled="vm.saving" title="Change the order aircraft appear in on the scheduler" data-e2e="flt-reorder"><i class="fas fa-sort"></i><span>{{ vm.reorder ? 'Done' : 'Reorder' }}</span></button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.add()" no-busy-guard data-e2e="flt-add"><i class="fas fa-plus"></i><span>Add aircraft</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.rows.length"><mc-needs items="vm.needs" ok-text="Every aircraft is serviceable" on-go="vm.goNeed(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <span class="mc-rule" ng-if="!vm.loading && !vm.err && !vm.can.manage"><i class="fas fa-lock"></i>You can see the fleet. Adding, changing or removing an aircraft is for the club’s admins and super admins.</span>
+
+  <section class="ta-list flt-list" ng-if="vm.loading" aria-busy="true"><mc-skel n="5"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="vm.err"><i class="fas fa-exclamation-circle"></i><div><b>{{ vm.err }}</b></div></div>
+
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && !vm.rows.length">
+    <mc-empty icon="fa-plane" title="No aircraft yet" text="Add your first aircraft by its registration. We fill in what the register knows, you add the rest, and it appears on the scheduler when you say so.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.add()" no-busy-guard><i class="fas fa-plus"></i>Add your first aircraft</button>
+    </mc-empty>
+  </section>
+
+  <section class="ta-list flt-list" ng-class="{'flt-list--sort': vm.reorder}" aria-label="Fleet" ng-if="!vm.loading && !vm.err && vm.rows.length">
+    <div class="ta-list__tools" ng-if="!vm.reorder"><div class="flt-bartools mc-full"><div class="ta-chips">
+      <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.filter === 'all'}" ng-click="vm.setFilter('all')" no-busy-guard>All<span class="ta-chip__n">{{ vm.count('all') }}</span></button>
+      <button type="button" class="ta-chip ta-chip--attn" ng-class="{'ta-chip--on': vm.filter === 'attn'}" ng-show="vm.count('attn')" ng-click="vm.setFilter('attn')" no-busy-guard>Needs attention<span class="ta-chip__n">{{ vm.count('attn') }}</span></button>
+      <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.filter === 'hidden'}" ng-show="vm.count('hidden')" ng-click="vm.setFilter('hidden')" no-busy-guard>Hidden<span class="ta-chip__n">{{ vm.count('hidden') }}</span></button>
+      <button type="button" class="ta-chip ta-chip--attn" ng-class="{'ta-chip--on': vm.filter === 'parts'}" ng-show="vm.count('parts') || vm.filter === 'parts'" ng-click="vm.setFilter('parts')" no-busy-guard data-e2e="flt-chip-parts">Details not recorded<span class="ta-chip__n">{{ vm.count('parts') }}</span></button>
+    </div><label class="ta-search"><i class="fas fa-search"></i><input type="search" id="flt-q" placeholder="Registration or type" ng-model="vm.q" aria-label="Search aircraft"></label></div></div>
+    <div class="ta-note ta-note--info mc-flush" ng-if="vm.reorder"><i class="fas fa-grip-vertical"></i><div>This is the order of the aircraft rows on the scheduler. <b>Drag an aircraft by its handle</b> to where it should be, or use the arrows. <b>Done</b> saves it.</div></div>
+    <!-- ?needs=part_details: only the aircraft whose engine / propeller details are not recorded (the home's grouped row lands here) -->
+    <div class="ta-note ta-note--warn mc-flush" ng-if="!vm.reorder && vm.filter === 'parts' && vm.count('parts')" data-e2e="flt-parts-note"><i class="fas fa-cog"></i><div><b>{{ vm.partsLine || 'Engine or propeller details not recorded' }}.</b> No make, model or serial number is on record for them. Each aircraft below says what it needs. Open one to enter them in Maintenance, under Engine and propeller<span ng-if="!vm.can.manage">: entering them is for the club’s admins and super admins</span>.</div></div>
+    <div class="ta-list__cols"><span></span><span>Aircraft</span><span>Charged at</span><span>Maintained by</span><span>Status</span><span></span></div>
+
+    <div flt-sortable on-move="vm.moveTo(id, to)">
+      <div class="ta-row" ng-repeat="r in vm.list() track by r.id" ng-class="{'flt-row--hidden': r.hidden && !vm.reorder, 'flt-sortrow': vm.reorder}" data-id="{{ r.id }}">
+        <!-- reorder mode: a handle and the arrows -->
+        <div class="ta-row__main" ng-if="vm.reorder">
+          <span class="ta-row__lead flt-sortlead"><button type="button" class="flt-grip" data-id="{{ r.id }}" aria-label="Drag {{ r.reg }} to another place in the list" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button><span class="flt-mark" ng-class="{'flt-mark--off': r.hidden}" style="--ac: {{ r.c }}"><i class="fas fa-plane"></i></span></span>
+          <span class="ta-row__txt flt-id"><b>{{ r.reg }}<small>{{ r.type }}</small></b><span>{{ r.model }} · {{ r.cls }}<span ng-if="r.seats"> · {{ r.seats }} seats</span></span></span>
+          <span class="ta-row__meta"><span class="flt-cell"><b>{{ vm.F.rateText(r.rate, r.charge) }}</b><span>{{ vm.F.charge(r.charge)[0] }}</span></span>
+            <span class="flt-cell flt-cell--org" ng-class="{'flt-cell--none': !r.org}"><b>{{ r.org ? r.org.title : 'No maintenance organisation' }}</b><span>{{ r.org ? 'Maintains it' : 'Only the club can record checks' }}</span></span>
+            <span class="ta-pill" ng-class="'ta-pill--' + r.st.tone"><i class="fas" ng-class="r.st.ic"></i>{{ r.st.label }}</span></span>
+          <span class="ta-row__end flt-move"><button type="button" class="ta-ib" ng-click="vm.move(r, -1)" ng-disabled="$first" aria-label="Move {{ r.reg }} up" no-busy-guard><i class="fas fa-arrow-up"></i></button><button type="button" class="ta-ib" ng-click="vm.move(r, 1)" ng-disabled="$last" aria-label="Move {{ r.reg }} down" no-busy-guard><i class="fas fa-arrow-down"></i></button></span>
+        </div>
+        <!-- the list: a row opens the aircraft -->
+        <button type="button" class="ta-row__main" ng-if="!vm.reorder" ng-click="vm.open(r)" aria-label="{{ r.reg }}, {{ r.st.label }}" no-busy-guard data-e2e="flt-row">
+          <span class="ta-row__lead"><span class="flt-mark" ng-class="{'flt-mark--off': r.hidden}" style="--ac: {{ r.c }}"><i class="fas fa-plane"></i></span></span>
+          <span class="ta-row__txt flt-id"><b>{{ r.reg }}<small>{{ r.type }}</small></b><span>{{ r.model }} · {{ r.cls }}<span ng-if="r.seats"> · {{ r.seats }} seats</span></span>
+            <span class="flt-tags" ng-show="r.tags.length"><span class="ta-tag" ng-repeat="t in r.tags" ng-class="{'flt-tag--warn': t.warn}"><i class="fas" ng-class="t.ic"></i>{{ t.t }}</span></span></span>
+          <span class="ta-row__meta"><span class="flt-cell"><b>{{ vm.F.rateText(r.rate, r.charge) }}</b><span>{{ vm.F.charge(r.charge)[0] }}</span></span>
+            <span class="flt-cell flt-cell--org" ng-class="{'flt-cell--none': !r.org}"><b>{{ r.org ? r.org.title : 'No maintenance organisation' }}</b><span>{{ r.org ? 'Maintains it' : 'Only the club can record checks' }}</span></span>
+            <span class="ta-pill" ng-class="'ta-pill--' + r.st.tone"><i class="fas" ng-class="r.st.ic"></i>{{ r.st.label }}</span></span>
+          <span class="ta-row__end flt-go"><i class="fas fa-chevron-right"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
+        </button>
+      </div>
+    </div>
+    <mc-empty ng-if="!vm.list().length && vm.filter === 'parts' && !vm.count('parts')" icon="fa-check-circle" title="No details left to enter" text="Every aircraft has its engine and propeller details on record.">
+      <button type="button" class="ta-btn" ng-click="vm.setFilter('all')" no-busy-guard data-e2e="flt-parts-all">Show all aircraft</button></mc-empty>
+    <mc-empty ng-if="!vm.list().length && !(vm.filter === 'parts' && !vm.count('parts'))" icon="fa-search" title="No aircraft match" text="Try the registration, such as G-BMTJ, or a type, such as C152."></mc-empty>
+  </section>
+
+  <!-- who maintains them, grouped by organisation -->
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && vm.rows.length">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tools"></i></span><div class="ta-card__ttl"><h3>Who maintains them</h3><p>The maintenance organisation for each aircraft. Its senior engineers can record checks and update certificates from their own workspace.</p></div>
+      <span class="ta-card__right" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.inviteOpen(null)" no-busy-guard><i class="fas fa-envelope"></i>Invite an organisation</button></span></div>
+    <div class="flt-orgs">
+      <div class="flt-org" ng-repeat="g in vm.orgs">
+        <span class="ta-ic" ng-class="{'ta-ic--warn': !g.t}"><i class="fas" ng-class="g.t ? 'fa-tools' : 'fa-exclamation'"></i></span>
+        <div><div class="flt-org__t">{{ g.t || 'Not assigned yet' }}</div><div class="flt-org__acs"><span class="ta-ac" ng-repeat="a in g.planes" style="--ac: {{ a.c }}" title="{{ a.reg }} · {{ a.model }}">{{ a.reg }}<span>{{ a.type }}</span></span></div></div>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage" ng-click="vm.orgOpen(g.planes[0])" no-busy-guard><i class="fas fa-plus" ng-if="!g.t"></i>{{ g.t ? 'Change' : 'Assign' }}</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- advanced logbook tools -->
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && vm.rows.length && vm.can.manage">
+    <button type="button" class="mc-who__hd" ng-click="vm.toggleAdv()" aria-expanded="{{ vm.adv }}" no-busy-guard><i class="fas fa-sliders-h"></i><span class="mc-who__t">Advanced logbook tools</span><span class="mc-who__sum">Only when the logbooks look wrong</span><i class="fas fa-chevron-down mc-who__chev"></i></button>
+    <div class="ta-stack" ng-if="vm.adv">
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>The logbooks keep themselves up to date. Use these only if ToAviate support asks you to.</div></div>
+      <ta-runway ng-if="vm.rb" text="{{ 'Rebuilding ' + (vm.rb.at || '') + ' · ' + vm.rb.done + ' of ' + vm.rb.n }}" steps="vm.rb.steps" step="vm.rb.step" compact="true"></ta-runway>
+      <div class="ta-confirm" ng-if="vm.confirm === 'reset' && !vm.rb" ta-esc="vm.confirm = null"><span><b>Rebuild every aircraft’s logbooks?</b> Each airframe, engine and propeller logbook is recalculated from the flights and checks on record. Nothing is deleted. It can take a few minutes.</span>
+        <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.rebuildAll()" data-e2e="flt-rebuild-yes">Rebuild the logbooks</button></div></div>
+      <div class="flt-cardfoot" ng-if="vm.confirm !== 'reset' && !vm.rb">
+        <button type="button" class="ta-btn" ng-click="vm.confirm = 'reset'" no-busy-guard><i class="fas fa-sync-alt"></i>Rebuild all logbooks</button>
+        <button type="button" class="ta-btn" ng-disabled="!vm.can.staff || vm.fixing" ng-click="vm.fixUncombined()" title="{{ vm.can.staff ? 'Every tracker on the platform' : 'ToAviate staff only' }}"><i class="fas fa-object-group"></i>Fix uncombined flights<span class="ta-tag">ToAviate staff</span></button>
+      </div>
+    </div>
+  </section>
+
+  <div ng-include="'views/v2/mc_fleet/_org_dialogs.html'"></div>
+</main>

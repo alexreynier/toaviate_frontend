@@ -1,0 +1,612 @@
+/* ═══ Manage Club v2 — Settings, opening hours / booking slots, how the club is paid, changed recently (Admin) (package `settings`) ═══
+   Prefix cst-. Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Sections 1–10 = the mockup's css/club-settings.css verbatim (mockups/manage-club/settings.html); section 11 = the app's own
+   (include wrappers, the address lookup, the picture preview, the counting line, Changed recently's extras). ═══ */
+
+/* ═════ 1. finding a setting: the search, the words people look for, the groups ═════
+   .cst-nav is its own, not .ta-tabs: a list of seven groups down the side, each with its icon, a count and a
+   "needs you" dot, that becomes a row of pills scrolling sideways on a phone. */
+.cst-find { display: grid; gap: 8px; min-width: 0; }
+.cst-find__box input { height: 52px; padding-left: 42px; font-size: 16px; border-radius: var(--ta-r-tile); box-shadow: var(--ta-shadow-1); }
+.cst-find__box i { left: 16px; font-size: 15px; }
+.cst-find__try { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 1px; }
+.cst-find__try::-webkit-scrollbar { display: none; }
+.cst-find__try > span { flex: none; font-size: 12px; color: var(--ta-muted); margin-right: 2px; }
+.cst-find__try .ta-chip { flex: none; }
+
+.cst-wrap { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
+.cst-main, .cst-res { display: grid; gap: 10px; min-width: 0; }
+.cst-nav { position: sticky; top: calc(var(--ta-top-offset, 50px) + 14px); display: grid; gap: 2px; padding: 6px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); }
+.cst-nav__b { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 44px; padding: 7px 10px 7px 8px; border: 0; border-radius: var(--ta-r-control); background: transparent; color: var(--ta-ink-2); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.cst-nav__b:hover { background: var(--ta-paper-2); }
+.cst-nav__b--on { background: var(--ta-tint-2); color: var(--ta-ink); font-weight: 800; }
+.cst-nav__t { min-width: 0; line-height: 1.25; }
+.cst-nav__n { font-size: 11.5px; font-weight: 700; color: var(--ta-faint); font-variant-numeric: tabular-nums; }
+.cst-nav__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ta-bad); box-shadow: 0 0 0 3px var(--ta-bad-bg); }
+.cst-count { font-size: 12.5px; }
+.cst-legend { padding: 2px 4px; }
+
+/* ═════ 2. one row per setting: icon · name + the sentence · its answer · what is under it ═════
+   A .ta-row of a .ta-list. Its inside is its own grid (.cst-set__main): .ta-row__main turns into a column table from
+   769px, and a setting needs name + sentence · answer · chevron with the "default · changed by" line under them. */
+.cst-set { scroll-margin-top: 140px; }
+.cst-set__main { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, auto) auto; grid-template-areas: "lead txt end chev" "lead meta meta meta"; gap: 4px 14px; align-items: center; padding: 13px 16px; cursor: pointer; outline-offset: -2px; }
+.cst-set__main:hover { background: var(--ta-paper-2); }
+.cst-set__main:focus-visible { outline: 2px solid var(--ta-brand-2); }
+.cst-set.ta-row--open > .cst-set__main { background: var(--ta-tint-2); }
+.cst-set__lead { grid-area: lead; align-self: start; }
+.cst-set__txt { grid-area: txt; min-width: 0; display: grid; gap: 2px; }
+.cst-set__t { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--ta-ink); }
+.cst-set__t .ta-pill { margin-left: 4px; vertical-align: 1px; }
+.cst-set__d { font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.cst-set__end { grid-area: end; display: flex; align-items: center; justify-content: flex-end; gap: 8px; max-width: 300px; text-align: right; }
+.cst-set__v { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--ta-ink-2); overflow-wrap: anywhere; }
+.cst-set__v--own { color: var(--ta-ink); font-weight: 800; }
+.cst-set__v--miss { color: var(--ta-bad-ink); font-weight: 800; }
+.cst-set__chev { grid-area: chev; width: 14px; text-align: center; font-size: 12px; color: var(--ta-faint); transition: transform 0.15s ease; }
+.cst-set.ta-row--open > .cst-set__main .cst-set__chev:not(.cst-set__go) { transform: rotate(180deg); }
+.cst-set__go { font-size: 11px; }
+.cst-set__meta { grid-area: meta; display: flex; align-items: center; flex-wrap: wrap; gap: 3px 14px; min-width: 0; font-size: 11.5px; color: var(--ta-faint); }
+.cst-set__meta:empty { display: none; }
+.cst-set__meta i { margin-right: 5px; font-size: 10px; }
+.cst-set__lock { color: var(--ta-muted); font-weight: 700; }
+.cst-set__to { color: var(--ta-accent); font-weight: 700; }
+.cst-set--sw .cst-set__chev { display: none; }
+.cst-set--sw .cst-set__main { grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "lead txt end" "lead meta meta"; }
+.cst-set__ok { white-space: nowrap; }
+/* the mark on the setting you were sent to (a search result, a link from the home page, "Needs you"): once.
+   Its own keyframes: ta-base has no "lit, then fades" (ta-fade / ta-pop bring a thing IN; this marks one already there). */
+.cst-set--hit { animation: cst-hit 2.2s ease-out 0.15s backwards; }
+@keyframes cst-hit { 0%, 55% { box-shadow: inset 4px 0 0 var(--ta-brand-2), inset 0 0 0 999px var(--ta-tint); } 100% { box-shadow: inset 0 0 0 transparent; } }
+.cst-set--saved .cst-set__ok { animation: ta-pop 0.3s ease-out backwards; }
+.cst-elsewhere { border-top: 1px solid var(--ta-line); }
+.cst-list--in { box-shadow: none; }
+/* a setting's editor holds pickers (MCPick), and a picker's list must be free to run past the end of the list of settings:
+   .ta-list clips, so this list does not, and its first and last lines take the card's corners themselves */
+.cst-list { overflow: visible; }
+.cst-list > :first-child, .cst-list > :first-child > :first-child, .cst-list > :first-child > :last-child > :first-child { border-top-left-radius: calc(var(--ta-r-card) - 1px); border-top-right-radius: calc(var(--ta-r-card) - 1px); }
+.cst-list > :last-child, .cst-list > :last-child > :last-child, .cst-list > :last-child > :last-child > :last-child { border-bottom-left-radius: calc(var(--ta-r-card) - 1px); border-bottom-right-radius: calc(var(--ta-r-card) - 1px); }
+
+/* the switch drawn by itself (a row, a check type, a slot, a job): on = brand, as .ta-toggle's own */
+.cst-sw--on { background: var(--ta-brand-2); }
+.cst-sw--on::after { transform: translateX(18px); }
+.cst-sw--dis { opacity: 0.55; }
+.cst-swbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px; border: 0; border-radius: var(--ta-r-pill); background: none; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--ta-ink-2); }
+.cst-swbtn[disabled] { cursor: default; }
+.cst-swbtn:focus-visible { outline: 2px solid var(--ta-brand-2); outline-offset: 2px; }
+.cst-tog:focus-visible { outline: 2px solid var(--ta-brand-2); outline-offset: 2px; }
+.cst-tog--dis { opacity: 0.6; }
+
+/* search results carry their group above the row */
+.cst-res__in { position: relative; }
+.cst-res__g { display: flex; align-items: center; gap: 6px; padding: 9px 16px 0 64px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.cst-res__in .cst-set__main { padding-top: 5px; }
+.cst-res__in + .cst-res__in { border-top: 1px solid var(--ta-line); }
+.cst-res__in > .ta-row { border-bottom: 0; }
+
+/* ═════ 3. what opens under a row ═════
+   Inside the open setting (.ta-detail) an editor lists its own lines, each boxed with its controls on it: a role and its
+   limit (.cst-lim), a reason and its fee (.cst-fee), a check type (.cst-ckrow), a slot (.cst-slot), a job (.cst-job), a
+   day (.cst-oh__row). They are lines of a form, not .ta-row (a row of the page's list, which opens) nor .ta-opt (a choice). */
+.cst-detail { gap: 12px; }
+.cst-opts { display: grid; gap: 8px; }
+.cst-foot { align-items: center; }
+.cst-foot__hint { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ta-muted); }
+.cst-numrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.cst-numrow__w { font-size: 14px; font-weight: 700; color: var(--ta-ink); }
+.cst-sug { display: flex; flex-wrap: wrap; gap: 6px; }
+.cst-sug .ta-chip { white-space: normal; text-align: left; height: auto; min-height: 34px; padding-block: 6px; }
+.cst-file { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.cst-file__now { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 92px; padding: 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); font-size: 12px; font-weight: 600; color: var(--ta-ink-2); text-align: center; overflow-wrap: anywhere; }
+.cst-file__now i { font-size: 26px; color: var(--ta-accent); }
+.cst-file__now--none { border-style: dashed; color: var(--ta-faint); } .cst-file__now--none i { color: var(--ta-faint); }
+.cst-fileinput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.cst-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cst-two--wide { gap: 14px; align-items: start; }
+.cst-pct { position: relative; display: block; } .cst-pct > b { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ta-muted); }
+.cst-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cst-empty { padding: 22px 16px 24px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper); }   /* .ta-empty (MC.empty, cls) inside an editor: boxed, and shorter */
+/* a pair of arrows that moves a row up or down the order (check types, booking slots) */
+.cst-arrow { width: 28px; height: 22px; display: grid; place-items: center; border: 1px solid var(--ta-line); background: var(--ta-paper); color: var(--ta-ink-2); font-size: 10px; cursor: pointer; }
+.cst-arrow:first-child { border-radius: var(--ta-r-sm) var(--ta-r-sm) 0 0; } .cst-arrow:last-child { border-radius: 0 0 var(--ta-r-sm) var(--ta-r-sm); border-top: 0; }
+.cst-arrow[disabled] { opacity: 0.35; cursor: default; }
+
+/* how long a booking can be changed: a role per line */
+.cst-lims { display: grid; gap: 8px; }
+.cst-lim { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 330px); align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cst-lim__who b { display: block; font-size: 13.5px; } .cst-lim__who small { display: block; font-size: 12px; color: var(--ta-muted); }
+.cst-lim__ctl { display: flex; gap: 8px; align-items: center; }
+.cst-lim__ctl .mc-acp { flex: 1 1 auto; max-width: none; }   /* the shared picker takes the room the line gives it */
+.cst-lim__ctl .mc-acp__val { max-width: calc(100% - 58px); }   /* beside the minutes box the field is narrow: its words shorten, the chevron stays inside */
+@media (max-width: 768px) { .cst-lim__ctl { flex-wrap: wrap; } .cst-lim__ctl .mc-acp { flex-basis: 100%; } }   /* phones: the length on its own line, the minutes under it */
+.cst-lim__mins { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ta-muted); } .cst-lim__mins .ta-input { width: 86px; }
+
+/* cancellation fees: what may be charged · who decides */
+.cst-fees { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cst-fees__col { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.cst-fee { display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 4px 12px; padding: 8px 10px 8px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cst-fee--set { border-color: var(--ta-brand-line); background: var(--ta-tint-2); }
+.cst-fee--bad { border-color: var(--ta-bad); }
+.cst-fee__n b { display: block; font-size: 13.5px; font-weight: 700; } .cst-fee__n small { display: block; font-size: 12px; color: var(--ta-muted); font-weight: 500; }
+.cst-fee__amt .ta-input { text-align: right; }
+.cst-fee__err { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--ta-bad-ink); }
+.cst-never { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 2px; }
+.cst-never__k { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--ta-good-ink); margin-right: 2px; }
+
+/* pre-flight check types, and the automatic jobs */
+.cst-cks, .cst-jobs, .cst-slots { display: grid; gap: 6px; }
+.cst-ckrow, .cst-slot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cst-ckrow--off .cst-ckrow__t, .cst-slot--off .cst-slot__t { opacity: 0.6; }
+.cst-ckrow__ord { display: grid; }
+.cst-ckrow__t b, .cst-slot__t b { font-size: 13.5px; margin-right: 6px; }
+.cst-ckrow__t small, .cst-slot__t small { display: block; margin-top: 2px; font-size: 12px; color: var(--ta-muted); }
+.cst-ckrow__acts { display: flex; align-items: center; gap: 6px; }
+.cst-job { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cst-job--off { background: var(--ta-paper-2); }
+.cst-job__t b { display: block; font-size: 13.5px; } .cst-job__t small { display: block; font-size: 12px; line-height: 1.45; color: var(--ta-muted); }
+.cst-job__last i { margin-right: 5px; }
+.cst-job__ctl { display: flex; align-items: center; gap: 8px; } .cst-job__ctl .mc-acp { width: 132px; }
+@media (min-width: 769px) { .cst-job__ctl .mc-acp__menu { left: auto; right: 0; } }   /* the field sits at the right edge: its list opens leftwards */
+
+/* the nightly report. "Who gets it" is an input that holds its addresses as tags (.cst-tags / .cst-tagm): typed, not
+   chosen from a list, so it is not a picker (.ta-combo) and its tags are not filter chips (.ta-chip) */
+.cst-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); }
+.cst-tagm { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: var(--ta-r-pill); background: var(--ta-tint); border: 1px solid var(--ta-brand-line); font-size: 12.5px; font-weight: 600; color: var(--ta-ink); }
+.cst-tagm button { width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--ta-muted); font-size: 15px; line-height: 1; cursor: pointer; } .cst-tagm button:hover { background: var(--ta-paper); color: var(--ta-bad-ink); }
+.cst-tags__in { flex: 1 1 170px; min-width: 0; height: 34px; border: 0; background: transparent; font-size: 16px; color: var(--ta-ink); outline: none; padding: 0 6px; }
+.cst-detail .ta-field--error .cst-tags { border-color: var(--ta-bad); }
+.cst-last { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.cst-last__l { display: flex; align-items: center; gap: 10px; min-width: 0; } .cst-last__l b { display: block; font-size: 13px; } .cst-last__l small { display: block; font-size: 12px; color: var(--ta-muted); }
+.cst-last__f { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cst-runs { display: grid; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); overflow: hidden; animation: ta-open 0.18s ease-out backwards; }
+.cst-run { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 12px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cst-run + .cst-run { border-top: 1px solid var(--ta-paper-3); } .cst-run > :last-child { text-align: right; }
+
+/* ═════ 4. the first-time set-up ═════ */
+.cst-setup { display: grid; gap: 12px; border-color: var(--ta-brand-line); }
+.cst-setup--done { border-color: var(--ta-good-line); }
+.cst-setup__hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.cst-setup__ttl h3 { font-size: 17px; } .cst-setup__ttl p { margin-top: 2px; font-size: 13px; color: var(--ta-muted); }
+.cst-setup__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
+.cst-setup__list .ta-ck { cursor: pointer; font: inherit; font-size: 13px; }
+
+/* ═════ 5. changed recently ═════
+   One line per change inside a .ta-list (.cst-h): when and who · the setting, before → after · put it back. Nothing opens
+   under it, so it is not .ta-row + .ta-detail. */
+.cst-hhead { min-width: 0; } .cst-hhead > div:first-child { min-width: 0; }
+.cst-hwho { flex: 0 1 250px; min-width: 0; }
+@media (max-width: 768px) { .cst-hwho { flex: 1 1 100%; } }
+@media (min-width: 769px) { .cst-hwho .mc-acp__menu { left: auto; right: 0; } }   /* whose changes: the shared people picker, as wide as a toolbar field */
+.cst-h { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px; }
+.cst-h + .cst-h { border-top: 1px solid var(--ta-line); }
+.cst-h--new { animation: cst-hit 2.2s ease-out backwards; }
+.cst-h__when b { display: block; font-size: 13px; font-variant-numeric: tabular-nums; } .cst-h__when small { display: block; font-size: 12px; color: var(--ta-muted); } .cst-h__when small i { margin-right: 4px; font-size: 10px; }
+.cst-h__what { display: grid; gap: 3px; min-width: 0; justify-items: start; }
+.cst-h__set { font-size: 13.5px; text-align: left; cursor: pointer; }
+.cst-h__d { font-size: 13px; color: var(--ta-ink-2); overflow-wrap: anywhere; } .cst-h__d s { color: var(--ta-faint); } .cst-h__d i { margin: 0 7px; font-size: 10px; color: var(--ta-faint); } .cst-h__d b { color: var(--ta-ink); }
+
+/* ═════ 6. dialogs ═════ */
+.cst-dbody { display: grid; gap: 12px; }
+.cst-fx { display: grid; gap: 8px; }
+
+/* ═════ 7. opening hours and booking slots ═════
+   .cst-wk is the page's own picture of the week (a band per day, the slots as blocks): a drawing, not a shared piece. */
+.cst-wk { display: grid; gap: 5px; min-width: 0; }
+.cst-wk__axis, .cst-wk__row { display: grid; grid-template-columns: 38px minmax(0, 1fr) 108px; align-items: center; gap: 10px; }
+.cst-wk__ticks { position: relative; height: 16px; }
+.cst-wk__ticks span { position: absolute; left: var(--l); transform: translateX(-50%); font-size: 10.5px; font-weight: 700; color: var(--ta-faint); font-variant-numeric: tabular-nums; }
+.cst-wk__ticks span:first-child { transform: none; } .cst-wk__ticks span:last-child { transform: translateX(-100%); }
+.cst-wk__day { font-size: 12px; font-weight: 800; color: var(--ta-ink-2); }
+.cst-wk__day--today { color: var(--ta-accent); }
+.cst-wk__track { position: relative; height: 30px; border-radius: var(--ta-r-control); overflow: hidden; background: repeating-linear-gradient(135deg, var(--ta-paper-3) 0 6px, var(--ta-paper-2) 6px 12px); border: 1px solid var(--ta-line); }
+.cst-wk__row--unset .cst-wk__track { background: var(--ta-paper-2); border-style: dashed; }
+.cst-wk__open { position: absolute; top: 0; bottom: 0; left: var(--l); width: var(--w); background: var(--ta-good-bg); border-inline: 2px solid var(--ta-good); transition: left 0.25s ease, width 0.25s ease; }
+.cst-wk__slot { position: absolute; top: 5px; bottom: 5px; left: calc(var(--l) + 1.5px); width: calc(var(--w) - 3px); border-radius: 5px; background: var(--ta-paper); border: 1.5px solid var(--ta-brand-2); opacity: 0.92; }
+.cst-wk__slot--out { border-color: var(--ta-warn); border-style: dashed; background: var(--ta-warn-wash); }
+.cst-wk__word { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: var(--ta-muted); }
+.cst-wk__row--unset .cst-wk__word { place-items: center end; padding-right: 10px; font-weight: 600; color: var(--ta-faint); }
+.cst-wk__t { font-size: 12px; font-weight: 600; color: var(--ta-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cst-wk__legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 6px; font-size: 12px; color: var(--ta-muted); }
+.cst-wk__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cst-wk__k { width: 18px; height: 12px; border-radius: 3px; border: 1px solid var(--ta-line); }
+.cst-wk__k--open { background: var(--ta-good-bg); border-color: var(--ta-good); }
+.cst-wk__k--shut { background: repeating-linear-gradient(135deg, var(--ta-paper-3) 0 3px, var(--ta-paper-2) 3px 6px); }
+.cst-wk__k--slot { background: var(--ta-paper); border: 1.5px solid var(--ta-brand-2); }
+.cst-wk__k--out { background: var(--ta-warn-wash); border: 1.5px dashed var(--ta-warn); }
+
+.cst-oh { display: grid; gap: 6px; }
+.cst-oh__row { display: grid; grid-template-columns: 96px 104px minmax(0, 1fr); align-items: center; gap: 4px 10px; padding: 7px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cst-oh__row--closed { background: var(--ta-paper-2); }
+.cst-oh__row--bad { border-color: var(--ta-bad); }
+.cst-oh__row--ch { border-color: var(--ta-warn-line); box-shadow: inset 3px 0 0 var(--ta-warn); }
+.cst-oh__day b { display: block; font-size: 13.5px; } .cst-oh__day small { display: block; font-size: 11px; font-weight: 700; color: var(--ta-warn-ink); }
+.cst-oh__times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+/* two time pickers side by side in half a card: each takes its half, and the cross is left out ("Not set" is the first line of the list) */
+.cst-oh__times .mc-acp { max-width: none; }
+.cst-oh__times .ta-combo__x { display: none; }
+@media (min-width: 769px) { .cst-oh__times > .mc-acp:last-child .mc-acp__menu { left: auto; right: 0; } }
+.cst-oh__to { font-size: 12.5px; color: var(--ta-muted); }
+.cst-oh__shut { font-size: 13px; color: var(--ta-muted); }
+.cst-oh__msg, .cst-oh__note { grid-column: 1 / -1; font-size: 12px; }
+.cst-oh__msg { font-weight: 700; color: var(--ta-bad-ink); } .cst-oh__note { color: var(--ta-faint); }
+.cst-oh__tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.cst-slot__h { font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ta-ink-2); } .cst-slot__h small { display: inline; margin-left: 8px; font-weight: 500; }
+.cst-slot__warn { color: var(--ta-warn-ink); font-weight: 700; } .cst-slot__warn i { margin-right: 5px; }
+.cst-slot--in { animation: cst-hit 1.8s ease-out backwards; }
+.cst-savebar { position: sticky; bottom: 12px; z-index: 5; padding: 10px 12px 10px 16px; border: 1px solid var(--ta-warn-line); border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-3); }
+.cst-savebar--in { animation: ta-pop 0.25s ease-out backwards; }
+.cst-savebar .ta-actionbar__hint i { margin-right: 7px; color: var(--ta-warn-ink); }
+/* desktop: the floating "v2 designs" pill sits bottom-right, where Save is: it moves up above the bar (as css/v2/switch.css) */
+@media (min-width: 769px) { body:has(.cst-savebar) .v2-switch { bottom: 88px; } }
+
+/* ═════ 8. how the club is paid ═════
+   .cst-flow is the page's own picture (a member pays → three ways → the club's bank). .cst-steps is a numbered list of
+   what will happen at Stripe, read before you go: instructions, not the step track (.ta-steps says how far a thing has got). */
+.cst-flow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); }
+.cst-flow__n { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; }
+.cst-flow__n i { color: var(--ta-zone-ink); }
+.cst-flow__ways { position: relative; display: flex; justify-content: space-evenly; gap: 8px; flex-wrap: wrap; }
+.cst-flow__ways::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--ta-line-2); }
+.cst-flow__way { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: var(--ta-r-pill); background: var(--ta-bad-wash); border: 1px solid var(--ta-bad-line); font-size: 12.5px; font-weight: 700; color: var(--ta-bad-ink); white-space: nowrap; }
+.cst-flow__way--ok { background: var(--ta-good-wash); border-color: var(--ta-good-line); color: var(--ta-good-ink); }
+.cst-flow__st { font-size: 10px; }
+.cst-conn { display: grid; gap: 12px; align-content: start; }
+.cst-conn--bad { border-color: var(--ta-bad-line); } .cst-conn--warn { border-color: var(--ta-warn-line); }
+.cst-conn__hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.cst-conn__ttl h3 { font-size: 16px; } .cst-conn__ttl p, .cst-conn__p { font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.cst-conn__uses { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--ta-paper-3); }
+.cst-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); } .cst-steps b { color: var(--ta-ink); }
+.cst-mach { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ta-ink-2); margin-bottom: 10px; }
+.cst-tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cst-back--in { animation: ta-pop 0.3s ease-out backwards; }
+
+/* ═════ 9. loading ═════ the rows are the shared grey rows (MC.skel) with the floating runway (MC.float); only the
+   group list keeps a skeleton of its own, because it mirrors the seven group buttons */
+.cst-skel__n { height: 40px; }
+
+/* ═════ 10. phones ═════ */
+@media (max-width: 900px) {
+  .cst-wrap { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .cst-nav { position: static; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0; border: 0; background: none; box-shadow: none; margin-inline: -4px; padding-inline: 4px; }
+  .cst-nav::-webkit-scrollbar { display: none; }
+  .cst-nav__b { flex: none; display: inline-flex; gap: 8px; min-height: 44px; padding: 5px 12px 5px 6px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-pill); background: var(--ta-paper); white-space: nowrap; }
+  .cst-nav__b--on { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
+  .cst-nav__n { display: none; }
+  .cst-nav .cst-skel__n { flex: 0 0 130px; }
+}
+@media (max-width: 768px) {
+  .cst-find__box input { height: 50px; }
+  .cst-set__main { grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "lead txt chev" "lead end end" "lead meta meta"; gap: 5px 12px; padding: 13px 14px; }
+  .cst-set--sw .cst-set__main { grid-template-areas: "lead txt end" "lead meta meta"; }
+  .cst-set__end { justify-content: flex-start; max-width: none; text-align: left; }
+  .cst-set__end:empty { display: none; }
+  .cst-set__chev { align-self: start; margin-top: 4px; }
+  .cst-res__g { padding-left: 60px; }
+  .cst-elsewhere > span:last-child { display: none; }
+  .cst-foot .ta-btn { flex: 1 1 auto; min-height: 44px; }
+  .cst-foot__hint { flex: 1 1 100%; }
+  .cst-file, .cst-two, .cst-fees, .cst-three, .cst-setup__list, .cst-tiles3 { grid-template-columns: minmax(0, 1fr); }
+  .cst-lim { grid-template-columns: auto minmax(0, 1fr); } .cst-lim__ctl { grid-column: 1 / -1; }
+  .cst-ckrow, .cst-slot { grid-template-columns: auto minmax(0, 1fr); } .cst-ckrow__acts { grid-column: 1 / -1; justify-content: flex-end; }
+  .cst-ckrow__acts .ta-btn { min-height: 40px; } .cst-arrow { width: 36px; height: 26px; } .cst-swbtn { min-height: 44px; margin-right: auto; }
+  .cst-job { grid-template-columns: minmax(0, 1fr); } .cst-job__ctl { justify-content: flex-start; } .cst-job__ctl .cst-swbtn { margin-left: auto; margin-right: 0; }
+  .cst-last { grid-template-columns: minmax(0, 1fr); } .cst-last__f { justify-content: flex-start; }
+  .cst-run { grid-template-columns: minmax(0, 1fr) auto; } .cst-run > :nth-child(2), .cst-run > :last-child { font-size: 12px; text-align: left; }
+  .cst-setup__hd { grid-template-columns: auto minmax(0, 1fr); } .cst-setup__next { grid-column: 1 / -1; min-height: 46px; justify-content: center; }
+  .cst-h { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; } .cst-h__when { display: flex; gap: 8px; align-items: baseline; } .cst-h__act .ta-btn { min-height: 40px; }
+  .cst-wk__axis, .cst-wk__row { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; } .cst-wk__t { display: none; } .cst-wk__track { height: 26px; }
+  .cst-wk__ticks span:nth-child(even) { display: none; }
+  .cst-oh__row { grid-template-columns: minmax(0, 1fr) auto; } .cst-oh__times, .cst-oh__shut { grid-column: 1 / -1; } .cst-oh__sw { min-height: 44px; margin-right: 0; }
+  .cst-oh__tools .ta-btn { flex: 1 1 auto; min-height: 44px; }
+  .cst-savebar { position: fixed; bottom: 0; border-radius: 0; border-width: 1px 0 0; box-shadow: none; } .cst-savebar .ta-actionbar__hint, .cst-savebar .ta-sp { display: none; }
+  .cst-flow { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; } .cst-flow__ways { justify-content: flex-start; } .cst-flow__ways::before { display: none; }
+  .cst-conn__hd { grid-template-columns: auto minmax(0, 1fr); } .cst-conn__hd > .ta-pill { grid-column: 1 / -1; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cst-set--hit, .cst-h--new, .cst-slot--in { animation: none; box-shadow: inset 4px 0 0 var(--ta-brand-2); }
+  .cst-set--saved .cst-set__ok, .cst-savebar--in, .cst-back--in, .cst-runs { animation: none; }
+  .cst-wk__open { transition: none; }
+}
+
+/* ═════ 11. the app's own ═════ */
+.cst-inc { display: contents; }                                      /* ng-include / ng-if wrappers: invisible to the page's grid */
+.cst-set__main { -webkit-tap-highlight-color: transparent; }
+.cst-set__t > span:first-child mark, .cst-set__d mark { padding: 0 1px; }
+/* <address-lookup> on the shared look (an accelerator, never a gate) — the profile page's restyle, scoped here */
+.cst-lookup { display: grid; gap: 6px; }
+.cst .addrlk { margin: 0; }
+.cst .addrlk__icon { left: 13px; color: var(--ta-accent); }
+.cst .addrlk__input { width: 100%; min-height: 44px; padding: 10px 12px 10px 38px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); color: var(--ta-ink); font-size: 16px; font-weight: 500; }
+.cst .addrlk__input::placeholder { color: var(--ta-faint); font-weight: 400; }
+.cst .addrlk__input:focus { border-color: var(--ta-brand-2); box-shadow: var(--ta-focus); outline: none; }
+.cst .addrlk__list { position: static; margin-top: 6px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); box-shadow: var(--ta-shadow-2); }
+.cst .addrlk__item { border-bottom: 1px solid var(--ta-paper-3); background: transparent; color: var(--ta-ink); min-height: 48px; }
+.cst .addrlk__item:hover, .cst .addrlk__item--hi { background: var(--ta-paper-2); }
+.cst .addrlk__main { color: var(--ta-ink); }
+.cst .addrlk__secondary { color: var(--ta-muted); }
+.cst .addrlk__hint { margin-top: 6px; font-size: 12px; color: var(--ta-muted); }
+.cst .addrlk__error { color: var(--ta-bad-ink); }
+@media (min-width: 769px) { .cst .addrlk__input { min-height: 42px; font-size: 14px; } }
+/* the picture now / the one chosen */
+.cst-file__img { display: block; max-width: 100%; max-height: 72px; object-fit: contain; }
+.cst-file__err { display: block; }
+/* the confirm dialog: counting what it affects; a long "Change to “…”" wraps instead of running off a phone's sheet */
+.cst-counting { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.cst .ta-dlg__ft .ta-btn { min-width: 0; max-width: 100%; white-space: normal; text-align: center; line-height: 1.3; }
+/* a check type read by someone who can't change it: no arrows */
+.cst-ckrow--ro { grid-template-columns: minmax(0, 1fr) auto; }
+.cst-tags__none { padding: 6px; font-size: 13px; }
+/* changed recently */
+.cst-h__set[disabled] { cursor: default; color: var(--ta-ink-2); text-decoration: none; }
+.cst-h__d--quiet { color: var(--ta-muted); font-style: italic; }
+.cst-h__note { font-size: 12px; color: var(--ta-muted); }
+.cst-h__note::before { content: "“"; } .cst-h__note::after { content: "”"; }
+.cst-h--none { grid-template-columns: minmax(0, 1fr); }
+.cst-more { display: flex; justify-content: center; }
+.cst-h__act .ta-btn i.fa-arrow-right { margin: 0 0 0 6px; }
+/* how the club is paid: the kv inside a connection card */
+.cst-conn .mc-kv { margin: 0; }
+@media (max-width: 768px) {
+  .cst-ckrow--ro { grid-template-columns: minmax(0, 1fr); }
+  .cst-savebar { left: 0; right: 0; z-index: 30; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+}
+/* ═════ 12. Reminders and Emails sent: the two that moved in (23 Nov 2026) ═════
+   The mockup's section 11 (css/club-settings.css) verbatim, then the app's own for the two panels (12b).
+   settings-reminders.js / settings-emails.js draw ONE panel each, in the setting's row (.cst-pane--row, inside .ta-detail)
+   and as its own tab page (.cst-pane--page). Same markup; the page has the width for the side cards. No container queries
+   on purpose: containment would trap the shared picker's list, which lays itself over the window. */
+.cst-pane { display: grid; gap: 14px; min-width: 0; }
+/* every one-column grid of these panels: its column may shrink (a long address must wrap, not widen the page) */
+.cst-pane, .cst-rmk__body, .cst-mlr__body, .cst-ml__main, .cst-mlfind, .cst-rmnow, .cst-tl, .cst-paper, .cst-mlr__facts, .cst-rmk__who, .cst-rmk__when, .cst-mlwho, .cst-join { grid-template-columns: minmax(0, 1fr); }
+.cst-mlr__kv dd, .cst-mlr__kv .mc-kv__s { overflow-wrap: anywhere; }
+.cst-pane__hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cst-pane__hd b { display: block; font-size: 14px; color: var(--ta-ink); } .cst-pane__hd small { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.cst-join { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.cst-join__k { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); }
+.cst-join__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); font-size: 13px; color: var(--ta-ink-2); }
+.cst-join__row small { display: block; font-size: 12px; color: var(--ta-muted); }
+.cst-join__row .ta-link { font-size: 12.5px; }
+
+/* the e-mail as it reads: a sheet of paper (the reminder about to go, and every e-mail in the log) */
+.cst-paper { margin: 0; display: grid; align-content: start; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); overflow: hidden; min-width: 0; }
+.cst-paper__hd { display: grid; gap: 3px; padding: 10px 14px; border-bottom: 1px solid var(--ta-line); background: var(--ta-paper-2); font-size: 12.5px; color: var(--ta-ink-2); overflow-wrap: anywhere; }
+.cst-paper__hd b { display: inline-block; width: 62px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ta-faint); }
+.cst-paper__body { display: grid; gap: 8px; padding: 14px 16px 16px; font-size: 13.5px; line-height: 1.5; color: var(--ta-ink); overflow-wrap: anywhere; }
+.cst-paper__body p, .cst-paper__body h4 { margin: 0; } .cst-paper__body h4 { font-size: 15px; }
+.cst-paper__item { font-weight: 700; }
+.cst-paper__btn { justify-self: start; padding: 7px 14px; border-radius: var(--ta-r-control); background: var(--ta-grad); color: var(--mc-on); font-size: 12.5px; font-weight: 700; }
+.cst-paper__btn--hid { background: var(--ta-paper-2); color: var(--ta-muted); border: 1px dashed var(--ta-line-2); font-weight: 600; }
+.cst-paper__foot { font-size: 12px; color: var(--ta-muted); }
+.cst-paper figcaption { padding: 8px 14px; border-top: 1px solid var(--ta-paper-3); font-size: 12px; color: var(--ta-muted); } .cst-paper figcaption i { margin-right: 6px; }
+
+/* reminders: "is anyone actually being told?" — six kinds, one status each, and the next run */
+.cst-rmnew { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; align-items: start; border-color: var(--ta-warn-line); }
+.cst-rmnew h3 { font-size: 16px; } .cst-rmnew p { margin-top: 3px; font-size: 13px; color: var(--ta-ink-2); }
+.cst-rmnew__acts { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; }
+.cst-rmnow { display: grid; gap: 12px; }
+.cst-rmnow__hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .cst-rmnow__hd h3 { font-size: 15px; } .cst-rmnow__hd span { font-size: 12.5px; }
+.cst-rmnow__ks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.cst-rmnow__k { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; min-height: 52px; padding: 8px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); color: var(--ta-ink-2); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.cst-rmnow__k:hover { border-color: var(--ta-line-2); box-shadow: var(--ta-shadow-1); }
+.cst-rmnow__k > i { font-size: 13px; color: var(--ta-zone-ink); }
+.cst-rmnow__k b { display: block; font-size: 12.5px; line-height: 1.25; color: var(--ta-ink); } .cst-rmnow__k small { display: block; font-size: 11.5px; font-weight: 700; }
+.cst-rmnow__k--good small { color: var(--ta-good-ink); } .cst-rmnow__k--muted small { color: var(--ta-faint); } .cst-rmnow__k--warn small { color: var(--ta-warn-ink); }
+.cst-rmnow__k--warn { border-color: var(--ta-warn-line); background: var(--ta-warn-wash); }
+.cst-rmnow__k--bad { border-color: var(--ta-bad-line); background: var(--ta-bad-wash); } .cst-rmnow__k--bad small, .cst-rmnow__k--bad > i { color: var(--ta-bad-ink); }
+.cst-rmnext { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--ta-paper-3); font-size: 13px; color: var(--ta-ink-2); }
+.cst-rmnext__k { display: inline-flex; align-items: center; gap: 7px; font-weight: 800; color: var(--ta-ink); } .cst-rmnext__k i { color: var(--ta-zone-ink); }
+.cst-rmnext__l { margin: 0; padding: 0; list-style: none; display: grid; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); overflow: hidden; animation: ta-open 0.18s ease-out backwards; }
+.cst-rmnext__l li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 6px 14px; padding: 9px 12px; font-size: 13px; color: var(--ta-ink-2); } .cst-rmnext__l li + li { border-top: 1px solid var(--ta-paper-3); }
+.cst-rmnext__who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .cst-rmnext__who b { color: var(--ta-ink); }
+.cst-rmnext__no > span:last-child { color: var(--ta-faint); text-decoration: line-through; }
+.cst-rm__sh { min-width: 0; }
+
+/* one kind: a line that opens in place (its own, not .ta-row: it sits inside a setting's .ta-detail) */
+.cst-rmks { overflow: visible; }
+.cst-rmk { border-bottom: 1px solid var(--ta-line); scroll-margin-top: 120px; } .cst-rmk:last-child { border-bottom: 0; }
+.cst-rmk__main { width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) 150px 124px 14px; align-items: center; gap: 4px 14px; padding: 13px 16px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cst-rmk__main:hover { background: var(--ta-paper-2); } .cst-rmk__main:focus-visible { outline: 2px solid var(--ta-brand-2); outline-offset: -2px; }
+.cst-rmk--open > .cst-rmk__main { background: var(--ta-tint-2); }
+.cst-rmk__main > .ta-ic { align-self: start; }
+.cst-rmk__main > .ta-pill { justify-self: end; }
+.cst-rmk__txt { display: grid; gap: 2px; min-width: 0; } .cst-rmk__txt b { font-size: 14px; color: var(--ta-ink); } .cst-rmk__txt small { font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.cst-rmk__meta { font-size: 11.5px; color: var(--ta-faint); } .cst-rmk__meta i { margin-right: 5px; font-size: 10.5px; } .cst-rmk__dr { color: var(--ta-warn-ink); font-weight: 800; }
+.cst-rmk__chev { font-size: 12px; color: var(--ta-faint); transition: transform 0.15s ease; } .cst-rmk--open .cst-rmk__chev { transform: rotate(180deg); }
+.cst-rmk--off .cst-rmk__txt b, .cst-rmk--off .cst-rmk__txt small { color: var(--ta-muted); }
+.cst-rmk__body { display: grid; gap: 14px; padding: 4px 16px 16px 64px; background: var(--ta-tint-2); }
+.cst-rmk__body--in { animation: ta-open 0.2s ease-out backwards; }
+.cst-rmk__s { margin: 0; font-size: 12.5px; color: var(--ta-muted); }
+.cst-rmk__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cst-rmk__who, .cst-rmk__when { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.cst-rmk__save { flex-wrap: wrap; gap: 8px; }
+.cst-rmk__savehint i { margin-right: 6px; }
+.cst-rmk__foot { padding-top: 0; }
+.cst-rmk__test { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--ta-ink-2); }
+.cst-rmps { display: grid; gap: 6px; }
+.cst-rmp { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; padding: 9px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cst-rmp--off { background: var(--ta-paper-2); } .cst-rmp--off .cst-rmp__t b { color: var(--ta-muted); }
+.cst-rmp__t { display: grid; gap: 2px; min-width: 0; } .cst-rmp__t b { font-size: 13.5px; color: var(--ta-ink); } .cst-rmp__t small { font-size: 12px; color: var(--ta-muted); overflow-wrap: anywhere; }
+.cst-rmp__mail::before { content: " · "; }
+.cst-rmp__warn { display: flex; gap: 6px; align-items: baseline; color: var(--ta-bad-ink); font-weight: 600; font-size: 12px; margin: 0; } .cst-rmp__warn i { font-size: 11px; }
+.cst-rmp__times { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; } .cst-rmp__times[disabled] { color: var(--ta-muted); cursor: default; text-decoration: none; }
+.cst-rmp__acts { display: flex; align-items: center; gap: 2px; }
+.cst-rmp__x { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--ta-muted); cursor: pointer; } .cst-rmp__x:hover { background: var(--ta-paper-2); color: var(--ta-bad-ink); }
+.cst-rmp__own { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px; border-radius: var(--ta-r-control); background: var(--ta-paper-2); animation: ta-open 0.18s ease-out backwards; } .cst-rmp__own .ta-link { justify-self: start; font-size: 12.5px; }
+.cst-rmadd .mc-acp { max-width: none; }
+.cst-rmadd--all { max-width: 560px; }
+.cst-rmdef { justify-self: start; font-size: 12.5px; } .cst-rmdef i { margin-right: 6px; }
+
+/* when: a line from "60 days before" to the day it is due; a dot per time. Dots are placed by --x and centred by margins,
+   so transform is free for the entrance (ta-pop, staggered by --i) */
+.cst-tl { display: grid; gap: 4px; padding: 16px 14px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cst-tl__track { position: relative; height: 36px; margin: 0 46px 0 16px; }
+.cst-tl__track::before { content: ""; position: absolute; left: 0; right: -30px; top: 50%; height: 4px; margin-top: -2px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); }
+.cst-tl__fill { position: absolute; left: var(--x); right: -30px; top: 50%; height: 4px; margin-top: -2px; border-radius: var(--ta-r-pill); background: var(--ta-brand-line); }
+.cst-tl__dot { position: absolute; left: var(--x); top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; display: grid; place-items: center; padding: 0; border: 2px solid var(--ta-paper); border-radius: 50%; background: var(--ta-brand-2); color: var(--mc-on); font: inherit; font-size: 12px; font-weight: 800; box-shadow: var(--ta-shadow-2); cursor: grab; touch-action: none; transition: left 0.2s ease; z-index: 1; }
+.cst-tl__dot i { font-size: 11px; }
+.cst-tl__dot:focus-visible { outline: 3px solid var(--ta-brand-line); outline-offset: 2px; }
+.cst-tl__dot[data-ro] { cursor: default; }
+.cst-tl__dot--new { background: var(--ta-paper); color: var(--ta-accent); border: 2px dashed var(--ta-brand-2); box-shadow: none; }
+.cst-tl__dot--in { animation: ta-pop 0.32s ease-out backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+.cst-tl__dot--pop { animation: ta-pop 0.28s ease-out backwards; }
+.cst-tl__dot--drag { cursor: grabbing; transition: none; box-shadow: var(--ta-shadow-3); z-index: 2; }
+.cst-tl__ghost { position: absolute; left: var(--x); top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px dashed var(--ta-line-2); border-radius: 50%; background: var(--ta-paper); }
+.cst-tl__due { position: absolute; right: -44px; top: 50%; width: 30px; height: 30px; margin-top: -15px; display: grid; place-items: center; border: 1px solid var(--ta-warn-line); border-radius: var(--ta-r-sm); background: var(--ta-warn-wash); color: var(--ta-warn-ink); font-size: 12px; }
+.cst-tl__ticks { position: relative; height: 16px; margin: 0 46px 0 16px; }
+.cst-tl__ticks span { position: absolute; left: var(--x); transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--ta-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cst-tl__ticks span:first-child { transform: translateX(-16px); } .cst-tl__ticks span:last-child { transform: none; margin-left: 12px; color: var(--ta-warn-ink); }
+.cst-tl--mini { display: block; padding: 0; border: 0; background: none; }
+.cst-tl--mini .cst-tl__track { display: block; height: 14px; margin: 0 14px 0 4px; }
+.cst-tl--mini .cst-tl__track::before { right: -10px; height: 2px; margin-top: -1px; background: var(--ta-line-2); }
+.cst-tl--mini .cst-tl__dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 0; box-shadow: none; transition: none; }
+.cst-tl--mini .cst-tl__n { display: none; }
+.cst-tl--mini .cst-tl__due { right: -14px; width: 8px; height: 8px; margin-top: -4px; border-radius: 0; border-width: 0; background: var(--ta-warn); }
+.cst-tlchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cst-tlchip i { margin-right: 5px; font-size: 10.5px; }
+.cst-tlmore { display: grid; gap: 4px; } .cst-tlmore__row { display: flex; gap: 6px; } .cst-tlmore__row .ta-input { max-width: 140px; }
+.cst-tlmore__err { font-size: 12px; font-weight: 700; color: var(--ta-bad-ink); }
+.cst-rm__rules { display: grid; gap: 6px; padding: 0 4px; }
+
+/* by person */
+.cst-rmby { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.cst-rmby__c { display: grid; gap: 8px; align-content: start; }
+.cst-rmby__hd { display: flex; align-items: center; gap: 10px; } .cst-rmby__hd b { display: block; font-size: 14px; } .cst-rmby__hd small { display: block; font-size: 12px; color: var(--ta-muted); }
+.cst-rmby__l { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.cst-rmby__l li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 10px; font-size: 12.5px; color: var(--ta-ink-2); } .cst-rmby__l li > span { text-align: right; } .cst-rmby__l .ta-link { font-size: 12.5px; white-space: nowrap; text-align: left; } .cst-rmby__l .ta-link i { margin-right: 6px; }
+
+/* emails sent */
+.cst-ml__cols { display: grid; gap: 16px; align-items: start; }
+.cst-ml__main, .cst-ml__side { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.cst-mlfind { display: grid; gap: 8px; min-width: 0; }
+.cst-mlbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cst-mlper { flex: 0 1 380px; }
+.cst-mlkinds .ta-chip i { margin-right: 6px; font-size: 11px; }
+@media (min-width: 769px) { .cst-mlkinds { flex-wrap: wrap; overflow: visible; } }
+.cst-mllist { overflow: visible; }
+.cst-mlday { border-top: 1px solid var(--ta-line); } .cst-mllist > .cst-mlday:first-child { border-top: 0; }
+.cst-mlr { border-top: 1px solid var(--ta-paper-3); scroll-margin-top: 120px; }
+.cst-mlr--new { animation: cst-hit 2.2s ease-out backwards; }
+.cst-mlr__main { width: 100%; display: grid; grid-template-columns: 46px 28px minmax(140px, 0.8fr) minmax(0, 1.5fr) 190px 14px; align-items: center; gap: 4px 12px; padding: 10px 16px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cst-mlr__main:hover { background: var(--ta-paper-2); } .cst-mlr__main:focus-visible { outline: 2px solid var(--ta-brand-2); outline-offset: -2px; }
+.cst-mlr--open > .cst-mlr__main { background: var(--ta-tint-2); }
+.cst-mlr__main .ta-av { width: 28px; height: 28px; font-size: 11px; }
+.cst-mlr__when { font-size: 12.5px; font-weight: 700; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.cst-mlr__who, .cst-mlr__what { display: grid; gap: 1px; min-width: 0; }
+.cst-mlr__who b { font-size: 13.5px; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cst-mlr__who small { font-size: 12px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cst-mlr__subj { font-size: 13px; color: var(--ta-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cst-mlr__kind { font-size: 11.5px; color: var(--ta-faint); } .cst-mlr__kind i { margin-right: 5px; font-size: 10.5px; }
+.cst-mlr__main > .ta-pill { justify-self: end; }
+.cst-mlr__chev { font-size: 12px; color: var(--ta-faint); transition: transform 0.15s ease; } .cst-mlr--open .cst-mlr__chev { transform: rotate(180deg); }
+.cst-mlr__body { display: grid; gap: 12px; padding: 6px 16px 14px 102px; background: var(--ta-tint-2); }
+.cst-mlr__body--in { animation: ta-open 0.2s ease-out backwards; }
+.cst-mlr__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+.cst-mlr__facts { display: grid; gap: 12px; min-width: 0; }
+.cst-mlr__kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cst-mlr__next .mc-rowline { flex-wrap: wrap; gap: 6px; }
+.cst-mlr__next .ta-btn { margin-top: 2px; }
+.cst-mlmore { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 0 4px; font-size: 12.5px; }
+.cst-mlwho { display: grid; gap: 10px; border-color: var(--ta-good-line); animation: ta-open 0.2s ease-out backwards; }
+.cst-mlwho--bad { border-color: var(--ta-bad-line); }
+.cst-mlwho__hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.cst-mlwho__hd b { display: block; font-size: 15px; } .cst-mlwho__hd small { display: block; font-size: 12.5px; color: var(--ta-muted); overflow-wrap: anywhere; }
+.cst-mlwho__sum { margin: 0; font-size: 13.5px; color: var(--ta-ink-2); }
+.cst-mlwho__prefs { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.cst-mlwho__prefs li { display: inline-flex; align-items: center; gap: 6px; } .cst-mlwho__prefs small { font-size: 12px; color: var(--ta-muted); }
+.cst-mlside { display: grid; gap: 8px; align-content: start; }
+.cst-mlside h3 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; } .cst-mlside h3 i { color: var(--ta-zone-ink); font-size: 13px; }
+.cst-mlside > .ta-btn { justify-self: start; }
+.cst-mlup { margin: 0; padding: 0; list-style: none; display: grid; }
+.cst-mlup__i + .cst-mlup__i { border-top: 1px solid var(--ta-paper-3); }
+.cst-mlup__b { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; align-items: center; gap: 10px; padding: 9px 2px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cst-mlup__b > i { font-size: 11px; color: var(--ta-faint); }
+.cst-mlup__t { font-size: 13px; color: var(--ta-ink-2); } .cst-mlup__t b { display: block; font-size: 12px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.cst-mlup__n { font-size: 12.5px; font-weight: 700; color: var(--ta-ink); }
+.cst-mlup__i--off .cst-mlup__n { color: var(--ta-warn-ink); }
+.cst-mlup__l { display: grid; gap: 4px; padding: 0 2px 10px; animation: ta-open 0.18s ease-out backwards; } .cst-mlup__l > .ta-link { justify-self: start; font-size: 12.5px; }
+.cst-mlup__p { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--ta-ink-2); }
+.cst-mlwhy { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.cst-mlwhy li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); } .cst-mlwhy li > i { margin-top: 3px; font-size: 11px; color: var(--ta-zone-ink); }
+.cst-num { font-variant-numeric: tabular-nums; }   /* the mockup's .cst-count: that name is the groups' "N settings" line here */
+@media (min-width: 1100px) {
+  .cst-pane--page .cst-ml__cols { grid-template-columns: minmax(0, 1fr) 330px; }
+  .cst-pane--row .cst-ml__side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1099px) and (min-width: 769px) { .cst-ml__side { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .cst-rmnow__ks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cst-rmk__cols, .cst-mlr__cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 768px) {
+  .cst-rmnow__ks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cst-rmnew { grid-template-columns: minmax(0, 1fr); } .cst-rmnew__acts { grid-column: 1; } .cst-rmnew__acts .ta-btn { flex: 1 1 100%; min-height: 44px; justify-content: center; }
+  .cst-rmnext__l li { grid-template-columns: minmax(0, 1fr); }
+  .cst-rmk__main { grid-template-columns: 34px minmax(0, 1fr) 14px; grid-template-areas: "ic txt chev" "ic pill pill"; padding: 13px 14px; }
+  .cst-rmk__main > .ta-ic { grid-area: ic; } .cst-rmk__txt { grid-area: txt; } .cst-rmk__main > .ta-pill { grid-area: pill; justify-self: start; } .cst-rmk__chev { grid-area: chev; align-self: start; margin-top: 4px; }
+  .cst-rmk__main > .cst-tl--mini, .cst-rmk__main > span:empty { display: none; }
+  .cst-rmk__body { padding: 4px 12px 14px; }
+  .cst-tl { padding: 14px 10px 8px; }
+  .cst-tl__track, .cst-tl__ticks { margin: 0 40px 0 14px; } .cst-tl__due { right: -38px; width: 26px; height: 26px; margin-top: -13px; }
+  .cst-tl__dot { width: 30px; height: 30px; margin: -15px 0 0 -15px; font-size: 11.5px; }
+  .cst-tl__ticks span:not(:first-child):not(:last-child):nth-child(even) { display: none; }
+  .cst-tlchip { min-height: 40px; }
+  .cst-tlmore__row .ta-input { max-width: none; flex: 1 1 auto; }
+  .cst-rmk__foot .ta-btn { flex: 1 1 auto; }
+  .cst-rmk__savehint { display: none; } .cst-rmk__foot .cst-swbtn { flex: 1 1 100%; }
+  .cst-rmp__x { width: 40px; height: 40px; }
+  .cst-rmp__mail { display: block; } .cst-rmp__mail::before { content: none; }
+  .cst-mlper { flex: 1 1 100%; }
+  .cst-mlr__main { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "av who chev" "av what what" "av when st"; gap: 3px 10px; padding: 11px 14px; }
+  .cst-mlr__main .ta-av { grid-area: av; align-self: start; } .cst-mlr__who { grid-area: who; } .cst-mlr__what { grid-area: what; } .cst-mlr__when { grid-area: when; align-self: center; font-size: 12px; } .cst-mlr__main > .ta-pill { grid-area: st; justify-self: end; } .cst-mlr__chev { grid-area: chev; justify-self: end; align-self: start; margin-top: 4px; }
+  .cst-mlr__subj { white-space: normal; }
+  .cst-mlr__body { padding: 4px 12px 14px; }
+  .cst-mlr__kv { grid-template-columns: minmax(0, 1fr); }
+  .cst-mlwho__hd { grid-template-columns: auto minmax(0, 1fr); } .cst-mlwho__hd > .ta-pill { grid-column: 1 / -1; justify-self: start; }
+  .cst-join__row { grid-template-columns: auto minmax(0, 1fr); } .cst-join__row > .ta-link { grid-column: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cst-rmk__body--in, .cst-mlr__body--in, .cst-tl__dot--in, .cst-tl__dot--pop, .cst-rmnext__l, .cst-rmp__own, .cst-mlwho, .cst-mlup__l, .cst-mlr--new { animation: none; }
+  .cst-tl__dot, .cst-rmnow__k { transition: none; }
+}
+
+/* ═════ 12b. the app's own, for the two panels ═════ */
+cst-reminders, cst-emails { display: block; min-width: 0; }
+cst-tl { display: block; min-width: 0; } .cst-rmk__main > cst-tl { align-self: center; }
+.cst-rm__in { min-width: 0; }
+/* four tabs share a phone's width two by two (the last one says less there) */
+@media (max-width: 768px) {
+  .cst-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .cst-tabs .ta-tab { justify-content: center; min-height: 40px; min-width: 0; padding-inline: 8px; }
+}
+/* reminders the mail service did not take (23 Nov 2026): a short list inside the note */
+.cst-rmfail > div { min-width: 0; }
+.cst-rmfail__l { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; overflow-wrap: anywhere; }
+/* the next run: one line per thing in a person's e-mail */
+.cst-rmnext__it { display: block; }
+.cst-rmnext__s .ta-link, .cst-rm__rules .ta-link, .cst-rmk__test .ta-link, .cst-mlwhy .ta-link, .cst-mlup__l .ta-link { font-size: inherit; }
+/* a person's e-mail address under their role on a narrow column */
+.cst-rmp .ta-av { width: 30px; height: 30px; font-size: 11px; }
+/* the aircraft page's "who is told" line (<mc-reminders-told>, Ops › Aircraft › Documents) */
+mc-reminders-told { display: block; }
+.cst-join--told { margin-top: 12px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.cst-join--told .cst-join__k { grid-column: 1 / -1; }
+.cst-told { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ta-ink-2); min-width: 0; }
+.cst-told__i b { color: var(--ta-ink); font-weight: 700; } .cst-told__i--bad, .cst-told__i--bad b { color: var(--ta-bad-ink); }
+.cst-told__go { font-size: 12.5px; white-space: nowrap; } .cst-told__go i { margin-left: 6px; font-size: 10.5px; }
+/* the list waits for the server (a search, a period): the last answer stays, dimmed, so nothing jumps */
+.cst-mllist { transition: opacity 0.15s ease; } .cst-mllist--busy { opacity: 0.55; }
+.cst-skel__l { display: block; height: 14px; border-radius: var(--ta-r-pill); } .cst-skel__l--s { width: 60%; }
+.cst-mlr__wait, .cst-mlup__wait { display: grid; gap: 8px; padding: 6px 0; }
+.cst-mlkept { padding: 0 4px; }
+.cst-mlr__next > div { min-width: 0; overflow-wrap: anywhere; }
+.cst-paper__body p { white-space: pre-line; }
+@media (max-width: 768px) {
+  .cst-rmk__main > cst-tl { display: none; }   /* the small picture of the times is a computer's (the mockup hides .cst-tl--mini here) */
+  .cst-join--told { grid-template-columns: minmax(0, 1fr); }
+  .cst-mlmore .ta-btn { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .cst-mllist { transition: none; } }
+
+/* 24 Nov 2026 (mail3): a bounced row whose address is still marked "possibly incorrect" on the person's account */
+.cst-mlr__doubt { color: var(--ta-warn-ink); font-weight: 700; }
+.cst-mlr__doubt i { margin-right: 4px; color: var(--ta-warn); }

@@ -1,0 +1,99 @@
+<!-- Manage Club v2 › One membership type (dashboard.v2.mc_membership_add / dashboard.v2.mc_membership). Design:
+     mockups/manage-club/memberships.html, page "One type": three questions + what a new member sees + what this changes.
+     McMembershipTypeController (js/v2/mc_memberships). Prefix mst-. -->
+<main class="ta-page mst" data-e2e="mst-type-page">
+  <mc-bar icon="{{ vm.isNew ? 'fa-plus' : 'fa-id-card' }}" area="admin" title="{{ vm.isNew ? 'Add a membership type' : (vm.t.name || 'Membership type') }}"
+          sub="{{ vm.isNew ? 'What someone joins: a name, a price and how often it is paid' : (vm.t ? (vm.t.members === 1 ? '1 member' : (vm.t.members || 0) + ' members') + ' on this type' : '') }}"
+          back-state="dashboard.v2.mc_memberships" back-label="Membership types"></mc-bar>
+
+  <section class="ta-card" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Membership types</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="!vm.loading && !vm.err && vm.f">
+    <div class="ta-stack">
+      <!-- 1 · name and price -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tag"></i><span class="ta-card__step">1</span></span><div class="ta-card__ttl"><h3>Name and price</h3><p>What people see when they join</p></div></div>
+        <div class="ta-form">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.errs.name}"><label class="ta-label" for="mst-name">Name <span class="ta-req">Required</span></label>
+            <input class="ta-input" id="mst-name" ng-model="vm.f.name" ng-change="vm.clearErr('name')" placeholder="Flying member" maxlength="255" autocomplete="off">
+            <span class="ta-field__msg" ng-if="vm.errs.name">{{ vm.errs.name }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.errs.payment_term}"><span class="ta-label">How often it is paid <span class="ta-req">Required</span></span>
+            <div class="ta-seg" ng-attr-style="--seg-n:{{ vm.termOpts.length }}" role="radiogroup" aria-label="How often it is paid">
+              <button type="button" class="ta-seg__opt" ng-repeat="x in vm.termOpts track by x[0]" ng-class="{'ta-seg__opt--on': vm.f.term === x[0]}" ng-click="vm.setTerm(x[0])"
+                      role="radio" aria-checked="{{ vm.f.term === x[0] ? 'true' : 'false' }}" no-busy-guard data-e2e="mst-term-{{ x[0] }}"><i class="fas {{ x[1] }}"></i>{{ x[2] }}</button>
+            </div>
+            <span class="ta-hint">{{ vm.termHint() }} <button type="button" class="ta-link" ng-if="vm.f.term !== 'daily'" ng-click="vm.setTerm('daily')" no-busy-guard>Daily, for a day membership</button></span>
+            <span class="ta-field__msg" ng-if="vm.errs.payment_term">{{ vm.errs.payment_term }}</span></div>
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.errs.price}"><label class="ta-label" for="mst-price">Price <span class="ta-req" ng-if="vm.f.term !== 'free'">Required</span></label>
+              <span class="mc-money"><b>{{ vm.sym() }}</b><input class="ta-input" id="mst-price" inputmode="decimal" ng-model="vm.f.price" ng-change="vm.clearErr('price')" ng-disabled="vm.f.term === 'free'" placeholder="{{ vm.f.term === 'free' ? '0.00' : '' }}" autocomplete="off" data-e2e="mst-price"></span>
+              <span class="ta-field__msg" ng-if="vm.errs.price">{{ vm.errs.price }}</span>
+              <span class="ta-hint" ng-if="!vm.errs.price">{{ vm.f.term === 'free' ? 'Free types have no price.' : 'In ' + (vm.cur() === 'GBP' ? 'pounds' : vm.cur()) + ', the club’s currency' + (vm.vat ? '. VAT is added on the invoice.' : '.') }}</span></div>
+            <div class="ta-field"><label class="ta-label" for="mst-acc">Accounting code <em>(optional)</em></label>
+              <input class="ta-input" id="mst-acc" ng-model="vm.f.accounting_ref" maxlength="100" autocomplete="off">
+              <span class="ta-hint">Goes on the membership lines in the accounting export.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 · who it is for -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-users"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>Who it is for</h3><p>Pilots, or people who only come along</p></div></div>
+        <div class="ta-seg" style="--seg-n:2" role="radiogroup" aria-label="Who it is for">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !vm.f.passenger_only}" ng-click="vm.setPax(false)" role="radio" aria-checked="{{ !vm.f.passenger_only ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-plane"></i>People who fly</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.f.passenger_only}" ng-click="vm.setPax(true)" role="radio" aria-checked="{{ vm.f.passenger_only ? 'true' : 'false' }}" no-busy-guard data-e2e="mst-pax"><i class="fas fa-user-friends"></i>Passengers only</button>
+        </div>
+        <span class="ta-hint">{{ vm.f.passenger_only ? 'Passengers can be put on a flight by a pilot. They can’t book an aircraft.' : 'They can book aircraft, once you have approved them.' }}</span>
+        <div class="mc-switches">
+          <label class="ta-toggle" ng-if="vm.f.passenger_only"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.passenger_only_default" no-busy-guard>
+            <span class="ta-toggle__txt"><span class="ta-toggle__t">Give this to passengers a pilot invites</span>
+              <span class="ta-toggle__s">{{ vm.f.passenger_only_default ? 'A passenger invited onto a flight joins on this type.' : vm.otherDefault ? 'Today that is “' + vm.otherDefault.name + '”. Turning this on moves it here: a club has one.' : 'No type is set for invited passengers yet.' }}</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.joinable" no-busy-guard data-e2e="mst-joinable">
+            <span class="ta-toggle__txt"><span class="ta-toggle__t">Anyone can ask to join it</span>
+              <span class="ta-toggle__s">{{ vm.f.joinable ? 'It is listed in My Account → Memberships. You still accept each request.' : 'By invitation only: it is not listed, and you invite each person.' }}</span></span><span class="ta-switch"></span></label>
+        </div>
+      </section>
+
+      <!-- 3 · its own aircraft prices (people who fly only) -->
+      <section class="ta-card" ng-if="!vm.f.passenger_only">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i><span class="ta-card__step">3</span></span><div class="ta-card__ttl"><h3>Aircraft and prices for this type</h3><p>Leave off and its members use the club’s normal prices and can book every aircraft</p></div></div>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.plane_access" ng-change="vm.planesOn()" no-busy-guard data-e2e="mst-planes">
+          <span class="ta-toggle__txt"><span class="ta-toggle__t">This type has its own aircraft access and prices</span>
+            <span class="ta-toggle__s">{{ vm.f.plane_access ? 'An empty price means the club’s normal price for that aircraft.' : 'Useful for a student rate, or a type that may only fly some of the fleet.' }}</span></span><span class="ta-switch"></span></label>
+        <div ng-if="vm.f.plane_access">
+          <span class="ta-hint" ng-if="!vm.f.planes.length">{{ vm.planesDone ? 'The club has no aircraft yet.' : 'Fetching the club’s aircraft…' }}</span>
+          <div class="mst-ac" ng-repeat="p in vm.f.planes track by p.plane_id" ng-class="{'mst-ac--off': !p.on}" data-e2e="mst-ac">
+            <div class="mst-ac__hd"><div class="mst-ac__id"><span class="ta-ac" ng-attr-style="{{ p.c ? '--ac:' + p.c : '' }}" title="{{ p.reg }}">{{ p.reg }}<span>{{ p.type }}</span></span><span ng-if="p.model">{{ p.model }}</span></div>
+              <button type="button" class="mst-acsw" ng-class="{'mst-acsw--on': p.on}" ng-click="vm.acOn(p)" role="switch" aria-checked="{{ p.on ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="p.on ? 'fa-check' : 'fa-ban'"></i>{{ p.on ? 'Can book it' : 'Can’t book it' }}</button></div>
+            <div class="mst-ac__rates">
+              <div class="ta-field" ng-repeat="k in vm.RATE_KEYS track by k[0]"><label class="ta-label" for="mst-{{ p.plane_id }}-{{ $index }}">{{ k[1] }}</label>
+                <span class="mc-money"><b>{{ vm.sym() }}</b><input class="ta-input" id="mst-{{ p.plane_id }}-{{ $index }}" inputmode="decimal" ng-model="p.rates[k[0]]" placeholder="{{ p.ph[k[0]] }}" autocomplete="off"></span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="ta-actionbar mst-bar">
+        <span class="ta-actionbar__hint ta-desk-only">{{ vm.isNew ? 'You can change everything later.' : 'The earlier version is kept in the history.' }}</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-click="vm.back()" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" ng-disabled="vm.saving" data-e2e="mst-save"><i class="fas" ng-class="vm.saving ? 'fa-spinner fa-spin' : 'fa-check'"></i>{{ vm.isNew ? 'Add the type' : 'Save the type' }}</button>
+      </div>
+    </div>
+
+    <!-- what a new member sees, and what this changes -->
+    <aside class="ta-rail">
+      <div class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>What a new member sees</h3><p>In My Account → Memberships</p></div></div>
+        <div class="ta-panel"><span class="mst-type__n">{{ vm.prev.name || 'Name' }}</span><div class="mst-type__p">{{ vm.prev.price }}<small>{{ vm.prev.per }}</small></div>
+          <div class="mst-type__tags"><span class="ta-tag" ng-repeat="g in vm.prev.tags track by $index"><i class="fas {{ g.ic }}"></i>{{ g.t }}</span></div></div>
+        <mc-delta ng-if="vm.delta" rows="vm.delta" title="What this changes" mod="stack"></mc-delta>
+        <span class="mst-line" ng-if="!vm.delta">{{ vm.isNew ? 'Nothing is saved until you press Save.' : 'A change to the price applies from each member’s next renewal. Nobody is charged the difference today.' }}</span>
+      </div>
+    </aside>
+  </div>
+</main>

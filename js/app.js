@@ -55,7 +55,8 @@ var app = angular
                 '/api/v1/account_email_confirm', // public email confirm / cancel pages (token)
                 '/api/v1/passenger_decline',    // public passenger "can't make it" page (token)
                 '/api/v1/two_factor_reset_cancel', // public "STOP THIS RESET" page (token, C22)
-                '/api/v1/flight_share/'         // public shared flight /f/:token (C30) — read, photos, invite adds
+                '/api/v1/flight_share/',        // public shared flight /f/:token (C30) — read, photos, invite adds
+                '/api/v1/pub/v2/'               // Manage Club v2 build: every public v2 endpoint (pub/v2/{pkg}/…, own token checks)
             ];
             for (var i = 0; i < unauthEndpoints.length; i++) {
                 if (url.indexOf(unauthEndpoints[i]) > -1) { return false; }
@@ -3940,6 +3941,10 @@ var app = angular
         // They show nothing private, so the privacy blur is pure obstruction —
         // exempt them even if someone happens to be logged in on that machine.
         var idleExemptStates = ['airfield_bookout_form', 'airfield_bookout_display', 'schedule_display', 'display_pairing'];   // + the TV's pairing screen (11 Nov 2026)
+        // Manage Club v2 (lead, 20 Nov 2026): the v2 twins of the tower board / pilot form, the desk screen handed over to a
+        // customer, and the voucher pages a customer fills in on a club iPad that is signed in as staff
+        idleExemptStates.push('airfield_bookout_form_v2', 'airfield_bookout_display_v2', 'mc_voucher_kiosk',
+            'voucher_claim', 'voucher_claim_code', 'voucher_parent', 'voucher_desk');
 
         function isIdleExemptState() {
             return $state.current && idleExemptStates.indexOf($state.current.name) > -1;
@@ -3995,7 +4000,11 @@ var app = angular
         var previousStateName = null;
         var previousStateParams = null;
         var publicStates = ['login', 'gallery', 'disabled', 'club_signup', 'passenger_signup', 'schedule_display', 'display_pairing', 'airfield_bookout_form', 'airfield_bookout_display', 'password_reset', 'password_reset2', 'registration_verification', 'free_logbook', 'logbook_invite', 'endorsement_confirm', 'caa_form_confirm', 'email_confirm', 'email_cancel', 'passenger_decline', 'two_factor_reset_cancel', 'flight_share',
-            'login_v2', 'password_reset_v2', 'password_reset2_v2'];   // the v2 sign-in pages (js/v2/login/login.js)
+            'login_v2', 'password_reset_v2', 'password_reset2_v2',   // the v2 sign-in pages (js/v2/login/login.js)
+            // Manage Club v2 build (19 Nov 2026): the public v2 pages its packages register (js/v2/caa_form, js/v2/mc_airfield,
+            // js/v2/voucher_public) — also in publicPages below
+            'caa_form_confirm_v2', 'airfield_bookout_form_v2', 'airfield_bookout_display_v2',
+            'voucher_claim', 'voucher_claim_code', 'voucher_parent', 'voucher_desk'];
 
         $rootScope.$on('$stateChangeSuccess', function(event, toState, toParams, fromState, fromParams) {
             if (fromState && fromState.name) {
@@ -4115,7 +4124,14 @@ var app = angular
             '/email_cancel',                // account email recovery veto (token, in emails)
             '/passenger_decline',           // passenger "can't make it" (token, in invitation emails)
             '/two_factor_reset_cancel',     // stop a staff two-factor reset (token, in emails — C22)
-            '/f'                            // shared flight replay (token, C30 — state flight_share in js/v2/replay/replay.js)
+            '/f',                           // shared flight replay (token, C30 — state flight_share in js/v2/replay/replay.js)
+            // Manage Club v2 build (19 Nov 2026) — the public v2 pages (publicStates above)
+            '/v2/caa_form_confirm',         // CAA form external signing, v2 (token, caa_form_confirm_v2)
+            '/v2/bookout',                  // public airfield book-out form, v2 (/v2/bookout/:icao)
+            '/v2/bookout-display',          // public airfield tower board, v2 (token)
+            '/voucher',                     // voucher claim page (/voucher, /voucher/:code — the printed voucher's QR)
+            '/voucher_parent',              // a parent / guardian confirms for an under-18 (token, e-mailed)
+            '/voucher_desk'                 // the one-time desk code scanned at the club (token, 15 minutes)
         ];
         // Shared with the HTTP interceptor: a 401 on a public page is never a
         // session expiry (the page needs no session), so it must not freeze it.
@@ -4286,6 +4302,7 @@ var app = angular
             for (var depth = 0; st && depth < 25; depth++) {
                 var name = st.name || '';
                 if (name === MANAGE_CLUB_ROOT || name.indexOf(MANAGE_CLUB_ROOT + '.') === 0) { return true; }
+                if (MC_V2_STATE.test(name)) { return true; }   // Manage Club v2 (dashboard.v2.mc_*)
                 var parentName = (typeof st.parent === 'string') ? st.parent
                                : (st.parent && st.parent.name) ? st.parent.name
                                : (name.lastIndexOf('.') > 0 ? name.substring(0, name.lastIndexOf('.')) : '');
@@ -4301,12 +4318,65 @@ var app = angular
 
         function manageClubAllowed(toState, access) {
             if ($rootScope.isToAviateStaff()) { return true; }
+            var v2 = mcV2Page(toState);
+            if (v2) { return mcAreaAllowed(v2, access); }
             if (hasRole(access, 'manager') || hasRole(access, 'super_admin')) { return true; }
+            // v2 switch on: the Manage Club home opens for the role holders the v2 menu shows it to (access.show_mc), until
+            // the v2 home (mc_home) replaces it; each page under it is judged on its own
+            if (toState.name === MANAGE_CLUB_ROOT && mcSwitchOn() && mcHoldsAny(access)) { return true; }
             var role = MANAGE_CLUB_ROLE_STATES.hasOwnProperty(toState.name) ? MANAGE_CLUB_ROLE_STATES[toState.name] : null;
             return !!role && hasRole(access, role);
         }
 
-        function refuseManageClub(fromState) {
+        // ── Manage Club v2 (19 Nov 2026, mockups/v2-build/manage-club/FACTS.md (c)) ──
+        // A dashboard.v2.mc_* state says who opens it: data.mcArea = the lowest area allowed ('ops' | 'accounting' | 'admin' |
+        // 'super_admin'), data.mcOpen = more areas / roles ('ops' | 'accounting' | 'admin' | 'sms_post' | 'instructor').
+        // Areas per club come from access.mc_areas (AuthenticationService.processAccess); without them (an older cookie)
+        // today's rule: super admin = every area, manager = ops + accounting + admin. While the v2 switch is on, a v1 Manage
+        // Club state that opens a v2 page (DesignRoutes) is judged by that v2 page — roles are a v2 feature, so v1 pages keep
+        // the manager / super-admin rule with the switch off.
+        var MC_V2_STATE = /^dashboard\.v2\.mc_/;
+        function mcSwitchOn() {
+            try { return !!$injector.get('DesignService').isV2(); } catch (e) { return false; }
+        }
+        function mcV2Page(st) {
+            if (!st || !st.name) { return null; }
+            if (MC_V2_STATE.test(st.name)) { return st; }
+            if (!mcSwitchOn()) { return null; }
+            try {
+                var v2 = $injector.get('DesignRoutes').v2For(st.name);
+                return v2 && MC_V2_STATE.test(v2) ? $state.get(v2) : null;
+            } catch (e) { return null; }
+        }
+        function mcAreasMap(access) {
+            if (access && access.mc_areas && angular.isObject(access.mc_areas) && !angular.isArray(access.mc_areas)) { return access.mc_areas; }
+            var m = {};
+            ((access && access.manager) || []).forEach(function (id) { m[String(id)] = ['ops', 'accounting', 'admin']; });
+            ((access && access.super_admin) || []).forEach(function (id) { m[String(id)] = ['ops', 'accounting', 'admin', 'super_admin']; });
+            return m;
+        }
+        function mcHoldsAny(access) {
+            var m = mcAreasMap(access);
+            for (var c in m) { if (m.hasOwnProperty(c) && angular.isArray(m[c]) && m[c].length) { return true; } }
+            return false;
+        }
+        function mcAreaAllowed(st, access) {
+            var d = st.data || {}, need = [d.mcArea || 'admin'].concat(angular.isArray(d.mcOpen) ? d.mcOpen : []);
+            var m = mcAreasMap(access);
+            for (var c in m) {
+                if (!m.hasOwnProperty(c) || !angular.isArray(m[c])) { continue; }
+                for (var i = 0; i < need.length; i++) { if (m[c].indexOf(need[i]) > -1) { return true; } }
+            }
+            // roles that are not areas: the club's SMS post holders, instructors
+            return need.some(function (r) { return (r === 'sms_post' || r === 'instructor') && hasRole(access, r); });
+        }
+
+        function refuseManageClub(fromState, toState) {
+            if (toState && mcV2Page(toState)) {
+                $injector.get('ToastService').warning('Not one of your pages', 'This Manage Club page is not part of your role at the club. A club super admin can change your role.');
+                if (!fromState || !fromState.name || fromState.abstract) { $state.go('dashboard.my_account'); }
+                return;
+            }
             $injector.get('ToastService').warning('Club admins only', 'Manage Club is only available to club admins.');
             // A click inside the app just doesn't navigate; a deep link / refresh
             // (no page on screen yet) lands on My Account.
@@ -4335,7 +4405,7 @@ var app = angular
 
             event.preventDefault();
             if (ready && manageClubAccessRechecked) {
-                refuseManageClub(fromState);
+                refuseManageClub(fromState, toState);
                 return;
             }
             // Not loaded yet: load it, then decide. Loaded but it says no: it may
@@ -4354,7 +4424,7 @@ var app = angular
                 if (manageClubAllowed(toState, current.access)) {
                     $state.go(toState.name, toParams);
                 } else {
-                    refuseManageClub(fromState);
+                    refuseManageClub(fromState, toState);
                 }
             }
             auth.Rehydrate(ready).then(decide, decide);

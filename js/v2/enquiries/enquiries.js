@@ -44,7 +44,8 @@ app.config(['$stateProvider', function ($stateProvider) {
         .state('dashboard.questions_link', { url: '/my_account/questions', template: WAIT, controller: forward(true) })
         .state('dashboard.questions_link_one', { url: '/my_account/questions/:enquiry_id', template: WAIT, controller: forward(false) })
         .state('dashboard.v2.enquiries', {
-            url: '/my_account/questions',
+            url: '/my_account/questions?ask',   // ?ask=… opens "Ask us" with those words written (the page drops it from the URL)
+            reloadOnSearch: false,
             templateUrl: 'views/v2/enquiries/enquiries.html',
             controller: 'EnquiriesV2Controller', controllerAs: 'vm',
             data: { v2Design: true }
@@ -267,8 +268,8 @@ app.directive('enqAsk', ['EnquiryAsk', function (EnquiryAsk) {
 
 /* ═════ the member page: your questions (list) — the thread is the child state below ═════ */
 app.controller('EnquiriesV2Controller', EnquiriesV2Controller);
-EnquiriesV2Controller.$inject = ['SalesEnquiryService', 'EnquiryAsk', 'EnqFmt', '$scope', '$state', '$stateParams'];
-function EnquiriesV2Controller(SalesEnquiryService, EnquiryAsk, EnqFmt, $scope, $state, $stateParams) {
+EnquiriesV2Controller.$inject = ['SalesEnquiryService', 'EnquiryAsk', 'EnqFmt', '$scope', '$state', '$stateParams', '$location', '$timeout'];
+function EnquiriesV2Controller(SalesEnquiryService, EnquiryAsk, EnqFmt, $scope, $state, $stateParams, $location, $timeout) {
     var vm = this, S = SalesEnquiryService;
     vm.S = S; vm.Fmt = EnqFmt;
     vm.loading = true; vm.loadError = false; vm.list = [];
@@ -303,6 +304,15 @@ function EnquiriesV2Controller(SalesEnquiryService, EnquiryAsk, EnqFmt, $scope, 
     vm.ask = function () {
         EnquiryAsk.open({ topic: 'general', context: { source: 'questions', page: 'Your questions', items: [] } });
     };
+    // "Ask ToAviate" from another page with the words already written (?ask=…, e.g. Manage Club › Aircraft: switching between a
+    // CofA and a Permit to fly). The dialog opens with them; nothing is sent until the person presses Send. The words leave the
+    // URL on the next tick (after the arrival's own history entry is written, so Back still returns to the page before), so a
+    // reload or Back never opens the dialog again.
+    var askText = String($stateParams.ask || '').trim().slice(0, S.MAX);
+    if ($stateParams.ask) {
+        $timeout(function () { if ($state.includes('dashboard.v2.enquiries') && $location.search().ask) { $location.search('ask', null).replace(); } });
+    }
+    if (askText) { EnquiryAsk.open({ topic: 'general', message: askText, context: { source: 'questions', page: 'Your questions', items: [] } }); }
     // a question sent from anywhere (this page's button, or a dialog opened before) joins the list at once
     $scope.$on('enq:created', function (ev, e) {
         if (!e || vm.list.some(function (x) { return String(x.id) === String(e.id); })) { return; }

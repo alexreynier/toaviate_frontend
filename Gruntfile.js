@@ -130,6 +130,64 @@ module.exports = function (grunt) {
                     'css/v2/instructor-hours.css',
                     'css/v2/instructor-availability.css',
                     'css/v2/find_a_slot.css',
+                    // ── Manage Club v2 (19 Nov 2026) — same order as index.html; one commented line per package, add a package's extra CSS beside it ──
+                    // mc · foundation · Shared Manage Club pieces
+                    'css/v2/mc-core.css',
+                    // mc · fleet · Fleet: Aircraft + Maintenance (Ops)
+                    'css/v2/mc-fleet.css',
+                    // mc · instructors · Instructors (Ops)
+                    'css/v2/mc-instructors.css',
+                    // mc · members · Members, joining, invite, import, temporary members (Ops)
+                    'css/v2/mc-members.css',
+                    // mc · memberships_packages · Membership types (Admin)
+                    'css/v2/mc-memberships.css',
+                    // mc · memberships_packages · Packages (office) + My Account Packages
+                    'css/v2/mc-packages.css',
+                    // mc · money · Invoices, Payments, Direct debit, Ops Take payment (Accounting)
+                    'css/v2/mc-money.css',
+                    // mc · accounting · Accounting: the books, export, codes, Xero / QuickBooks
+                    'css/v2/mc-accounting.css',
+                    // mc · statistics · Club statistics (Accounting; Ops / Admin hours only)
+                    'css/v2/mc-statistics.css',
+                    // mc · fuel · Fuel and oil (office desk) + the pilot's claims page
+                    'css/v2/mc-fuel.css',
+                    // mc · vouchers_office · Vouchers (Ops) + Voucher setup, shared voucher pieces
+                    'css/v2/mc-vouchers.css',
+                    // mc · vouchers_customer · Vouchers: the customer's public pages
+                    'css/v2/vouchers-public.css',
+                    // mc · airfield · Airfield: club page + public pilot form and tower board
+                    'css/v2/mc-airfield.css',
+                    // mc · today · Today / Booked out (Ops)
+                    'css/v2/mc-today.css',
+                    // mc · trackers_tv_docs · Trackers (Ops)
+                    'css/v2/mc-trackers.css',
+                    // mc · trackers_tv_docs · Schedule display (clubhouse TV) settings, re-framed
+                    'css/v2/mc-display.css',
+                    // mc · trackers_tv_docs · Club documents (Ops)
+                    'css/v2/mc-documents.css',
+                    // mc · safety · Safety: the staff side of the SMS (Admin + post holders)
+                    'css/v2/mc-safety.css',
+                    // mc · flights_shop · Flights (with the split review)
+                    'css/v2/mc-flights.css',
+                    // mc · flights_shop · The Shop (Ops)
+                    'css/v2/mc-shop.css',
+                    // mc · rental · Rental items: the list, Who has what (Ops, beside Shop items)
+                    'css/v2/mc-rental.css',
+                    // mc · courses · Courses, lessons, questionnaires, pilot checks, solo hirers, grades (Admin)
+                    'css/v2/mc-courses.css',
+                    // mc · prices · Instruction prices: every course's prices and fees (Admin › Courses › Prices; also a course's own card)
+                    'css/v2/mc-prices.css',
+                    // mc · training_bs · Training hub: records, missing students, exams, imports (Admin)
+                    'css/v2/mc-training.css',
+                    // mc · training_bs · BookedScheduler sync
+                    'css/v2/mc-bs.css',
+                    // mc · settings · Settings, opening hours / booking slots, how the club is paid, changed recently (Admin)
+                    'css/v2/mc-settings.css',
+                    // mc · caa · The v2 UK CAA form page + the public signing page
+                    'css/v2/caa-form.css',
+                    // mc · home · Manage Club home and search
+                    'css/v2/mc-home.css',
+                    // ── /Manage Club v2 ──
                     'libs/css/slider.css',
                     'css/calendar.css',
                     'css/instructor-schedule.css',
@@ -222,6 +280,7 @@ module.exports = function (grunt) {
                     'libs/css/toaviate-display.css',
                     'css/scheduler-v2.css',
                     'css/booking-form.css',
+                    'css/currency-ack.css',
                     'css/club-opening-hours.css',
                     'css/cancellation-fees.css',
                     'css/reallocate-aircraft.css',

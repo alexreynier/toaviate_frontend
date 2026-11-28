@@ -1,0 +1,19 @@
+<!-- The form read through, section by section (the form page when it isn't being edited, and the public page): every line says
+     where its figure came from; an empty box is amber, says why and what to do. vm.secs = CffV2Data.readSections(). -->
+<section class="ta-card cff-sec" ng-repeat="s in vm.secs track by s.gi" id="{{ s.id }}" ng-class="{'cff-sec--flash': vm.flash === s.gi}">
+  <div class="ta-card__hd">
+    <span class="ta-card__icon"><i class="fas" ng-class="s.icon"></i></span>
+    <div class="ta-card__ttl"><h3>{{ s.t }}</h3></div>
+    <span class="ta-card__right"><span class="ta-pill ta-pill--warn" ng-if="s.miss"><i class="fas fa-exclamation-triangle"></i>{{ s.miss }} {{ s.miss === 1 ? 'box' : 'boxes' }} empty</span></span>
+  </div>
+  <div class="cff-rows">
+    <div class="cff-row" ng-repeat="r in s.rows track by r.k" ng-class="{'cff-row--miss': r.miss, 'cff-row--na': r.na, 'cff-row--long': r.long}">
+      <span class="cff-row__k">{{ r.l }}</span>
+      <span class="cff-row__v">{{ r.v }} <small ng-if="r.sm">{{ r.sm }}</small></span>
+      <span class="cff-src cff-src--miss" ng-if="r.miss"><i class="fas fa-exclamation-triangle"></i>Prints blank</span>
+      <span class="cff-src" ng-if="!r.miss && r.chip" ng-class="{'cff-src--rec': r.chip.rec}" title="{{ r.chip.d || '' }}"><i class="fas" ng-class="r.chip.ic"></i>{{ r.chip.l }}<span class="cff-src__d" ng-if="r.chip.d">· {{ r.chip.d }}</span></span>
+      <span ng-if="!r.miss && !r.chip"></span>
+      <span class="cff-row__why" ng-if="r.miss">{{ r.why }}</span>
+    </div>
+  </div>
+</section>

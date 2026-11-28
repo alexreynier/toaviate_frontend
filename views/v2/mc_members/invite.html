@@ -1,0 +1,59 @@
+<!-- Manage Club v2 › Members › Invite a member (dashboard.v2.mc_invite). Design: mockups/manage-club/members.html vInvite +
+     member-temp.js twinNote. McInviteController (js/v2/mc_members/mc_joining.js). Prefix mbr-. -->
+<main class="ta-page mbr">
+  <mc-bar icon="fa-user-plus" area="ops" title="Invite a member" sub="They get an email with a link. Their details are theirs to fill in." back-state="dashboard.v2.mc_members" back-label="Members"></mc-bar>
+  <div class="ta-cols ta-cols--rail">
+    <form class="ta-stack" ng-submit="vm.send()" novalidate>
+      <!-- 1 who -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user"></i><span class="ta-card__step">1</span></span><div class="ta-card__ttl"><h3>Who</h3><p>Just enough to send the invitation</p></div></div>
+        <div class="ta-form">
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.err.first}"><label class="ta-label" for="inv-first">First name <span class="ta-req">Required</span></label><input class="ta-input" id="inv-first" ng-model="vm.f.first" ng-change="vm.clear('first')" placeholder="Lucy" autocomplete="off"><span class="ta-field__msg" ng-if="vm.err.first">{{ vm.err.first }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.err.last}"><label class="ta-label" for="inv-last">Last name <span class="ta-req">Required</span></label><input class="ta-input" id="inv-last" ng-model="vm.f.last" ng-change="vm.clear('last')" placeholder="Tran" autocomplete="off"><span class="ta-field__msg" ng-if="vm.err.last">{{ vm.err.last }}</span></div>
+          </div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.err.email}"><label class="ta-label" for="inv-email">Email <span class="ta-req">Required</span></label><input class="ta-input" id="inv-email" type="email" ng-model="vm.f.email" ng-model-options="{allowInvalid: true}" ng-change="vm.clear('email')" placeholder="lucy.tran@example.com" autocapitalize="off" autocomplete="off"><span class="ta-field__msg" ng-if="vm.err.email">{{ vm.err.email }}</span></div>
+          <!-- the same person twice -->
+          <div class="ta-note ta-note--warn mbr-tmp__twin" id="tmp-twin" ng-if="vm.twin"><i class="fas fa-user-tag"></i><div><b>{{ vm.twin.name }} is already here as a temporary member</b> ({{ vm.twin.byMail ? 'same email' : 'same name' }}{{ vm.twin.real_email ? ': ' + vm.twin.real_email : '' }}). A fresh invitation would make a second {{ vm.twin.name.split(' ')[0] }}, and their bookings, flights and records would stay on the temporary one.
+            <div class="mbr-cardfoot mc-gap-t"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.twinUse()" no-busy-guard><i class="fas fa-user-check"></i>Invite them into that record</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.twinNo()" no-busy-guard>A different person: invite as new</button></div></div></div>
+        </div>
+      </section>
+      <!-- 2 which membership -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-id-card"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>Which membership</h3><p>What they are being offered</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.err.tier}"><label class="ta-label" for="inv-tier">Membership <span class="ta-req">Required</span></label>
+          <mc-pick ng-model="vm.f.tier" list="vm.tierItems" pick-id="inv-tier" noun="membership" icon="fa-id-card" placeholder="Choose…" wide error="vm.err.tier" on-change="vm.clear('tier')"></mc-pick>
+          <span class="ta-hint" ng-if="!vm.err.tier && vm.tier()">{{ vm.M.tierPrice(vm.tier()) }}</span><span class="ta-field__msg" ng-if="vm.err.tier">{{ vm.err.tier }}</span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><span class="ta-label">Membership starts</span><span><ta-date-picker ng-model="vm.f.start" format="short" block="true"></ta-date-picker></span><span class="ta-hint" ng-if="vm.firstEnd()">First period ends {{ vm.firstEnd() | mcDate }}.</span></div>
+          <div class="ta-field" ng-if="vm.tier() && !vm.free()"><span class="ta-label">First payment</span>
+            <div class="ta-seg" style="--seg-n:2"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.f.now}" ng-click="vm.f.now = true" no-busy-guard><i class="fas fa-bolt"></i>When they join</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !vm.f.now}" ng-click="vm.f.now = false" no-busy-guard><i class="fas fa-calendar-alt"></i>On a date</button></div>
+            <span class="ta-hint">{{ vm.f.now ? vm.F.money(vm.tier().price) + ' is collected as soon as their payment is set up.' : 'Collected on ' + (vm.f.start | mcDate) + ', the day the membership starts.' }}</span></div>
+        </div>
+      </section>
+      <!-- 3 are they staff? -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-lock"></i><span class="ta-card__step">3</span></span><div class="ta-card__ttl"><h3>Are they staff?</h3><p>Leave both off for an ordinary member. You can change this later.</p></div></div>
+        <div class="mc-switches">
+          <label class="ta-toggle" ng-if="vm.canMgr"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.ins"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-chalkboard-teacher"></i>An instructor</span><span class="ta-toggle__s">Appears on the scheduler and gets the Instructor Dashboard</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle" ng-if="vm.canMgr"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.mgr"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-user-shield"></i>An administrator</span><span class="ta-toggle__s">An admin of the club as soon as they join: everything Ops staff and Accounting staff do, plus members, aircraft and settings</span></span><span class="ta-switch"></span></label>
+        </div>
+        <span class="mc-rule" ng-if="!vm.canMgr"><i class="fas fa-info-circle"></i>Only an admin or a club super admin invites someone as an instructor or an administrator.</span>
+      </section>
+      <div class="ta-note ta-note--{{ vm.note.tone }}" ng-if="vm.note"><i class="fas fa-info-circle"></i><div>{{ vm.note.t }} <button type="button" class="ta-link" ng-if="vm.note.join" ng-click="vm.go('dashboard.v2.mc_joining')" no-busy-guard>Open Joining <i class="fas fa-arrow-right"></i></button></div></div>
+      <div class="ta-actionbar"><span class="ta-actionbar__hint ta-desk-only">Nothing is charged until they accept.</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-click="vm.go('dashboard.v2.mc_members')" no-busy-guard>Cancel</button>
+        <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="vm.busy"><i class="fas fa-paper-plane"></i>Send the invitation</button></div>
+    </form>
+
+    <aside class="ta-rail"><div class="ta-card mbr-sum">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-route"></i></span><div class="ta-card__ttl"><h3>What happens next</h3><p>From the email to their first booking</p></div></div>
+      <ol class="mbr-next">
+        <li><span><b>{{ vm.name() }} get{{ vm.name() === 'They' ? '' : 's' }} an email</b> with a link{{ vm.f.email ? ' at ' + vm.f.email : '' }}. If they already use ToAviate, they are asked to sign in instead.</span></li>
+        <li><span><b>They add their details</b> and {{ vm.free() ? 'accept. There is nothing to pay.' : 'choose direct debit or card.' }}</span></li>
+        <li><span><b>They become a member</b><span ng-if="vm.tier() && !vm.free()"> and {{ vm.F.money(vm.tier().price) }} is collected {{ vm.f.now ? 'straight away' : 'on ' + (vm.f.start | mcDate) }}</span>. You see it under Joining until then.</span></li>
+        <li><span><b>You approve them to book</b> once you have checked their documents.</span></li>
+      </ol>
+    </div></aside>
+  </div>
+</main>

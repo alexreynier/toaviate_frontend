@@ -1,0 +1,68 @@
+<!-- Airfield's dialogs (ta-base .ta-dlg; a sheet on phones): the home airfield, the door poster, turn off a tower link,
+     turn AirfieldHub off. Everything with a consequence says what happens before it is done. -->
+
+<!-- your home airfield: chosen with the shared picker (found by name or by code), then what moves -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'home'" ng-click="vm.scrim($event)">
+  <div class="ta-dlg arf-dlg--pick" role="dialog" aria-modal="true" aria-labelledby="arf-dlg-home-t" id="arf-dlg-home">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-map-marker-alt"></i>Your home airfield</div>
+      <div class="ta-dlg__title" id="arf-dlg-home-t">{{ vm.p.home ? 'Move ' + vm.clubTitle() + ' to another airfield?' : 'Where are your aircraft based?' }}</div>
+      <div class="ta-dlg__sub" ng-if="vm.p.home">Today: {{ vm.p.home.code }} {{ vm.p.home.full }}</div></div>
+    <div class="ta-dlg__body">
+      <mc-pick ng-model="vm.x.pick" list="vm.x.list" noun="airfield" icon="fa-map-marker-alt" placeholder="Type a name or a code" wide pick-id="arf-home-q"
+               on-search="vm.homeSearch(q)" on-change="vm.x.err = ''" label="Airfield"
+               more="The airfields your pilots flew to in the last 90 days. Type a name or a code to find any other."></mc-pick>
+      <mc-effects items="vm.homeEffects()" ng-if="vm.homeTo()"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err" role="alert"><i class="fas fa-exclamation-circle"></i><span>{{ vm.x.err }}</span></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>{{ vm.p.home ? 'Stay at ' + vm.homeName() : 'Not now' }}</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" id="arf-home-yes" ng-click="vm.homeSave()" ng-disabled="!vm.homeTo() || vm.x.busy" data-e2e="arf-home-yes"><i class="fas fa-check"></i>{{ vm.p.home ? 'Move to ' : 'Make it ' }}{{ vm.homeTo() ? vm.homeTo().name : '…' }}</button></div>
+  </div>
+</div>
+
+<!-- the door poster (printed on white paper whatever the theme) -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'poster'" ng-click="vm.scrim($event)">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="arf-dlg-poster-t" id="arf-dlg-poster">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-print"></i>The pilot form</div>
+      <div class="ta-dlg__title" id="arf-dlg-poster-t">A poster for the door</div>
+      <div class="ta-dlg__sub">A4, with the square to scan. Pin it where pilots walk out to the aircraft.</div></div>
+    <div class="ta-dlg__body">
+      <div class="arf-poster">
+        <span class="arf-poster__k">{{ vm.p.home.code }} · {{ vm.p.home.full }}</span>
+        <span class="arf-poster__t">Flying today?<br>Book out here.</span>
+        <span class="arf-poster__s">Scan, four questions, done. No login.</span>
+        <span arf-qr="vm.formUrl()" cls="arf-qr" label="The pilot form for {{ vm.homeName() }}"></span>
+        <span class="arf-poster__u">{{ vm.formShown() }}</span>
+        <span class="arf-poster__f">Powered by ToAviate</span>
+      </div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.printPoster()" no-busy-guard data-e2e="arf-print"><i class="fas fa-print"></i>Print</button></div>
+  </div>
+</div>
+
+<!-- turn off a tower link -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'scrOff'" ng-click="vm.scrim($event)">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="arf-dlg-scr-t" id="arf-dlg-scr">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-ban"></i>The tower’s screens</div>
+      <div class="ta-dlg__title" id="arf-dlg-scr-t">Turn off the link for {{ vm.x.s.name }}?</div>
+      <div class="ta-dlg__sub" ng-if="vm.x.left">{{ vm.x.s.maker ? 'Made by ' + vm.x.s.maker + ', which is no longer based at ' + vm.homeName() + '.' : 'Made by a club that is no longer on ToAviate.' }}</div></div>
+    <div class="ta-dlg__body"><mc-effects items="vm.x.fx"></mc-effects></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Keep it on</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" id="arf-scr-yes" ng-click="vm.scrOffYes()" ng-disabled="vm.x.busy" data-e2e="arf-scr-yes"><i class="fas fa-ban"></i>Turn off the link</button></div>
+  </div>
+</div>
+
+<!-- turn AirfieldHub off -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'hubOff'" ng-click="vm.scrim($event)">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="arf-dlg-hub-t" id="arf-dlg-hub">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-route"></i>AirfieldHub</div>
+      <div class="ta-dlg__title" id="arf-dlg-hub-t">Turn AirfieldHub off?</div></div>
+    <div class="ta-dlg__body"><mc-effects items="vm.x.fx"></mc-effects></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Keep it on</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" id="arf-hub-off-yes" ng-click="vm.hubOffYes()" ng-disabled="vm.x.busy" data-e2e="arf-hub-off-yes"><i class="fas fa-power-off"></i>Turn it off</button></div>
+  </div>
+</div>

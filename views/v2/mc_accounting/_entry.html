@@ -1,0 +1,31 @@
+<!-- One entry (the mockup's docRow) — on The books ("Every entry") and in the sync log. `x` = an entry of the books read:
+     inv · cn · pay · refund · used, with ONE status (state / state_words / state_tone from the server). The row element itself is at
+     the use site (<div class="ta-row" ng-repeat … ng-include="…_entry.html">), so every row stays a direct child of its list. -->
+  <button type="button" class="ta-row__main" ng-click="vm.toggleDoc(x.key)" aria-expanded="{{ vm.docOpen === x.key ? 'true' : 'false' }}" no-busy-guard>
+    <span class="ta-row__lead"><span class="ta-ic {{ x._ty[2] }}" title="{{ x._ty[0] }}"><i class="fas {{ x._ty[1] }}"></i></span></span>
+    <span class="ta-row__txt"><span class="ta-row__title">{{ (x.person && x.person.name) || 'Someone not on the books' }}</span><span class="ta-row__sub">{{ x._sub }}</span></span>
+    <span class="ta-row__meta"><span class="ta-row__date">{{ x.date | mcDate }}</span><span class="acx-code acx-code--quiet" ng-if="x._codes.length > 1">{{ x._codes.length }} codes</span><span class="acx-code" ng-if="x._codes.length <= 1" ng-class="{'acx-code--none': !x._code1, 'acx-code--bad': x._codeBad}">{{ x._code1 || 'No code' }}</span><span class="ta-pill ta-pill--{{ x.state_tone }}"><i class="fas {{ x._ic }}"></i>{{ x.state_words }}</span></span>
+    <span class="ta-row__end" ng-class="{'acx-neg': x._neg}">{{ vm.M(x.amount) }}</span>
+    <span class="ta-row__acts"><i class="fas fa-chevron-down acx-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+  </button>
+  <div class="ta-detail" ng-if="vm.docOpen === x.key">
+    <!-- a credit note: what it corrects -->
+    <dl class="ta-facts ta-facts--3" ng-if="x.type === 'cn'"><div class="ta-fact"><dt>Credits</dt><dd>{{ x.against || '—' }}</dd></div><div class="ta-fact" ng-if="x.why"><dt>Why</dt><dd>{{ x.why }}</dd></div><div class="ta-fact" ng-if="x.late"><dt>About</dt><dd>{{ vm.keyWords('m:' + x.late).label }}, closed</dd></div></dl>
+    <div class="acx-inc" ng-if="x._lines.length"><div class="acx-inc" ng-include="'views/v2/mc_accounting/_lines.html'" ng-init="ls = x._lines; showWho = false"></div></div>
+    <!-- money in and out: where it lands, what it pays, what it cost -->
+    <dl class="ta-facts ta-facts--3" ng-if="!x.lines">
+      <div class="ta-fact"><dt>{{ x.type === 'refund' ? 'Leaves' : x.type === 'used' ? 'Comes out of' : 'Lands in' }}</dt><dd>{{ x._lands }}<small>{{ x._landsName }}</small></dd></div>
+      <div class="ta-fact"><dt>{{ x.held ? 'Held as' : 'Pays' }}</dt><dd>{{ x.held ? 'Account credit for ' + ((x.person && x.person.name) || 'the member') : ((x.invoices || []).join(', ') || '—') }}</dd></div>
+      <div class="ta-fact" ng-if="x.type === 'pay'"><dt>What it cost</dt><dd><span class="acx-hidefig" ng-if="x._fee === null">Left out</span><span ng-if="x._fee === 'later'">Known when it is paid out</span><span ng-if="x._fee !== null && x._fee !== 'later'">{{ vm.M(x._fee) }} <small>{{ vm.M(x.fee || 0) }} + {{ vm.M(x.app_fee || 0) }} ToAviate</small></span></dd></div>
+      <div class="ta-fact" ng-if="x.type !== 'pay' && x.why"><dt>Why</dt><dd>{{ x.why }}</dd></div>
+    </dl>
+    <!-- where it has got to, and what to do about it -->
+    <div class="acx-where"><i class="fas {{ x._ic }}"></i><div><span ng-bind-html="x._where"></span>
+      <div class="acx-fix mc-gap-t" ng-if="vm.full() && (x.state === 'nocode' || x.state === 'rejected' || (x.state === 'late' && x.late))">
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="x.state === 'nocode'" ng-click="vm.goCodes()" no-busy-guard><i class="fas fa-hashtag"></i>Give it a code</button>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="x.state === 'rejected'" ng-click="vm.goCodes()" no-busy-guard><i class="fas fa-hashtag"></i>Pick another account</button>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="x.state === 'rejected'" ng-click="vm.retry(x)"><i class="fas fa-redo"></i>Try again</button>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="x.state === 'late' && x.late" ng-click="vm.exLate(x.late)" no-busy-guard><i class="fas fa-file-export"></i>Export it now</button>
+      </div></div></div>
+    <div class="ta-detail__foot"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openOn(x)" no-busy-guard><i class="fas fa-external-link-alt"></i>Open on {{ x.type === 'inv' || x.type === 'cn' ? 'Invoices' : 'Payments' }}</button></div>
+  </div>

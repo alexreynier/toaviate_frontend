@@ -1,0 +1,19 @@
+<!-- "Which period": the eight presets + Other dates (From, To, a week either way, "Show …") -->
+<div class="ta-pickmenu-scrim" ng-click="vm.closeMenu()"></div>
+<div class="ta-pickmenu" role="listbox" aria-label="Which period">
+  <div class="ta-pickmenu__grab"></div>
+  <div class="ta-pickmenu__hd"><b>Which period</b><button type="button" class="ta-ib" ng-click="vm.closeMenu()" aria-label="Close" no-busy-guard><i class="fas fa-times"></i></button></div>
+  <ul class="ta-pickmenu__list">
+    <li class="ta-pickmenu__opt" ng-repeat="o in vm.mRows.period" ng-class="{'ta-pickmenu__opt--hi': o.k === vm.sel.period}" role="option" aria-selected="{{ o.k === vm.sel.period ? 'true' : 'false' }}" ng-click="vm.setPeriod(o.k)"><span class="ta-pickmenu__txt"><span class="ta-pickmenu__t">{{ o.t }}</span><span class="ta-pickmenu__s">{{ o.s }}</span></span><i class="fas fa-check ta-pickmenu__chk" ng-if="o.k === vm.sel.period"></i></li>
+  </ul>
+  <div class="stt-inc" ng-if="vm.customOpen">
+    <div class="stt-dates">
+      <div class="ta-field"><span class="ta-label">From</span><ta-date-picker ng-model="vm.custom.from" options="vm.dateOpts" block="true" format="short" placeholder="The first day"></ta-date-picker>
+        <div class="stt-nudge"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.nudge('from', -7)" no-busy-guard>A week earlier</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.nudge('from', 7)" no-busy-guard>Later</button></div></div>
+      <div class="ta-field"><span class="ta-label">To</span><ta-date-picker ng-model="vm.custom.to" options="vm.dateOpts" block="true" format="short" placeholder="The last day"></ta-date-picker>
+        <div class="stt-nudge"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.nudge('to', -7)" no-busy-guard>A week earlier</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.nudge('to', 7)" no-busy-guard>Later</button></div></div>
+    </div>
+    <div class="ta-pickmenu__foot"><span>{{ vm.customDays() }} days</span><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.setPeriod('custom')" ng-disabled="!vm.custom.from || !vm.custom.to" no-busy-guard>Show {{ vm.customSpan() }}</button></div>
+  </div>
+  <div class="ta-pickmenu__foot" ng-if="!vm.customOpen"><span>Counted by the day of the flight, and the day an invoice was raised</span></div>
+</div>

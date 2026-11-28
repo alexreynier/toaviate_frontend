@@ -1,0 +1,156 @@
+<!-- Accounting › every dialog (the mockup's overlay): the runway while something is made or sent, any two dates, close a month,
+     reopen it, save the codes, choose an account, give references, bring in a chart, connect, pause, when, disconnect. -->
+<div class="ta-dlg-scrim" ng-click="vm.closeDlg()">
+
+  <!-- ═══ the runway: a file is being made, entries are being sent ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'flying' && vm.fly" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas {{ vm.fly.eyebrow }}"></i>{{ vm.fly.eye }}</div><div class="ta-dlg__title" id="acx-dlg-t">{{ vm.fly.title }}</div><div class="ta-dlg__sub">{{ vm.fly.sub }}</div></div>
+    <div class="ta-dlg__body"><ta-runway steps="vm.fly.steps" step="vm.fly.step" compact="true"></ta-runway></div>
+  </div>
+
+  <!-- ═══ any two dates ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'range'" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-calendar-week"></i>Other dates</div><div class="ta-dlg__title" id="acx-dlg-t">Any two dates</div><div class="ta-dlg__sub">{{ vm.rg.forExport ? 'What the export covers' : 'The books for these days, by the day each entry was made' }}</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <div class="acx-range">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.rg.err}"><span class="ta-label">From</span><ta-date-picker ng-model="vm.rg.from" options="vm.rgOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.rg.err}"><span class="ta-label">To</span><ta-date-picker ng-model="vm.rg.to" options="vm.rgOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+      </div>
+      <span class="ta-field__msg" ng-if="vm.rg.err">{{ vm.rg.err }}</span>
+      <span class="ta-hint">Months are what close; a range is for looking and for exporting. A year at most.</span>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.rangeDo()" no-busy-guard><i class="fas fa-check"></i>Show these dates</button></div>
+  </div>
+
+  <!-- ═══ close a month ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'close' && vm.cl" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-lock"></i>Close a month</div><div class="ta-dlg__title" id="acx-dlg-t">Close {{ vm.cl.label }}</div><div class="ta-dlg__sub">{{ vm.cl.sub }}</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <span class="ta-sec-k">Before it can close</span>
+      <mc-effects items="vm.cl.checks"></mc-effects>
+      <mc-delta rows="vm.cl.delta" title="What closing fixes"></mc-delta>
+      <span class="ta-sec-k">What closing does</span>
+      <mc-effects items="vm.cl.effects"></mc-effects>
+      <button type="button" class="ta-btn" ng-if="vm.cl.unc" ng-click="vm.closeDlg(); vm.goCodes()" no-busy-guard><i class="fas fa-hashtag"></i>Give {{ vm.cl.unc === 1 ? 'the line' : 'the ' + vm.cl.unc + ' lines' }} a code</button>
+      <div class="ta-note ta-note--bad acx-err" ng-if="vm.closeErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.closeErr }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDo()" ng-disabled="!vm.cl.ok"><i class="fas fa-lock"></i>Close {{ vm.cl.label }}</button></div>
+  </div>
+
+  <!-- ═══ reopen a month ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'reopen' && vm.ro" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-warn)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-lock-open"></i>Reopen a month</div><div class="ta-dlg__title" id="acx-dlg-t">Reopen {{ vm.ro.label }}</div><div class="ta-dlg__sub">{{ vm.ro.sub }}</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <mc-effects items="vm.ro.effects"></mc-effects>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.ro.err}"><label class="ta-label" for="acx-why">Why it is being reopened <span class="ta-req">Required</span></label><textarea class="ta-textarea" id="acx-why" rows="2" maxlength="500" placeholder="For example: three flights were booked in on the wrong aircraft" ng-model="vm.ro.why"></textarea><span class="ta-field__msg" ng-if="vm.ro.err">{{ vm.ro.err }}</span></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.reopenDo()"><i class="fas fa-lock-open"></i>Reopen {{ vm.ro.label }}</button></div>
+  </div>
+
+  <!-- ═══ save the codes: before → after ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'codes'" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-hashtag"></i>Accounting codes</div><div class="ta-dlg__title" id="acx-dlg-t">Save {{ vm.ch.length }} {{ vm.ch.length === 1 ? 'change' : 'changes' }}</div><div class="ta-dlg__sub">Check each one: before, then after</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <mc-delta rows="vm.cdDelta" title="What changes"></mc-delta>
+      <mc-effects items="vm.cdEffects"></mc-effects>
+      <label class="ta-toggle" ng-if="vm.cdCodeCh"><input type="checkbox" class="ta-toggle__input" ng-model="vm.recode" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Also re-code the lines not yet {{ vm.sys ? 'in ' + vm.sys.n : 'exported' }}</span><span class="ta-toggle__s">They have not left ToAviate, so they can still take the new code. A line that was waiting for a code gets it either way.</span></span><span class="ta-switch"></span></label>
+      <div class="ta-note ta-note--bad acx-err" ng-if="vm.cdErr2"><i class="fas fa-exclamation-circle"></i><div>{{ vm.cdErr2 }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.codesSave()"><i class="fas fa-check"></i>Save {{ vm.ch.length }} {{ vm.ch.length === 1 ? 'change' : 'changes' }}</button></div>
+  </div>
+
+  <!-- ═══ choose an account from the chart ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'pick' && vm.pk" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-list-ul"></i>{{ vm.sys ? vm.sys.n + '’s accounts' : 'Your chart of accounts' }}</div><div class="ta-dlg__title" id="acx-dlg-t">Choose an account</div><div class="ta-dlg__sub">For {{ vm.pk.label }}</div></div>
+    <div class="ta-dlg__body ta-stack acx-pick">
+      <mc-pick pick-id="acx-pq" ng-model="vm.pk.v" list="vm.pk.list" noun="account" icon="fa-hashtag" placeholder="Code or name" label="Choose an account" wide free="{{ vm.sys ? '' : 'A code works without being in the chart' }}" on-change="vm.pickDo(value)"></mc-pick>
+      <span class="ta-hint">{{ vm.pk.want }} accounts come first. Type a code or a name to find any other. {{ vm.sys ? 'Not there? Add it in ' + vm.sys.n + ', then read the accounts again.' : 'A code works without being in the chart: type it and choose “Use”.' }}</span>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button></div>
+  </div>
+
+  <!-- ═══ give references ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'refs' && vm.gen" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-magic"></i>Customer references</div><div class="ta-dlg__title" id="acx-dlg-t">{{ vm.gen.over ? 'Renumber everyone' : 'Give the ' + vm.refsWithout() + ' a reference' }}</div><div class="ta-dlg__sub">A prefix, then a number that counts up</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <div class="ta-grid-2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.gen.err}"><label class="ta-label" for="acx-gp">Prefix</label><input class="ta-input" id="acx-gp" ng-model="vm.gen.prefix" ng-change="vm.genEdit()" maxlength="10" autocomplete="off"></div>
+        <div class="ta-field"><label class="ta-label" for="acx-gs">Start counting at</label><input class="ta-input" id="acx-gs" inputmode="numeric" ng-model="vm.gen.start" ng-change="vm.genEdit()" autocomplete="off"><span class="ta-hint">The next number nobody has is {{ (vm.refsSum && vm.refsSum.next_number) || 1 }}.</span></div>
+      </div>
+      <mc-delta rows="vm.gen.delta" title="Who gets what"></mc-delta>
+      <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.gen.over" ng-change="vm.genEdit()" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Replace the references people already have</span><span class="ta-toggle__s">Only if your accounts system is starting again too: it knows people by the references they have now.</span></span><span class="ta-switch"></span></label>
+      <div class="ta-note ta-note--warn" ng-if="vm.gen.over"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.gen.changing }} {{ vm.gen.changing === 1 ? 'person' : 'people' }} will change reference.</b> Anything already exported{{ vm.sys ? ' or in ' + vm.sys.n : '' }} carries the old one, so your accounts system would see new customers.</div></div>
+      <span class="ta-field__msg" ng-if="vm.gen.err">{{ vm.gen.err }}</span>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn" ng-class="vm.gen.over ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="vm.genDo()" ng-disabled="!vm.gen.n"><i class="fas fa-check"></i>{{ vm.gen.over ? 'Renumber ' + vm.gen.n + (vm.gen.n === 1 ? ' person' : ' people') : 'Give ' + vm.gen.n + (vm.gen.n === 1 ? ' reference' : ' references') }}</button></div>
+  </div>
+
+  <!-- ═══ bring in a chart of accounts ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'chart' && vm.chart" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-file-import"></i>Chart of accounts</div><div class="ta-dlg__title" id="acx-dlg-t">Bring in your chart of accounts</div><div class="ta-dlg__sub">A file with a code and a name on each line</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <div class="acx-inc" ng-if="vm.chart.file">
+        <div class="ta-drop ta-drop--row ta-drop--done"><span class="ta-drop__ic"><i class="fas fa-check"></i></span><span><span class="ta-drop__t">{{ vm.chart.file }}</span> <span class="ta-drop__s">{{ vm.chart.rows.length }} {{ vm.chart.rows.length === 1 ? 'line' : 'lines' }} read: {{ vm.chart.rows.length }} {{ vm.chart.rows.length === 1 ? 'code' : 'codes' }}, each with a name</span></span></div>
+        <mc-delta rows="vm.chart.deltaRows" title="What it found"></mc-delta>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.chart.fill" ng-change="vm.chartRows()" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Fill in the code for each kind where the name makes it clear</span><span class="ta-toggle__s">“Instruction” goes to Instruction, “Landing fees” to Landing fees. A code named after an aircraft is given to that aircraft. Only empty codes are filled.</span></span><span class="ta-switch"></span></label>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.chart.replace" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Replace the chart that is here now</span><span class="ta-toggle__s">Off: new codes are added and names are updated. On: codes that are not in the file are removed from the list.</span></span><span class="ta-switch"></span></label>
+        <button type="button" class="ta-btn ta-btn--sm acx-drop" acx-file="vm.fileRead(file)" no-busy-guard><i class="fas fa-redo"></i>Choose another file</button>
+      </div>
+      <div class="acx-inc" ng-if="!vm.chart.file">
+        <button type="button" class="ta-drop acx-drop" acx-file="vm.fileRead(file)" no-busy-guard><span class="ta-drop__ic"><i class="fas fa-cloud-upload-alt"></i></span><span class="mc-block"><span class="ta-drop__t mc-block">Drop the file here, or choose it</span> <span class="ta-drop__s">A CSV saved from your accounts system or a spreadsheet: code in the first column, name in the second</span></span></button>
+        <mc-effects items="[[null, 'ok', 'Codes get their names, so every code field says what it is.'], [null, 'ok', 'A code named after an aircraft (“G-BYEM hire”) is given to that aircraft.'], [null, 'quiet', 'Nothing already invoiced changes.']]"></mc-effects>
+      </div>
+      <div class="ta-note ta-note--bad acx-err" ng-if="vm.chart.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.chart.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.chartDo()" ng-disabled="!vm.chart.rows"><i class="fas fa-check"></i>Bring in {{ vm.chart.rows ? vm.chart.rows.length + (vm.chart.rows.length === 1 ? ' account' : ' accounts') : 'the accounts' }}</button></div>
+  </div>
+
+  <!-- ═══ connect: what it asks for, then the organisation and the start ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'connect' && vm.con && vm.con.step === 'ask'" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-plug"></i>Connect {{ vm.con.sys.full }}</div><div class="ta-dlg__title" id="acx-dlg-t">What ToAviate will ask {{ vm.con.sys.n }} for</div><div class="ta-dlg__sub">You sign in at {{ vm.con.sys.n }} and choose the {{ vm.con.sys.org }} there</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <mc-effects items="vm.con.asks"></mc-effects>
+      <div class="ta-note"><i class="fas fa-user-shield"></i><div>You need to be able to sign in to {{ vm.con.sys.n }} as someone allowed to connect apps. ToAviate never sees that password.</div></div>
+      <div class="ta-note ta-note--bad acx-err" ng-if="vm.con.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.con.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.conGo()" ng-disabled="vm.con.going">Continue to {{ vm.con.sys.n }} <i class="fas fa-external-link-alt"></i></button></div>
+  </div>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'connect' && vm.con && vm.con.step === 'org'" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-good)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-plug"></i>Connect {{ vm.con.sys.full }}</div><div class="ta-dlg__title" id="acx-dlg-t">Signed in. Two things to choose</div><div class="ta-dlg__sub">{{ vm.con.sys.n }} said yes</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.con.err && !vm.con.org}"><label class="ta-label" for="acx-org">Which {{ vm.con.sys.org }}</label><mc-pick pick-id="acx-org" ng-model="vm.con.org" list="vm.con.orgs" noun="{{ vm.con.sys.org }}" icon="fa-building" placeholder="Choose the {{ vm.con.sys.org }}" wide></mc-pick></div>
+      <div class="ta-field"><span class="ta-label">Send everything dated from</span>
+        <div class="ta-seg ta-seg--row" style="--seg-n:3" role="radiogroup" aria-label="Send from"><button type="button" class="ta-seg__opt" ng-repeat="s in vm.con.starts" ng-class="{'ta-seg__opt--on': vm.con.start === s[0]}" role="radio" aria-checked="{{ vm.con.start === s[0] ? 'true' : 'false' }}" ng-click="vm.con.start = s[0]" no-busy-guard>{{ s[1] }}</button></div>
+        <span class="ta-hint">{{ vm.conStartHint() }}</span></div>
+      <mc-delta ng-if="vm.con.delta.length" rows="vm.con.delta" title="What {{ vm.con.sys.n }} already has"></mc-delta>
+      <mc-effects items="vm.con.effects"></mc-effects>
+      <div class="ta-note ta-note--bad acx-err" ng-if="vm.con.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.con.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.conDo()"><i class="fas fa-check"></i>Switch {{ vm.con.sys.n }} on</button></div>
+  </div>
+
+  <!-- ═══ pause / resume ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'pause' && vm.sys" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-warn)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas {{ vm.conn.connection.paused_at ? 'fa-play' : 'fa-pause' }}"></i>{{ vm.sys.n }}</div><div class="ta-dlg__title" id="acx-dlg-t">{{ vm.conn.connection.paused_at ? 'Resume sending to ' + vm.sys.n : 'Pause sending to ' + vm.sys.n }}</div><div class="ta-dlg__sub">{{ vm.conn.connection.paused_at ? 'Paused since ' + (vm.conn.connection.paused_at | mcDay) : 'For as long as you need' }}</div></div>
+    <div class="ta-dlg__body ta-stack"><mc-effects items="vm.pauseEff"></mc-effects></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.pauseDo()"><i class="fas {{ vm.conn.connection.paused_at ? 'fa-play' : 'fa-pause' }}"></i>{{ vm.conn.connection.paused_at ? 'Resume sending' : 'Pause sending' }}</button></div>
+  </div>
+
+  <!-- ═══ when entries are sent ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'when' && vm.wh" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-clock"></i>When entries are sent</div><div class="ta-dlg__title" id="acx-dlg-t">{{ vm.wh.title }}</div><div class="ta-dlg__sub">{{ vm.wh.sub }}</div></div>
+    <div class="ta-dlg__body ta-stack"><mc-delta rows="vm.wh.delta" title="What changes"></mc-delta><mc-effects items="vm.wh.effects"></mc-effects></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.whenDo()"><i class="fas fa-check"></i>Send {{ vm.wh.title.toLowerCase() }}</button></div>
+  </div>
+
+  <!-- ═══ disconnect ═══ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acx-dlg-t" ng-if="vm.dlg === 'disconnect' && vm.sys" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-bad)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button><div class="ta-dlg__eyebrow"><i class="fas fa-unlink"></i>{{ vm.sys.n }}</div><div class="ta-dlg__title" id="acx-dlg-t">Disconnect {{ vm.sys.n }}</div><div class="ta-dlg__sub">{{ vm.Lk.tenant }}{{ vm.conn.connection.connected_at ? ' · connected since ' + (vm.conn.connection.connected_at | mcDate) : '' }}</div></div>
+    <div class="ta-dlg__body ta-stack">
+      <mc-effects items="vm.discEff"></mc-effects>
+      <label class="ta-check" ng-class="{'ta-field--error': vm.discErr}"><input type="checkbox" ng-model="vm.sure" ng-change="vm.discErr = ''" no-busy-guard><span>I understand that sending to {{ vm.sys.n }} stops now.</span></label>
+      <span class="ta-field__msg" ng-if="vm.discErr">{{ vm.discErr }}</span>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.discDo()"><i class="fas fa-unlink"></i>Disconnect {{ vm.sys.n }}</button></div>
+  </div>
+</div>

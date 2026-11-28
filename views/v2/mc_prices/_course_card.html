@@ -1,0 +1,37 @@
+<!-- <ipr-course-prices> — a course's own "Teaching and prices": instruction types and prices, one-off fees at enrolment, drawn
+     with the Prices page's rows (instruction-prices.html vCourse). The course's own rows first, then the club's, tagged
+     "Every course": change one here and the form says EVERY course above it. Scope: B (the board, B.c = the course), short. -->
+<section class="ta-card ipr-blk" ng-if="B.loading && !B.d"><div class="ipr-rows ipr-rows--skel"><mc-skel n="3"></mc-skel></div></section>
+<section class="ta-card ipr-blk" ng-if="!B.loading && B.err"><mc-empty icon="fa-plug" title="The prices could not be loaded" text="{{ B.err.message || 'Check the connection and try again.' }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="B.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+
+<section class="ta-card ipr-blk" data-card="prices" aria-labelledby="ipr-c-p" ng-if="B.d && !B.err">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pound-sign"></i></span><div class="ta-card__ttl"><h3 id="ipr-c-p">Instruction types and prices</h3><p>What a member pays for the instructor on this course, on top of the aircraft</p></div>
+    <span class="ta-card__right"><button type="button" class="ta-btn ta-btn--sm" ng-click="B.toPrices()" no-busy-guard>Every course’s prices <i class="fas fa-arrow-right"></i></button></span></div>
+  <div class="ipr-rows" ng-if="B.c.own.length || B.every.length || B.adding('card', 'type')">
+    <ipr-row class="ipr-item" ng-repeat="r in B.c.own track by r.key" r="r" blk="card" b="B"></ipr-row>
+    <div class="ipr-item" ng-if="B.adding('card', 'type')" ng-include="'views/v2/mc_prices/_editor.html'"></div>
+    <ipr-row class="ipr-item" ng-repeat="r in B.every track by r.key" r="r" blk="card" also="true" b="B"></ipr-row>
+  </div>
+  <div class="ipr-also ipr-also--none" ng-if="!B.c.own.length && !B.every.length && !B.adding('card', 'type')"><i class="fas fa-exclamation-circle"></i><span><b>Nothing to charge for the instructor.</b> A lesson on it is charged for the aircraft only.</span></div>
+  <button type="button" class="ipr-gonebtn" ng-if="B.c.gone.length" ng-click="B.goneShow('card')" aria-expanded="{{ B.gone.card ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="B.gone.card ? 'fa-chevron-up' : 'fa-chevron-down'"></i>{{ B.K.plural(B.c.gone.length, 'price') }} no longer offered</button>
+  <div class="ipr-rows ipr-rows--gone" ng-if="B.c.gone.length && B.gone.card"><ipr-row class="ipr-item" ng-repeat="r in B.c.gone track by r.key" r="r" blk="card" b="B"></ipr-row></div>
+  <div class="ipr-adds" ng-if="B.edit0()" ng-show="!B.addingAny('card', 'type')">
+    <button type="button" class="ta-link" ng-click="addOwn()" no-busy-guard><i class="fas fa-plus"></i>Add one for {{ short || B.c.short }}</button>
+    <button type="button" class="ta-link" ng-click="addEvery()" no-busy-guard><i class="fas fa-plus"></i>Add one for every course</button></div>
+  <div class="ipr-contents" ng-if="c.lesson" ng-include="'views/v2/mc_prices/_lesson.html'"></div>
+  <span class="ipr-line">{{ B.vat() ? 'Prices include VAT. ' : 'The club is not VAT registered, so no VAT is added. ' }}At book-in the instructor chooses the instruction type for the flight. A line marked <b>Every course</b> is the club’s own: change it here and it changes on every course.</span>
+</section>
+
+<section class="ta-card ipr-blk" data-card="fees" aria-labelledby="ipr-c-f" ng-if="B.d && !B.err">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-receipt"></i></span><div class="ta-card__ttl"><h3 id="ipr-c-f">One-off fees at enrolment</h3><p>Charged once when a student is enrolled, such as a ground-school fee. Most courses have none.</p></div></div>
+  <div class="ipr-rows" ng-if="B.c.fees.length || B.adding('card', 'fee')">
+    <ipr-row class="ipr-item" ng-repeat="r in B.c.fees track by r.key" r="r" blk="card" b="B"></ipr-row>
+    <div class="ipr-item" ng-if="B.adding('card', 'fee')" ng-include="'views/v2/mc_prices/_editor.html'"></div>
+  </div>
+  <span class="ipr-quiet" ng-if="!B.c.fees.length && !B.adding('card', 'fee') && B.d.ready.fees">No fee: enrolling costs nothing. The flying and the instruction are charged lesson by lesson.</span>
+  <span class="ipr-quiet" ng-if="!B.d.ready.fees">Fees at enrolment arrive with the update that brings enrolment.</span>
+  <div class="ipr-adds" ng-if="B.edit0() && B.d.ready.fees" ng-show="!B.addingAny('card', 'fee')"><button type="button" class="ta-link" ng-click="addFee()" no-busy-guard><i class="fas fa-plus"></i>Add a one-off fee</button></div>
+  <span class="ipr-line" ng-if="B.d.ready.fees">When the club enrols a student it is raised at once as an invoice on their account, and can be left off for one student. When a booking enrols them it is invoiced after their first flight on the course, and nothing is charged if they never fly it. {{ B.vat() ? 'The amount includes VAT.' : 'No VAT is added.' }} It can be refunded later from the student’s row on the Students tab.</span>
+</section>
+
+<div class="ipr-contents ipr-dlgs" ng-include="'views/v2/mc_prices/_dialogs.html'"></div>

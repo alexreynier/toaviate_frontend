@@ -1,0 +1,98 @@
+<!-- Airfield › Tower board and pilot form: the home airfield, the public pilot form (link, square, poster), the tower's
+     screens (one named link per position) and the airfield's rules (shared by every club based there, saved as flipped) -->
+<div class="arf-cols">
+  <div>
+    <section class="ta-card" id="arf-home">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-map-marker-alt"></i></span><div class="ta-card__ttl"><h3>Your home airfield</h3><p>Where your aircraft live and where a book-out starts.</p></div></div>
+      <div class="arf-home">
+        <span class="arf-home__badge"><b>{{ vm.p.home ? vm.p.home.code : '—' }}</b><span>home</span></span>
+        <div>
+          <div class="arf-home__t">{{ vm.p.home ? vm.p.home.full : 'No home airfield yet' }}</div>
+          <div class="arf-home__s">{{ vm.p.home ? 'An aircraft is taken to be where its last flight landed; when that is not known, it is taken to be here.' : 'Choose it, and your book-outs go to its tower board.' }}</div>
+          <div class="arf-home__s" ng-if="vm.p.home"><i class="fas fa-phone-alt"></i> {{ vm.p.home.tel ? vm.p.home.name + '’s number: ' + vm.p.home.tel : 'No phone number on file for ' + vm.p.home.name + '. ToAviate adds airfield numbers: ask us if it is missing.' }}</div>
+        </div>
+        <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': !vm.p.home}" id="arf-home-change" ng-click="vm.homeOpen()" no-busy-guard><i class="fas" ng-class="vm.p.home ? 'fa-exchange-alt' : 'fa-map-marker-alt'"></i>{{ vm.p.home ? 'Change' : 'Choose' }}</button>
+      </div>
+      <div class="arf-shared" ng-if="vm.p.home"><i class="fas fa-user-friends"></i>
+        <span ng-if="vm.othersWords()"><b>{{ vm.othersWords() }}</b> {{ vm.p.others_here.length === 1 ? 'is' : 'are' }} based here too. One tower, one list: every club at {{ vm.homeName() }} feeds the same board, and the rules below belong to the airfield, not to one club.</span>
+        <span ng-if="!vm.othersWords()">No other club on ToAviate is based here yet. The rules below belong to the airfield: a club that moves to {{ vm.homeName() }} shares them.</span>
+      </div>
+    </section>
+
+    <section class="ta-card" id="arf-pform" ng-if="vm.p.home">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-mobile-alt"></i></span><div class="ta-card__ttl"><h3>The pilot form</h3><p>For anyone who is not booking out through a club: visitors, owners, the aircraft in the next hangar. No login.</p></div></div>
+      <div class="arf-form">
+        <div class="arf-form__left">
+          <div class="arf-url">
+            <span class="arf-url__v"><i class="fas fa-circle"></i>{{ vm.formShown() }}</span>
+            <button type="button" class="ta-btn" id="arf-copy-form" ng-click="vm.copyForm()" no-busy-guard><i class="far fa-copy"></i>Copy</button>
+            <button type="button" class="ta-btn" ng-click="vm.openUrl(vm.formUrl())" no-busy-guard><i class="fas fa-external-link-alt"></i>Open</button>
+          </div>
+          <div class="ta-field">
+            <span class="ta-label">What a pilot sees first <span class="mc-saved arf-saved" ng-if="vm.saved === 'mode'"><i class="fas fa-check"></i>Saved</span></span>
+            <div class="ta-seg ta-seg--row" style="--seg-n: 2" role="radiogroup" aria-label="What a pilot sees first">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.rules.mode === 'list'}" role="radio" aria-checked="{{ vm.rules.mode === 'list' }}" ng-click="vm.rules.mode !== 'list' && vm.setRule('mode', 'list')" data-e2e="arf-mode-list"><i class="fas fa-list"></i>Today’s list, then “Book out”</button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.rules.mode === 'form'}" role="radio" aria-checked="{{ vm.rules.mode === 'form' }}" ng-click="vm.rules.mode !== 'form' && vm.setRule('mode', 'form')" data-e2e="arf-mode-form"><i class="fas fa-edit"></i>The form straight away</button>
+            </div>
+            <span class="ta-hint">{{ vm.rules.mode === 'list' ? 'The list shows who else is flying: surname, aircraft and where to. Nothing else.' : 'Quicker for a pilot in a hurry; the list is one tap away.' }}</span>
+          </div>
+        </div>
+        <div class="arf-qrbox">
+          <span arf-qr="vm.formUrl()" cls="arf-qr" label="The pilot form for {{ vm.homeName() }}"></span>
+          <span>Scan to book out at {{ vm.homeName() }}</span>
+          <button type="button" class="ta-btn ta-btn--sm" id="arf-poster" ng-click="vm.dlg = 'poster'; vm.x = {}" no-busy-guard><i class="fas fa-print"></i>Print a poster</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div>
+    <section class="ta-card" id="arf-screens" ng-if="vm.p.home">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tv"></i></span><div class="ta-card__ttl"><h3>The tower’s screens</h3><p>One link per position, so a lost one can be stopped without stopping the others. No login on the screen.</p></div></div>
+      <!-- after a move (owner, 21 Nov 2026, Q57): the old links were turned off, the same positions made again here -->
+      <div class="ta-note ta-note--info" ng-if="vm.moved" id="arf-moved" role="status"><i class="fas fa-exchange-alt"></i><span><b>{{ vm.moved.off === 1 ? '1 tower link' : vm.moved.off + ' tower links' }} at {{ vm.moved.from }} {{ vm.moved.off === 1 ? 'was' : 'were' }} turned off<span ng-if="vm.moved.made.length">; {{ vm.moved.made.length === 1 ? 'a new one was' : vm.moved.made.length + ' new ones were' }} made here ({{ vm.moved.made.join(', ') }})</span>.</b> <span ng-if="vm.moved.made.length">Send the new {{ vm.moved.made.length === 1 ? 'link' : 'links' }} to {{ vm.moved.to }} tower: copy {{ vm.moved.made.length === 1 ? 'it' : 'each' }} below and open it once on the tower’s screen.</span><span ng-if="vm.moved.kept.length"> {{ vm.moved.kept.join(', ') }} you already had here, so {{ vm.moved.kept.length === 1 ? 'it was' : 'they were' }} kept.</span></span></div>
+      <div class="arf-scrs" ng-if="vm.p.board.screens.length || vm.p.board.left_screens.length">
+        <div class="arf-scr" ng-repeat="x in vm.p.board.screens track by x.id" ng-class="{'arf-scr--new': vm.scr.fresh === x.id}" id="arf-scr-{{ x.id }}" data-e2e="arf-scr">
+          <span class="ta-ic"><i class="fas fa-desktop"></i></span>
+          <span><span class="arf-scr__t">{{ x.name }}</span>
+            <span class="arf-scr__s"><span ng-if="vm.seenWords(x) === 'now'"><span class="arf-live"><i></i>Open now</span> · </span><span ng-if="vm.seenWords(x) && vm.seenWords(x) !== 'now'">{{ vm.seenWords(x) }} · </span>{{ vm.madeWords(x) }}</span></span>
+          <span class="arf-scr__acts">
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.copyScreen(x)" no-busy-guard><i class="far fa-copy"></i>Copy link</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openUrl(vm.screenUrl(x))" no-busy-guard><i class="fas fa-external-link-alt"></i>Open</button>
+            <button type="button" class="ta-btn ta-btn--danger ta-btn--sm" ng-click="vm.scrOff(x)" aria-label="Turn off the link for {{ x.name }}" title="Turn off the link" no-busy-guard data-e2e="arf-scr-off"><i class="fas fa-ban"></i></button>
+          </span>
+        </div>
+        <!-- links left at this airfield by a club that has moved away (or no longer exists): the clubs based here look after them -->
+        <div class="arf-scr arf-scr--left" ng-repeat="x in vm.p.board.left_screens track by x.id" id="arf-left-{{ x.id }}" data-e2e="arf-left">
+          <span class="ta-ic"><i class="fas fa-desktop"></i></span>
+          <span><span class="arf-scr__t">{{ x.name }}</span>
+            <span class="arf-scr__s"><span ng-if="x.open_now"><span class="arf-live"><i></i>Open now</span> · </span>{{ vm.leftWords(x) }}</span></span>
+          <span class="arf-scr__acts">
+            <button type="button" class="ta-btn ta-btn--danger ta-btn--sm" ng-click="vm.scrOff(x, true)" no-busy-guard data-e2e="arf-left-off"><i class="fas fa-ban"></i>Turn off the link</button>
+          </span>
+        </div>
+      </div>
+      <mc-empty ng-if="!vm.p.board.screens.length && !vm.p.board.left_screens.length" icon="fa-tv" title="The tower has no screen yet" text="Make a link, then open it once on the tower’s computer or tablet. It stays signed in by itself."></mc-empty>
+      <p class="arf-more" ng-if="vm.p.board.other_screens"><i class="fas fa-info-circle"></i>{{ vm.p.board.other_screens === 1 ? '1 more screen, made by another club here' : vm.p.board.other_screens + ' more screens, made by other clubs here' }}. The tower may have it open too.</p>
+      <div class="arf-add">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.scr.err}"><label class="ta-label" for="arf-scr-name">A new screen: where is it?</label>
+          <input class="ta-input" id="arf-scr-name" placeholder="Tower, FISO desk, Operations…" maxlength="30" ng-model="vm.scr.name" ng-change="vm.scr.err = ''" ng-keydown="$event.keyCode === 13 && vm.scrAdd()" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.scr.err">{{ vm.scr.err }}</span></div>
+        <button type="button" class="ta-btn ta-btn--primary" id="arf-scr-add" ng-click="vm.scrAdd()" ng-disabled="vm.scr.busy"><i class="fas fa-plus"></i>Make a link</button>
+      </div>
+    </section>
+
+    <section class="ta-card" id="arf-rules" ng-if="vm.p.home">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sliders-h"></i></span><div class="ta-card__ttl"><h3>{{ vm.homeName() }}’s rules</h3><p>These save as you flip them, for every club at {{ vm.homeName() }}.</p></div></div>
+      <div class="mc-switches">
+        <label class="ta-toggle"><input class="ta-toggle__input" type="checkbox" ng-model="vm.rules.tower_add" ng-change="vm.setRule('tower_add', vm.rules.tower_add)" data-e2e="arf-rule-add">
+          <span class="ta-toggle__txt"><span class="ta-toggle__t">The tower can add a movement itself <span class="mc-saved arf-saved" ng-if="vm.saved === 'tower_add'"><i class="fas fa-check"></i>Saved</span></span>
+            <span class="ta-toggle__s">{{ vm.rules.tower_add ? 'For an aircraft that booked out on the radio or by phone.' : 'The tower’s screen only shows what pilots and clubs send.' }}</span></span><span class="ta-switch"></span></label>
+        <label class="ta-toggle"><input class="ta-toggle__input" type="checkbox" ng-model="vm.rules.any_edit" ng-change="vm.setRule('any_edit', vm.rules.any_edit)" data-e2e="arf-rule-edit">
+          <span class="ta-toggle__txt"><span class="ta-toggle__t">Anyone can change or cancel any movement <span class="mc-saved arf-saved" ng-if="vm.saved === 'any_edit'"><i class="fas fa-check"></i>Saved</span></span>
+            <span class="ta-toggle__s">{{ vm.rules.any_edit ? 'No code is asked for on the pilot form.' : 'A pilot needs the code they were given to change or cancel their own.' }}</span></span><span class="ta-switch"></span></label>
+        <div class="ta-note ta-note--warn" ng-if="vm.rules.any_edit"><i class="fas fa-exclamation-triangle"></i><span><b>Anybody with the form’s link can change or cancel anybody’s movement.</b> Fine for a small friendly field; not for a busy one.</span></div>
+      </div>
+    </section>
+  </div>
+</div>

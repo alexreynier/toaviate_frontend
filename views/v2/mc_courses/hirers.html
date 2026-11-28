@@ -1,0 +1,175 @@
+<!-- Manage Club v2 › Courses hub › Solo hirers (hub tab "solo_hirers", ?view = checks | levels). McCrsHirersController as vm.
+     Design: course-hirers.js vHirers (+ hrecDlg). -->
+<main class="ta-page crs-root">
+  <mc-bar icon="fa-key" area="admin" title="Solo hirers" sub="Licensed pilots who hire an aircraft without an instructor: the checks they fly with one, how often, and where each of them stands">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><div ng-include="'views/v2/mc_courses/_hubtabs.html'" class="crs-contents"></div></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="fa-exclamation-triangle" title="Solo hirers could not be read" text="{{ vm.K.err(vm.err) }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+  <section class="ta-card" ng-if="vm.d && !vm.d.ready"><mc-empty icon="fa-key" title="Solo hirers is not set up yet" text="Levels, checks and where each hirer stands arrive with the update that brings them."></mc-empty></section>
+  <section class="ta-card" ng-if="vm.d && vm.d.ready && !vm.d.set_up">
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-key"></i></span><h4>Start with four levels and three checks</h4>
+      <p>Green, Yellow, Orange and Red, a 6-month check, an annual check and a check flight after a break. Every one of them is the club’s to rename, change or delete. Nothing is stopped by them unless the club switches that on.</p>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.setup()" ng-disabled="vm.busy"><i class="fas fa-magic"></i>Set up solo hirers</button></div>
+  </section>
+
+  <div class="crs-contents" ng-if="vm.d && vm.d.ready && vm.d.set_up">
+    <div class="mc-tabsrow"><div class="ta-tabs" role="tablist" aria-label="Solo hirers">
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.ht === 'who'}" role="tab" aria-selected="{{ vm.ht === 'who' ? 'true' : 'false' }}" ng-click="vm.setHt('who')" no-busy-guard><i class="fas fa-users"></i>Hirers<span class="ta-tab__n">{{ vm.hirers.length }}</span></button>
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.ht === 'checks'}" role="tab" aria-selected="{{ vm.ht === 'checks' ? 'true' : 'false' }}" ng-click="vm.setHt('checks')" no-busy-guard><i class="fas fa-clipboard-check"></i>The checks<span class="ta-tab__n">{{ vm.checks.length }}</span></button>
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.ht === 'levels'}" role="tab" aria-selected="{{ vm.ht === 'levels' ? 'true' : 'false' }}" ng-click="vm.setHt('levels')" no-busy-guard><i class="fas fa-layer-group"></i>Levels and rules<span class="ta-tab__n">{{ vm.levels.length }}</span></button>
+    </div></div>
+
+    <!-- ═══ Hirers ═══ -->
+    <div class="crs-contents" ng-if="vm.ht === 'who'">
+      <mc-tiles items="vm.tiles" cls="crs-stiles"></mc-tiles>
+      <section class="ta-list crs-hirers" aria-label="Solo hirers">
+        <div class="ta-list__tools"><div class="crs-tools">
+          <div class="ta-chips" role="group" aria-label="Show"><button type="button" class="ta-chip" ng-repeat="c in vm.chips() track by c[0]" ng-class="{'ta-chip--on': vm.hf === c[0], 'ta-chip--attn': c[0] === 'need'}" ng-click="vm.hf = c[0]; vm.hp = null; vm.hl = null" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button></div>
+          <label class="ta-search crs-find" ng-if="vm.hirers.length > 8"><i class="fas fa-search"></i><input type="search" id="crs-hq" placeholder="Find a hirer" ng-model="vm.hq" aria-label="Find a hirer"></label></div></div>
+        <div class="ta-list__cols"><span></span><span>Hirer</span><span>Level</span><span>Last with an instructor</span><span>Next due</span><span class="crs-late">Last flown</span><span>Right now</span><span></span></div>
+        <div class="ta-row" ng-repeat="p in vm.shown() track by p.user_id" ng-class="{'ta-row--open': vm.hp === p.user_id}">
+          <button type="button" class="ta-row__main" ng-click="vm.toggle(p)" aria-expanded="{{ vm.hp === p.user_id ? 'true' : 'false' }}" no-busy-guard>
+            <span class="ta-row__lead"><span class="ta-ic"><i class="fas fa-user"></i></span></span>
+            <span class="ta-row__txt crs-nm"><b>{{ p.name }}</b><span class="crs-sub">{{ p.hours_hired }} hours hired here</span></span>
+            <span class="ta-row__meta">
+              <span class="crs-cell" data-l="Level"><span class="crs-lvl" ng-attr-style="--g:{{ vm.lv(p.level_id).colour || '#94a3b8' }}"><i></i>{{ vm.lv(p.level_id).name }}</span></span>
+              <span class="crs-cell crs-hide-ph" data-l="Last with an instructor"><b>{{ p.standing.last_check ? (p.standing.last_check.on | mcDate) : 'None on file' }}</b><span ng-if="vm.lastWhat(p)">{{ vm.lastWhat(p) }}</span></span>
+              <span class="crs-cell" data-l="Next due"><b>{{ p.standing.due ? (p.standing.due | mcDate) : vm.lv(p.level_id).months ? 'Now' : 'No timer' }}</b><span>{{ vm.nextCheck(p) }}</span></span>
+              <span class="crs-cell crs-late" data-l="Last flown"><b>{{ p.standing.last_flown ? (p.standing.last_flown | mcDay) : '—' }}</b><span>{{ vm.idleWords(p) }}</span></span>
+              <span class="crs-pills"><span class="ta-pill ta-pill--{{ vm.st(p)[0] }}"><i class="fas {{ vm.st(p)[2] }}"></i>{{ p.standing.label || vm.st(p)[1] }}</span><span class="ta-pill ta-pill--warn" ng-if="p.types_not_current.length"><i class="fas fa-plane"></i>Not the {{ p.types_not_current.join(', ') }}</span></span>
+            </span>
+            <span class="ta-row__end"><i class="fas fa-chevron-down ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+          </button>
+          <div class="ta-detail" ng-if="vm.hp === p.user_id">
+            <div class="crs-sfacts"><span><b ng-if="p.standing.k === 'over'">The check was due {{ p.standing.due | mcDate }}. </b><b ng-if="p.standing.k === 'rusty' && p.standing.idle != null">Not flown for {{ p.standing.idle }} days; </b><span ng-if="p.standing.k === 'rusty' && p.standing.idle != null">{{ vm.lv(p.level_id).name }} allows {{ vm.lv(p.level_id).break_days }}. </span><b ng-if="p.standing.k === 'none'">No flight with one of the club’s instructors is on file. </b>At {{ vm.lv(p.level_id).name }}: {{ vm.rule(vm.lv(p.level_id)) }}.</span></div>
+            <!-- their level -->
+            <div class="ta-field"><label class="ta-label" for="crs-hlvl-{{ p.user_id }}">Their level</label>
+              <mc-pick ng-if="vm.can.levels" ng-model="vm.lvPick[p.user_id]" list="vm.levelList" pick-id="crs-hlvl-{{ p.user_id }}" noun="level" icon="fa-layer-group" on-change="vm.pickLevel(p, value)"></mc-pick>
+              <span class="crs-lvl" ng-if="!vm.can.levels" ng-attr-style="--g:{{ vm.lv(p.level_id).colour }}"><i></i>{{ vm.lv(p.level_id).name }}</span>
+              <div class="crs-hl" ng-if="vm.hl && vm.hl.uid === p.user_id">
+                <span class="crs-line"><b>{{ vm.lv(p.level_id).name }} to {{ vm.lv(vm.hl.to).name }}.</b> {{ p.name }} will need {{ vm.rule(vm.lv(vm.hl.to)) }}.<span ng-if="vm.due2(p)"> Their next check becomes {{ vm.due2(p) | mcDate }}<span ng-if="vm.due2(p) < vm.today">, which is already overdue</span>.</span></span>
+                <div class="ta-field" ng-class="{'ta-field--error': vm.hl.err}"><label class="ta-label" for="crs-hl-why">Why</label><textarea class="ta-input ta-textarea" id="crs-hl-why" ng-model="vm.hl.why" ng-change="vm.hl.err = false" placeholder="What was seen or reported that makes this the right level"></textarea>
+                  <span class="ta-hint">{{ vm.hl.err ? 'Say why: a level can’t be changed without a reason' : 'Kept with the change, under your name. ' + p.name + ' sees their level, not the reason.' }}</span></div>
+                <div class="ta-field"><label class="ta-label" for="crs-hl-rec">On whose word <em>(optional)</em></label><mc-pick ng-model="vm.hl.rec" list="vm.insList" pick-id="crs-hl-rec" none="Nobody: the office’s own decision" placeholder="Nobody: the office’s own decision" noun="instructor" icon="fa-user"></mc-pick><span class="ta-hint">Instructors tell the office when a level should change; this keeps who asked.</span></div>
+                <div class="crs-el__foot"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.saveLevel(p)" ng-disabled="vm.busy"><i class="fas fa-check"></i>Move to {{ vm.lv(vm.hl.to).name }}</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.cancelLevel(p)" no-busy-guard>Cancel</button></div>
+              </div>
+              <span class="ta-hint" ng-if="!(vm.hl && vm.hl.uid === p.user_id)"><span ng-if="vm.history(p).length"><b>{{ vm.history(p)[0].level }} since {{ vm.history(p)[0].since | mcDate }}</b>, set by {{ vm.history(p)[0].by || 'the office' }}<span ng-if="vm.history(p)[0].asked_by"> on {{ vm.history(p)[0].asked_by }}’s word</span>: “{{ vm.history(p)[0].reason }}”<span ng-if="vm.history(p).length > 1"><br>Before that: <span ng-repeat="h in vm.history(p).slice(1, 4)">{{ h.level }} from {{ h.since | mcDate }}, set by {{ h.by || 'the office' }}<span ng-if="h.reason"> (“{{ h.reason }}”)</span>{{ $last ? '.' : '; ' }}</span></span><br></span><span ng-if="!vm.history(p).length && vm.hd[p.user_id]">At the starting level: no level has been set by hand. </span>An admin changes a level, always with a reason. {{ p.name }} sees their level and what it asks of them in My Account.</span>
+            </div>
+            <!-- aircraft they can hire (by type) -->
+            <div class="ta-field" ng-if="vm.byType && p.standing.cover.length"><span class="ta-label">Aircraft they can hire</span>
+              <div class="crs-types"><button type="button" class="crs-type crs-type--{{ vm.typeKind(y) }}" ng-repeat="y in p.standing.cover" ng-click="vm.typeClick(p, y)" aria-label="{{ y.type }}, {{ y.out ? 'checked out' : y.on ? 'on the checkout course' : 'not checked out' }}" no-busy-guard><i class="fas {{ vm.typeIcon(y) }}"></i><span><b>{{ y.type }}</b><span>{{ vm.typeWords(y) }}</span></span></button></div>
+              <div class="crs-hl" ng-if="vm.askType(p)">
+                <span class="crs-line" ng-if="vm.typeOf(vm.askType(p)).checkout"><b>{{ vm.typeOf(vm.askType(p)).checkout.short }}.</b> Their instructor finishes it in the debrief of the last lesson, and {{ p.name }} is then checked out on the {{ vm.askType(p) }}. <b>Checked out before ToAviate?</b> Record that they already hold it: there is nothing to fly, and it does not count as a flight with an instructor.</span>
+                <span class="crs-line" ng-if="!vm.typeOf(vm.askType(p)).checkout"><b>No course checks a pilot out on the {{ vm.askType(p) }} yet.</b> Create it under Levels and rules, or set it on an existing course under Course details. They can still be recorded as holding it.</span>
+                <div class="crs-el__foot"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.typeOf(vm.askType(p)).checkout" ng-click="vm.enrolOn(p, vm.askType(p))" ng-disabled="vm.busy"><i class="fas fa-user-plus"></i>Enrol on {{ vm.typeOf(vm.askType(p)).checkout.short }}</button>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.holds(p, vm.askType(p))" ng-disabled="vm.busy"><i class="fas fa-check"></i>They already hold it</button>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.typeOf(vm.askType(p)).checkout" ng-click="vm.openCourse(vm.typeOf(vm.askType(p)).checkout.course_id)" no-busy-guard>Open the course</button>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Not now</button></div>
+              </div>
+              <span class="ta-hint"><span ng-repeat="y in vm.doneTypes(p)">{{ y.type }} {{ y.held ? 'held before ToAviate (recorded ' + (y.held | mcDate) + ')' : 'finished ' + (y.finished | mcDate) }} <button type="button" class="ta-link" ng-if="y.held && vm.can.manage" ng-click="vm.holds(p, y.type, true)">Take it back</button> · </span>A type is theirs when its checkout course is finished, signed off by the instructor. What they are current on follows from their dual flights.</span>
+            </div>
+            <!-- flown with an instructor -->
+            <div class="ta-field"><span class="ta-label">Flown with an instructor</span>
+              <mc-skel n="2" ng-if="!vm.hd[p.user_id]"></mc-skel>
+              <div class="crs-chks crs-hrecs" ng-if="vm.flights(p).length">
+                <div class="crs-chk" ng-repeat="f in vm.flights(p)"><span class="ta-ic" ng-class="{'ta-ic--good': $first}"><i class="fas" ng-class="f.check ? 'fa-clipboard-check' : 'fa-graduation-cap'"></i></span>
+                  <span class="crs-chk__txt"><b>{{ f.check ? f.check.title : (f.lesson ? f.lesson.name : 'A flight with an instructor') }} · {{ f.on | mcDate }}<em class="crs-now" ng-if="$first">the clock runs from here</em></b><span>{{ vm.flightLine(f) }}</span></span>
+                  <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openFlight(p, f, 'rec')" no-busy-guard><i class="fas fa-folder-open"></i>Record</button></span></div>
+              </div>
+              <span class="ta-hint" ng-if="vm.hd[p.user_id] && !vm.flights(p).length">No flight with one of the club’s instructors is on file.</span>
+              <span class="ta-hint" ng-if="vm.hd[p.user_id].flights.length > 4">And {{ vm.K.plural(vm.hd[p.user_id].flights.length - 4, 'earlier one') }}, in their records.</span>
+            </div>
+            <div class="ta-detail__foot">
+              <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="p.standing.k === 'over' || p.standing.k === 'soon' || p.standing.k === 'none'" ng-click="vm.book()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book the {{ vm.K.lower1(vm.nextCheck(p)) }}</button>
+              <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="p.standing.k === 'rusty'" ng-click="vm.book()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book a check flight</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="p.standing.k !== 'ok' && vm.qBefore(vm.nextFor(p))" ng-click="vm.sendQ(p, vm.nextFor(p))" ng-disabled="vm.busy"><i class="fas fa-paper-plane"></i>Send the questionnaire</button>
+            </div>
+          </div>
+        </div>
+        <div class="crs-nomatch" ng-if="!vm.shown().length"><span ng-if="vm.hirers.length">Nobody here.</span><span ng-if="!vm.hirers.length"><b>No solo hirers yet.</b> A member who is allowed to book an aircraft without an instructor appears here, at {{ vm.lv(+vm.startId).name }}.</span></div>
+      </section>
+    </div>
+
+    <!-- ═══ The checks ═══ -->
+    <section class="ta-card" data-card="hchecks" ng-if="vm.ht === 'checks'">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-check"></i></span><div class="ta-card__ttl"><h3>The checks</h3><p>What a hirer flies with an instructor. Each is set up like a lesson, and each time it is flown there is a record and a fresh set of answers.</p></div>
+        <span class="ta-card__right" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.addCheck()" no-busy-guard><i class="fas fa-plus"></i>Add a check</button></span></div>
+      <div class="crs-hcs" ng-if="vm.checks.length">
+        <div class="crs-hc" ng-repeat="c in vm.checks track by c.lesson_id" data-hc="{{ c.lesson_id }}"><span class="crs-mark">{{ $index + 1 }}</span>
+          <div class="crs-hc__main">
+            <div class="crs-hc__top"><b>{{ c.title }}</b><span class="crs-hc__used">
+              <span class="crs-hc__lv" ng-if="c.is_break">After a break, at every level</span>
+              <span class="crs-hc__lv" ng-repeat="z in (c.is_break ? [] : vm.checkUsed(c))"><span class="crs-lvl" ng-attr-style="--g:{{ z.colour }}"><i></i>{{ z.name }}</span>{{ z.months ? 'every ' + z.months + ' months' : 'no timer' }}</span>
+              <span class="crs-hc__lv crs-quiet" ng-if="!c.is_break && !vm.checkUsed(c).length">No level uses it yet</span></span></div>
+            <span class="crs-line" ng-if="c.aim">{{ c.aim }}</span>
+            <span class="crs-across__chips"><span class="crs-chip"><i class="fas fa-clock"></i>{{ vm.K.dur(c) || 'No planned time' }}</span><span class="crs-chip"><i class="fas fa-star"></i>{{ vm.K.plural(c.objectives, 'thing') }} graded</span><span class="crs-chip"><i class="fas fa-clipboard-list"></i>Brief: {{ vm.checkBrief(c) }}</span>
+              <span class="crs-chip" ng-repeat="x in vm.checkQs(c)"><i class="fas fa-question-circle"></i><em>Before</em>{{ x.title }}</span><span class="crs-chip" ng-if="vm.checkMats(c)"><i class="fas fa-book-open"></i>{{ vm.K.plural(vm.checkMats(c), 'thing') }} to read</span></span>
+            <div class="crs-hc__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openCheck(c)" no-busy-guard><i class="fas fa-pen"></i>What is flown and graded</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-repeat="x in vm.checkQs(c)" ng-click="vm.openQuiz(x)" no-busy-guard><i class="fas fa-question-circle"></i>Questions and answers</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="!vm.checkQs(c).length" ng-click="vm.openCheck(c, 'around')" no-busy-guard><i class="fas fa-plus"></i>Add a questionnaire</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openCheck(c, 'recs')" no-busy-guard><i class="fas fa-folder-open"></i>Records<span class="crs-n">{{ c.records }}</span></button></div>
+          </div>
+        </div>
+      </div>
+      <div class="crs-el__empty" ng-if="!vm.checks.length"><b>No checks yet.</b> Add the first: what the instructor looks at, the brief, and anything to answer before it. Then give it to a level.</div>
+    </section>
+
+    <!-- ═══ Levels and rules ═══ -->
+    <div class="crs-contents" ng-if="vm.ht === 'levels'">
+      <section class="ta-card" data-card="levels">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-layer-group"></i></span><div class="ta-card__ttl"><h3>Levels</h3><p>How much oversight a hirer needs. As many levels as the club wants; each says which check, how often, and how long without flying.</p></div></div>
+        <crs-elist rows="vm.levelRows" opts="vm.L.levels"></crs-elist>
+        <div class="crs-startrow">
+          <div class="ta-field"><label class="ta-label" for="crs-hstart">A new solo hirer starts at</label><mc-pick ng-model="vm.startId" list="vm.levelList" pick-id="crs-hstart" noun="level" icon="fa-layer-group" on-change="vm.setStart(value)" disabled="!vm.can.manage"></mc-pick><span class="ta-hint">Until an admin moves them</span></div>
+          <span class="crs-line"><span ng-if="vm.brk">After a break the flight is “{{ vm.brk.title }}”. </span><b>Any dual flight with one of the club’s instructors restarts the clock</b>: a check, or a lesson on a course such as the night rating. A level with hirers at it can’t be deleted.</span>
+        </div>
+      </section>
+      <section class="ta-card" data-card="hstop">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-hand-paper"></i></span><div class="ta-card__ttl"><h3>When a hirer is out of currency</h3><p>A check overdue, or too long without flying<span ng-if="vm.byType">, or an aircraft type they are not current on</span></p></div></div>
+        <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.stop" ng-change="vm.setStop()" ng-disabled="!vm.can.manage"><span class="ta-toggle__txt"><span class="ta-toggle__t">Stop solo bookings when a hirer is out of currency</span><span class="ta-toggle__s">Off: they can still book and book out on their own, and are told what is due. On: a booking without an instructor is refused until the flight with an instructor is flown.</span></span><span class="ta-switch"></span></label></div>
+        <span class="crs-line" ng-if="vm.stop"><b>On.</b> A hirer who is out of currency can’t book or book out an aircraft on their own. They are told why and offered the flight with an instructor instead. An admin or a super admin can still make the booking or the book-out for them, with a reason. Today that applies to {{ vm.n('need') }} of {{ vm.K.plural(vm.hirers.length, 'hirer') }}. A booking with an instructor is never stopped: that is how a check gets flown.</span>
+        <span class="crs-line" ng-if="!vm.stop"><b>Off: nothing is stopped.</b> The hirer sees a warning on the booking and at book-out, the office sees them under “Need a flight with an instructor”, and the instructor sees it in the brief. Today that is {{ vm.n('need') }} of {{ vm.K.plural(vm.hirers.length, 'hirer') }}. A booking with an instructor is never stopped: that is how a check gets flown.</span>
+        <span class="crs-line"><b>What a pilot can declare.</b> Only flying recently: when ToAviate can’t see a recent enough flight, the booking and the book-out ask them to confirm it, and keep that it was declared. A check with an instructor and a type checkout can’t be declared.</span>
+      </section>
+      <section class="ta-card" data-card="htypes">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>Aircraft types</h3><p>Optional. Leave it off for one club solo currency, with a type checked by hand.</p></div></div>
+        <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.byType" ng-change="vm.setByType()" ng-disabled="!vm.can.manage"><span class="ta-toggle__txt"><span class="ta-toggle__t">Keep currency by aircraft type</span><span class="ta-toggle__s">A dual flight keeps a hirer current on the type it was flown in, and on the types you say it also counts for.</span></span><span class="ta-switch"></span></label></div>
+        <div class="crs-contents" ng-if="vm.byType">
+          <div class="crs-covs" ng-if="vm.types.length">
+            <div class="crs-cov" ng-repeat="x in vm.types track by x.type" data-cov="{{ x.type }}"><span class="crs-cov__k">A dual flight in a <b>{{ x.type }}</b> counts for the {{ x.type }}
+              <span class="crs-cov__c" ng-if="x.checkout">Checked out by finishing <button type="button" class="ta-link" ng-click="vm.openCourse(x.checkout.course_id)">{{ x.checkout.short }} <i class="fas fa-arrow-right"></i></button><span ng-if="!x.checkout.offered"> · no longer offered</span></span>
+              <span class="crs-cov__c" ng-if="!x.checkout"><b>No course checks a pilot out on it yet.</b> <button type="button" class="ta-link" ng-if="vm.can.manage" ng-click="vm.makeCheckout(x.type)">Create “{{ x.type }} checkout”</button></span></span>
+              <span class="crs-cov__v"><span class="crs-cov__lbl">and also for</span><span class="ta-chips crs-wrapchips">
+                <button type="button" class="ta-chip crs-covchip" ng-repeat="t in vm.others(x)" ng-class="{'ta-chip--on': vm.covers(x.type, t.type)}" aria-pressed="{{ vm.covers(x.type, t.type) ? 'true' : 'false' }}" ng-click="vm.toggleCover(x.type, t.type)" ng-disabled="!vm.can.manage" no-busy-guard><i class="fas fa-check" ng-if="vm.covers(x.type, t.type)"></i>{{ t.type }}</button></span></span></div>
+          </div>
+          <span class="crs-line"><b>Always only for types the hirer has been checked out on.</b> A type checkout is a course: a pilot is enrolled, the instructor signs its lessons off and finishes it in the debrief of the last one, and that is the checkout. Any course can be one, under Course details. The types are the ones the club’s aircraft have.</span>
+        </div>
+        <span class="crs-line" ng-if="!vm.byType"><b>One club solo currency.</b> A dual flight in any aircraft keeps a hirer current for everything they hire. Whether they may take a particular type is checked by hand.</span>
+      </section>
+    </div>
+
+    <div class="ta-note" ng-class="{'ta-note--warn': vm.stop}" ng-if="vm.ht !== 'levels'"><i class="fas" ng-class="vm.stop ? 'fa-hand-paper' : 'fa-info-circle'"></i><div>
+      <span ng-if="vm.stop"><b>Solo bookings are stopped for a hirer who is out of currency.</b> They are told why and offered the flight with an instructor; an admin or a super admin can still book for them, with a reason.</span>
+      <span ng-if="!vm.stop"><b>Nothing here stops a booking.</b> A hirer who needs a flight with an instructor can still book and fly on their own: they are told what is due on the booking and at book-out, and the office sees it here.</span>
+      <button type="button" class="ta-link" ng-click="vm.setHt('levels')">Levels and rules <i class="fas fa-arrow-right"></i></button></div></div>
+  </div>
+
+  <!-- Add a check -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'check'" ng-click="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="crs-dlg-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-plus"></i>Solo hirers</div><div class="ta-dlg__title" id="crs-dlg-t">Add a check</div><div class="ta-dlg__sub">A flight with an instructor that a hirer needs from time to time</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.x.err}"><label class="ta-label" for="nl-title">What it is called</label><input class="ta-input" id="nl-title" ng-model="vm.x.title" ng-change="vm.x.err = false" placeholder="Annual check" maxlength="500"><span class="ta-hint" ng-if="vm.x.err">A check needs a name</span></div>
+        <div class="ta-field"><span class="ta-label">When it is flown</span><div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="When it is flown">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.x.resets === 'timer'}" role="radio" aria-checked="{{ vm.x.resets === 'timer' ? 'true' : 'false' }}" ng-click="vm.x.resets = 'timer'" no-busy-guard><i class="fas fa-redo"></i>On a level’s timer</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.x.resets === 'recent'}" role="radio" aria-checked="{{ vm.x.resets === 'recent' ? 'true' : 'false' }}" ng-click="vm.x.resets = 'recent'" no-busy-guard><i class="fas fa-history"></i>After a break in flying</button></div></div>
+        <div class="ta-note"><i class="fas fa-info-circle"></i><div>Next you add what the instructor looks at, the brief, and anything to read or answer first.</div></div>
+      </div>
+      <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.saveCheck()" ng-disabled="vm.busy"><i class="fas fa-check"></i>Add it and say what is looked at</button></div>
+    </div>
+  </div>
+  <div class="crs-contents" ng-if="vm.rec" ng-include="'views/v2/mc_courses/_rec_dialog.html'"></div>
+</main>

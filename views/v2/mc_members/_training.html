@@ -1,0 +1,58 @@
+<!-- one member › Flying & training (member-training.js tActivity / trainNone) -->
+<section class="ta-list" ng-if="vm.trLoading && !vm.trD" aria-label="Loading the training"><mc-skel n="4"></mc-skel></section>
+<div class="ta-note ta-note--bad" ng-if="vm.trErr"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.trErr }}</div></div>
+<div class="ta-note" ng-if="vm.trD && vm.temp"><i class="fas fa-user-tag"></i><div><b>{{ vm.first }} has no account yet.</b> Their training records are in the student records under their name, and stay there when the record becomes their account.</div></div>
+<div class="mbr-trn" ng-if="vm.trD">
+  <div class="ta-stack">
+    <!-- the course, at a glance -->
+    <section class="ta-card mbr-crs" aria-label="Course" ng-if="vm.crs">
+      <div class="mbr-crs__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span><div class="mbr-crs__ttl"><h3>{{ vm.crs.title }}</h3><p>{{ vm.crs.sub }}</p></div>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.records()" no-busy-guard><i class="fas fa-graduation-cap"></i>Open student records <i class="fas fa-arrow-right"></i></button></div>
+      <div class="mbr-crs__prog" ng-if="vm.crs.total">
+        <div class="mbr-crs__progk"><span><b>{{ vm.crs.signed }}</b> of {{ vm.crs.total }} lessons signed off</span><span>{{ vm.crs.pct }}%</span></div>
+        <div class="mbr-crs__strip" role="img" aria-label="{{ vm.crs.signed }} of {{ vm.crs.total }} lessons signed off"><i ng-repeat="s in vm.crs.segs track by $index" class="{{ s }}"></i></div>
+        <div class="mbr-crs__legend"><span><i class="done"></i>Signed off</span><span><i class="next"></i>Up next</span></div>
+      </div>
+      <div class="ta-tiles mc-tiles--4">
+        <div class="ta-tile" ng-repeat="x in vm.trTiles" ng-class="{'ta-tile--attn': x.tone === 'attn'}"><span class="ta-tile__k"><i class="fas {{ x.icon }}"></i>{{ x.k }}</span><span class="ta-tile__v" ng-bind-html="x.v"></span><span class="ta-tile__s">{{ x.s }}</span>
+          <mct-exam-result ng-if="x.k === 'Exams' && vm.course" user-id="{{ vm.m.user_id }}" club-id="{{ vm.club }}" course-id="{{ vm.course.id }}"></mct-exam-result></div>
+      </div>
+    </section>
+    <!-- not on a course -->
+    <section class="ta-card" ng-if="!vm.crs">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span><div class="ta-card__ttl"><h3>Training</h3><p>Course progress and lesson records</p></div></div>
+      <div class="mbr-train"><div class="mbr-train__top"><div class="mbr-train__course"><b>Not on a course</b><span>{{ vm.roles.instructor ? vm.first + ' is an instructor. Their own students are in the Instructor Dashboard.' : 'Lessons with an instructor still get a record, kept with the student records.' }}</span></div>
+        <button type="button" class="ta-btn" ng-click="vm.records()" no-busy-guard><i class="fas fa-graduation-cap"></i>Open student records <i class="fas fa-arrow-right"></i></button></div></div>
+    </section>
+
+    <!-- the latest lessons -->
+    <section class="ta-list mbr-les" aria-label="Latest lessons" ng-if="vm.lessons.length">
+      <div class="ta-list__tools"><div class="mbr-inv__hd"><h3>Latest lessons</h3><span class="mbr-line">The last {{ vm.lessons.length }} lesson records</span><button type="button" class="ta-link mbr-inv__all" ng-click="vm.records()" no-busy-guard>All of them in the student records <i class="fas fa-arrow-right"></i></button></div></div>
+      <div class="ta-list__cols"><span></span><span>Lesson</span><span>Aircraft</span><span>Flown</span><span>With</span><span>Record</span><span class="ta-r">Time</span></div>
+      <div class="ta-row" ng-repeat="r in vm.lessons track by r.id"><button type="button" class="ta-row__main" ng-click="vm.records()" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-kind ta-kind--dual"><i class="fas fa-user-friends"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title"><span class="mbr-les__code" ng-if="r.code">{{ r.code }}</span>{{ r.t }}</span><span class="ta-row__sub mbr-les__rem">{{ r.rem }}</span></span>
+        <span class="ta-row__meta"><span class="ta-ac" ng-if="r.reg">{{ r.reg }}</span><span class="ta-row__date">{{ r.date | mcDay }}</span><span class="mbr-les__ins"><span>{{ r.ins.split(' ')[0] }}</span></span><span class="ta-pill ta-pill--{{ r.st[0] }}"><i class="fas {{ r.st[2] }}"></i>{{ r.st[1] }}</span></span>
+        <span class="ta-row__end ta-num">{{ r.time }}</span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span></button></div>
+    </section>
+    <section class="ta-card" ng-if="!vm.lessons.length && vm.crs"><mc-empty icon="fa-plane-departure" title="No lessons yet" text="{{ vm.first }}’s lessons appear here as they are flown, each with the instructor’s remarks. The check flight will be the first."></mc-empty></section>
+  </div>
+
+  <div class="ta-stack">
+    <!-- up next -->
+    <section class="ta-card mbr-next2" aria-label="Up next">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-forward"></i></span><div class="ta-card__ttl"><h3>Up next</h3><p>The next lesson, and whether it is in the diary</p></div></div>
+      <div class="mbr-next2__les" ng-if="vm.upNext"><span class="mbr-les__code" ng-if="vm.upNext.code">{{ vm.upNext.code }}</span><div><b>{{ vm.upNext.t }}</b><span>{{ vm.upNext.s }}</span></div></div>
+      <div class="mbr-next2__row mbr-next2__row--ok" ng-if="vm.booked"><i class="fas fa-calendar-check"></i><div><b>Booked: {{ vm.booked.day }} at {{ vm.booked.time }}</b><span>{{ vm.booked.reg }}{{ vm.booked.ins ? ' · with ' + vm.booked.ins : '' }} · {{ vm.booked.inDays }}</span></div></div>
+      <div class="mbr-next2__row mbr-next2__row--warn" ng-if="!vm.booked"><i class="fas fa-calendar-times"></i><div><b>Nothing booked</b><span>{{ vm.first }} has no booking in the diary.</span></div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.book()" no-busy-guard>Book</button></div>
+      <div class="mbr-next2__row mbr-next2__row--warn" ng-if="vm.trD.records_waiting"><i class="fas fa-pen"></i><div><b>{{ vm.trD.records_waiting === 1 ? '1 record' : vm.trD.records_waiting + ' records' }} to file</b><span>Dual flights in the last year with no training record yet.</span></div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.toFile()" no-busy-guard>See</button></div>
+    </section>
+    <!-- the rhythm -->
+    <section class="ta-card mbr-rhy" aria-label="Flying rhythm">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-chart-bar"></i></span><div class="ta-card__ttl"><h3>Flying rhythm</h3><p>Flights a month. A long gap usually means a call is due.</p></div></div>
+      <div class="mbr-rhy__now"><div><span class="mbr-rhy__v">{{ vm.rhythm.agoWord }}</span><span class="mbr-rhy__k">{{ vm.rhythm.last ? 'Last flown · ' + (vm.rhythm.last | mcDay) : 'Hasn’t flown here yet' }}</span></div><div><span class="mbr-rhy__v">{{ vm.rhythm.n30 }}</span><span class="mbr-rhy__k">flights in the last 30 days</span></div></div>
+      <span class="mbr-line" ng-if="!vm.rhythm.any">The chart starts with {{ vm.first }}’s first flight.</span>
+      <div class="mbr-rhy__bars" ng-if="vm.rhythm.any" role="img" aria-label="Flights a month"><div class="mbr-rhy__col" ng-repeat="x in vm.rhythm.months" ng-class="{'mbr-rhy__col--now': x.now}"><span class="mbr-rhy__n">{{ x.n }}</span><i ng-attr-style="{{ x.h }}"></i><span class="mbr-rhy__m">{{ x.m }}</span></div></div>
+    </section>
+  </div>
+</div>

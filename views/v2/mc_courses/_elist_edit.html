@@ -1,0 +1,24 @@
+<!-- <crs-elist> — the row being changed (or added). Scope: the list's (st.ed = { i, d, err, msg }). -->
+<div class="crs-el__cells">
+  <div class="crs-el__f" ng-repeat="c in fields()" ng-class="{'crs-el__f--wide': c.wide, 'ta-field--error': st.ed.err === c.k}" ng-switch="c.type">
+    <label class="ta-label" for="el-{{ o.key }}-{{ c.k }}">{{ c.label }}</label>
+    <div ng-switch-when="swatch" class="crs-sws" id="el-{{ o.key }}-{{ c.k }}" role="radiogroup" aria-label="{{ c.label }}"><button type="button" class="crs-sw crs-sw--col" ng-repeat="col in c.swatches" ng-class="{'crs-sw--on': st.ed.d[c.k] === col}" ng-attr-style="--g:{{ col }}" ng-click="sw(c, col)" role="radio" aria-checked="{{ st.ed.d[c.k] === col ? 'true' : 'false' }}" aria-label="Colour {{ col }}" no-busy-guard></button></div>
+    <div ng-switch-when="pick" class="crs-contents">
+      <mc-pick ng-if="c.noneRow" ng-model="st.ed.d[c.k]" list="c.list" pick-id="el-{{ o.key }}-{{ c.k }}" noun="{{ c.noun || 'choice' }}" icon="{{ c.icon || 'fa-list' }}" none="{{ c.noneRow }}" placeholder="{{ c.noneRow }}" free="{{ c.free ? 'true' : 'false' }}" error="st.ed.err === c.k" wide></mc-pick>
+      <mc-pick ng-if="!c.noneRow" ng-model="st.ed.d[c.k]" list="c.list" pick-id="el-{{ o.key }}-{{ c.k }}" noun="{{ c.noun || 'choice' }}" icon="{{ c.icon || 'fa-list' }}" free="{{ c.free ? 'true' : 'false' }}" error="st.ed.err === c.k" wide></mc-pick>
+    </div>
+    <label ng-switch-when="check" class="ta-check"><input type="checkbox" id="el-{{ o.key }}-{{ c.k }}" ng-model="st.ed.d[c.k]" ng-true-value="1" ng-false-value="0">{{ c.on || c.label }}</label>
+    <input ng-switch-default class="ta-input" id="el-{{ o.key }}-{{ c.k }}" ng-model="st.ed.d[c.k]" placeholder="{{ c.ph }}" ng-attr-inputmode="{{ c.type === 'money' || c.type === 'pct' ? 'decimal' : undefined }}" maxlength="{{ c.max || 500 }}">
+    <span class="ta-hint" ng-if="st.ed.err === c.k">{{ st.ed.msg || 'Needed' }}</span>
+  </div>
+</div>
+<div class="ta-note ta-note--bad mc-flush" ng-if="st.ed.err === '_'"><i class="fas fa-exclamation-circle"></i><div>{{ st.ed.msg }}</div></div>
+<div class="crs-el__foot">
+  <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="save()" ng-disabled="st.busy"><i class="fas fa-check"></i>{{ st.ed.i < 0 ? 'Add' : 'Save' }}</button>
+  <button type="button" class="ta-btn ta-btn--sm" ng-click="cancel()" no-busy-guard>Cancel</button>
+  <span class="ta-sp" ng-if="st.ed.i >= 0 && !o.fixed"></span>
+  <button type="button" class="ta-ib" ng-if="st.ed.i >= 0 && !o.fixed && o.sortable && n() > 1" ng-click="move(st.ed.i, st.ed.i - 1)" ng-disabled="st.ed.i === 0" aria-label="Move up" no-busy-guard><i class="fas fa-arrow-up"></i></button>
+  <button type="button" class="ta-ib" ng-if="st.ed.i >= 0 && !o.fixed && o.sortable && n() > 1" ng-click="move(st.ed.i, st.ed.i + 1)" ng-disabled="st.ed.i === n() - 1" aria-label="Move down" no-busy-guard><i class="fas fa-arrow-down"></i></button>
+  <span class="crs-line crs-el__kept" ng-if="st.ed.i >= 0 && !o.fixed && kept(rows[st.ed.i])"><i class="fas fa-lock"></i> {{ kept(rows[st.ed.i]) }}</span>
+  <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="st.ed.i >= 0 && !o.fixed && !kept(rows[st.ed.i])" ng-click="del(st.ed.i)" no-busy-guard><i class="fas fa-trash"></i>Delete</button>
+</div>

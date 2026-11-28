@@ -58,8 +58,8 @@ function SafetyV2Data($http, $location) {
 }
 
 app.controller('SafetyV2Controller', SafetyV2Controller);
-SafetyV2Controller.$inject = ['SmsService', 'SafetyV2Data', 'AircraftV2Data', 'PlaneService', 'ClubService', 'BookoutService', 'ToastService', '$rootScope', '$scope', '$state', '$timeout', '$q', '$window'];
-function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneService, ClubService, BookoutService, ToastService, $rootScope, $scope, $state, $timeout, $q, $window) {
+SafetyV2Controller.$inject = ['SmsService', 'SafetyV2Data', 'AircraftV2Data', 'PlaneService', 'ClubService', 'BookoutService', 'ToastService', '$rootScope', '$scope', '$state', '$timeout', '$q', '$window', 'SfyData'];
+function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneService, ClubService, BookoutService, ToastService, $rootScope, $scope, $state, $timeout, $q, $window, SfyData) {
     var vm = this;
     var SMS_CLUB_KEY = 'toaviate_sms_club_id';          // shared with v1 (the remembered club)
     var READ_KEY = 'toaviate_sms_read_bulletins';       // v2: per-browser read receipts { club_id: { bulletin_id: 1 } }
@@ -185,10 +185,21 @@ function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneServi
     };
     vm.toMyAccount = function () { $state.go('dashboard.my_account'); };
 
+    /* "opened, not confirmed" on the office's To acknowledge list (Manage Club v2 safety: POST sms/v2/opened, safe to repeat; once a
+       page) — a bulletin when it is opened here, a safety document when its file is opened */
+    var stamped = {};
+    function stampOpened(type, id) {
+        var k = type + ':' + id;
+        if (!vm.club_id || !id || stamped[k] || !SfyData) { return; }
+        stamped[k] = 1;
+        SfyData.member.opened({ club_id: +vm.club_id, entity_type: type, entity_id: +id });
+    }
+
     /* ═════════ per-browser read receipts for bulletins ═════════ */
     function readMap() { try { return JSON.parse(localStorage.getItem(READ_KEY) || '{}') || {}; } catch (e) { return {}; } }
     function markRead(b) {
         if (!b) { return; }
+        stampOpened('sms_bulletin', b.id);
         b._new = false;
         var m = readMap(), k = String(vm.club_id);
         m[k] = m[k] || {}; m[k][b.id] = 1;
@@ -298,6 +309,8 @@ function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneServi
             }
             a.entity_type = 'sms_bulletin';
             setBulletinAck(a, b || null);
+        } else if (row.kind === 'club_document' || row.entity_type === 'club_document') {
+            setClubDocAck(a, row.club_document || row);   // club documents v2 (trackers_tv_docs, 20 Nov 2026)
         } else {
             var d = row.document;
             a._doc = true;
@@ -325,9 +338,26 @@ function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneServi
         a._icon = (b ? b._type : BTYPE.safety_bulletin).icon;
     }
 
+    /* a club document the club asks members to confirm (club documents v2: sms_acknowledgements entity_type club_document; the v2
+       read sends club_document {document_id, title, version, file_name, link, is_current_version}, the v1 pending list the same keys
+       on the row). It opens on My Account → Club documents (?document_id=), where opening it is recorded. */
+    function setClubDocAck(a, cd) {
+        a._cdoc = true;
+        a.entity_type = 'club_document';
+        a._tone = 'brand';
+        a._icon = 'fa-folder-open';
+        a._title = (cd && cd.title) || 'A club document to read';
+        a._cdocId = cd ? (cd.document_id || null) : null;
+        a._cdocVersion = cd ? (cd.version || null) : null;
+        a._cdocCurrent = !cd || cd.is_current_version !== false;
+        a._sub = 'Club document' + (a._cdocVersion ? ' · version ' + a._cdocVersion : '') + (a._cdocCurrent ? '' : ' · replaced since');
+    }
+    vm.openClubDoc = function (a) { if (a && a._cdocId) { $state.go('dashboard.v2.all_documents', { document_id: a._cdocId }); } };
+
     function decorateAck(a) {
         a._read = false;
         a.acknowledged = +a.acknowledged ? 1 : 0;
+        if (a.entity_type === 'club_document') { setClubDocAck(a, a); return a; }
         if (a.entity_type === 'sms_bulletin') {
             setBulletinAck(a, vm.bulletins.filter(function (x) { return +x.id === +a.entity_id; })[0] || null);
         } else {
@@ -441,6 +471,7 @@ function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneServi
                     url = URL.createObjectURL(new Blob([u8], { type: r.type || 'application/pdf' }));
                 } catch (e) { url = null; }
                 if (url) {
+                    stampOpened('sms_document_version', a._versionId);
                     if (w && !w.closed) { w.location.href = url; }
                     else { var l = document.createElement('a'); l.href = url; l.download = r.file_name || a._file || 'document'; document.body.appendChild(l); l.click(); document.body.removeChild(l); }
                     $timeout(function () { URL.revokeObjectURL(url); }, 60000);

@@ -1,0 +1,69 @@
+<!-- One instructor › What they teach: a switch per course with its instruction types inside it; experiences | aircraft, the
+     training organisation, certificates on record -->
+<div class="ta-note"><i class="fas fa-info-circle"></i><div><b>An instruction type lives inside its course, with its price.</b> When a member books a lesson, only the instructors who teach that course and that instruction type are offered. The whole team at once is on <button type="button" class="ta-link" ng-click="vm.goMatrix()" no-busy-guard>Who teaches what <i class="fas fa-arrow-right"></i></button></div></div>
+<div class="ta-cols ta-cols--rail">
+  <div class="mci-cards">
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span><div class="ta-card__ttl"><h3>Courses and instruction</h3><p>Turn a course on, then untick any instruction type {{ vm.first }} doesn’t teach in it</p></div>
+        <span class="ta-card__right"><span class="ta-pill ta-pill--muted">{{ vm.nC }} of {{ vm.nCourses }} courses</span></span></div>
+      <div class="mci-cos">
+        <div class="mci-co" ng-repeat="g in vm.teachCourses track by g.id" ng-class="{'mci-co--on': g._on}" data-co="{{ g.id }}">
+          <label class="mci-crs" ng-if="g.kind === 'course'" ng-class="{'mci-crs--off': !g._on, 'mci-crs--ro': !vm.can.configure}">
+            <input type="checkbox" class="ta-toggle__input" ng-model="g._sw" ng-change="vm.course(g)" ng-disabled="!vm.can.configure" aria-label="{{ vm.first }} teaches {{ g.title }}">
+            <span class="ta-ic" ng-class="{'ta-ic--good': g._on}"><i class="fas {{ g._icon }}"></i></span>
+            <span class="mci-crs__txt"><b>{{ g.title }}</b><span>{{ g._sub }}</span></span><span class="ta-switch"></span></label>
+          <div class="mci-crs" ng-if="g.kind !== 'course'" ng-class="{'mci-crs--off': !g._on}">
+            <span class="ta-ic" ng-class="{'ta-ic--good': g._on}"><i class="fas {{ g._icon }}"></i></span>
+            <span class="mci-crs__txt"><b>{{ g.title }}</b><span>{{ g._sub }}</span></span><span class="ta-pill ta-pill--muted">{{ g._n }} of {{ g.rows.length }}</span></div>
+          <span class="mci-co__none" ng-if="g.kind === 'course' && !g._own">No instruction types of its own, so the switch is all there is.</span>
+          <div class="mci-co__kinds" role="group" aria-label="Instruction types, {{ g.title }}" ng-if="g.kind !== 'course' || g._own">
+            <button type="button" class="mci-kind" ng-repeat="r in g.rows" ng-class="{'mci-kind--on': vm.on[r._key], 'mci-kind--ro': !vm.can.configure}" ng-click="vm.kind(r)" ng-disabled="!vm.can.configure" aria-pressed="{{ vm.on[r._key] ? 'true' : 'false' }}"><i class="fas" ng-class="vm.on[r._key] ? 'fa-check' : 'fa-plus'"></i><span><b>{{ r.title }}</b><small>{{ r._sub }}</small></span></button>
+          </div>
+        </div>
+      </div>
+      <div class="ta-note ta-note--warn" ng-if="vm.openL"><i class="fas fa-unlock"></i><div><b>Nobody at the club is ticked for a course or instruction type,</b> so nobody is restricted. The first tick switches the rule on for everyone.</div></div>
+      <div class="mc-rule" ng-if="!vm.can.configure"><i class="fas fa-lock"></i><span>The club’s admins and super admins choose what {{ vm.first }} teaches.</span></div>
+    </section>
+
+    <section class="ta-card" ng-if="vm.teachExp">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-star"></i></span><div class="ta-card__ttl"><h3>{{ vm.teachExp.title }}</h3><p>Voucher and walk-in flights {{ vm.first }} takes</p></div>
+        <span class="ta-card__right"><span class="ta-pill ta-pill--muted">{{ vm.nE }} of {{ vm.teachExp.rows.length }}</span></span></div>
+      <div class="mci-co__kinds mci-co__kinds--flat" role="group" aria-label="{{ vm.teachExp.title }}">
+        <button type="button" class="mci-kind" ng-repeat="r in vm.teachExp.rows" ng-class="{'mci-kind--on': vm.on[r._key], 'mci-kind--ro': !vm.can.configure}" ng-click="vm.kind(r)" ng-disabled="!vm.can.configure" aria-pressed="{{ vm.on[r._key] ? 'true' : 'false' }}"><i class="fas" ng-class="vm.on[r._key] ? 'fa-check' : 'fa-plus'"></i><span><b>{{ r.title }}</b><small>{{ r._sub }}</small></span></button>
+      </div>
+      <span class="mci-line" ng-if="!vm.teachExp.rows.length">The club has no trial lessons or experiences on offer.</span>
+      <div class="ta-note ta-note--warn" ng-if="vm.openE"><i class="fas fa-unlock"></i><div><b>Nobody at the club is ticked for an experience,</b> so nobody is restricted. The first tick switches the rule on for everyone.</div></div>
+    </section>
+  </div>
+
+  <aside class="ta-rail"><div class="mci-cards">
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>Aircraft</h3><p>The types {{ vm.first }} may instruct in</p></div>
+        <span class="ta-card__right" ng-if="vm.i.member_id && vm.can.configure"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.goMember('aircraft')" no-busy-guard>Change <i class="fas fa-arrow-right"></i></button></span></div>
+      <div class="mci-types" ng-if="vm.types.length"><span class="mci-type" ng-repeat="t in vm.types" ng-class="{'mci-type--on': t.on}"><b>{{ t.type }}</b>{{ t.name }} · {{ t.words }}</span></div>
+      <span class="mci-line" ng-if="!vm.types.length">The club has no aircraft yet.</span>
+      <span class="mci-line">Set aircraft by aircraft with the Instruct switch on the member page. It decides which aircraft a lesson with {{ vm.first }} can be booked in, and who can authorise a solo in it.</span>
+    </section>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-award"></i></span><div class="ta-card__ttl"><h3>In the training organisation</h3><p>Set elsewhere; shown here so it is in one place</p></div></div>
+      <div class="mci-cert"><span class="ta-ic" ng-class="{'ta-ic--good': vm.i.hot}"><i class="fas fa-award"></i></span>
+        <div><b>{{ vm.i.hot === 'head' ? 'Head of Training' : vm.i.hot === 'deputy' ? 'Deputy Head of Training' : 'Instructor' }}</b><span>{{ vm.i.hot === 'head' ? 'Signs the CAA forms and can open every student’s records' : vm.i.hot === 'deputy' ? 'Can sign the CAA forms in the Head of Training’s place' : 'Not the Head of Training or a deputy' }}</span></div>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.configure" ng-click="vm.goHot()" no-busy-guard>Change</button></div>
+    </section>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-certificate"></i></span><div class="ta-card__ttl"><h3>Certificates on record</h3><p>From Safety → Instructor oversight, where they are kept</p></div>
+        <span class="ta-card__right" ng-if="vm.can.configure"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.goState('dashboard.manage_club.sms_instructors')" no-busy-guard>Records <i class="fas fa-arrow-right"></i></button></span></div>
+      <div ng-if="vm.certs.length">
+        <div class="mci-cert" ng-repeat="c in vm.certs"><span class="ta-ic" ng-class="c.soon ? 'ta-ic--warn' : 'ta-ic--good'"><i class="fas" ng-class="c.medical ? 'fa-heartbeat' : 'fa-certificate'"></i></span>
+          <div><b>{{ c.label }}</b><span>{{ c.until ? 'Valid until ' + c.until : 'No expiry on record' }}</span></div>
+          <span class="ta-pill ta-pill--bad" ng-if="c.gone"><i class="fas fa-exclamation-circle"></i>Expired</span>
+          <span class="ta-pill ta-pill--warn" ng-if="c.soon && !c.gone"><i class="fas fa-exclamation-circle"></i>{{ c.left }} {{ c.left === 1 ? 'day' : 'days' }} left</span>
+          <span class="ta-pill ta-pill--good" ng-if="!c.soon"><i class="fas fa-check"></i>Valid</span></div>
+      </div>
+      <span class="mci-line" ng-if="!vm.certs.length">None on record yet.</span>
+      <span class="mci-line">Shown so you can plan cover. A booking is not checked against these dates today.</span>
+    </section>
+  </div></aside>
+</div>

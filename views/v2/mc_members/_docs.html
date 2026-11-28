@@ -1,0 +1,42 @@
+<!-- one member › Documents (member-docs.js tDocs): the queue beside one document; on a phone the queue is the page and a
+     document opens as a sheet. McMemberDocsController (js/v2/mc_members/mc_member_docs.js). -->
+<div class="mbr-dc" ng-controller="McMemberDocsController as dv">
+  <section class="ta-list" ng-if="!vm.docsD && !vm.docsErr" aria-label="Loading the documents"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.docsErr"><mc-empty icon="{{ vm.docsErr.icon }}" title="{{ vm.docsErr.title }}" text="{{ vm.docsErr.text }}"></mc-empty></section>
+
+  <div class="mbr-rev" ng-if="vm.docsD">
+    <div class="mbr-rev__side">
+      <!-- the queue -->
+      <section class="ta-card ta-card--flush mbr-queue" aria-label="Documents">
+        <div class="mbr-queue__hd"><div><h3>{{ dv.qh.todo ? (dv.qh.todo === 1 ? '1 document' : dv.qh.todo + ' documents') + ' to check' : dv.qh.up ? 'Nothing left to check' : 'No documents yet' }}</h3>
+          <p>{{ dv.qh.up ? dv.qh.done + ' of ' + dv.qh.up + ' uploaded ' + (dv.qh.up === 1 ? 'is' : 'are') + ' checked' : vm.temp ? 'You add them for ' + vm.first + ' until they have their own account' : vm.first + ' adds them in My Account, or you add them here' }}</p></div>
+          <div class="ta-meter mbr-queue__meter" ng-class="{'ta-meter--good': dv.qh.good}"><div class="ta-meter__bar" ng-attr-style="{{ dv.qh.bar }}"></div></div></div>
+        <button type="button" class="mbr-q mbr-q--{{ x.state === 'asked' ? 'back' : x.state }}" ng-repeat="x in dv.queue" ng-class="{'mbr-q--on': !vm.phone && dv.cur === x.k}" ng-click="dv.open(x.k)" aria-current="{{ !vm.phone && dv.cur === x.k ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-ic mbr-q__ic" ng-class="{'ta-ic--warn': x.state === 'check', 'ta-ic--good': x.state === 'verified'}"><i class="fas {{ x.ic }}"></i></span>
+          <span class="mbr-q__txt"><span class="mbr-q__t">{{ x.name }} <em ng-if="x.em">{{ x.em }}</em></span><span class="mbr-q__s">{{ x.sub }}</span></span>
+          <span class="mbr-q__pills"><span class="ta-pill ta-pill--muted" ng-if="x.opt">Optional</span><span class="ta-pill ta-pill--{{ x.st[0] }}" ng-if="!x.opt"><i class="fas {{ x.st[2] }}"></i>{{ x.st[1] }}</span><span class="ta-tag" ng-if="x.n > 1"><i class="far fa-images"></i>{{ x.n }} images</span></span>
+          <i class="fas fa-chevron-right mbr-q__go"></i>
+        </button>
+      </section>
+      <!-- then: the approval, where the work was done -->
+      <div class="mbr-then2 mbr-then2--done" ng-if="dv.then.k === 'done'"><span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span><div><b>{{ vm.first }} can book.</b><span>Checking a document later never changes that; stopping bookings is on Overview.</span></div></div>
+      <div class="mbr-then2" ng-if="dv.then.k === 'todo'"><span class="ta-ic"><i class="fas fa-flag-checkered"></i></span><div><b>Then you approve {{ vm.first }} to book.</b><span>The button appears here when the {{ dv.then.n === 1 ? 'last document is' : dv.then.n + ' documents are' }} checked. Checking never approves anyone by itself.</span></div></div>
+      <div class="mbr-then2 mbr-then2--wait" ng-if="dv.then.k === 'wait'"><span class="ta-ic ta-ic--warn"><i class="fas fa-hourglass-half"></i></span><div><b>Waiting for {{ vm.first }}: {{ dv.then.words }}.</b><span>Everything uploaded is checked. Remind them, add it yourself, or approve without it.</span></div>
+        <div class="mbr-then2__btns"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.remind()"><i class="fas fa-paper-plane"></i>Remind {{ vm.first }}</button><button type="button" class="ta-btn ta-btn--quiet" ng-if="vm.confirm !== 'anyway'" ng-click="vm.confirm = 'anyway'" no-busy-guard>Approve without it</button></div>
+        <div class="ta-confirm mbr-then2__confirm" ng-if="vm.confirm === 'anyway'"><span><b>Approve anyway?</b> Still missing: {{ dv.then.left }}. {{ vm.first }} will be able to book straight away, solo as well as dual.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.setApproved(true)">Approve anyway</button></div></div></div>
+      <div class="mbr-then2 mbr-then2--go" ng-if="dv.then.k === 'go'"><span class="ta-ic ta-ic--good"><i class="fas fa-check-double"></i></span><div><b>Everything is in and checked.</b><span>{{ vm.first }} can book as soon as you approve, or once the instructor who flies the check flight signs it off.</span></div>
+        <div class="mbr-then2__btns"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.setApproved(true)"><i class="fas fa-check"></i>Approve {{ vm.first }} to book</button></div></div>
+    </div>
+    <section class="ta-card mbr-doc2" ng-if="!vm.phone && dv.q" ng-include="'views/v2/mc_members/_doc_stage.html'"></section>
+  </div>
+
+  <!-- a phone: the document as a sheet -->
+  <div class="ta-dlg-scrim" ng-if="dv.sheet && vm.phone && dv.q" ng-click="$event.target === $event.currentTarget && dv.closeSheet()">
+    <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="mbr-doc-t">
+      <div class="ta-dlg__hd" ng-attr-style="--edge:var(--ta-{{ dv.q.state === 'check' ? 'warn' : dv.q.state === 'verified' ? 'good' : 'zone' }})"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dv.closeSheet()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas {{ dv.q.ic }}"></i>{{ vm.m._name }}</div><div class="ta-dlg__title" id="mbr-doc-t">{{ dv.q.name }}{{ dv.q.em ? ' · ' + dv.q.em : '' }}</div>
+        <div class="ta-dlg__sub"><span class="ta-pill ta-pill--{{ dv.q.st[0] }}" ng-if="dv.q.has"><i class="fas {{ dv.q.st[2] }}"></i>{{ dv.q.st[1] }}</span> {{ dv.q.has ? dv.line : 'Nothing uploaded yet' }}</div></div>
+      <div class="ta-dlg__body"><section class="mbr-doc2 mbr-doc2--sheet" ng-include="'views/v2/mc_members/_doc_stage.html'"></section></div>
+    </div>
+  </div>
+</div>

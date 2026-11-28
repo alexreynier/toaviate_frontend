@@ -85,6 +85,16 @@
         <span ng-if="vm.bo_sw.pending.bookout_cancelled">The check you did on {{ vm.bo_sw.pending.from.registration }} stays on its record and does not count for {{ vm.bookout.plane.registration }}.</span></div>
     </div>
 
+    <!-- ═════ E18 (22 Nov 2026): booked outside the pilot's currency (bookings/for_bookout currency_mark: the pilot and
+         club staff only; gone once the pilot is current for the flight's day) ═════ -->
+    <div class="bo-note bo-note--warn bov2-switched" ng-if="vm.booking.currency_mark" role="note" data-e2e="bo-currency">
+      <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+      <div><b>{{ vm.booking.currency_mark.text }}.</b>
+        <span ng-repeat="t in vm.booking.currency_mark.items track by $index"> {{ t }}</span>
+        <span ng-if="vm.booking.currency_mark.reason"> Reason given: {{ vm.booking.currency_mark.reason }}.</span>
+        <span ng-if="vm.booking.currency_mark.mine"> Make sure you are current before you fly.</span></div>
+    </div>
+
     <!-- ═════ AIRCRAFT STATUS BAND — the state before anything else ═════ -->
     <section class="bo-band" aria-label="Aircraft status">
       <div class="bo-band__tile" ng-class="'bo-band__tile--' + vm.bo_hours_tone()" data-e2e="bo-band-hours">
@@ -183,20 +193,39 @@
             </div>
 
             <!-- student is PIC → the booked instructor supervises / authorises -->
-            <span class="bo-crew__link" ng-if="vm.bo_supervisor_shown()">{{ vm.bookout.authorised_solo ? 'Authorised by' : 'Supervised by' }}</span>
+            <span class="bo-crew__link" ng-if="vm.bo_supervisor_shown()">{{ vm.bookout.authorised_solo ? 'Authorised by' : (vm.bo_instr_pax_on() ? 'With' : 'Supervised by') }}</span>
             <div class="bo-field" ng-if="vm.bo_supervisor_shown()">
               <span class="bo-label">
-                <i class="fas fa-chalkboard-teacher"></i>
-                <span ng-if="!vm.bookout.authorised_solo">Pilot supervising</span>
+                <i class="fas" ng-class="vm.bo_instr_pax_on() ? 'fa-user' : 'fa-chalkboard-teacher'"></i>
+                <span ng-if="!vm.bookout.authorised_solo && !vm.bo_instr_pax_on()">Pilot supervising</span>
+                <span ng-if="vm.bo_instr_pax_on()">Aboard as a passenger</span>
                 <span ng-if="vm.bookout.authorised_solo">Pilot authorising flight</span>
               </span>
               <div class="bo-person bo-person--ro">
                 <span class="bo-av bo-av--instr">{{ vm.bo_initials(vm.bookout.instructor) }}</span>
                 <span class="bo-person__txt">
                   <b>{{ vm.bookout.instructor.first_name }} {{ vm.bookout.instructor.last_name }}</b>
-                  <small>Instructor</small>
+                  <small>{{ vm.bo_instr_pax_on() ? 'Instructor, as a passenger' : 'Instructor' }}</small>
                 </span>
               </div>
+            </div>
+          </div>
+
+          <!-- the booking's instructor aboard ONLY AS A PASSENGER (owner, 24 Nov 2026): the member flies as pilot in command;
+               "A passenger" = no lesson, no course, no instruction charged -->
+          <div class="bo-sec" ng-if="vm.bo_pax_choice_shown()" data-e2e="bo-instr-role">
+            <div class="bo-sec__hd"><h4>{{ vm.bookout.instructor.first_name || 'The instructor' }} is on this flight as</h4></div>
+            <div class="bo-intent" role="radiogroup" aria-label="{{ vm.bookout.instructor.first_name || 'The instructor' }} is on this flight as">
+              <button type="button" class="bo-intent__opt" role="radio" ng-class="{'bo-intent__opt--on': !vm.bo_instr.pax}" ng-click="vm.bo_set_instr_pax(false)" aria-checked="{{ !vm.bo_instr.pax }}" data-e2e="bo-instr-role-instructor">
+                <i class="fas fa-chalkboard-teacher" aria-hidden="true"></i>
+                <b>The instructor</b>
+                <span>A lesson for {{ vm.bookout.pic.first_name || 'the pilot' }}</span>
+              </button>
+              <button type="button" class="bo-intent__opt" role="radio" ng-class="{'bo-intent__opt--on': vm.bo_instr.pax}" ng-click="vm.bo_set_instr_pax(true)" aria-checked="{{ !!vm.bo_instr.pax }}" data-e2e="bo-instr-role-pax">
+                <i class="fas fa-user" aria-hidden="true"></i>
+                <b>A passenger</b>
+                <span>No lesson: {{ vm.bookout.pic.first_name || 'the pilot' }} flies on their own licence</span>
+              </button>
             </div>
           </div>
 
@@ -258,13 +287,16 @@
                         mode="'auth'" on-status="vm.onPresoloStatus(status)" before-leave="vm.saveDraft()"></bo-presolo>
           </div>
 
-          <!-- ── Course + tuition (instructor booked) ── -->
-          <div class="bo-sec" ng-if="vm.bookout.instructor_id > 0">
+          <!-- ── Course + tuition (instructor booked; not when the instructor is only a passenger, 24 Nov 2026) ── -->
+          <div class="bo-sec" ng-if="vm.bookout.instructor_id > 0 && !vm.bo_instr_pax_on()">
             <div class="bo-grid bo-grid--2">
-              <div class="bo-field">
-                <span class="bo-label"><i class="fas fa-book"></i> Course</span>
-                <ui-select ng-model="vm.bookout.selected_course" theme="bootstrap" class="bo-us bkf-us" title="Select course" append-to-body="true" ng-change="vm.update_course()">
-                  <ui-select-match placeholder="Select course">{{ vm.bookout.selected_course.title }}</ui-select-match>
+              <!-- a lesson is always on a course (owner, 23 Nov 2026): required for a lesson or a supervised solo at a club
+                   with courses (vm.bo_course_required()); chosen by itself where the booking, the enrolment or the last
+                   lesson says which, with one quiet line saying why; no "not on a course" choice -->
+              <div class="bo-field" id="bo-course" ng-class="{'bov2-course--bad': vm.bo_course.err && vm.bo_course_missing()}" data-e2e="bo-course">
+                <span class="bo-label"><i class="fas fa-book"></i> Course <em ng-if="vm.bo_course_required()">required</em></span>
+                <ui-select ng-model="vm.bookout.selected_course" theme="bootstrap" class="bo-us bkf-us" title="Select course" append-to-body="true" ng-change="vm.bo_course_picked()">
+                  <ui-select-match placeholder="{{ vm.bo_course_required() ? vm.bo_course_ask() : 'Select course' }}">{{ vm.bookout.selected_course.title }}</ui-select-match>
                   <ui-select-choices repeat="course in vm.courses | propsFilterA: {title: $select.search, id: $select.search}">
                     <span ng-bind-html="course.title | highlight: $select.search"></span>
                   </ui-select-choices>
@@ -272,11 +304,13 @@
                     <span>It doesn't look like this instructor can teach what you're looking for.</span>
                   </ui-select-no-choice>
                 </ui-select>
+                <p class="bov2-course__msg" ng-if="vm.bo_course.err && vm.bo_course_missing()" role="alert" data-e2e="bo-course-msg"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> {{ vm.bo_course_ask() }}</p>
+                <p class="bo-hint bov2-course__why" ng-if="vm.bo_course_why()" data-e2e="bo-course-why">{{ vm.bo_course_why() }}</p>
               </div>
               <div class="bo-field" ng-if="!vm.bookout.authorised_solo">
                 <span class="bo-label"><i class="fas fa-chalkboard"></i> Tuition required</span>
-                <ui-select ng-model="vm.bookout.tuition_required" theme="bootstrap" class="bo-us bkf-us" title="Select tuition required" append-to-body="true">
-                  <ui-select-match placeholder="Select tuition">{{ vm.bookout.tuition_required.title }}</ui-select-match>
+                <ui-select ng-model="vm.bookout.tuition_required" theme="bootstrap" class="bo-us bkf-us" title="Select tuition required" append-to-body="true" ng-change="vm.bo_tuition_picked()" ng-disabled="vm.bo_tuition_locked()">
+                  <ui-select-match placeholder="{{ vm.bo_tuition_locked() ? 'Choose the course first' : 'Select tuition' }}">{{ vm.bookout.tuition_required.title }}</ui-select-match>
                   <ui-select-choices repeat="instructor in vm.instructor_charges | propsFilterA: {title: $select.search, id: $select.search}">
                     <span ng-bind-html="instructor.title | highlight: $select.search"></span>
                   </ui-select-choices>
@@ -352,31 +386,12 @@
           </div>
           <p class="bo-hint bo-hint--mt" ng-if="!vm.bookout.flight_type">Choose a flight type — a departure or "other" flight also needs a destination.</p>
 
-          <!-- ── AirfieldHub PPR availability ──
-               Information only: never blocks the save, never delays it.
-               Renders nothing at all unless the club has the integration
-               live (effective + stage > 0) AND a destination is picked. -->
-          <div ng-if="vm.bo_needs_destination()">
-            <div class="bo-note bo-note--muted" ng-if="vm.afh.checking">
-              <i class="fas fa-spinner fa-spin"></i><div>Checking AirfieldHub…</div>
-            </div>
-            <div class="bo-note bo-note--ok" ng-if="!vm.afh.checking && vm.afh.result.confirmed">
-              <i class="fas fa-check-circle"></i>
-              <div><b>PPR can be filed automatically.</b>
-                {{ vm.bookout.to_airfield.title || vm.bookout.to_airfield.code }} is on AirfieldHub — booking out here
-                also files your PPR, and their decision comes back to you.</div>
-            </div>
-            <div class="bo-note bo-note--muted" ng-if="!vm.afh.checking && vm.afh.result && !vm.afh.result.confirmed && vm.afh.result.reason !== 'directory_unavailable'">
-              <i class="fas fa-phone"></i><div>PPR must be arranged directly with this airfield.</div>
-            </div>
-            <!-- We could not check. Must NOT claim the airfield is unsupported —
-                 that would send pilots to the phone unnecessarily, or worse,
-                 imply a PPR was filed when it wasn't. -->
-            <div class="bo-note bo-note--warn" ng-if="!vm.afh.checking && vm.afh.result.reason === 'directory_unavailable'">
-              <i class="fas fa-exclamation-triangle"></i>
-              <div>We couldn't check AirfieldHub just now. Please confirm PPR with the airfield directly.</div>
-            </div>
-          </div>
+          <!-- ── "When you book out": what each airfield will be told (Manage Club v2 › Airfield, 20 Nov 2026 —
+               <apr-know>, js/v2/mc_airfield/mc_airfield_pilot.js; mockup my-account/book-out-airfields.html). The home tower
+               always; the destination when there is one: AirfieldHub (arrival time, what it can arrange, its briefing to tick —
+               required) or "arrange PPR yourself"; "we could not check" never claims either way. Fills vm.bo_afh. -->
+          <apr-know booking-id="vm.bookout.booking_id" from="vm.bookout.from_airfield" to="vm.bookout.to_airfield"
+                    needs-to="vm.bo_needs_destination()" off="vm.bookout.booking_start" afh="vm.bo_afh" ng-if="vm.bookout.flight_type"></apr-know>
 
           <!-- ── Biggin Hill: the airfield asks for extra details ── -->
           <div class="bo-subpanel" id="extra_information_required" ng-if="vm.extra_information_required">

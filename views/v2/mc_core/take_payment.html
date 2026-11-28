@@ -1,0 +1,105 @@
+<!-- McPay · Take payment (js/v2/mc_core/mc_pay.js, McTakePaymentController as tp). Design: mockups/manage-club/member-money.js
+     payDlg ("what for, then how") + invoices-payments.html recDlg (cash or a bank transfer). The card machine is its own dialog,
+     <mc-card-machine> (card_machine.html), drawn in place of this one while the reader is in use. -->
+<div class="ta-dlg-scrim" ng-if="tp.stage !== 'machine'" ng-click="tp.close()" no-busy-guard data-mcpay="{{ tp.uid }}" data-e2e="mcpay">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="{{ tp.uid }}-t" ng-click="$event.stopPropagation()" no-busy-guard>
+    <div class="ta-dlg__hd mc-pay__hd" ng-class="'mc-pay__hd--' + tp.edge()"><div class="ta-dlg__grab"></div>
+      <button type="button" class="ta-dlg__x" ng-click="tp.close()" aria-label="Close" ng-disabled="tp.busy()" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow" ng-if="tp.stage !== 'record' && tp.stage !== 'recBusy'"><i class="fas fa-hand-holding-usd"></i>Take payment · {{ tp.name() }}</div>
+      <div class="ta-dlg__eyebrow" ng-if="tp.stage === 'record' || tp.stage === 'recBusy'"><i class="fas fa-coins"></i>Record a payment · {{ tp.name() }}</div>
+      <div class="ta-dlg__amt" id="{{ tp.uid }}-t" ng-if="tp.headAmount()">{{ tp.headAmount() }}</div>
+      <div class="ta-dlg__title" id="{{ tp.uid }}-t" ng-if="!tp.headAmount()">Take payment</div>
+      <div class="ta-dlg__sub" ng-if="tp.headSub()">{{ tp.headSub() }}</div>
+    </div>
+
+    <!-- loading -->
+    <div class="ta-dlg__body" ng-if="tp.stage === 'loading'" aria-busy="true">
+      <span class="mc-pay__wait"><span class="ta-spin ta-spin--dark"></span>Getting the invoices and the ways to pay…</span>
+      <div class="ta-skel mc-pay__skel"></div><div class="ta-skel mc-pay__skel"></div><div class="ta-skel mc-pay__skel"></div>
+    </div>
+    <!-- could not load / not allowed -->
+    <div class="ta-dlg__body" ng-if="tp.stage === 'error'">
+      <div class="ta-note ta-note--bad" role="alert"><i class="fas fa-times-circle"></i><div>{{ tp.err }}</div></div>
+    </div>
+
+    <!-- what for, then how -->
+    <div class="ta-dlg__body" ng-if="tp.stage === 'choose' || tp.stage === 'busy'">
+      <div class="ta-note ta-note--warn" ng-if="tp.gone"><i class="fas fa-info-circle"></i><div>{{ tp.gone === 1 ? 'The invoice you chose is' : tp.gone + ' of the invoices you chose are' }} no longer waiting for a payment: paid, with the bank or voided since this page was opened.</div></div>
+      <mc-empty ng-if="!tp.all.length" icon="fa-check-circle" title="Nothing to pay now" text="{{ tp.first() }} has no invoice waiting for a payment: every one is paid, with the bank or in the next direct debit."></mc-empty>
+      <span class="ta-sec-k" ng-if="tp.all.length > 1">What for</span>
+      <div class="mc-payfor" ng-if="tp.all.length > 1">
+        <label class="mc-payfor__row" ng-repeat="i in tp.all track by i.id" ng-class="{'mc-payfor__row--on': tp.ids[i.id]}" data-e2e="mcpay-for">
+          <input type="checkbox" ng-model="tp.ids[i.id]" ng-change="tp.ticked()" ng-disabled="tp.busy()" no-busy-guard>
+          <span class="mc-payfor__txt"><b>{{ i.what }}</b><span>{{ i.number }} · {{ i.raised | mcDate }}<span ng-if="i.st === 'dd'"> · otherwise goes out by direct debit on {{ tp.collectDay() }}</span></span></span>
+          <span class="ta-pill ta-pill--{{ tp.word(i).tone }}"><i class="fas {{ tp.word(i).ic }}"></i>{{ tp.word(i).t }}</span>
+          <span class="ta-money">{{ tp.money(i.amount) }}</span>
+        </label>
+      </div>
+      <!-- Q26 (owner, 21 Nov 2026): the member's account credit pays first; the server's sentence, e.g. "£25.00 from Tom’s credit, £75.00 to pay" -->
+      <div class="ta-note ta-note--info" ng-if="tp.creditLine()" data-e2e="mcpay-credit"><i class="fas fa-wallet"></i><div>{{ tp.creditLine() }}</div></div>
+      <span class="mc-pay__wait" ng-if="tp.planBusy && tp.all.length"><span class="ta-spin ta-spin--dark"></span>Checking {{ tp.first() }}’s account credit…</span>
+      <span class="ta-sec-k" ng-if="tp.methods.length">How</span>
+      <button type="button" class="ta-opt" ng-repeat-start="x in tp.methods track by x.id" ng-class="{'ta-opt--on': tp.method === x.id, 'mc-opt--off': x.off}" ng-click="tp.pick(x)"
+              aria-pressed="{{ tp.method === x.id ? 'true' : 'false' }}" ng-disabled="x.off || tp.busy()" no-busy-guard data-e2e="mcpay-opt" data-opt="{{ x.id }}">
+        <span class="ta-opt__ic"><i class="{{ x.ic }}"></i></span>
+        <span><span class="ta-opt__t">{{ x.t }}<span class="mc-opt__tag" ng-if="x.tag"><span class="ta-pill ta-pill--{{ x.tag.tone }}"><i class="fas {{ x.tag.ic }}" ng-class="{'fa-spin': x.tag.ic === 'fa-circle-notch'}"></i>{{ x.tag.t }}</span></span></span><span class="ta-opt__s">{{ x.s }}</span></span>
+        <span class="ta-opt__dot"></span>
+      </button>
+      <div class="ta-panel mc-cardel" ng-repeat-end ng-show="x.id === 'new' && tp.method === 'new'">
+        <div class="mc-cardel__mount" id="{{ tp.uid }}-card" ng-if="x.id === 'new'"></div>
+        <span class="mc-pay__wait" ng-if="x.id === 'new' && !tp.cardMsg && tp.cardLoading()"><span class="ta-spin ta-spin--dark"></span>Preparing the secure card form…</span>
+        <div class="ta-note ta-note--bad" ng-if="x.id === 'new' && tp.cardMsg"><i class="fas fa-times-circle"></i><div>{{ tp.cardMsg }}</div></div>
+        <label class="ta-check" ng-if="x.id === 'new' && !tp.cardMsg && tp.canSave()"><input type="checkbox" ng-model="tp.saveCard" ng-disabled="tp.busy()" no-busy-guard><span>Save this card for {{ tp.first() }}’s future payments</span></label>
+        <span class="ta-hint" ng-if="x.id === 'new'"><i class="fas fa-lock"></i> Stripe’s card field: the card number never touches ToAviate.</span>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="tp.err" role="alert" data-e2e="mcpay-err"><i class="fas fa-times-circle"></i><div>{{ tp.err }}</div></div>
+      <span class="mc-rule" ng-if="tp.cardsUnread"><i class="fas fa-info-circle"></i><span>{{ tp.first() }}’s saved cards could not be read just now. The other ways still work.</span></span>
+      <span class="mc-rule" ng-if="tp.m.can.record"><i class="fas fa-coins"></i><span>Paid in cash or by bank transfer? <button type="button" class="ta-link" ng-click="tp.openRecord()" ng-disabled="tp.busy()" no-busy-guard data-e2e="mcpay-cash">Record it <i class="fas fa-arrow-right"></i></button> It pays {{ tp.count() === 1 ? 'this invoice' : 'the invoices ticked' }} exactly{{ tp.guest ? '.' : '; anything over stays as credit.' }}</span></span>
+    </div>
+
+    <!-- done -->
+    <div ng-if="tp.stage === 'done'" data-e2e="mcpay-done"><div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>{{ tp.doneTitle }}</h3><p>{{ tp.doneLine }}</p></div></div>
+    <!-- the card was charged but the invoices could not be marked: never take it twice -->
+    <div class="ta-dlg__body" ng-if="tp.stage === 'unrecorded'">
+      <div class="ta-note ta-note--bad" role="alert"><i class="fas fa-exclamation-triangle"></i><div><b>The card was charged, but the payment couldn’t be added to {{ tp.paidWhat }}.</b> {{ tp.err }} Don’t take it again: the club will check it. Quote <span class="ta-ref">{{ tp.ref }}</span>.</div></div>
+    </div>
+
+    <!-- cash or a bank transfer -->
+    <div class="ta-dlg__body" ng-if="tp.stage === 'record' || tp.stage === 'recBusy'" data-e2e="mcpay-record">
+      <!-- Q25 (owner, 21 Nov 2026): for the invoice(s) ticked, exactly — or account credit for the oldest first -->
+      <div class="ta-seg" role="radiogroup" aria-label="What it pays" ng-if="tp.recCanFor()" data-e2e="mcpay-rec-for">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': tp.rec.for === 'invoices'}" ng-click="tp.recFor('invoices')" role="radio" aria-checked="{{ tp.rec.for === 'invoices' ? 'true' : 'false' }}" ng-disabled="tp.busy()" no-busy-guard data-opt="invoices"><i class="fas fa-file-invoice"></i>{{ tp.recForWhat() }}</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': tp.rec.for === 'account'}" ng-click="tp.recFor('account')" role="radio" aria-checked="{{ tp.rec.for === 'account' ? 'true' : 'false' }}" ng-disabled="tp.busy()" no-busy-guard data-opt="account"><i class="fas fa-wallet"></i>Add credit to the account</button>
+      </div>
+      <div class="ta-seg" role="radiogroup" aria-label="How it was paid">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': tp.rec.how === 'transfer'}" ng-click="tp.recHow('transfer')" role="radio" aria-checked="{{ tp.rec.how === 'transfer' ? 'true' : 'false' }}" ng-disabled="tp.busy()" no-busy-guard><i class="fas fa-exchange-alt"></i>Bank transfer</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': tp.rec.how === 'cash'}" ng-click="tp.recHow('cash')" role="radio" aria-checked="{{ tp.rec.how === 'cash' ? 'true' : 'false' }}" ng-disabled="tp.busy()" no-busy-guard><i class="fas fa-coins"></i>Cash</button>
+      </div>
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-class="{'ta-field--error': tp.rec.err.amount}"><label class="ta-label" for="{{ tp.uid }}-amt">Amount received <span class="ta-req">Required</span></label>
+          <span class="mc-money"><b>{{ tp.sym() }}</b><input class="ta-input" id="{{ tp.uid }}-amt" inputmode="decimal" autocomplete="off" ng-model="tp.rec.amount" ng-change="tp.recChanged()" ng-disabled="tp.busy()" placeholder="0.00"></span>
+          <span class="ta-field__msg" ng-if="tp.rec.err.amount">{{ tp.rec.err.amount }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': tp.rec.err.on}"><span class="ta-label">Received on</span>
+          <ta-date-picker ng-model="tp.rec.on" options="tp.recOpts" block="true" format="short"></ta-date-picker>
+          <span class="ta-field__msg" ng-if="tp.rec.err.on">{{ tp.rec.err.on }}</span></div>
+      </div>
+      <div class="ta-field" ng-class="{'ta-field--error': tp.rec.err.ref}"><label class="ta-label" for="{{ tp.uid }}-ref">{{ tp.rec.how === 'cash' ? 'Note' : 'Reference on the statement' }} <em>(optional)</em></label>
+        <input class="ta-input" id="{{ tp.uid }}-ref" maxlength="120" autocomplete="off" ng-model="tp.rec.ref" ng-disabled="tp.busy()" placeholder="{{ tp.rec.how === 'cash' ? 'For example: paid at the desk' : 'For example: ASTLEY B FLYING' }}">
+        <span class="ta-field__msg" ng-if="tp.rec.err.ref">{{ tp.rec.err.ref }}</span></div>
+      <mc-delta ng-if="tp.recRows" rows="tp.recRows"></mc-delta>
+      <div class="ta-note ta-note--bad" ng-if="tp.rec.note" role="alert"><i class="fas fa-times-circle"></i><div>{{ tp.rec.note }}</div></div>
+      <div class="ta-note ta-note--info" ng-if="tp.rec.ok && tp.rec.words" data-e2e="mcpay-rec-words"><i class="fas fa-coins"></i><div>{{ tp.rec.words }}</div></div>
+      <span class="mc-rule" data-e2e="mcpay-rec-line"><i class="fas fa-info-circle"></i><span>{{ tp.rec.line || (tp.rec.for === 'invoices' ? 'This pays ' + (tp.count() === 1 ? 'this invoice' : 'these invoices') + ' exactly: anything over stays as credit on ' + tp.first() + '’s account.' : 'Added to ' + tp.first() + '’s account as credit: it pays the oldest unpaid invoices it covers in full.') }}</span></span>
+    </div>
+
+    <!-- footers -->
+    <div class="ta-dlg__ft" ng-if="tp.stage === 'loading' || tp.stage === 'error'"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="tp.close()" no-busy-guard>Close</button></div>
+    <div class="ta-dlg__ft" ng-if="tp.confirmClose && tp.stage === 'choose'"><span class="ta-actionbar__hint">Discard the card details you typed?</span><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="tp.keepCard()" no-busy-guard>Keep them</button><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="tp.close(true)" no-busy-guard>Discard</button></div>
+    <div class="ta-dlg__ft" ng-if="!tp.confirmClose && (tp.stage === 'choose' || tp.stage === 'busy')"><button type="button" class="ta-btn" ng-click="tp.close()" ng-disabled="tp.busy()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="tp.all.length" ng-click="tp.go()" ng-disabled="tp.blocked()" no-busy-guard data-e2e="mcpay-go"><span class="ta-spin" ng-if="tp.stage === 'busy'"></span><i class="{{ tp.primaryIc() }}" ng-if="tp.stage !== 'busy' && tp.count()"></i>{{ tp.primary() }}</button></div>
+    <div class="ta-dlg__ft" ng-if="tp.stage === 'done' || tp.stage === 'unrecorded'"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="tp.close()" no-busy-guard data-e2e="mcpay-finish">{{ tp.stage === 'done' ? 'Done' : 'Close' }}</button></div>
+    <div class="ta-dlg__ft" ng-if="tp.stage === 'record' || tp.stage === 'recBusy'"><button type="button" class="ta-btn" ng-click="tp.close()" ng-disabled="tp.busy()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="tp.recSave()" ng-disabled="tp.stage === 'recBusy'" no-busy-guard data-e2e="mcpay-rec-go"><span class="ta-spin" ng-if="tp.stage === 'recBusy'"></span><i class="fas fa-check" ng-if="tp.stage !== 'recBusy'"></i>Record {{ tp.rec.ok ? tp.headAmount() : 'the payment' }}</button></div>
+  </div>
+</div>
+<mc-card-machine ng-if="tp.stage === 'machine'" run="tp.machRun" on-paid="tp.machPaid(card)" on-close="tp.machClosed(how, err)"></mc-card-machine>

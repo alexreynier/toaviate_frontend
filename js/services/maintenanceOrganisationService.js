@@ -16,6 +16,8 @@ function MaintenanceOrganisationService($http) {
     service.Deactivate    = Deactivate;
     service.Invite        = Invite;
     service.GetInvite     = GetInvite;
+    service.GetAirfield   = GetAirfield;
+    service.SetAirfield   = SetAirfield;
 
     return service;
 
@@ -62,6 +64,17 @@ function MaintenanceOrganisationService($http) {
     // Public — resolve an invite token on the signup page (returns prefill data).
     function GetInvite(token) {
         return $http.get('/api/v1/maintenance_organisations/invite/' + token).then(ok, err);
+    }
+
+    // The airfield the organisation works from (21 Nov 2026): clubs' "Who maintains it" search on
+    // ToAviate lists the nearest organisations first. → { ready, airfield: {id, code, title, town} | null, can_change }
+    function GetAirfield(id) {
+        return $http.get('/api/v1/maintenance_organisations/' + id + '/airfield').then(ok, err);
+    }
+
+    // body: { airfield_id } to set it, { airfield_id: null } to clear it. The organisation's admins (and ToAviate staff).
+    function SetAirfield(id, body) {
+        return $http.put('/api/v1/maintenance_organisations/' + id + '/airfield', body).then(ok, err);
     }
 
     function ok(res)  { return res.data; }

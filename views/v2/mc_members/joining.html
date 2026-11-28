@@ -1,0 +1,39 @@
+<!-- Manage Club v2 › Members › Joining (dashboard.v2.mc_joining). Design: mockups/manage-club/members.html vJoining.
+     McJoiningController (js/v2/mc_members/mc_joining.js). Prefix mbr-. -->
+<main class="ta-page mbr">
+  <mc-bar icon="fa-user-plus" area="ops" title="Joining" sub="People on their way to becoming members, and who has to do the next thing">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Members">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.hubTabs" ng-class="{'ta-tab--on': t.k === 'joining'}" role="tab" aria-selected="{{ t.k === 'joining' ? 'true' : 'false' }}" ng-click="vm.hub(t)" no-busy-guard><i class="fas {{ t.ic }}"></i>{{ t.t }}<span class="ta-tab__n" ng-if="t.k === 'joining' && vm.mine.length">{{ vm.mine.length }}</span></button>
+      </div>
+      <span class="mc-baracts" ng-if="vm.canAct">
+        <button type="button" class="ta-btn" ng-if="vm.canFix" ng-click="vm.check()" ng-disabled="vm.checking" title="Looks for invitations that got stuck and offers to fix them"><i class="fas" ng-class="vm.checking ? 'fa-circle-notch fa-spin' : 'fa-stethoscope'"></i><span>Check invitations</span></button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('dashboard.v2.mc_invite')" no-busy-guard><i class="fas fa-user-plus"></i><span>Invite a member</span></button>
+      </span>
+    </div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- the result of "Check invitations" -->
+  <div class="ta-note ta-note--good" ng-if="vm.checked && !vm.stuck.length"><i class="fas fa-check-circle"></i><div><b>Every invitation is in order.</b> {{ vm.checked.n ? vm.F.plural(vm.checked.n, 'stuck invitation') + ' repaired.' : 'Nothing is stuck.' }}</div></div>
+  <div class="ta-note ta-note--warn" ng-repeat="s in vm.stuck"><i class="fas fa-stethoscope"></i><div><b>1 invitation has no membership chosen</b>, so it can never complete<span ng-if="s.email">: {{ s.email }}</span>.
+    <div class="mbr-edit mc-gap-t"><div class="mbr-edit__grid">
+      <div class="ta-field" ng-class="{'ta-field--error': s.err}"><span class="ta-label">Membership</span><mc-pick ng-model="s.fix.tier" list="vm.tierItems" noun="membership" icon="fa-id-card" placeholder="Choose…" wide error="s.err" on-change="s.err = false"></mc-pick></div>
+      <div class="ta-field"><span class="ta-label">Starts</span><span><ta-date-picker ng-model="s.fix.start" format="short" block="true"></ta-date-picker></span></div>
+      <div class="ta-field"><span class="ta-label">Ends</span><input class="ta-input" value="{{ vm.stuckEnds(s) ? (vm.stuckEnds(s) | mcDate) : 'No end date' }}" disabled><span class="ta-hint">Worked out from the membership.</span></div>
+    </div><div class="mbr-cardfoot"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary ta-btn--sm" ng-click="vm.fix(s)">Fix the invitation</button></div></div></div></div>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+
+  <section class="ta-list mbr-join" aria-label="People joining" ng-if="!vm.loading && !vm.err">
+    <div class="ta-list__cols"><span></span><span>Person</span><span>Membership</span><span>Where they are</span><span></span></div>
+    <div class="ta-group ta-group--attn" ng-if="vm.mine.length"><span><i class="fas fa-exclamation-circle"></i>Waiting for you</span><span>{{ vm.mine.length }}</span></div>
+    <div class="ta-row" ng-repeat="r in vm.mine track by r.request_id" ng-class="{'ta-row--open': vm.open === r.request_id}" ng-include="'views/v2/mc_members/_join_row.html'"></div>
+    <div class="ta-group" ng-if="vm.theirs.length"><span>Waiting for them</span><span>{{ vm.theirs.length }}</span></div>
+    <div class="ta-row" ng-repeat="r in vm.theirs track by r.request_id" ng-class="{'ta-row--open': vm.open === r.request_id}" ng-include="'views/v2/mc_members/_join_row.html'"></div>
+    <div ng-if="!vm.mine.length && !vm.theirs.length"><mc-empty icon="fa-user-plus" title="Nobody is on their way in" text="Invite someone by email, or share your club’s join link. When a person asks to join, they appear here for you to accept.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.canAct" ng-click="vm.go('dashboard.v2.mc_invite')" no-busy-guard><i class="fas fa-user-plus"></i>Invite a member</button></mc-empty></div>
+  </section>
+  <div class="ta-note" ng-if="!vm.loading && !vm.err"><i class="fas fa-info-circle"></i><div><b>Accepting makes them a member, not a pilot who can book.</b> A new member can sign in straight away and still needs you to approve them to book, on their page.</div></div>
+</main>

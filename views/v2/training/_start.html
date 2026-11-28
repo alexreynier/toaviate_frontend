@@ -1,0 +1,52 @@
+<!-- "Start this course" (owner, 22 Nov 2026, E30): what starting means, one confirm button, the runway while it saves, a refusal said
+     here. ng-included by syllabus.html and course.html; state vm.start (trnV2Start in js/v2/training/training.js); x = an
+     open_courses row (manage_club/v2/courses/{club}/open_courses). CSS: css/v2/training.css (trn-start*). -->
+<div class="ta-dlg-scrim" ng-if="vm.start" ng-click="vm.startScrim($event)" data-e2e="trn-start-dlg">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="trn-start-t">
+    <div class="ta-dlg__hd">
+      <div class="ta-dlg__grab"></div>
+      <button type="button" class="ta-dlg__x" ng-click="vm.startClose()" ng-disabled="vm.start.st === 'busy'" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-graduation-cap" aria-hidden="true"></i>{{ vm.start.club.title || 'Your club' }}</div>
+      <div class="ta-dlg__title" id="trn-start-t">{{ vm.start.st === 'done' ? 'You are on ' + vm.start.x.short : 'Start ' + vm.start.x.short + '?' }}</div>
+      <div class="ta-dlg__sub" ng-if="vm.start.x.title && vm.start.x.title !== vm.start.x.short">{{ vm.start.x.title }}</div>
+    </div>
+
+    <!-- what starting means -->
+    <div class="ta-dlg__body" ng-if="vm.start.st === 'ask' || vm.start.st === 'err'">
+      <ul class="trn-means">
+        <li><i class="fas fa-user-graduate" aria-hidden="true"></i><span>You are enrolled on <b>{{ vm.start.x.short }}</b> from today. It shows under <b>Your courses</b> on this page.</span></li>
+        <li ng-if="vm.start.x.fees.length"><i class="fas fa-pound-sign" aria-hidden="true"></i><span>It has an enrolment fee of <b>{{ vm.D.feeWords(vm.start.x) }}</b>. Nothing is charged today: it is invoiced after your first flight on the course, and you pay it in Invoices. If you never fly a lesson on it, nothing is charged.</span></li>
+        <li ng-if="!vm.start.x.fees.length"><i class="fas fa-pound-sign" aria-hidden="true"></i><span>It has <b>no enrolment fee</b>. You pay for each lesson when you fly it, as usual.</span></li>
+        <li><i class="fas fa-calendar-check" aria-hidden="true"></i><span>You can then book its lessons with the club’s instructors.</span></li>
+        <li><i class="fas fa-envelope" aria-hidden="true"></i><span>{{ vm.start.club.title || 'The club' }} is told that you started it, and we e-mail you to confirm.</span></li>
+      </ul>
+      <div class="ta-note ta-note--warn trn-start__before" ng-if="vm.start.x.before.length" data-e2e="trn-start-before">
+        <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+        <div><b>The course asks for {{ vm.start.x.before.length === 1 ? 'this' : 'these' }} before you start:</b>
+          <ul class="trn-start__list"><li ng-repeat="r in vm.start.x.before track by r.id">{{ r.name }}<span ng-if="r.detail && r.detail.indexOf(r.name) < 0"> · {{ r.detail }}</span></li></ul>
+          <span>You can still start it. Your instructor sees what is still to do.</span></div>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.start.st === 'err'" role="alert" data-e2e="trn-start-err"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div>{{ vm.start.msg }}</div></div>
+    </div>
+
+    <!-- saving -->
+    <div class="ta-dlg__body" ng-if="vm.start.st === 'busy'">
+      <ta-runway text="Starting {{ vm.start.x.short }}…" steps="['Putting you on the course', 'Telling the club']" step="0"></ta-runway>
+    </div>
+
+    <!-- done -->
+    <div class="ta-dlg__body" ng-if="vm.start.st === 'done'" data-e2e="trn-start-done">
+      <div class="ta-note ta-note--good"><i class="fas fa-check-circle" aria-hidden="true"></i><div><b>{{ vm.start.x.short }} is one of your courses now.</b>
+        <span ng-if="vm.start.res.fees.length"> Its enrolment fee of {{ vm.D.feeWords(vm.start.x) }} is invoiced after your first flight on it.</span>
+        <span>{{ vm.start.res.emailed ? 'We have e-mailed you to confirm.' : '' }} Book your first lesson when you are ready.</span></div></div>
+    </div>
+
+    <div class="ta-dlg__ft">
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-if="vm.start.st !== 'done'" ng-click="vm.startClose()" ng-disabled="vm.start.st === 'busy'" no-busy-guard>{{ vm.start.blocked ? 'Close' : 'Not now' }}</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.start.st !== 'done' && !vm.start.blocked" ng-click="vm.startDo()" ng-disabled="vm.start.st === 'busy'" data-e2e="trn-start-go"><i class="fas fa-play" aria-hidden="true"></i>Start {{ vm.start.x.short }}</button>
+      <button type="button" class="ta-btn" ng-if="vm.start.st === 'done' && vm.startOpen" ng-click="vm.startOpen()" no-busy-guard>Open the course</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.start.st === 'done'" ng-click="vm.startClose()" no-busy-guard data-e2e="trn-start-close">Done</button>
+    </div>
+  </div>
+</div>

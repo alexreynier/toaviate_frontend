@@ -101,11 +101,44 @@ app.factory('SecurityV2Words', ['ProfileV2Util', function (U) {
 }]);
 
 
+/* ═══ SecurityV2Doubt — "possibly incorrect" addresses (mail3, 24 Nov 2026; owner: "mark the email address as
+   'possibly incorrect'"). The mail service could not deliver to an address of yours (a permanent bounce, or it refused
+   the address because it bounced before): Profile (users/{id}'s email_doubt) and Security (each account_emails row's
+   undeliverable) say so in one quiet line, with the way to change it and "This address is right" (POST
+   account_emails/{id}/is_right: the mark goes, logged; only you can). Nothing else changes: e-mail still goes. ═══ */
+app.factory('SecurityV2Doubt', SecurityV2Doubt);
+SecurityV2Doubt.$inject = ['$http', 'ProfileV2Util'];
+function SecurityV2Doubt($http, U) {
+    return {
+        /* the line itself: "We could not deliver e-mail to sam@example.com on 24 Nov 2026. Please check it is right." */
+        words: function (d) { return d ? 'We could not deliver e-mail to ' + d.address + ' on ' + U.fDate(d.day) + '. Please check it is right.' : ''; },
+        /* mail4 (24 Nov 2026): the press first switches e-mail back on at the mail service; when it cannot, or does not
+           answer, the mark stays and the page says why in the line itself (never only a toast) */
+        failWords: function (data) {
+            var c = data && data.error;
+            if (c === 'CANNOT_REACTIVATE') { return U.msg(data, 'We could not switch e-mail back on for this address. The mail service will not send to it again, so please add another address.'); }
+            if (c === 'NOT_REACTIVATED') { return U.msg(data, 'We could not switch e-mail back on for this address. Please try again later or ask the club.'); }
+            if (c === 'RATE_LIMITED') { return U.msg(data, 'Please wait a minute, then try again.'); }
+            if (c === 'NOT_FOUND') { return 'That address is no longer on your account.'; }
+            return 'That could not be saved just now. Please try again.';
+        },
+        right: function (addressId) {
+            return $http.post('/api/v1/account_emails/' + (+addressId || 0) + '/is_right', {}).then(function (res) {
+                return (res && angular.isObject(res.data)) ? res.data : { success: false };
+            }, function (res) {
+                var d = res && res.data;
+                return (angular.isObject(d) && d.success === false) ? d : { success: false, error: 'NETWORK_ERROR' };
+            });
+        }
+    };
+}
+
+
 app.controller('SecurityV2Controller', SecurityV2Controller);
 SecurityV2Controller.$inject = ['$rootScope', '$scope', '$q', '$timeout', '$interval', 'TwoFactorService', 'WebauthnService', 'AccountEmailsService',
-    'StepUpService', 'UserService', 'AuthenticationService', 'ToastService', 'ProfileV2Util', 'SecurityV2Words'];
+    'StepUpService', 'UserService', 'AuthenticationService', 'ToastService', 'ProfileV2Util', 'SecurityV2Words', 'SecurityV2Doubt'];
 function SecurityV2Controller($rootScope, $scope, $q, $timeout, $interval, TwoFactorService, WebauthnService, AccountEmailsService,
-    StepUpService, UserService, AuthenticationService, ToastService, U, W) {
+    StepUpService, UserService, AuthenticationService, ToastService, U, W, Doubt) {
     var vm = this;
     var FLAG = 'toaviate_2fa_setup_required';
     vm.me = $rootScope.globals.currentUser;
@@ -174,9 +207,41 @@ function SecurityV2Controller($rootScope, $scope, $q, $timeout, $interval, TwoFa
             if (!data || !data.success) { vm.em.error = true; return; }
             vm.em.rows = (data.addresses || []).slice().sort(function (a, b) { return (+b.is_primary - +a.is_primary) || ((a.pending ? 1 : 0) - (b.pending ? 1 : 0)) || (a.id - b.id); });
             vm.em.limits = angular.extend({ max_verified: 3, max_pending: 3 }, data.limits || {});
+            doubts();
         });
     }
     vm.loadEmails = loadEmails;
+
+    /* ── "possibly incorrect" (mail3): one quiet line per address the mail service could not deliver to ── */
+    vm.doubts = [];
+    function doubts() {   // built once per load (never a function in an ng-repeat)
+        vm.doubts = vm.em.rows.filter(function (r) { return !r.pending && r.undeliverable; }).map(function (r) {
+            return { id: r.id, email: r.email, primary: !!+r.is_primary, text: Doubt.words(r.undeliverable), busy: false };
+        });
+    }
+    vm.doubtRight = function (d) {
+        if (d.busy) { return; }
+        d.busy = true;
+        d.err = '';
+        Doubt.right(d.id).then(function (data) {
+            d.busy = false;
+            if (data && data.success) {
+                ToastService.success('Marked as right', d.email);
+                vm.em.rows.forEach(function (r) { if (r.id === d.id) { r.undeliverable = null; } });
+                doubts();
+                return;
+            }
+            // mail4: said in the line (it stays: the mark was not taken off), not as a toast
+            ToastService.handledInline();
+            d.err = Doubt.failWords(data);
+        });
+    };
+    /* the way to change it: add the right address (it is confirmed from its inbox, then made primary) */
+    vm.doubtChange = function (d) {
+        if (vm.canAdd()) { vm.emAddOpen(); return; }
+        vm.emOpen = d.primary ? null : d.id;   // full: remove one first (a secondary opens to its Remove)
+        ToastService.warning('You have ' + vm.em.limits.max_verified + ' addresses', 'Remove one first, then add the right one.');
+    };
 
     /* ── dialogs: which can close (show-once secrets and anything saving can't) ── */
     function busyOrStatic() {

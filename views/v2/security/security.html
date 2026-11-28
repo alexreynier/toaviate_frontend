@@ -138,6 +138,16 @@
                     <div class="sc-errbox" ng-if="!vm.em.loading && vm.em.error"><span class="ta-empty__ic"><i class="fas fa-plug"></i></span><h4>We couldn't load your addresses</h4><p>Check your connection, then try again. Nothing has changed on your account.</p>
                         <button type="button" class="ta-btn" ng-click="vm.loadEmails()" no-busy-guard><i class="fas fa-sync-alt"></i>Try again</button></div>
                     <div ng-if="!vm.em.loading && !vm.em.error">
+                        <!-- "possibly incorrect" (mail3, 24 Nov 2026): the mail service could not deliver to this address -->
+                        <div class="sc-doubts" ng-if="vm.doubts.length">
+                            <div class="ta-note sc-doubt" ng-class="d.err ? 'ta-note--warn' : 'ta-note--info'" ng-repeat="d in vm.doubts track by d.id" role="status"><i class="fas" ng-class="d.err ? 'fa-exclamation-circle' : 'fa-envelope'"></i>
+                                <div><span>{{ d.text }}</span>
+                                    <p class="sc-doubt__said" ng-if="d.err" role="alert">{{ d.err }}</p>
+                                    <div class="sc-doubt__acts">
+                                        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.doubtRight(d)" ng-disabled="d.busy" no-busy-guard><i class="fas" ng-class="d.busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>This address is right</button>
+                                        <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.doubtChange(d)" no-busy-guard><i class="fas fa-pen"></i>Change it</button>
+                                    </div></div></div>
+                        </div>
                         <div class="sc-list">
                             <div class="ta-row" ng-repeat="r in vm.em.rows track by r.id" ng-class="{'ta-row--open': vm.emOpen === r.id, 'sc-row--static': +r.is_primary}">
                                 <div class="ta-row__main" ng-if="+r.is_primary">

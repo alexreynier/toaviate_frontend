@@ -119,6 +119,10 @@ function StuV2Data($q, $http, InsCore, CourseService, BookingService, StudentSna
         examDelete: function (id) { return ExamSalesService.DeleteRecord(id); },
         examUpload: function (file, id) { return ExamSalesService.UploadFile(file, id); },
         exportPdf: function (course, student, include) { return CourseService.ExportCourseRecord(course, student, { include_progress: include }); },
+        /* "Enrol on a course" (owner, 22 Nov 2026, E31): the courses an instructor may enrol on, with the fees and the student's
+           enrolments (GET), and the enrolment itself (POST) — manage_club/v2/courses/{club}/… (CoursesV2Students) */
+        enrolOptions: function (club, user) { return C.get('manage_club/v2/courses/' + (+club || 0) + '/enrol_options', { user_id: +user || null }); },
+        enrolStudent: function (club, course, user, seen) { return C.post('manage_club/v2/courses/' + (+club || 0) + '/courses/' + (+course || 0) + '/enrol_student', { user_id: +user || 0, seen_total: +seen || 0 }); },
 
         // words
         name: name, initials: initials, avColour: function (id) { return AV[Math.abs(+id || 0) % AV.length]; },
@@ -336,9 +340,9 @@ app.directive('stuFile', ['$parse', function ($parse) {
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('InstructorStudentsV2Controller', InstructorStudentsV2Controller);
 InstructorStudentsV2Controller.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$location', '$timeout', '$q', '$window', '$sce',
-    'InsCore', 'StuV2Data', 'TrnV2Data', 'DebriefV2Data', 'TaComboMatch', 'ToastService', 'AuthenticationService', 'DesignRoutes'];
+    'InsCore', 'StuV2Data', 'TrnV2Data', 'DebriefV2Data', 'TaComboMatch', 'ToastService', 'AuthenticationService', 'DesignRoutes', 'McPickLists', 'McPick'];
 function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams, $location, $timeout, $q, $window, $sce,
-    InsCore, StuV2Data, TrnV2Data, DebriefV2Data, TaComboMatch, ToastService, AuthenticationService, DesignRoutes) {
+    InsCore, StuV2Data, TrnV2Data, DebriefV2Data, TaComboMatch, ToastService, AuthenticationService, DesignRoutes, McPickLists, McPick) {
     var vm = this, C = InsCore, D = StuV2Data, T = TrnV2Data, X = DebriefV2Data, M = TaComboMatch;
     var SELF = 'dashboard.v2.instructor_students', V1 = 'dashboard.manage_user.student_records';
     var TABS = ['flights', 'progress', 'presolo', 'exams', 'edit'];
@@ -351,6 +355,7 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
 
     vm.C = C;
     vm.D = D;
+    vm.T = T;   // the money words of "Enrol on a course" (TrnV2Data.money / feeWords: the server's own fee words)
     vm.today = C.today();
     vm.view = null;                 // 'find' | 'student'
     vm.tab = 'flights';
@@ -1778,6 +1783,86 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
             if (res && res.error === 'ALREADY_SUPERSEDED') { if (vm.dlg === g) { vm.dlg = null; } ToastService.warning('Record changed', 'It was edited since you opened it: the records have been reloaded.'); reloadQuiet(); return; }
             ToastService.error('Not confirmed', D.msg(res, 'The record could not be confirmed.'));
         });
+    };
+
+    /* ════════ Enrol on a course (owner, 22 Nov 2026, E31: "build it") ════════
+       Pick the student (the club's members: members/search, staff only) and the course (the club's offered courses; one the
+       instructor doesn't teach here is grey with the reason), read what enrolling does (the server's fees, raised at once as
+       the office's enrol; what the course asks for first), confirm. The server refuses everything the page doesn't draw. */
+    vm.canEnrol = function () { return canEditAt(vm.club); };
+    vm.enrolSearch = function (q) { return McPickLists.memberSearch(vm.club)(q); };
+    vm.openEnrol = function (who) {
+        var g = { t: 'enrol', st: 'loading', who: '', whoList: [], fixed: false, course: '', courseList: [], opts: null, picked: null,
+            want: vm.X && vm.X.courseId ? String(vm.X.courseId) : '', msg: '', saveMsg: '', busy: false, done: null, err: {} };
+        if (who && who.id) { g.who = String(who.id); g.whoList = [{ v: String(who.id), t: who.name || 'Student', av: 'member' }]; g.fixed = true; }
+        vm.dlg = g;
+        enrolRead(g);
+    };
+    function enrolPicked(g) {
+        var o = null;
+        ((g.opts && g.opts.courses) || []).forEach(function (c) { if (String(c.id) === String(g.course)) { o = c; } });
+        return o;
+    }
+    function enrolRead(g) {
+        var my = g.seq = (g.seq || 0) + 1;
+        g.st = 'loading';
+        D.enrolOptions(vm.club, g.who ? +g.who : null).then(function (res) {
+            if (vm.dlg !== g || g.seq !== my) { return; }
+            g.st = 'ready';
+            if (!res || res.success === false) {
+                g.opts = null; g.courseList = []; g.picked = null;
+                if (res && res.error === 'NOT_A_MEMBER' && g.who) { g.err.who = D.msg(res, 'Only members of the club can be enrolled on its courses.'); }
+                else { g.msg = D.msg(res, 'The club’s courses could not be read. Check your connection and try again.'); }
+                return;
+            }
+            g.opts = res; g.msg = '';
+            g.courseList = (res.courses || []).map(function (c) {
+                return { v: String(c.id), t: c.short, s: (c.title && c.title !== c.short ? c.title + ' · ' : '') + (c.fees.length ? 'enrolment fee ' + T.feeWords(c) : 'no enrolment fee'),
+                    off: c.can ? '' : (c.why_not && c.why_not.message) || 'Not open', ic: 'fa-book' };
+            });
+            var can = function (id) { return (res.courses || []).some(function (c) { return String(c.id) === String(id) && c.can; }); };
+            if (g.course && !can(g.course)) { g.course = ''; }
+            if (!g.course && g.want && can(g.want)) { g.course = g.want; }
+            g.picked = enrolPicked(g);
+            g.notTaught = (res.courses || []).some(function (c) { return !c.teaches; });
+        });
+    }
+    vm.enrolWho = function (v) {
+        var g = vm.dlg;
+        if (!g || g.t !== 'enrol') { return; }
+        g.who = v ? String(v) : ''; g.err = {}; g.saveMsg = '';
+        enrolRead(g);
+    };
+    vm.enrolCourse = function (v) {
+        var g = vm.dlg;
+        if (!g || g.t !== 'enrol') { return; }
+        g.course = v ? String(v) : ''; g.err.course = ''; g.saveMsg = '';
+        g.picked = enrolPicked(g);
+    };
+    vm.enrolName = function () { var g = vm.dlg, s = g && g.opts && g.opts.student; return (s && s.name) || 'the student'; };
+    vm.enrolFirst = function () { return String(vm.enrolName()).split(' ')[0]; };
+    vm.enrolDo = function () {
+        var g = vm.dlg;
+        if (!g || g.t !== 'enrol' || g.busy || g.st !== 'ready') { return; }
+        if (!g.who) { g.err.who = 'Choose the student.'; McPick.open('stu-enrol-who'); return; }
+        if (!g.picked || !g.picked.can) { g.err.course = 'Choose the course.'; McPick.open('stu-enrol-course'); return; }
+        g.busy = true; g.st = 'busy'; g.saveMsg = '';
+        D.enrolStudent(vm.club, g.picked.id, +g.who, g.picked.total).then(function (res) {
+            g.busy = false;
+            if (vm.dlg !== g) { return; }
+            if (res && res.success) { g.st = 'done'; g.done = res; return; }
+            ToastService.handledInline();   // said in the dialog
+            g.st = 'ready';
+            if (res && res.error === 'FEE_CHANGED') { g.saveMsg = 'The fee for ' + g.picked.short + ' has just changed. Read it again below, then enrol ' + vm.enrolFirst() + '.'; enrolRead(g); return; }
+            g.saveMsg = D.msg(res, vm.enrolFirst() + ' was not enrolled. Check your connection and try again.');
+            if (res && (res.error === 'ALREADY_ENROLLED' || res.error === 'FORBIDDEN' || res.error === 'COURSE_NOT_OFFERED' || res.error === 'NOT_A_MEMBER')) { enrolRead(g); }
+        });
+    };
+    vm.enrolOpen = function () {
+        var g = vm.dlg;
+        if (!g || !g.done) { return; }
+        vm.dlg = null;
+        openStudent({ id: +g.who }, { course: +g.done.course.id, fromFind: vm.view === 'find' || !!(vm.X && vm.X.fromFind) });
     };
 
     /* ════════ dialogs: close, scrim, Esc ════════ */

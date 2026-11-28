@@ -29,8 +29,16 @@
     <!-- not started: what the course is, then its syllabus -->
     <div class="ta-note" ng-if="!vm.p.enrolled">
       <i class="fas fa-info-circle" aria-hidden="true"></i>
-      <div><span class="trn-desc" ng-show="vm.course.description">{{ vm.course.description }} </span>You haven't started this course — it shows your progress once your instructor files your first lesson on it.</div>
+      <div><span class="trn-desc" ng-show="vm.course.description">{{ vm.course.description }} </span><span ng-if="!vm.joined">You haven't started this course — it shows your progress once your instructor files your first lesson on it.</span><span ng-if="vm.joined" data-e2e="trn-joined">{{ vm.joined.since && vm.joined.since !== vm.D.today() ? 'You have been on this course since ' + vm.D.fDate(vm.joined.since) : 'You are on this course from today' }}. It shows your progress once your instructor files your first lesson on it.</span></div>
     </div>
+    <!-- E30 (22 Nov 2026): the club lets members start this course themselves -->
+    <section class="ta-card trn-startcard" ng-if="!vm.p.enrolled && !vm.joined && vm.join && vm.join.can_start" data-e2e="trn-startcard">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-door-open" aria-hidden="true"></i></span>
+        <div class="ta-card__ttl"><h3>Start this course</h3><p>{{ vm.clubTitle || 'The club' }} lets members start {{ vm.join.short }} themselves{{ vm.join.fees.length ? '. Enrolment fee ' + vm.D.feeWords(vm.join) + ', invoiced after your first flight on it.' : '. It has no enrolment fee.' }}</p></div>
+        <span class="ta-card__right"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.askStartHere()" no-busy-guard data-e2e="trn-startcard-btn"><i class="fas fa-play" aria-hidden="true"></i>Start this course</button></span>
+      </div>
+    </section>
+    <div class="ta-note" ng-if="!vm.p.enrolled && !vm.joined && vm.join && !vm.join.can_start && vm.join.why_not && vm.join.why_not.error === 'NOT_APPROVED'"><i class="fas fa-info-circle" aria-hidden="true"></i><div>{{ vm.join.why_not.message }}</div></div>
 
     <!-- in training: progress -->
     <div class="ta-tiles" ng-if="vm.p.enrolled">
@@ -188,4 +196,5 @@
 
     <p class="trn-foot-note" ng-if="vm.p.enrolled"><i class="fas fa-info-circle" aria-hidden="true"></i> Every flight, grade and remark is on <button type="button" class="ta-link" ui-sref="dashboard.v2.training_records({course_id: vm.courseId})" no-busy-guard>your training records <i class="fas fa-arrow-right"></i></button></p>
   </div>
+  <div ng-include="'views/v2/training/_start.html'"></div>
 </main>

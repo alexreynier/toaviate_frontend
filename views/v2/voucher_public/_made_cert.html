@@ -1,0 +1,15 @@
+<!-- <vcu-made-cert> — Ops › Vouchers › one flown voucher: the certificate as made (UTC, the track, the A4 PDF). vouchers_customer,
+     js/v2/voucher_public/voucher_public.js vcuMadeCertDirective. The office's own card (views/v2/mc_vouchers/one.html) steps aside. -->
+<section class="ta-card" ng-if="cert" data-e2e="vcu-made-cert">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-award"></i></span><div class="ta-card__ttl"><h3>The certificate</h3><p>{{ cert.emailed_at ? 'Made when the flight was booked in · emailed to them' : 'Made when the flight was booked in · emailed to them that evening' }}</p></div></div>
+  <button type="button" class="vch-certbtn" ng-click="full()" aria-label="Open the certificate full screen" no-busy-guard><vch-cert c="c" look="cert.look" club="cert.club"></vch-cert></button>
+  <div class="ta-note" ng-if="!c.off || c.by_hand"><i class="fas fa-info-circle"></i><div>Marked flown by hand: there are no times on file, so the logbook details are left out.</div></div>
+  <div class="ta-field" ng-if="send" ng-class="{'ta-field--error': send.err}"><label class="ta-label" for="vcu-mc-to">Send it to</label>
+    <div class="vch-inrow"><input class="ta-input" id="vcu-mc-to" ng-model="send.email" ng-change="send.err = ''" placeholder="name@example.com" inputmode="email" autocomplete="off"><button type="button" class="ta-btn ta-btn--primary" ng-click="go()" ng-disabled="send.busy" data-e2e="vcu-mc-send"><span class="ta-spin" ng-if="send.busy"></span>Send it</button></div>
+    <span class="ta-field__msg" ng-if="send.err">{{ send.err }}</span><span class="ta-hint" ng-if="!send.err">With the certificate attached as a PDF. <button type="button" class="ta-link" ng-click="cancel()" no-busy-guard>Cancel</button></span></div>
+  <div class="ta-detail__foot">
+    <button type="button" class="ta-btn" ng-click="print()" no-busy-guard><i class="fas fa-print"></i>Print it</button>
+    <button type="button" class="ta-btn" ng-click="download()" ng-disabled="busy" data-e2e="vcu-mc-pdf" no-busy-guard><i class="fas" ng-class="busy ? 'fa-spinner fa-spin' : 'fa-download'"></i>Download</button>
+    <button type="button" class="ta-btn" ng-if="canSend && !send" ng-click="ask()" data-e2e="vcu-mc-again" no-busy-guard><i class="fas fa-paper-plane"></i>Email it again</button>
+  </div>
+</section>

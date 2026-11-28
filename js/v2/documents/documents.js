@@ -13,12 +13,21 @@
    planes[].aircraft_colour (bg_colour, else colour) → aircraft edges, vouchers' experience_description → "what it
    covers", flight.plane.colour / flight.instructor.colour on used vouchers. The club's home airfield comes from
    airfields/{base_airfield_id}. experience_booking_duration isn't drawn (the experience title carries the length).
+   N39 (owner, 23 Nov 2026): a voucher flight is booked for its TIME AT THE AIRFIELD, by the claim page's rule on the server
+   (vouchers/voucher_slots offers only times that long; vouchers/book sets the end). The page says it in the server's words:
+   experience_allow on each voucher and `allow` on the slots ("Allow 2 hours at the airfield; the flight itself is 40 minutes."),
+   `minutes` = the length of every slot; NO_SLOT_LONG_ENOUGH = the flight needs longer than any booking time (ring the club).
    "New" / "New version" pills compare against this browser's last visit (localStorage), as the mockup proposes.
+   Club documents v2 (trackers_tv_docs, 20 Nov 2026 — mockups/manage-club/club-documents.html, page "What a member sees"): when the
+   server sends them, each club's documents come in its sections (document_sections → .cdo-msec headings, "Other documents" for the
+   rest), "New" / "New version" come from the SERVER (doc.mark: changed in the last 14 days and not opened by this member) instead of
+   this browser's memory, the terms the club replaced carry "New version" + a notice (terms_told), and documents the club asks
+   members to confirm say "To acknowledge" + a notice. ?document_id=14 (the office's "Copy a link") opens that document.
    ═══════════════════════════════════════════════════════════════════════════ */
 app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, DesignRoutesProvider) {
     $stateProvider
         .state('dashboard.v2.all_documents', {
-            url: '/my_account/all_documents',
+            url: '/my_account/all_documents?document_id',
             templateUrl: 'views/v2/documents/club_docs.html',
             controller: 'ClubDocsV2Controller', controllerAs: 'vm',
             data: { page: 'documents' }
@@ -80,6 +89,8 @@ app.factory('VdV2Fmt', function () {
     };
     f.hm = function (minutes) { var m = Math.round(f.num(minutes)); return Math.floor(m / 60) + ':' + pad(m % 60); };
     f.plural = function (n, w, many) { return n + ' ' + (n === 1 ? w : (many || w + 's')); };
+    // 120 → "2 hours", 90 → "1 hour 30 minutes", 40 → "40 minutes" (the server's VoucherClaim::duration_words)
+    f.dur = function (minutes) { var m = Math.max(0, Math.round(f.num(minutes))), h = Math.floor(m / 60), r = m % 60; return h === 0 ? f.plural(r, 'minute') : (r === 0 ? f.plural(h, 'hour') : f.plural(h, 'hour') + ' ' + f.plural(r, 'minute')); };
     f.codeGroups = function (c) { return String(c || '').replace(/(.{4})(?=.)/g, '$1 '); };
     f.has = function (str, q) { return String(str || '').toLowerCase().indexOf(q) > -1; };
     f.trim = function (s) { return String(s == null ? '' : s).replace(/\s+$/, '').replace(/^\s+/, ''); };
@@ -151,8 +162,8 @@ app.factory('VdV2Fmt', function () {
 
 /* ═════ Club documents hub: Documents + Price list (one controller, like v1's AllDocumentsController) ═════ */
 app.controller('ClubDocsV2Controller', ClubDocsV2Controller);
-ClubDocsV2Controller.$inject = ['$rootScope', '$scope', '$state', '$http', '$window', '$timeout', 'ClubDocumentService', 'BookoutService', 'ToastService', 'VdV2Fmt'];
-function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeout, ClubDocumentService, BookoutService, ToastService, VdV2Fmt) {
+ClubDocsV2Controller.$inject = ['$rootScope', '$scope', '$state', '$http', '$window', '$timeout', 'ClubDocumentService', 'BookoutService', 'ToastService', 'VdV2Fmt', '$stateParams'];
+function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeout, ClubDocumentService, BookoutService, ToastService, VdV2Fmt, $stateParams) {
     var vm = this, F = VdV2Fmt;
     var SEEN_KEY = 'toaviate_v2_docs_seen';     // { last: 'YYYY-MM-DD HH:MM:SS', ids: { key: 1 } } — per browser
     var SCOPE_KEY = 'toaviate_v2_docs_club';    // remembered club scope (both tabs)
@@ -206,20 +217,39 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
             });
             if (vm.club !== 'all' && !vm.clubs.some(function (c) { return String(c.id) === String(vm.club); })) { vm.club = 'all'; }
             recompute();
+            openLinked();
         });
+    }
+    // ?document_id=14 (the office's "Copy a link"): that document, in its club, opened
+    function openLinked() {
+        var id = $stateParams && $stateParams.document_id;
+        if (!id || vm.page !== 'documents') { return; }
+        var hit = null;
+        vm.clubs.forEach(function (c) { c.docs.forEach(function (d) { if (String(d.id) === String(id)) { hit = d; } }); });
+        if (!hit) { ToastService.warning('Not on your list', 'That document isn’t one you can open, or the club has removed it.'); return; }
+        $timeout(function () { var el = $window.document.getElementById('vd-doc-' + hit.club.id + '-' + hit.id); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } viewDoc(hit); }, 120);
     }
 
     function normaliseClub(c) {
         var club = {
             id: c.id, title: F.trim(c.title), currency: c.currency || c.account_currency || 'GBP', airfieldId: +c.base_airfield_id || 0, icao: '', airfield: '',
             vat: +c.vat_registered === 1 && F.num(c.vat_rate) > 0, vatRate: F.num(c.vat_rate),
-            terms: [], docs: [], planes: [], instruction: [], memberships: []
+            terms: [], docs: [], planes: [], instruction: [], memberships: [],
+            sections: angular.isArray(c.document_sections) ? c.document_sections : [], told: angular.isArray(c.terms_told) ? c.terms_told : [],
+            serverMarks: (c.documents || []).some(function (d) { return Object.prototype.hasOwnProperty.call(d, 'mark'); })
         };
         // the three terms documents v1 appends to the club's documents when they are set
         if (c.membership_terms) { club.terms.push(mkDoc(club, 'm', 'Membership terms & conditions', 'What your membership includes and how it renews', c.membership_terms, c.membership_updated, c.membership_updated, true)); }
         if (c.privacy_terms) { club.terms.push(mkDoc(club, 'p', 'Privacy terms', 'How the club uses and keeps your personal data', c.privacy_terms, c.privacy_updated, c.privacy_updated, true)); }
         if (c.passenger_terms) { club.terms.push(mkDoc(club, 'x', 'Passenger terms & conditions', 'For anyone you take flying', c.passenger_terms, c.passenger_updated, c.passenger_updated, true)); }
-        (c.documents || []).forEach(function (d) { club.docs.push(mkDoc(club, d.id, d.title, d.description, d.document, d.updated_at, d.created_at, false)); });
+        (c.documents || []).forEach(function (d) {
+            var x = mkDoc(club, d.id, d.title, d.description, d.document, d.updated_at, d.created_at, false);
+            x.sectionId = +d.section_id || 0; x.mark = d.mark || null; x.toAck = d.to_acknowledge || null;
+            club.docs.push(x);
+        });
+        // the terms the club replaced: "New version" until this member has opened them (server: terms_told)
+        var toldKind = { membership: 'm', privacy: 'p', passenger: 'x' };
+        club.told.forEach(function (t) { club.terms.forEach(function (x) { if (x.id === toldKind[t.kind]) { x.mark = 'New version'; x.toldAt = t.at; } }); });
         (c.planes || []).forEach(function (p) {
             var ch = p.charges || {}, none = !F.num(ch.charge_rate_unit), sur = ch.surcharge_type && ch.surcharge_type !== 'none' && F.num(ch.surcharge_fee) > 0;
             club.planes.push({
@@ -246,6 +276,8 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
     }
 
     function fresh(d) {
+        if (d.club && d.club.serverMarks) { return d.mark === 'New' ? 'new' : d.mark === 'New version' ? 'updated' : null; }
+        if (d.mark === 'New version') { return 'updated'; }
         if (!vm.seen.last || vm.seen.ids[d.key]) { return null; }
         if (!d.terms && F.pd(d.created) && d.created > vm.seen.last) { return 'new'; }
         if (d.updated && d.updated > vm.seen.last) { return 'updated'; }
@@ -263,7 +295,13 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
                 var match = function (d) { return !q || F.has(d.title, q) || F.has(d.description, q); };
                 var terms = c.terms.filter(match), docs = c.docs.filter(match);
                 if (q && !terms.length && !docs.length) { return; }
-                cards.push({ club: c, terms: terms, docs: docs, total: all.length, shown: terms.length + docs.length, aircraft: c.planes.length && !q });
+                // the club's sections, in its order (server: document_sections), then "Other documents"
+                var groups = [];
+                c.sections.forEach(function (s) { var l = docs.filter(function (d) { return d.sectionId === +s.id; }); if (l.length) { groups.push({ sec: s, docs: l }); } });
+                var rest = docs.filter(function (d) { return !c.sections.some(function (s) { return d.sectionId === +s.id; }); });
+                if (rest.length && c.sections.length) { groups.push({ sec: { id: 0, name: 'Other documents', icon: 'fa-folder' }, docs: rest }); }
+                cards.push({ club: c, terms: terms, docs: docs, groups: c.sections.length ? groups : null, total: all.length, shown: terms.length + docs.length, aircraft: c.planes.length && !q,
+                    told: c.terms.filter(function (x) { return x.toldAt; }), acks: c.docs.filter(function (x) { return x.toAck; }) });
             } else {
                 var planes = c.planes.filter(function (p) { return !q || F.has(p.registration, q) || F.has(p.type, q) || F.has(p.model, q); });
                 var lessons = c.instruction.filter(function (x) { return !q || F.has(x.title, q); });
@@ -275,7 +313,7 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
                     nothing: !c.planes.length && !c.instruction.length && !c.memberships.length });
             }
         });
-        vm.view = { cards: cards, changed: changed, total: total, q: q };
+        vm.view = { cards: cards, changed: changed, total: total, q: q, server: scoped.some(function (c) { return c.serverMarks; }) };
     }
 
     // ── "New" pills: compared with this browser's last visit ──
@@ -285,7 +323,7 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
         s.ids = s.ids || {};
         return s;
     }
-    function markSeen(d) { if (!d.fresh) { return; } vm.seen.ids[d.key] = 1; writeLocal(SEEN_KEY, vm.seen, true); recompute(); }
+    function markSeen(d) { if (!d.fresh) { return; } d.mark = null; if (d.toldAt) { d.toldAt = null; } vm.seen.ids[d.key] = 1; writeLocal(SEEN_KEY, vm.seen, true); recompute(); }
     function markAllSeen() { vm.seen = { last: F.stamp(new Date()), ids: {} }; writeLocal(SEEN_KEY, vm.seen, true); recompute(); ToastService.success('Marked as seen', 'New and changed documents are no longer highlighted.'); }
 
     // ── open / save a file: fetched as before (club_documents/show_file), typed from its name ──
@@ -349,8 +387,8 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
 
 /* ═════ My vouchers + Book your flight ═════ */
 app.controller('VouchersV2Controller', VouchersV2Controller);
-VouchersV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$document', '$timeout', 'VoucherService', 'ClubDocumentService', 'BookoutService', 'ToastService', 'VdV2Fmt'];
-function VouchersV2Controller($rootScope, $scope, $state, $stateParams, $document, $timeout, VoucherService, ClubDocumentService, BookoutService, ToastService, VdV2Fmt) {
+VouchersV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$document', '$timeout', 'VoucherService', 'ClubDocumentService', 'BookoutService', 'ToastService', 'VdV2Fmt', '$injector'];
+function VouchersV2Controller($rootScope, $scope, $state, $stateParams, $document, $timeout, VoucherService, ClubDocumentService, BookoutService, ToastService, VdV2Fmt, $injector) {
     var vm = this, F = VdV2Fmt;
     vm.F = F;
     vm.user = $rootScope.globals.currentUser;
@@ -376,6 +414,10 @@ function VouchersV2Controller($rootScope, $scope, $state, $stateParams, $documen
     vm.searched = false;
     vm.searchError = '';
     vm.noInstructor = false;
+    vm.tooLong = '';            // N39: the flight needs longer at the airfield than any booking time of the club (the server's sentence, with the club's number)
+    vm.allow = '';              // N39: "Allow 2 hours at the airfield; the flight itself is 40 minutes." (the server's words)
+    vm.minutes = 0;             // N39: the time at the airfield every slot is booked for
+    vm.soon = '';               // N39 (24 Nov): "Want to fly within the next 24 hours? Ring the club on …: they may have a slot." (the server's words; '' when the search starts later)
     vm.experience = null;
     vm.dlg = null;              // { slot, plane, instructor }
     vm.booking = false;
@@ -421,7 +463,7 @@ function VouchersV2Controller($rootScope, $scope, $state, $stateParams, $documen
             }
             vm.vouchers = (data.vouchers || []).map(decorate);
             group();
-            if (vm.vouchers.length) { loadAirfields(); }
+            if (vm.vouchers.length) { loadAirfields(); loadCerts(); }
             if (vm.page === 'book') { startBook(); }
         });
     }
@@ -440,6 +482,21 @@ function VouchersV2Controller($rootScope, $scope, $state, $stateParams, $documen
         });
     }
     vm.afText = function (v) { var a = v && vm.af[+v.club_id]; return a ? (a.name ? a.name + ' (' + a.code + ')' : a.code) : ''; };
+    // a flown voucher's flight certificate (vouchers_customer, 20 Nov 2026: GET vouchers/v2/certificates) → "See your certificate",
+    // which opens "After the flight" (dashboard.v2.voucher_certificate, js/v2/voucher_public). Nothing shows while there is none.
+    vm.certs = {};
+    function codeKey(c) { return String(c || '').replace(/\s+/g, '').toUpperCase(); }
+    function loadCerts() {
+        if (!$injector.has('VcuData')) { return; }
+        $injector.get('VcuData').mine().then(function (d) {
+            if (!d || !d.success) { return; }
+            var by = {};
+            (d.certificates || []).forEach(function (c) { if (c && c.kind === 'voucher' && c.voucher && c.voucher.code && !by[codeKey(c.voucher.code)]) { by[codeKey(c.voucher.code)] = c; } });
+            vm.certs = by;
+        });
+    }
+    vm.certOf = function (v) { return (v && v.code && vm.certs[codeKey(v.code)]) || null; };
+    vm.seeCert = function (v) { var c = vm.certOf(v); if (c) { $state.go('dashboard.v2.voucher_certificate', { id: c.id }); } };
     function decorate(v) {
         v._st = F.vStatus(v);
         v._left = v.expiry_date ? F.daysBetween(F.today(), v.expiry_date) : 9999;
@@ -504,25 +561,32 @@ function VouchersV2Controller($rootScope, $scope, $state, $stateParams, $documen
     function startBook() {
         var id = +$stateParams.voucher_id;
         vm.voucher = vm.vouchers.filter(function (v) { return +v.id === id && v._st.k === 'ready'; })[0] || null;
-        if (vm.voucher) { search(); }
+        if (vm.voucher) { vm.allow = vm.voucher.experience_allow || ''; vm.minutes = +vm.voucher.experience_slot_minutes || 0; search(); }
     }
 
     function params(page) { return { instructor_id: 0, page: page, per_page: 8 }; }
 
     function search() {
         if (!vm.voucher) { return; }
-        vm.searching = true; vm.searchError = ''; vm.noInstructor = false; vm.dlg = null;
+        vm.searching = true; vm.searchError = ''; vm.noInstructor = false; vm.tooLong = ''; vm.dlg = null;
         var from = vm.from, days = vm.days;
         VoucherService.GetVoucherSlots(vm.voucher.id, from, days, params(1)).then(function (data) {
             if (from !== vm.from || days !== vm.days) { return; }   // a newer search started
             vm.searching = false; vm.searched = true;
             if (!data || data.success === false) {
                 var msg = F.msg(data) || 'The search didn\'t work. Try again in a moment.';
+                if (data && data.error === 'NO_SLOT_LONG_ENOUGH') {   // N39: said in plain words with the club's number, nothing to search
+                    vm.tooLong = msg; vm.allow = data.allow || vm.allow; vm.minutes = +data.minutes || vm.minutes;
+                    vm.slots = []; vm.dayGroups = []; vm.pagination = {};
+                    return;
+                }
                 if (msg.toLowerCase().indexOf('no instructors are qualified') > -1) { vm.noInstructor = true; }
                 vm.searchError = msg; vm.slots = []; vm.dayGroups = []; vm.pagination = {};
                 return;
             }
             vm.experience = data.experience || vm.experience;
+            vm.allow = data.allow || vm.allow; vm.minutes = +data.minutes || vm.minutes;   // N39: every slot is the flight's time at the airfield
+            vm.soon = data.soon || '';   // N39 (24 Nov): nothing sooner than the notice (at least 24 hours) is offered; ring the club for one
             vm.slots = data.available_slots || [];
             vm.pagination = data.pagination || {};
             regroup();
@@ -576,7 +640,7 @@ function VouchersV2Controller($rootScope, $scope, $state, $stateParams, $documen
             vm.booking = false;
             if (data && data.success) {
                 vm.dlg = null;
-                ToastService.success('Flight booked', F.fDay(d.start) + ', ' + F.fTime(d.slot.start_time || d.start) + ' — a confirmation email is on its way.');
+                ToastService.success('Flight booked', F.fDay(d.start) + ', ' + F.fTime(d.slot.start_time || d.start) + (F.fTime(d.slot.end_time) ? ' to ' + F.fTime(d.slot.end_time) : '') + '. A confirmation email is on its way.');
                 $state.go('dashboard.v2.my_vouchers');
             } else if (data && typeof data.status === 'number' && (data.status <= 0 || data.status >= 500)) {   // the request failed (connection / server): keep the sheet so it can be sent again
                 ToastService.error('Not booked', 'The booking didn\'t go through. Check your connection and try again.');

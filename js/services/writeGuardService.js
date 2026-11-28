@@ -146,6 +146,7 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         ALREADY_ADDED: 1, SEND_FAILED: 1, BAD_PURPOSE: 1, EMAIL_TAKEN: 1, IMPORTED_USER: 1,
         VALIDATION_ERROR: 1, NO_PRIMARY: 1, ALREADY_ON_ACCOUNT: 1, CASE_CLOSED: 1,
         ALREADY_APPROVED: 1, COMPLETION_FAILED: 1,
+        CANNOT_REACTIVATE: 1, NOT_REACTIVATED: 1,   // mail4: "This address is right" (account_emails/{id}/is_right) — v2 Profile / Security say it in the line
         // Track data (FRONTEND_TRACK_DATA_GUIDE.md): reconciliation Apply + admin link tools
         // render these inline / as their own toasts.
         NOTHING_TO_APPLY: 1, BAD_FIELDS: 1, NO_TRACK: 1, UNAVAILABLE: 1, BAD_DECISION: 1,
@@ -159,6 +160,12 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // clubs.double_booking_by (scheduler v2 drag / booking panel): the controller toasts its own
         // "this club only lets instructors and admins add a second booking" line.
         DOUBLE_BOOKING_NOT_ALLOWED: 1,
+        // Rental items (23 Nov 2026): a new booking asks for an item with none left then (POST bookings): nothing is booked and
+        // the booking panel says which item, on its Extras card
+        RENTAL_ITEMS_NOT_AVAILABLE: 1,
+        VOUCHER_NEEDS_INSTRUCTOR: 1,  // vouchers Q41 (21 Nov 2026): a voucher booking needs an instructor; every booking screen toasts / shows the message itself
+        VOUCHER_SLOT_TOO_SHORT: 1,    // vouchers N39 (23 Nov 2026): the holder made their voucher flight shorter than its time at the airfield; the scheduler / panel toast the server's sentence
+        VOUCHER_TIME_NOT_OFFERED: 1,  // vouchers N39 (24 Nov 2026): the holder moved it to a time that is not one of the club's booking times; the same toast
         // Cancellation fees (CancellationFeesService): the booking card / panel popup / Cancellations
         // panel toast their own "fee not added / not reversed" line.
         ALREADY_CLAIMED: 1, NO_FEE: 1, NO_PILOT: 1, NOT_CLAIMED: 1, ALREADY_COLLECTED: 1, NOT_AVAILABLE: 1,
@@ -177,6 +184,28 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // Two-step sign-in safety (be-alex-3e C22): the v1/v2 turn-off dialogs show the club rule themselves; the
         // super-admin reset says "Not yet — until …" for a reset still inside its 24 h hold.
         CLUB_REQUIRES_2FA: 1, HOLD_NOT_PASSED: 1,
+        // Manage Club v2 › Airfield, the pilot's side (POST plane_log_sheets + afh, plane_log_sheets/v2/airfields/…): the v2 book-out turns
+        // the briefing tick red; "The airfields" says the retry / change-of-destination refusals itself
+        BRIEFING_REQUIRED: 1, NOT_OPEN: 1, NOT_FAILED: 1,
+        // "A lesson is always on a course" (owner, 23 Nov 2026): the v2 book-out (POST plane_log_sheets with course_id) and the v2
+        // book-in (POST plane_log_sheets/v2/book_in/{pls}; a split's PUT booking_in with course_rule) refuse a lesson with no
+        // course. Neither URL is a manage_club/v2 one, so it is listed here; both pages turn the course field red and go to it
+        COURSE_REQUIRED: 1,
+        // a screen handed over at the desk (vouchers kiosk): EVERY authenticated route answers it, v1 URLs too — the kiosk
+        // interceptor in js/v2/mc_vouchers brings the hand-over page back, so no "Not saved" toast on top (lead, 20 Nov)
+        KIOSK_LOCKED: 1,
+        // Manage Club v2 › Courses (courses-be.md): the course / lesson / questionnaire / solo hirers pages say each of these
+        // themselves (a stopped course, out of currency, publishing with no question, a fee already refunded or never charged)
+        COURSE_NOT_OFFERED: 1, SOLO_HIRE_OUT_OF_CURRENCY: 1, SYLLABUS_ENROLLED_ONLY: 1, NO_SOLO_LESSON: 1, NO_QUESTIONS: 1,
+        ALREADY_REFUNDED: 1, NOT_CHARGED: 1, COPY_FAILED: 1,
+        NOT_ENROLLED_ON_COURSE: 1,   // Q64 (21 Nov 2026): a member booking their own lesson on a course they are not on (club switch); every booking screen toasts the message
+        CURRENCY_ACK_REQUIRED: 1,    // E18 (22 Nov 2026): the v2 booking panel asks the pilot to tick "I know my currency is out of date" (only it sends currency_ack)
+        // Take payment's "use their account credit" (McPay, 21 Nov 2026): the credit already covers it / is not enough — they
+        // arrive on v1-style URLs and the payment dialogs say each of them themselves
+        CREDIT_COVERS: 1, NOT_ENOUGH_CREDIT: 1,
+        // account credit, round 2 (21 Nov 2026): the check right before a card is confirmed (CREDIT_CHANGED = the new amount, press
+        // Pay again), and an earlier card payment for the same invoices still being confirmed — said in the payment dialogs
+        CREDIT_CHANGED: 1, PAYMENT_OPEN: 1,
         // Emoji / 4-byte characters: unsupportedCharactersInterceptor (below) toasts its own
         // warning — for a request it blocked before sending AND for the backend's refusal.
         UNSUPPORTED_CHARACTERS: 1
@@ -194,6 +223,123 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // background writes nobody pressed for (v2 training): "viewed" when a row opens, the material heartbeat, the
         // questionnaire autosave — their pages say what they need to ("Not saved — trying again"); Mark as done toasts its own
         /\/course_assignments\/\d+\/viewed(\?|$)/, /\/course_materials\/\d+\/track(\?|$)/, /\/questionnaires\/attempt\/\d+\/save(\?|$)/];
+    // Manage Club v2 (20 Nov 2026, mockups/v2-build/manage-club/FACTS.md): on the v2 dispatchers only (manage_club/v2/…, pub/v2/…), so
+    // a v1 screen that relies on the generic toast for a NOT_FOUND keeps it. The foundation's gate answers NOT_FOUND / NOT_A_MEMBER,
+    // and McPay (js/v2/mc_core/mc_pay.js, over the money package's take / machine endpoints) says each of these in its own dialog.
+    var V2_URL = /\/api\/v1\/(manage_club|pub|caa_forms)\/v2\//;   // caa_forms/v2/…: the v2 CAA form page (package caa)
+    var HANDLED_V2_CODES = {
+        NOT_A_MEMBER: 1, NOT_FOUND: 1,
+        // the v2 CAA form page + its public signing page (caa-be.md §10): the page, its dialogs and the public page say each
+        REQUIRED_CHOICE: 1, NO_DOCUMENTS: 1, REASON_REQUIRED: 1, NOT_REMINDABLE: 1, ALREADY_REMINDED: 1, EMAIL_FAILED: 1, NOT_COMPLETED: 1,
+        WRONG_STATUS: 1, NOT_PENDING: 1, ALREADY_DONE: 1, LINK_CLOSED: 1, TOO_MANY_REQUESTS: 1, PDF_FAILED: 1, REFUSED: 1, READ_ONLY: 1,
+        OVERLAP: 1,   // Manage Club v2 › Instructors: an extra date that overlaps another of theirs — the date dialog says so on the field
+        // Manage Club v2 › Fuel and oil (fuel-be.md §9): the desk says each in the receipt / its dialogs (INVALID_UPLOAD is below)
+        ALREADY_DECIDED: 1, ALREADY_ASKED: 1, AMOUNT_CHANGED: 1, RATE_UNAVAILABLE: 1,
+        // Manage Club v2 › Today (today-be.md): the cancel / message dialogs and the two presses say each of these themselves
+        FLEW: 1, NOT_OVERDUE: 1, NOT_RETURNED_FIRST: 1, NO_PHONE: 1, TOO_SOON: 1, TOO_MANY: 1, SEND_FAILED: 1,
+        // Manage Club v2 › Aircraft + Maintenance (fleet-be.md): the add page, the Remove / back-online / limits / sign-off / certificate dialogs say each
+        ALREADY_IN_FLEET: 1, BOOKINGS_NOT_CANCELLED: 1, NOT_OFFLINE: 1, NOT_FITTED: 1, ALREADY_RESOLVED: 1, NO_VALIDITY: 1, BUSY: 1, INVALID_UPLOAD: 1, UPLOAD_FAILED: 1,
+        // Manage Club v2 › Accounting (accounting-be.md): the close / reopen / codes / export / connect dialogs and the link tab say each
+        NOT_SET_UP: 1, CODES_FIRST: 1, ALREADY_CONNECTED: 1, STATE_MISMATCH: 1, PROVIDER_REFUSED: 1, NOT_CONNECTED: 1, PAUSED: 1, SIGNED_OUT: 1,
+        MONTH_NOT_ENDED: 1, ALREADY_CLOSED: 1, LINES_WITHOUT_CODE: 1, NOT_CLOSED: 1, NOTHING_TO_EXPORT: 1, REF_TAKEN: 1,
+        MIXED_MEMBERS: 1, INVOICE_NOT_PAYABLE: 1, NO_MANDATE: 1, NO_GOCARDLESS: 1, AMBIGUOUS_MEMBERSHIP: 1, BELOW_MINIMUM: 1,
+        NO_CARD_MACHINE: 1, CANCELLED: 1, ALREADY_PAID: 1, CANCEL_FAILED: 1, STRIPE_UNAVAILABLE: 1,
+        AMOUNT_MISMATCH: 1, CURRENCY_MISMATCH: 1, CUSTOMER_MISMATCH: 1, INVOICE_MISMATCH: 1, INVOICE_NOT_FOUND: 1,
+        // Manage Club v2 › Trackers, Schedule display, Club documents (trackers_tv_docs-be.md): each page says these itself —
+        // a message already closed, a staff move refused half-way, a TV code nobody shows, remind with confirming off, delete for good
+        // before Remove (ALREADY_CLOSED / TOO_SOON / INVALID_UPLOAD are listed above)
+        MOVE_FAILED: 1, CODE_NOT_FOUND: 1, NOT_ASKED: 1, NOT_REMOVED: 1,
+        TRACKER_PERIOD_OVERLAP: 1,   // Trackers › staff fit / move (22 Nov 2026, N3): the dialog says it under "When did it happen"
+        // Manage Club v2 › money (money-be.md §6): the opened invoice (void, "Is this the same money?"), the refund and Collect now
+        // dialogs say each of these in the page themselves
+        NOT_VOIDABLE: 1, ALREADY_VOIDED: 1, PAYMENT_IN_PROGRESS: 1, NOT_HELD: 1, PAYMENT_NOT_CONFIRMED: 1, PAYMENT_FAILED: 1,
+        PAYMENT_ALREADY_LINKED: 1, CONFLICT: 1, COLLECTION_OFF: 1, COLLECTION_ERROR: 1, NOT_MIGRATED: 1, NOTHING_TO_REFUND: 1,
+        NOT_REFUNDABLE: 1, REFUND_TOO_LARGE: 1, OUT_OF_SYNC: 1, REFUND_IN_PROGRESS: 1, REFUND_FAILED: 1,
+        // Manage Club v2 › Airfield (airfield-be.md §5): the club page (links, rules, home, AirfieldHub), the public pilot form and the
+        // tower board say each of these in the page themselves (NOT_SET_UP, ALREADY_CONNECTED, NOT_CONNECTED, CANCELLED: above)
+        NO_HOME: 1, HUB_OFF: 1, AFH_FAILED: 1, TOO_MANY_CHANGES: 1, CODE_REQUIRED: 1, PAST_DAY: 1, BAD_TRANSITION: 1, NOT_ALLOWED: 1,
+        // Manage Club v2 › Members (members-be.md): the list, the member page (Overview, Documents, Aircraft), Joining, Invite,
+        // Import and the temporary member's page say each of these in the page themselves
+        TEMPORARY_MEMBER: 1, NOTHING_MISSING: 1, PLANE_LOCKED: 1, MEMBERSHIP_REQUIRED: 1, ALREADY_CONVERTED: 1, EMAIL_REQUIRED: 1,
+        END_DATE_REQUIRED: 1, OFFER_ALREADY_ACCEPTED: 1, REQUEST_PENDING: 1, INVITATION_FAILED: 1, ALREADY_MEMBER: 1,
+        REQUEST_NOT_FOUND: 1, INVALID_MEMBERSHIP: 1, PAYMENT_UNCONFIRMED: 1,
+        // Manage Club v2 › Packages + Membership types (memberships_packages-be.md): the sale / give / time / move / refund dialogs,
+        // the held package's notes, the offer form and the type cards say each of these themselves (ALREADY_PAID, NO_GOCARDLESS,
+        // NO_MANDATE, AMBIGUOUS_MEMBERSHIP, INVOICE_NOT_PAYABLE: above)
+        TOLD_REQUIRED: 1, NOT_ON_SALE: 1, SOLD: 1, NOT_PAID: 1, CLOSED: 1, NO_USE_BY: 1, NOT_MOVABLE: 1, NOT_ENOUGH: 1, NOT_FAILED: 1,
+        DD_ALREADY_SENT: 1, PERIOD_CLOSED: 1, HAS_MEMBERS: 1, PROTECTED: 1,
+        // Manage Club v2 › Vouchers + Voucher setup + the desk form (vouchers_office-be.md §6): one voucher's dialogs, Sell a voucher,
+        // From another seller, the code dialog and the handed-over screen say each of these themselves (NOT_ON_SALE, NOT_PAID,
+        // NOT_PENDING, ALREADY_PAID, REFUND_FAILED, SEND_FAILED: above; EXPIRED, CONFIRM_REQUIRED, STEP_UP_REQUIRED: the main list)
+        CODE_REFUSED: 1, NOT_PAID_YET: 1, NOT_BOOKED: 1, REFUNDED: 1, USED: 1, PLANE_NOT_FOR_FLIGHT: 1, PLANE_TAKEN: 1,
+        INSTRUCTOR_NOT_VALID: 1, INSTRUCTOR_BUSY: 1, DUPLICATE_REF: 1, CODE_TAKEN: 1, KIOSK_LOCKED: 1, DESK_CODE_USED: 1,
+        DESK_CODE_EXPIRED: 1, DESK_CODE_REPLACED: 1, DESK_WRONG_DEVICE: 1, DESK_DONE: 1, TOO_YOUNG: 1, NO_SLOTS: 1,
+        // Manage Club v2 › Flights + Shop (flights_shop-be.md): the opened rows, Change a flight, the dialogs and the till say each
+        // of these themselves (NOT_PAID, SEND_FAILED, NOT_SET_UP, CODE_REFUSED: above; BLOCKED, NOT_SUSPECT, OTHER_LEG_…: the v1 list)
+        NO_CHANGES: 1, NO_ENTRY: 1, UNAVAILABLE: 1, INVALID_ITEM: 1, NOT_PRICED: 1, ONE_CODE: 1, NOT_CHANGEABLE: 1,
+        NOT_CANCELLABLE: 1, NOT_PAYABLE: 1, USE_TAKE_PAYMENT: 1, MONTH_CLOSED: 1, NO_EMAIL: 1,
+        // Manage Club v2 › Training + BookedScheduler sync (training_bs-be.md): the find-the-student piece, "No record needed", the exam
+        // result dialog, the exam rows, one import's take-back / read-again and the BookedScheduler tabs say each of these themselves
+        // (CONFIRM_REQUIRED, FILE_MISSING, INVALID_EMAIL: the main list; NOT_CONNECTED: above)
+        NO_FLIGHTS: 1, NOT_DISMISSABLE: 1, ALREADY_ENTERED: 1, SALE_CANCELLED: 1, HAS_RESULT: 1, RUN_BUSY: 1, NOTHING_TO_TAKE_BACK: 1,
+        ALREADY_RUNNING: 1, BS_UNREACHABLE: 1, SETUP_FAILED: 1,
+        // Manage Club v2 › Settings (settings-be.md): the confirm dialog, Changed recently, the check types, the nightly report and
+        // How the club is paid say each of these themselves (CODE_TAKEN, SEND_FAILED, ALREADY_CONNECTED, NOT_CONNECTED, INVALID_UPLOAD: above)
+        CHANGED_ELSEWHERE: 1, NOT_UNDOABLE: 1, ALREADY_THAT: 1, ALREADY_SET: 1, IN_USE: 1, NO_RECIPIENT: 1, INVALID_STRIPE_ACCOUNT: 1,
+        STRIPE_ACCOUNT_MISMATCH: 1, STRIPE_ACCOUNT_IN_USE: 1, STRIPE_FAILED: 1, GOCARDLESS_FAILED: 1,
+        // … Settings › Reminders and Emails sent (settings23-be.md, 23 Nov 2026): the panels' dialogs and toasts say each
+        // (CONFIRM_REQUIRED, VALIDATION_ERROR: the main list; TOO_SOON, TOO_MANY, SEND_FAILED, CHANGED_ELSEWHERE, ALREADY_SET: above)
+        KIND_OFF: 1, TOO_MANY_TESTS: 1, NO_ADDRESS: 1, NOT_RESENDABLE: 1, NOT_SENT: 1, NOT_AVAILABLE: 1,
+        // … and back from GoCardless on the v2 page (payments/gocardless_return, 21 Nov 2026): the page's banner says it
+        OAUTH_STATE_REQUIRED: 1, OAUTH_STATE_EXPIRED: 1, RECONNECT_FAILED: 1, RECONNECT_UNVERIFIED: 1, ORGANISATION_MISMATCH: 1,
+        // Manage Club v2 › Safety (safety-be.md): one report's page, the registers' rows and every Safety dialog say each of these
+        // themselves (CLOSED, NOT_CLOSED, INVALID_UPLOAD, PDF_FAILED: above)
+        ALREADY: 1, WRONG_STEP: 1, SAME_PERSON: 1, FINDINGS_OPEN: 1, NEEDS_VERSION: 1, NOTHING_TO_DO: 1,
+        // Manage Club v2 › the home (home-be.md): "Put the checklist away" before all five steps are done — the home says so itself
+        SETUP_NOT_DONE: 1,
+        // Manage Club v2 › Vouchers, the customer's side (vouchers_customer-be.md §8): the claim page, the parent's page, the desk form and
+        // Change a flight's voucher field say each of these themselves (TOO_YOUNG, USED, REFUNDED, NOT_PAID, NO_SLOTS, SEND_FAILED, PDF_FAILED:
+        // above; EXPIRED: the main list)
+        TOO_MANY_TRIES: 1, SLOT_TAKEN: 1, WAITING_PARENT: 1, NOT_WAITING: 1, TOO_LATE_TO_MOVE: 1, ALREADY_CONFIRMED: 1, ALREADY_DECLINED: 1,
+        LINK_EXPIRED: 1, LINK_REPLACED: 1, BOOKED_ELSEWHERE: 1,
+        // Manage Club v2 › roles (owner, 21 Nov 2026): "Admin staff" is no longer given — the member page never asks for it, so this
+        // only reaches a hand-made call; the refusal says "make them an Administrator instead"
+        ROLE_RETIRED: 1,
+        // Courses enrolment (22 Nov 2026): My Account "Start this course" (…/courses/{id}/start) and the Instructor Dashboard's enrol
+        // dialog (…/courses/{id}/enrol_student), both manage_club/v2/courses/…: each dialog says these itself
+        NOT_OPEN_TO_MEMBERS: 1, NOT_APPROVED: 1, ALREADY_ENROLLED: 1, FEE_CHANGED: 1,
+        // Manage Club v2 › Rental items (23 Nov 2026, rental-be.md): the page says each of these itself (on the field, in the
+        // dialog, or in its own toast): an item that was removed, a booking too old / not started / with nothing out to count,
+        // nothing to undo, a picture that could not be stored
+        REMOVED: 1, TOO_OLD: 1, NOT_STARTED: 1, NOTHING_TAKEN: 1, NOTHING_CHANGED: 1, NOTHING_TO_UNDO: 1, SAVE_FAILED: 1,
+        // Manage Club v2 › Instruction prices (23 Nov 2026, prices23-be.md): the form says the same name twice on its field and a
+        // price someone changed meanwhile above its fields; "Put prices up" shows the list as it is now; "Put it back" says why not
+        DUPLICATE_NAME: 1, PRICE_CHANGED: 1, PRICES_CHANGED: 1, NOT_PUT_BACK: 1
+    };
+    // Manage Club v2 › Instruction prices: "Put prices up" asks the server for each price before and after as you type (apply 0;
+    // saves nothing): a refused look must never say "Not saved"
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/prices\/\d+\/bulk(\?|$)/);
+    // Manage Club v2 › Rental items: what a change WOULD do (the confirm dialog and the hint under "How many the club has"; saves nothing)
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/rental\/\d+\/items\/\d+\/preview(\?|$)/);
+    // Manage Club v2 › the home: "Pick up where you left off" (POST …/recent when anything is opened) and a search that found
+    // nothing (POST …/missed) — nobody pressed "save"; a refused recent (a person who just left the club) must never say "Not saved"
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/home\/\d+\/(recent|missed)(\?|$)/);
+    // Manage Club v2 › Safety: "opened" stamped when a member opens a bulletin / a document on My Account → Safety (nobody pressed for it)
+    SILENT_URL_PATTERNS.push(/\/sms\/v2\/opened(\?|$)/);
+    // McPay's card-machine poll (POST …/machine/{pi}/check every 2 s): nobody pressed for it, the dialog shows what the reader says
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/money\/\d+\/machine\/[^\/?]+\/check(\?|$)/);
+    // fuel and oil "what comes back" as you type (the desk's preview, the pilot's preview): a POST that saves nothing
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/fuel\/\d+\/receipts\/\d+\/preview(\?|$)/, /\/lubricant_receipts\/v2\/preview(\?|$)/);
+    // Manage Club v2 › Flights: what a change / a merge / cancelling a claim WOULD do (POSTs that save nothing; the page says any refusal)
+    // (rental_preview, 23 Nov 2026, R2: what correcting the flight's rental charge would do; saves nothing)
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/flights\/\d+\/flights\/\d+\/(preview|cancel_preview|rental_preview)(\?|$)/, /\/manage_club\/v2\/flights\/\d+\/twins\/\d+\/preview(\?|$)/);
+    // Manage Club v2 › Vouchers, the customer's public pages (vouchers_customer): every refusal of the claim / parent / desk form is said
+    // in the page (a person with no account sees no "Not saved" toast from the app)
+    SILENT_URL_PATTERNS.push(/\/pub\/v2\/vouchers\/(code|parent)\/[^\/?]+\/[a-z_]+(\?|$)/, /\/pub\/v2\/vouchers\/desk\/[^\/?]+\/(open|finish)(\?|$)/);
+    // My Account v2 › Memberships › "Renew now" (POST my_account/v2/renewal/{member row}, owner 23 Nov 2026, N45): the renew dialog
+    // says every answer itself (RENEWAL_CHANGED, RENEWAL_IN_PROGRESS, NOT_RENEWABLE, NO_CARD, CARD_UNAVAILABLE, a lost answer …),
+    // after its runway, so a "Not saved" toast on top would be a second, earlier voice
+    SILENT_URL_PATTERNS.push(/\/my_account\/v2\/renewal\/\d+(\?|$)/);
 
     function settle(x) {
         var cfg = x && x.config;
@@ -229,6 +375,7 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         if (status === 401) { return; }                   // session freeze owns this
         var code = codeOf(data);
         if (code && HANDLED_CODES[code]) { return; }
+        if (code && HANDLED_V2_CODES[code] && V2_URL.test(config.url || '')) { return; }
         var at = new Date().getTime();
         setTimeout(function () {
             var ToastService = $injector.get('ToastService');

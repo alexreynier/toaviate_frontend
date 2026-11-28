@@ -80,8 +80,17 @@ app.factory('CourseService', CourseService);
             return $http.get('/api/v1/courses/' + id).then(handleSuccess, handleError2);
         }
 
-        function GetCoursesByClubId(club_id) {
-            return $http.get('/api/v1/courses/club/'+club_id).then(handleSuccess, handleError2);
+        // forBooking (optional; the v2 booking panel and v2 Find a slot, Q64 21 Nov 2026): {keep: course id} or true →
+        // ?for_booking=1[&keep=] — while the club lets members book only courses they are enrolled on, a member gets only
+        // those (the answer says enrolled_only). Every other caller passes nothing and gets what it always did.
+        function GetCoursesByClubId(club_id, forBooking) {
+            var q = '';
+            if (forBooking) {
+                q = '?for_booking=1';
+                var keep = (forBooking && forBooking.keep) ? parseInt(forBooking.keep, 10) : 0;
+                if (keep > 0) { q += '&keep=' + keep; }
+            }
+            return $http.get('/api/v1/courses/club/'+club_id+q).then(handleSuccess, handleError2);
         }
 
         function GetCoursesByUserId(user_id){

@@ -1,0 +1,108 @@
+<!-- Manage Club v2 › Accounting → Payments (dashboard.v2.mc_payments). Design: mockups/manage-club/invoices-payments.html
+     vPayments / payRow / payOpen / refundDlg. McMoneyPaymentsController (js/v2/mc_money). Prefix acc-. -->
+<main class="ta-page acc" data-e2e="acc-payments">
+  <ng-include src="'views/v2/mc_money/_bar.html'"></ng-include>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- loading · could not load -->
+  <section class="ta-card acc-skel" ng-if="vm.loading" aria-busy="true" aria-label="Loading the figures"><span class="ta-skel"></span><span class="ta-skel"></span></section>
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the payments"><mc-skel n="6"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err" data-e2e="acc-err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && vm.fresh" data-e2e="acc-fresh">
+    <mc-empty icon="fa-credit-card" title="No payments yet" text="Every card payment, direct debit and recorded transfer appears here, with the invoices it paid and what it cost."></mc-empty>
+  </section>
+
+  <!-- ═══ what came in ═══ -->
+  <section class="ta-card acc-sum" aria-label="What came in" ng-if="!vm.loading && !vm.err && !vm.fresh && vm.fig" ng-class="{'acc-sum--busy': vm.busy}" data-e2e="acc-sum">
+    <div class="acc-sum__top">
+      <div class="acc-sum__fig"><span class="acc-sum__k"><i class="fas fa-arrow-down"></i>Came in · {{ vm.perWords()[1] }}</span><span class="acc-sum__v" data-e2e="acc-camein">{{ vm.money(vm.fig.came_in) }}</span><span class="acc-sum__s"><b>{{ vm.plural(vm.fig.count, 'payment') }}</b> that reached the club, after refunds. What is still with the bank is not counted until it is confirmed.</span></div>
+      <div class="ta-pickf acc-periodf" ng-include="'views/v2/mc_money/_period.html'"></div>
+    </div>
+    <mc-tiles items="vm.methodTiles" cls="mc-tiles--4 acc-methods" on-act="vm.tile(item)"></mc-tiles>
+    <mc-tiles items="vm.alsoTiles" cls="mc-tiles--3 acc-also" on-act="vm.tile(item)"></mc-tiles>
+    <div class="acc-net" aria-label="What reaches the club" ng-if="vm.fees && vm.fig.fees" data-e2e="acc-net">
+      <span class="acc-net__t"><small>Came in</small><b>{{ vm.money(vm.fig.came_in) }}</b></span><span class="acc-net__op">−</span>
+      <span class="acc-net__t"><small>Stripe and GoCardless fees</small><b>{{ vm.money(vm.fig.fees.provider) }}</b></span><span class="acc-net__op">−</span>
+      <span class="acc-net__t"><small>ToAviate fee</small><b>{{ vm.money(vm.fig.fees.toaviate) }}</b></span><span class="acc-net__op">=</span>
+      <span class="acc-net__t acc-net__t--sum"><small>Reaches the club</small><b>{{ vm.money(vm.fig.fees.reaches_club) }}</b></span>
+      <span class="acc-net__hint">{{ vm.netHint() }}</span>
+    </div>
+    <span class="acc-locked" ng-if="!vm.fees" data-e2e="acc-locked"><i class="fas fa-lock"></i>What the payments cost, and what reaches the club’s bank, is shown to admins, super admins and accounting staff.</span>
+  </section>
+
+  <!-- ═══ the list ═══ -->
+  <section class="ta-list acc-list acc-pay" aria-label="Payments" ng-if="!vm.loading && !vm.err && !vm.fresh" ng-class="{'acc-list--busy': vm.busy}" data-e2e="acc-list">
+    <div class="ta-list__tools"><div class="acc-tools">
+      <div class="acc-tools__top">
+        <div class="ta-chips">
+          <button type="button" class="ta-chip" ng-repeat="c in vm.chips() track by c[0]" ng-class="{'ta-chip--attn': c[0] === 'failed', 'ta-chip--on': vm.filter === c[0]}" ng-click="vm.setFilter(c[0])" aria-pressed="{{ vm.filter === c[0] ? 'true' : 'false' }}" no-busy-guard data-e2e="acc-chip" data-f="{{ c[0] }}">{{ c[1] }}<span class="ta-chip__n">{{ vm.counts[c[0]] || 0 }}</span></button>
+          <button type="button" class="ta-chip ta-chip--on" ng-if="vm.method" ng-click="vm.setMethod(vm.method)" title="Stop filtering by method" no-busy-guard data-e2e="acc-chip-method"><i class="fas fa-times"></i>{{ vm.METHODS[vm.method] }}</button>
+        </div>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="acc-pq" placeholder="Member, invoice or reference" ng-model="vm.q" ng-change="vm.search()" aria-label="Search payments" autocomplete="off" data-e2e="acc-q"></label>
+      </div>
+      <div class="acc-tools__row"><span ng-bind-html="vm.countLine()"></span></div>
+    </div></div>
+    <div class="ta-list__cols"><span></span><span>Who and how</span><span>Paid for</span><span>Taken</span><span>Status</span><span class="ta-r">Amount</span><span></span></div>
+
+    <div class="ta-row" ng-repeat="p in vm.rows track by p.id" ng-class="{'ta-row--open': vm.openId === p.id, 'acc-row--out': p._gone}" id="acc-p-{{ p.id }}" data-e2e="acc-row" data-row="{{ p.id }}" data-st="{{ p.st }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(p)" aria-expanded="{{ vm.openId === p.id ? 'true' : 'false' }}" aria-label="{{ p.member.name }}, {{ p._m.t }}, {{ p._w.t }}, {{ vm.money(p.amount) }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic ta-ic--sm" ng-class="{'ta-ic--bad': p._bad}"><i class="{{ p._m.ic }}"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ p.member.name || 'Someone who is not a member' }}<span class="ta-tag acc-guest" ng-if="p.member.guest">Not a member</span></span><span class="ta-row__sub">{{ p.sub || p._m.t }}</span></span>
+        <span class="ta-row__meta"><span class="acc-for"><span class="ta-ref" ng-if="p._for.ref">{{ p._for.ref }}</span>{{ p._for.t }}</span><span class="ta-row__date">{{ p.at | mcDate }} · {{ vm.time(p.at) }}</span><span class="ta-pill ta-pill--{{ p._w.tone }}"><i class="fas {{ p._w.ic }}"></i>{{ p._w.t }}</span></span>
+        <span class="ta-row__end ta-money acc-amt">{{ vm.money(p.amount) }}<small ng-if="p.refunded > 0 && !p._gone">{{ vm.money(p.refunded) }} back</small></span>
+        <span class="ta-row__acts"><i class="fas fa-chevron-down acc-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.openId === p.id" data-e2e="acc-detail"><ng-include src="'views/v2/mc_money/_pay_open.html'" ng-init="X = vm.det[p.id]"></ng-include></div>
+    </div>
+
+    <mc-empty ng-if="!vm.rows.length && (vm.q || vm.filter !== 'all' || vm.method)" icon="fa-search" title="Nothing matches" text="No payment in this period matches. Search looks at the member’s name, the invoice numbers and the payment reference.">
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.showAll()" no-busy-guard>Show all payments</button>
+    </mc-empty>
+    <mc-empty ng-if="!vm.rows.length && !vm.q && vm.filter === 'all' && !vm.method" icon="fa-calendar-alt" title="No payments in this period" text="Choose another period with the button above."></mc-empty>
+    <div class="acc-more" ng-if="vm.more"><span>{{ vm.rows.length }} of {{ vm.total }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.loadMore()" ng-disabled="vm.moreBusy" no-busy-guard data-e2e="acc-more"><span class="ta-spin ta-spin--dark" ng-if="vm.moreBusy"></span>Show {{ vm.total - vm.rows.length > 50 ? 50 : vm.total - vm.rows.length }} more</button></div>
+  </section>
+
+  <!-- ═══ refund a payment: how much, why, what it changes, then "are you sure". Back to its source (21 Nov 2026, round 2):
+       account credit → the account credit, a card topped up by credit → both, a part of it in the proportion it was paid ═══ -->
+  <div class="ta-dlg-scrim acc-rf" ng-if="vm.rf" ng-click="vm.rfClose()" no-busy-guard data-e2e="acc-refund">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acc-rf-t" ng-click="$event.stopPropagation()" no-busy-guard>
+      <div class="ta-dlg__hd mc-pay__hd" ng-class="'mc-pay__hd--' + (vm.rf.stage === 'done' ? 'good' : vm.rf.stage === 'form' ? 'warn' : 'bad')"><div class="ta-dlg__grab"></div>
+        <button type="button" class="ta-dlg__x" ng-click="vm.rfClose()" aria-label="Close" ng-disabled="vm.rf.stage === 'busy'" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.rf.kind === 'credit' ? 'fa-wallet' : 'fa-undo'"></i>{{ vm.rf.eyebrow }} · {{ vm.rf.p.member.name }}</div>
+        <div class="ta-dlg__amt" id="acc-rf-t">{{ vm.money(vm.rf.stage === 'done' ? vm.rf.did : vm.rfOk() ? vm.rfAmt() : vm.rf.left) }}</div>
+        <div class="ta-dlg__sub">{{ vm.rf.to }} · paid {{ vm.rf.p.at | mcDate }}{{ vm.rf.refs ? ' · ' + vm.rf.refs : '' }}</div>
+      </div>
+      <!-- how much, why -->
+      <div class="ta-dlg__body" ng-if="vm.rf.stage === 'form'">
+        <span class="ta-sec-k">How much</span>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.rf.mode === 'all'}" ng-click="vm.rfMode('all')" aria-pressed="{{ vm.rf.mode === 'all' ? 'true' : 'false' }}" no-busy-guard data-e2e="acc-rf-all">
+          <span class="ta-opt__ic"><i class="fas fa-undo"></i></span><span><span class="ta-opt__t">{{ vm.rf.p.refunded > 0 ? 'All that is left · ' : 'All of it · ' }}{{ vm.money(vm.rf.left) }}</span><span class="ta-opt__s">{{ vm.rf.p.refunded > 0 ? vm.money(vm.rf.p.refunded) + ' was already refunded' : vm.rf.kind === 'both' ? 'Each part goes back where it came from' : 'The whole payment goes back' }}</span></span><span class="ta-opt__dot"></span></button>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.rf.mode === 'part'}" ng-click="vm.rfMode('part')" aria-pressed="{{ vm.rf.mode === 'part' ? 'true' : 'false' }}" no-busy-guard data-e2e="acc-rf-part">
+          <span class="ta-opt__ic"><i class="fas fa-adjust"></i></span><span><span class="ta-opt__t">Part of it</span><span class="ta-opt__s">For example a landing fee charged by mistake</span></span><span class="ta-opt__dot"></span></button>
+        <div class="ta-field" ng-if="vm.rf.mode === 'part'" ng-class="{'ta-field--error': vm.rf.err.amount}"><label class="ta-label" for="acc-rf-amt">Amount to refund <span class="ta-req">Required</span></label>
+          <span class="mc-money"><b>£</b><input class="ta-input" id="acc-rf-amt" inputmode="decimal" autocomplete="off" ng-model="vm.rf.amount" ng-change="vm.rf.err.amount = ''" placeholder="0.00" data-e2e="acc-rf-amt"></span>
+          <span class="ta-field__msg" ng-if="vm.rf.err.amount">{{ vm.rf.err.amount }}</span><span class="ta-hint" ng-if="!vm.rf.err.amount">Up to {{ vm.money(vm.rf.left) }}{{ vm.rf.rule ? '. ' + vm.rf.rule : '' }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.rf.err.why}"><label class="ta-label" for="acc-rf-why">Why <span class="ta-req">Required</span></label>
+          <input class="ta-input" id="acc-rf-why" maxlength="200" autocomplete="off" ng-model="vm.rf.why" ng-change="vm.rf.err.why = ''" placeholder="For example: the lesson was cancelled by the club" data-e2e="acc-rf-why">
+          <span class="ta-field__msg" ng-if="vm.rf.err.why">{{ vm.rf.err.why }}</span><span class="ta-hint" ng-if="!vm.rf.err.why">Kept with the payment, with your name and the date.</span></div>
+        <mc-delta ng-if="vm.rf.delta" rows="vm.rf.delta"></mc-delta>
+        <div class="ta-note ta-note--bad acc-fail" ng-if="vm.rf.note" role="alert"><i class="fas fa-times-circle"></i><div>{{ vm.rf.note }}</div></div>
+      </div>
+      <div class="ta-dlg__ft" ng-if="vm.rf.stage === 'form'"><button type="button" class="ta-btn" ng-click="vm.rfClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.rfNext()" ng-disabled="vm.rf.planning" no-busy-guard data-e2e="acc-rf-next"><span class="ta-spin" ng-if="vm.rf.planning"></span>{{ vm.rfOk() ? 'Refund ' + vm.money(vm.rfAmt()) + '…' : 'Refund…' }}</button></div>
+      <!-- are you sure -->
+      <div class="ta-dlg__body" ng-if="vm.rf.stage === 'sure' || vm.rf.stage === 'busy'">
+        <div class="acc-sure"><b>Refund {{ vm.money(vm.rfAmt()) }}{{ vm.rf.kind === 'card' ? ' to ' + vm.rf.to : '' }}?</b><span data-e2e="acc-rf-split">{{ vm.rf.split ? vm.rf.split + '. ' : '' }}It can’t be undone. To charge it again, {{ vm.first(vm.rf.p.member) }} has to pay again.</span></div>
+        <span class="mc-rule"><i class="fas fa-comment-alt"></i><span>Reason: “{{ vm.rf.why.trim() }}”</span></span>
+        <div class="ta-note ta-note--bad acc-fail" ng-if="vm.rf.note" role="alert"><i class="fas fa-times-circle"></i><div>{{ vm.rf.note }}</div></div>
+      </div>
+      <div class="ta-dlg__ft" ng-if="vm.rf.stage === 'sure' || vm.rf.stage === 'busy'"><button type="button" class="ta-btn" ng-click="vm.rfBack()" ng-disabled="vm.rf.stage === 'busy'" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.rfGo()" ng-disabled="vm.rf.stage === 'busy'" no-busy-guard data-e2e="acc-rf-go"><span class="ta-spin" ng-if="vm.rf.stage === 'busy'"></span><i class="fas fa-undo" ng-if="vm.rf.stage !== 'busy'"></i>{{ vm.rf.stage === 'busy' ? 'Refunding…' : 'Refund ' + vm.money(vm.rfAmt()) + ' now' }}</button></div>
+      <!-- done -->
+      <div ng-if="vm.rf.stage === 'done'" data-e2e="acc-rf-done"><div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>Refunded</h3><p data-e2e="acc-rf-done-text">{{ vm.rf.doneText }}</p></div><div class="ta-note ta-note--warn" ng-if="vm.rf.note" role="alert"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.rf.note }}</div></div></div>
+      <div class="ta-dlg__ft" ng-if="vm.rf.stage === 'done'"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.rfClose()" no-busy-guard>Done</button></div>
+    </div>
+  </div>
+</main>

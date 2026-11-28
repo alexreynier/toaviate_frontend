@@ -46,10 +46,10 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 app.controller('HomeV2Controller', HomeV2Controller);
 HomeV2Controller.$inject = ['$rootScope', '$scope', '$state', '$location', '$timeout', '$q', '$http', 'BookingsV2Data', 'BookingService', 'BookoutService',
     'MemberService', 'PaymentModeService', 'PaymentService', 'VoucherService', 'CourseAssignmentService', 'CourseService',
-    'ExamSalesService', 'CaaFormsService', 'ToastService', 'SalesEnquiryService', 'EnquiryAsk', 'SwitchV2Data'];
+    'ExamSalesService', 'CaaFormsService', 'ToastService', 'SalesEnquiryService', 'EnquiryAsk', 'SwitchV2Data', 'PkgHome'];
 function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $http, BookingsV2Data, BookingService, BookoutService,
     MemberService, PaymentModeService, PaymentService, VoucherService, CourseAssignmentService, CourseService,
-    ExamSalesService, CaaFormsService, ToastService, SalesEnquiryService, EnquiryAsk, SwitchV2Data) {
+    ExamSalesService, CaaFormsService, ToastService, SalesEnquiryService, EnquiryAsk, SwitchV2Data, PkgHome) {
 
     var vm = this;
     var D = vm.D = BookingsV2Data;
@@ -101,6 +101,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     vm.attn = [];
     vm.offerAttn = [];             // C44: one "Needs you" chip per open Suggest-a-time offer (bookings/v2/upcoming offers[])
     var sumAttn = [];              // the summary's own chips (C29)
+    var pkgAttn = [];              // Packages (Manage Club v2, memberships_packages): on hold / failed / running out / ran out
     vm.attnAll = false;
     vm.attnShown = function () { return vm.attnAll ? vm.attn : vm.attn.slice(0, 3); };
     vm.attnGo = attnGo;
@@ -119,6 +120,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     loadPaymentSwitchBanner();
     loadRows();
     loadAccountSummary();
+    loadPackages();
     buildGroups();
 
     // ═══ today's rows ═══
@@ -365,7 +367,11 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
                     + (until ? ', open until ' + D.fDay(until) + ' ' + D.fTime(until) : '') };
         });
     }
-    function mergeAttn() { vm.attn = vm.offerAttn.concat(sumAttn); }
+    function mergeAttn() { vm.attn = vm.offerAttn.concat(sumAttn, pkgAttn); }
+    // the member's packages (js/v2/mc_packages, over packages/v2/mine): a Packages tile under Money + the chips
+    function loadPackages() {
+        PkgHome.load().then(function (r) { vm.pkgTile = r.tile; pkgAttn = r.chips; mergeAttn(); buildGroups(); });
+    }
     function attnGo(a) {
         if (a.offerId) { $state.go('dashboard.v2.bookings', { offer: a.offerId }); return; }
         var g = String(a.go || '');
@@ -412,7 +418,8 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
             { label: 'Money', ic: 'fa-wallet', tiles: [
                 showB && { k: 'invoices', t: 'Invoices & payments', ic: 'fa-file-invoice-dollar', state: 'dashboard.my_account.invoices', links: [['Invoices', 'dashboard.my_account.invoices'], ['Payments', 'dashboard.my_account.payments']] },
                 { k: 'memberships', t: 'Memberships & cards', ic: 'fa-id-card', state: 'dashboard.my_account.memberships', links: [['Memberships', 'dashboard.my_account.memberships'], ['Payment methods', 'dashboard.my_account.payment_methods']] },
-                vm.hasVouchers && { k: 'vouchers', t: 'My vouchers', ic: 'fa-ticket-alt', state: 'dashboard.my_account.my_vouchers' }
+                vm.hasVouchers && { k: 'vouchers', t: 'My vouchers', ic: 'fa-ticket-alt', state: 'dashboard.my_account.my_vouchers' },
+                vm.pkgTile && angular.copy(vm.pkgTile)
             ] },
             { label: 'Me & documents', ic: 'fa-user', tiles: [
                 { k: 'details', t: 'My details', ic: 'fa-user', state: 'dashboard.my_account.manage', links: [['Details', 'dashboard.my_account.manage'], ['Security', 'dashboard.my_account.security'], ['Next of kin', 'dashboard.my_account.nok'], ['Reminders', 'dashboard.my_account.reminders']] },

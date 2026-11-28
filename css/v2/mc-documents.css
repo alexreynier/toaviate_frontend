@@ -1,0 +1,341 @@
+/* ═══ Manage Club v2 — Club documents (Ops) (package `trackers_tv_docs`, built 20 Nov 2026) ═══
+   mockups/manage-club/css/club-documents.css, as drawn. Prefix cdo-. Tokens only, on css/ta-base.css + css/v2/mc-core.css (mc-);
+   night = ta-night tokens (no body.night-mode here). Two things are pictures with their own colours, named once at the top of
+   their section: the cover (a printed page, white in both themes) and the phone the "see it as" preview sits in.
+     cdo-cover    a document's cover: a sheet drawn at 168 × 224 and scaled to --n px (or the picture the browser made, cdo-cover__img)
+     cdo-sec      a section of the shelf (a .ta-list with a header) · cdo-doc a document row's own cells · cdo-open the opened document
+     cdo-file     the "Add documents" dialog's file rows · cdo-rail the side column · cdo-device the phone of "See it as"
+     cdo-dropall  "drop to add" over the whole page · cdo-msec a section heading on the member's own page (My Account v2)
+   Motion is a class for ONE render (cdo-in, cdo-flash, cdo-out, cdo-secin), never while typing; off under prefers-reduced-motion. ═══ */
+/* ───── layout ───── */
+.cdo-grid { display: grid; gap: 14px; align-items: start; min-width: 0; }
+.cdo-main { display: grid; gap: 14px; min-width: 0; }
+.cdo-rail { display: grid; gap: 14px; min-width: 0; }
+@media (min-width: 1000px) {
+  .cdo-grid { grid-template-columns: minmax(0, 1fr) 300px; }
+  .cdo-rail { position: sticky; top: calc(var(--ta-top-offset, 50px) + 14px); }
+}
+
+/* the tools row under the page bar's tabs: chips, search, arrange */
+.cdo-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.cdo-tools .ta-chips { flex: 1 1 260px; }
+.cdo-tools .ta-search { flex: 1 1 220px; max-width: 320px; }
+.cdo-arrbar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--ta-r-tile); background: var(--ta-zone-wash); border: 1px solid var(--ta-zone-line); font-size: 13px; color: var(--ta-ink-2); }
+.cdo-arrbar > i { color: var(--ta-zone-ink); }
+.cdo-arrbar > span { flex: 1 1 240px; min-width: 0; }
+
+/* ───── the cover: a sheet of paper, drawn once at 168 × 224 and scaled ─────
+   A cover is a PICTURE of a printed page, not app chrome: white paper and its own inks in both themes. Its colours and its
+   typeface are named once, here; every rule below uses these names. Its type (6.5–9.5px) is the picture's scale. */
+.cdo-cover {
+  --cdo-c-paper: #fff;
+  --cdo-c-ink: #0f172a;
+  --cdo-c-ink-2: #1e293b;
+  --cdo-c-muted: #64748b;
+  --cdo-c-faint: #94a3b8;
+  --cdo-c-rule: #dbe1ea;
+  --cdo-c-box: #b6c0cf;
+  --cdo-c-cell: #d6dce6;
+  --cdo-c-head: #dcfce7;
+  --cdo-c-edge: rgba(15, 23, 42, 0.09);
+  --cdo-c-shade: rgba(15, 23, 42, 0.16);
+  --cdo-c-pdf: #dc2626;
+  --cdo-c-doc: #2563eb;
+  --cdo-c-xls: #16a34a;
+  --cdo-c-img: #0891b2;
+  --cdo-c-vid: #7c3aed;
+  --cdo-c-zip: #b45309;
+  --cdo-c-sky: #7dd3fc;
+  --cdo-c-sky-2: #bae6fd;
+  --cdo-c-grass: #86a36b;
+  --cdo-c-grass-2: #5d7f4a;
+  --cdo-c-tarmac: #475569;
+  --cdo-c-tarmac-edge: rgba(255, 255, 255, 0.35);
+  --cdo-c-film: #1e293b;
+  --cdo-c-film-2: #0f172a;
+  --cdo-c-play: rgba(255, 255, 255, 0.92);
+  --cdo-c-font: Helvetica, Arial, sans-serif;
+  --cdo-c-sheet: 0 1px 2px var(--cdo-c-shade), 0 0 0 1px var(--cdo-c-edge);
+}
+.cdo-cover { position: relative; flex: none; display: block; width: calc(var(--n, 42) * 1px); height: calc(var(--n, 42) * 1.3333px); border-radius: calc(var(--n, 42) * 0.07px); background: var(--cdo-c-paper); overflow: hidden;
+  /* the sheet's own edge: paper has the same thin shadow in both themes */
+  box-shadow: var(--cdo-c-sheet); }
+.cdo-cover__pg { position: absolute; left: 0; top: 0; width: 168px; height: 224px; transform: scale(calc(var(--n, 42) / 168)); transform-origin: 0 0; padding: 20px 16px 0; color: var(--cdo-c-ink-2); font-family: var(--cdo-c-font); text-align: left; line-height: 1.2; }
+.cdo-cover__band { position: absolute; left: 0; right: 0; top: 0; height: 9px; background: var(--ft, var(--cdo-c-muted)); }
+.cdo-cover__club { display: block; font-size: 6.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cdo-c-faint); }
+.cdo-cover__t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 7px; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; color: var(--cdo-c-ink); }
+.cdo-cover__s { display: block; margin-top: 3px; font-size: 7px; color: var(--cdo-c-muted); }
+.cdo-cover__rule { display: block; height: 1.5px; margin: 9px 0 10px; background: var(--ft, var(--cdo-c-muted)); opacity: 0.55; }
+.cdo-cover__lines { display: block; height: 60px; background: repeating-linear-gradient(180deg, var(--cdo-c-rule) 0 4px, transparent 4px 11px); }
+.cdo-cover__lines--short { height: 26px; width: 62%; margin-top: 8px; }
+.cdo-cover__ext { position: absolute; left: 12px; bottom: 12px; padding: 3px 7px 2px; border-radius: 4px; background: var(--ft, var(--cdo-c-muted)); color: var(--cdo-c-paper); font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; }
+/* at row size the letters are too small to read: the badge is drawn outside the scaled page */
+.cdo-cover__tag { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0 1px; background: var(--ft, var(--cdo-c-muted)); color: var(--cdo-c-paper); font-size: 8.5px; line-height: 1.2; font-weight: 800; letter-spacing: 0.05em; text-align: center; }
+.cdo-cover--lg .cdo-cover__tag { display: none; }
+.cdo-cover:not(.cdo-cover--lg) .cdo-cover__ext { display: none; }
+/* by file type */
+.cdo-cover--pdf { --ft: var(--cdo-c-pdf); } .cdo-cover--doc { --ft: var(--cdo-c-doc); } .cdo-cover--xls { --ft: var(--cdo-c-xls); } .cdo-cover--img { --ft: var(--cdo-c-img); } .cdo-cover--vid { --ft: var(--cdo-c-vid); } .cdo-cover--zip { --ft: var(--cdo-c-zip); }
+/* by what is on the page */
+.cdo-cover__boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 2px; }
+.cdo-cover__boxes i { height: 17px; border: 1px solid var(--cdo-c-box); border-radius: 2px; }
+.cdo-cover__boxes i:nth-child(5) { grid-column: 1 / -1; height: 30px; }
+.cdo-cover__ticks { display: grid; gap: 6px; margin-top: 2px; }
+.cdo-cover__ticks i { display: block; height: 7px; margin-left: 13px; border-radius: 2px; background: var(--cdo-c-rule); position: relative; }
+.cdo-cover__ticks i::before { content: ""; position: absolute; left: -13px; top: -1px; width: 8px; height: 8px; border: 1px solid var(--cdo-c-faint); border-radius: 2px; }
+.cdo-cover__ticks i:nth-child(odd) { width: 78%; } .cdo-cover__ticks i:nth-child(3n) { width: 58%; }
+.cdo-cover__table { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; margin-top: 2px; border: 1px solid var(--cdo-c-box); }
+.cdo-cover__table i { height: 11px; border-right: 1px solid var(--cdo-c-cell); border-bottom: 1px solid var(--cdo-c-cell); }
+.cdo-cover__table i:nth-child(-n+4) { background: var(--cdo-c-head); }
+.cdo-cover__map { display: block; width: 136px; height: 104px; margin-top: 0; }
+.cdo-cover--photo .cdo-cover__pg, .cdo-cover--video .cdo-cover__pg { padding: 0; }
+.cdo-cover__photo { position: absolute; inset: 0; background: linear-gradient(180deg, var(--cdo-c-sky) 0%, var(--cdo-c-sky-2) 52%, var(--cdo-c-grass) 52%, var(--cdo-c-grass-2) 100%); }
+.cdo-cover__photo::after { content: ""; position: absolute; left: 30px; top: 96px; width: 108px; height: 20px; background: var(--cdo-c-tarmac); transform: skewX(-38deg); box-shadow: inset 0 0 0 1px var(--cdo-c-tarmac-edge); }
+.cdo-cover__video { position: absolute; inset: 0; background: linear-gradient(160deg, var(--cdo-c-film), var(--cdo-c-film-2)); }
+.cdo-cover__video::after { content: ""; position: absolute; left: 50%; top: 46%; margin: -22px 0 0 -14px; border-style: solid; border-width: 22px 0 22px 34px; border-color: transparent transparent transparent var(--cdo-c-play); }
+.cdo-cover--empty { background: var(--ta-paper-2); box-shadow: inset 0 0 0 1.5px var(--ta-line-2); display: inline-flex; align-items: center; justify-content: center; color: var(--ta-faint); font-size: 14px; }
+.cdo-cover--dim { opacity: 0.55; }
+
+/* ───── a section of the shelf ───── */
+.cdo-sec { scroll-margin-top: calc(var(--ta-top-offset, 50px) + 14px); }
+.cdo-sec__hd { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--ta-line); }
+.cdo-sec__ic { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--ta-zone-wash); color: var(--ta-zone-ink); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.cdo-sec__ttl { flex: 1 1 auto; min-width: 0; }
+.cdo-sec__ttl h3 { font-size: 15px; overflow-wrap: anywhere; }
+.cdo-sec__ttl p { margin-top: 1px; font-size: 12.5px; color: var(--ta-muted); }
+.cdo-sec__acts { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.cdo-sec--terms .cdo-sec__ic { background: var(--ta-paper-3); color: var(--ta-muted); }
+.cdo-sec__none { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px; font-size: 13px; color: var(--ta-muted); }
+.cdo-sec__none .ta-btn { margin-left: auto; }
+.cdo-newsec { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 12px; border: 2px dashed var(--ta-line-2); border-radius: var(--ta-r-card); background: transparent; color: var(--ta-muted); font-size: 13.5px; font-weight: 700; transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease; }
+.cdo-newsec:hover { border-color: var(--ta-brand-2); color: var(--ta-accent); background: var(--ta-tint-2); }
+
+/* ───── a document row ───── */
+.cdo-sec .ta-row__lead { align-self: center; }
+.cdo-doc__n { font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cdo-doc__who { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ta-ink-2); white-space: nowrap; }
+.cdo-doc__who i { width: 14px; text-align: center; font-size: 11px; color: var(--ta-faint); }
+.cdo-doc__who--all { color: var(--ta-muted); font-weight: 500; }
+.cdo-doc--hidden .ta-row__title { color: var(--ta-muted); }
+.cdo-doc__acts { display: inline-flex; align-items: center; gap: 6px; }
+@media (min-width: 769px) {
+  .cdo-sec { --ta-row-cols: 42px minmax(0, 1fr) 176px 132px 96px 20px; }
+  .cdo-sec--terms { --ta-row-cols: 42px minmax(0, 1fr) 132px 96px 196px; }
+  .cdo-sec--arr { --ta-row-cols: 78px minmax(0, 1fr) 250px 84px; }
+  .cdo-sec .ta-row__main > .cdo-doc__chev { justify-self: end; color: var(--ta-faint); font-size: 12px; transition: transform 0.15s ease; }
+  .cdo-sec .ta-row--open .cdo-doc__chev { transform: rotate(180deg); }
+  .cdo-sec .ta-detail { padding-left: 16px; }
+}
+@media (max-width: 768px) {
+  .cdo-doc__chev { display: none; }
+  .cdo-sec--terms .ta-row__main { grid-template-areas: "lead main" "lead meta" "acts acts"; grid-template-columns: auto minmax(0, 1fr); }
+  .cdo-sec--terms .ta-row__acts { grid-area: acts; display: flex; gap: 8px; padding-top: 4px; }
+  .cdo-sec--terms .ta-row__acts .ta-btn { flex: 1 1 0; min-height: 44px; }
+  .cdo-sec__hd { padding: 12px; gap: 10px; }
+}
+
+/* arranging: a handle, the arrows, and the section the document sits in */
+.cdo-grip { flex: none; width: 30px; height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--ta-faint); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.cdo-grip:hover, .cdo-grip:focus-visible { background: var(--ta-paper-3); color: var(--ta-accent); }
+.cdo-arrlead { display: inline-flex; align-items: center; gap: 6px; }
+.cdo-sec .ta-ib[disabled] { opacity: 0.35; cursor: default; }
+.cdo-sortrow { position: relative; background: var(--ta-paper); }
+.cdo-sortrow .ta-row__main { cursor: default; }
+/* the section of a row is the shared picker (MCPick, bar size); the card lets its open list hang over the rows and cards below */
+.cdo-sec--arr:has(.ta-combo--open) { overflow: visible; }
+.cdo-dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.cdo-dragging .cdo-grip { cursor: grabbing; }
+.cdo-dragging .cdo-sortrow:not(.cdo-drag) { transition: transform 0.16s ease; }
+.cdo-sortrow.cdo-drag { z-index: 3; border-radius: var(--ta-r-tile); border-bottom-color: transparent; box-shadow: var(--ta-shadow-2), 0 0 0 2px var(--ta-brand-2); background: var(--ta-tint-2); }
+@media (max-width: 768px) {
+  .cdo-sortrow .ta-row__main { grid-template-areas: "lead main end" "lead meta meta"; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .cdo-grip { width: 34px; }
+}
+
+/* ───── the opened document ───── */
+.cdo-open { display: grid; gap: 14px; min-width: 0; }
+.cdo-open__top { display: grid; gap: 14px; min-width: 0; }
+.cdo-peek { justify-self: center; display: grid; justify-items: center; gap: 9px; padding: 0; border: 0; background: none; }
+.cdo-peek .cdo-cover { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.cdo-peek:hover .cdo-cover { transform: translateY(-3px) rotate(-0.8deg); box-shadow: var(--ta-shadow-2), 0 0 0 1px var(--cdo-c-edge); }
+.cdo-peek__go { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ta-accent); white-space: nowrap; }
+.cdo-open__side { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.cdo-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cdo-vers { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.cdo-vers li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ta-line); font-size: 13px; color: var(--ta-ink-2); cursor: default; }
+.cdo-vers li:first-child { border-top: 0; padding-top: 2px; }
+.cdo-vers b { flex: none; min-width: 42px; font-variant-numeric: tabular-nums; }
+.cdo-vers span { flex: 1 1 auto; min-width: 0; }
+.cdo-vers small { display: block; color: var(--ta-muted); font-size: 12px; }
+.cdo-aud { display: grid; gap: 8px; }
+.cdo-aud .ta-seg__opt { min-height: 58px; font-size: 12.5px; text-align: center; line-height: 1.2; }
+.cdo-aud .ta-seg__opt small { font-weight: 500; color: var(--ta-muted); font-size: 11.5px; }
+.cdo-seen { display: grid; gap: 6px; }
+.cdo-seen__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ta-ink-2); }
+.cdo-seen__row b { font-variant-numeric: tabular-nums; }
+@media (min-width: 769px) {
+  .cdo-open__top { grid-template-columns: auto minmax(0, 1fr); }
+  .cdo-peek { justify-self: start; align-self: start; }
+  .cdo-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .cdo-aud .ta-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* asking for a confirmation, and who has opened it */
+.cdo-ack { display: grid; gap: 10px; }
+.cdo-ack .cdo-seen { padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); gap: 8px; }
+.cdo-folk { margin: 0; padding: 0; list-style: none; display: grid; }
+.cdo-folk li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ta-line); color: var(--ta-ink-2); cursor: default; }
+.cdo-folk li:first-child { border-top: 0; }
+.cdo-folk li:hover { color: var(--ta-ink-2); text-decoration: none; }
+.cdo-folk b { display: block; font-size: 13.5px; color: var(--ta-ink); }
+.cdo-folk small { display: block; font-size: 12px; color: var(--ta-muted); }
+.cdo-sec .ta-row__sub > i { font-size: 10.5px; color: var(--ta-zone-ink); }
+
+/* ───── the side column ─────
+   cdo-see__opt is its own: a row that OPENS something (an icon, two lines, a chevron); the shared .ta-opt is a choice with a radio dot */
+.cdo-see { display: grid; gap: 8px; }
+.cdo-see__opt { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); color: inherit; text-align: left; transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease; }
+.cdo-see__opt:hover { border-color: var(--ta-brand-2); background: var(--ta-tint-2); transform: translateX(2px); }
+.cdo-see__ic { flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--ta-paper-3); color: var(--ta-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.cdo-see__t { flex: 1 1 auto; min-width: 0; display: grid; }
+.cdo-see__t b { font-size: 13.5px; }
+.cdo-see__t span { font-size: 12px; color: var(--ta-muted); }
+.cdo-see__opt > i:last-child { color: var(--ta-faint); font-size: 11px; }
+/* the shelf in numbers is the shared .ta-tiles (MC.tiles); own: two by two in the narrow side column (club.css has mc-tiles--3/4/5, no --2) */
+.cdo-rail .cdo-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cdo-last { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; color: var(--ta-muted); }
+.cdo-last i { margin-top: 2px; color: var(--ta-faint); }
+
+/* ───── add documents ───── */
+.cdo-files { display: grid; gap: 8px; }
+.cdo-file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.cdo-file__body { min-width: 0; display: grid; gap: 5px; }
+.cdo-file__nm { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.cdo-file__nm span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cdo-file__ok { flex: none; color: var(--ta-good); }
+.cdo-file__bar { height: 4px; border-radius: 2px; background: var(--ta-paper-3); overflow: hidden; }
+.cdo-file__bar i { display: block; height: 100%; width: 100%; border-radius: 2px; background: var(--ta-good); }
+.cdo-file--up .cdo-file__bar i { background: var(--ta-grad); animation: cdo-up var(--t, 1.2s) cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+.cdo-file--up .cdo-file__ok { animation: cdo-tick 0.3s ease-out var(--t, 1.2s) backwards; }
+.cdo-file--bad { border-color: var(--ta-bad-line); background: var(--ta-bad-wash); }
+.cdo-file--bad .cdo-file__nm { color: var(--ta-bad-ink); }
+/* own: .ta-chip in a form field WRAPS onto more lines (the shared .ta-chips is one line that scrolls, for filters) */
+.cdo-where { display: flex; flex-wrap: wrap; gap: 6px; }
+.cdo-more { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cdo-flying { padding: 8px 4px 2px; }
+/* own keyframes: a bar that fills as a file goes up, and the tick that grows in when it has */
+@keyframes cdo-up { from { width: 0; } }
+@keyframes cdo-tick { from { opacity: 0; transform: scale(0.4); } }
+
+/* ───── the preview: the member's page in a phone ───── */
+.cdo-prev { display: grid; gap: 16px; align-items: start; }
+/* the phone is a picture of a device: its case is dark in both themes */
+.cdo-device {
+  --cdo-device: #0f172a;
+}
+.cdo-device { justify-self: center; width: 100%; max-width: 372px; padding: 10px; border-radius: 34px; background: var(--cdo-device); box-shadow: var(--ta-shadow-3); }
+.cdo-device iframe { display: block; width: 100%; height: 560px; border: 0; border-radius: 25px; background: var(--ta-ground); }
+.cdo-prev__side { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.cdo-prev__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.cdo-prev__list li { display: flex; gap: 8px; align-items: baseline; color: var(--ta-ink-2); cursor: default; }
+.cdo-prev__list i { flex: none; width: 14px; text-align: center; font-size: 11px; color: var(--ta-faint); }
+@media (min-width: 769px) { .cdo-prev { grid-template-columns: 372px minmax(0, 1fr); } }
+@media (max-width: 768px) { .cdo-device { padding: 0; border-radius: var(--ta-r-card); background: none; box-shadow: none; outline: 1px solid var(--ta-line); } .cdo-device iframe { height: 420px; border-radius: var(--ta-r-card); } }
+
+/* the member's page (My Account → Club documents): only the section label is new */
+.cdo-msec { display: flex; align-items: center; gap: 8px; padding: 9px 14px 7px; background: var(--ta-paper-2); border-bottom: 1px solid var(--ta-line); font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.cdo-msec i { color: var(--ta-faint); font-size: 11px; }
+.cdo-msec span { margin-left: auto; font-weight: 700; letter-spacing: 0; text-transform: none; font-size: 12px; }
+@media (min-width: 769px) { .cdo-msec { padding: 9px 16px 7px; } }
+
+/* ───── removed ───── */
+.cdo-gone { --ta-row-cols: 42px minmax(0, 1fr) 190px 250px; }
+.cdo-gone .ta-row__main { cursor: default; }
+@media (max-width: 768px) {
+  .cdo-gone .ta-row__main { grid-template-areas: "lead main" "lead meta" "acts acts"; grid-template-columns: auto minmax(0, 1fr); }
+  .cdo-gone .ta-row__acts { grid-area: acts; display: flex; gap: 8px; padding-top: 4px; }
+  .cdo-gone .ta-row__acts .ta-btn { flex: 1 1 0; min-height: 44px; }
+}
+
+/* ───── a new shelf ───── */
+.cdo-start { display: grid; gap: 16px; justify-items: center; padding: 28px 18px 30px; text-align: center; }
+.cdo-start h3 { font-size: 19px; }
+.cdo-start p { max-width: 52ch; color: var(--ta-muted); font-size: 13.5px; }
+.cdo-start .ta-drop { max-width: 560px; }
+.cdo-fan { position: relative; width: 170px; height: 108px; }
+.cdo-fan .cdo-cover { position: absolute; top: 8px; left: 50%; margin-left: -33px; transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.cdo-fan .cdo-cover:nth-child(1) { transform: translateX(-46px) rotate(-11deg); }
+.cdo-fan .cdo-cover:nth-child(2) { transform: translateY(-6px); z-index: 1; }
+.cdo-fan .cdo-cover:nth-child(3) { transform: translateX(46px) rotate(11deg); }
+.cdo-start:hover .cdo-fan .cdo-cover:nth-child(1) { transform: translateX(-56px) rotate(-15deg); }
+.cdo-start:hover .cdo-fan .cdo-cover:nth-child(3) { transform: translateX(56px) rotate(15deg); }
+.cdo-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
+/* ───── loading: own grey rows, because they mirror the shelf (a section header, then rows that start with a cover) ───── */
+.cdo-skel { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--ta-line); }
+.cdo-skel:last-child { border-bottom: 0; }
+.cdo-skel .ta-skel { height: 12px; }
+.cdo-skel__c { flex: none; width: 42px; height: 56px; border-radius: 4px; }
+.cdo-skel__t { flex: 1 1 auto; max-width: 340px; }
+.cdo-skel__s { flex: none; width: 90px; }
+
+/* ───── drop a file anywhere on the page ───── */
+/* white on the scrim, as a dialog's scrim would carry it (ta-base has no token for ink on a dark layer) */
+.cdo-dropall {
+  --cdo-on-scrim: #fff;
+}
+.cdo-dropall { position: fixed; inset: 0; z-index: 10040; display: none; align-items: center; justify-content: center; padding: 24px; background: var(--ta-scrim); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+body.cdo-over .cdo-dropall { display: flex; animation: ta-fade 0.15s ease-out backwards; }
+.cdo-dropall__in { display: grid; justify-items: center; gap: 10px; width: min(520px, 100%); padding: 38px 24px; border: 3px dashed color-mix(in srgb, var(--cdo-on-scrim) 85%, transparent); border-radius: var(--ta-r-sheet); color: var(--cdo-on-scrim); text-align: center; pointer-events: none; }
+.cdo-dropall__in i { font-size: 34px; animation: cdo-bob 0.9s ease-in-out infinite alternate; }
+.cdo-dropall__in b { font-size: 19px; }
+.cdo-dropall__in span { font-size: 13.5px; opacity: 0.9; }
+/* own keyframes: the upload arrow bobs while a file is held over the page (repeats; ta-base has no such) */
+@keyframes cdo-bob { to { transform: translateY(-7px); } }
+
+/* ───── motion: one render only ───── */
+.cdo-in { animation: ta-open 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+.cdo-flash > .ta-row__main { animation: cdo-flash 1.3s ease-out backwards; }
+.cdo-out { animation: cdo-out 0.26s ease-in forwards; pointer-events: none; }
+.cdo-secin { animation: ta-pop 0.3s ease-out backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+/* arriving uses ta-base's keyframes (ta-open: drops in from above; ta-pop: rises in). Own: the row that glows once, and the row that leaves */
+@keyframes cdo-flash { from { background: var(--ta-good-wash); box-shadow: inset 3px 0 0 var(--ta-good); } }
+@keyframes cdo-out { to { opacity: 0; transform: translateX(18px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cdo-in, .cdo-flash > .ta-row__main, .cdo-out, .cdo-secin, .cdo-file--up .cdo-file__bar i, .cdo-file--up .cdo-file__ok, .cdo-dropall__in i { animation: none; }
+  .cdo-peek .cdo-cover, .cdo-see__opt, .cdo-fan .cdo-cover, .cdo-dragging .cdo-sortrow:not(.cdo-drag) { transition: none; }
+}
+
+/* ───── app-side ───── */
+.cdo-page { display: grid; gap: 14px; }
+.cdo-body { display: grid; gap: 14px; min-width: 0; }
+/* a cover the browser made (the first page of a PDF, or the picture itself): it fills the sheet */
+.cdo-cover__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; background: var(--cdo-c-paper); }
+.cdo-cover--pic .cdo-cover__pg { display: none; }
+.cdo-fileinput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.cdo-who__pager { display: flex; justify-content: center; }
+.cdo-device iframe { pointer-events: auto; }
+.cdo-sec .ta-row__acts { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
+/* "See it as": the member's page drawn inside the phone (no frame: the rows are the built member page's own .vd-* rows) */
+.cdo-device__screen { height: 560px; overflow: auto; border-radius: 25px; background: var(--ta-ground); padding: 0 0 12px; text-align: left; }
+.cdo-device__bar { position: sticky; top: 0; z-index: 1; display: grid; gap: 1px; padding: 14px 16px 10px; background: var(--ta-paper); border-bottom: 1px solid var(--ta-line); }
+.cdo-device__bar b { font-size: 16px; color: var(--ta-ink); }
+.cdo-device__bar span { font-size: 12px; color: var(--ta-muted); }
+.cdo-device__screen .vd-club { margin: 10px; }
+.cdo-device__screen .vd-doc__main { cursor: default; }
+@media (max-width: 768px) { .cdo-device__screen { height: 420px; border-radius: var(--ta-r-card); } }
+/* inside the phone the member's rows keep their phone layout at any window width (documents.css switches on the window) */
+.cdo-device__screen .vd-doc { gap: 6px; padding-right: 10px; }
+.cdo-device__screen .vd-doc__main { grid-template-columns: 34px minmax(0, 1fr); grid-template-areas: "ic txt" "ic meta"; gap: 4px 12px; padding: 12px 4px 12px 14px; }
+.cdo-device__screen .vd-ft { grid-area: ic; align-self: start; }
+.cdo-device__screen .vd-doc__txt { grid-area: txt; }
+.cdo-device__screen .vd-doc__meta { grid-area: meta; display: flex; }
+.cdo-device__screen .vd-doc__st:empty { display: none; }
+.cdo-device__screen .vd-doc__type { display: inline; }
+.cdo-device__screen .vd-doc__go { display: none; }
+cdo-member-notice { display: contents; }
+/* My Account → Club documents (v2): a "To acknowledge" pill is wider than "New version" — the status column makes room for it */
+@media (min-width: 769px) { .vd-club:has(.vd-doc__st .ta-pill--warn) .vd-doc__main { grid-template-columns: 34px minmax(0, 1fr) 132px 150px 56px; } }
+/* phones: a version row wraps rather than letting its size run under the Open button */
+@media (max-width: 480px) { .cdo-vers li { flex-wrap: wrap; row-gap: 4px; } .cdo-vers li > span:not(.cdo-doc__n) { flex: 1 1 150px; } }

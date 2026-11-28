@@ -1,0 +1,46 @@
+<!-- ═══ Manage Club v2 › Safety › Safety documents (dashboard.v2.mc_safety_docs ?open, McSafetyDocsController) ═══
+     Design: safety.html page "Safety documents" (safety-assurance.js SA.vDocs): the manuals the club runs on, each new version replaces the
+     last and every old one is kept; open a version in the document viewer; ask members to confirm a version. -->
+<main class="ta-page sfy-page" data-e2e="sfy-docs">
+  <mc-bar icon="fa-book" area="safety" title="Safety documents" sub="Manuals, with every version kept" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newDoc()" no-busy-guard data-e2e="sfy-new-doc"><i class="fas fa-plus"></i>Add a document</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.rows && vm.st.loading && !vm.st.locked"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.rows && !vm.rows.length">
+    <mc-empty icon="fa-book" title="No safety documents yet" text="The manuals the club runs on: operations, training, safety, compliance, the emergency response plan. Each new version replaces the last, and every old one is kept.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newDoc()" no-busy-guard><i class="fas fa-plus"></i>Add a document</button></mc-empty>
+  </section>
+  <section class="ta-list sfy-docl" aria-label="Safety documents" ng-if="vm.rows && vm.rows.length && !vm.st.locked" data-e2e="sfy-doclist">
+    <div class="ta-list__cols"><span></span><span>Document</span><span>Version</span><span>Confirmed</span><span>Status</span><span></span></div>
+    <div class="ta-row sfy-row" ng-repeat="x in vm.rows track by x.id" ng-class="{'ta-row--open': vm.open === x.id, 'sfy-flash': vm.flash === x.id}" data-e2e="sfy-doc">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(x)" aria-expanded="{{ vm.open === x.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic"><i class="fas fa-book"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ x.title }}</span><span class="ta-row__sub">{{ x.ref }} · {{ vm.docType(x.type) }}</span></span>
+        <span class="ta-row__meta"><span class="ta-row__date">{{ x.current ? 'v' + x.current.label + (x.current.effective_date ? ' · ' + vm.date(x.current.effective_date) : '') : 'No version yet' }}</span><span class="sfy-prog" ng-if="x.ack"><span class="ta-meter {{ vm.meterCls(x.ack) }}"><span class="ta-meter__bar" ng-attr-style="{{ '--v:' + vm.pct(x.ack) + '%' }}"></span></span><span><b>{{ x.ack.done }}</b> of {{ x.ack.of }}</span></span><span class="sfy-next" ng-if="!x.ack">No confirmation asked</span><span class="ta-pill {{ vm.pill(x.st).cls }}"><i class="fas {{ vm.pill(x.st).ic }}"></i>{{ vm.pill(x.st).label }}</span></span>
+        <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === x.id">
+        <dl class="ta-facts">
+          <div class="ta-fact"><dt>What changed in this version</dt><dd><span ng-if="x.current && x.current.summary">{{ x.current.summary }}</span><span class="ta-muted" ng-if="!(x.current && x.current.summary)">No version yet</span></dd></div>
+          <div class="ta-fact"><dt>Looked after by</dt><dd><sfy-who p="x.owner" none="Nobody named"></sfy-who></dd></div>
+          <div class="ta-fact"><dt>In force since</dt><dd><span ng-if="x.status === 'active' && x.current && x.current.effective_date">{{ vm.dayLong(x.current.effective_date) }}</span><span class="ta-muted" ng-if="!(x.status === 'active' && x.current && x.current.effective_date)">Not in force</span></dd></div>
+          <div class="ta-fact"><dt>Members confirm they read it</dt><dd>{{ x.ack ? x.ack.done + ' of ' + x.ack.of + ' so far' : 'Not asked' }}</dd></div>
+        </dl>
+        <div class="sfy-linkrow" ng-if="x.earlier.length"><i class="fas fa-history"></i><span>Earlier versions, kept for good: <span ng-repeat="v in x.earlier track by v.id"><a class="sfy-ref" href="" ng-if="v.has_file" ng-click="vm.openVer(x, v)">v{{ v.label }}</a><span ng-if="!v.has_file">v{{ v.label }}</span> <small>({{ vm.date(v.effective_date) }})</small><span ng-if="!$last"> · </span></span></span></div>
+        <div class="ta-detail__foot" ng-if="vm.can.manage">
+          <button type="button" class="ta-btn" ng-if="x.current && x.current.has_file" ng-click="vm.openVer(x)" no-busy-guard><i class="fas fa-file-pdf"></i>Open it</button><span class="ta-hint" ng-if="x.current && !x.current.has_file">No file with this version.</span><span class="ta-sp"></span>
+          <button type="button" class="ta-btn" ng-if="x.status === 'draft' && x.current" ng-click="vm.live(x)"><i class="fas fa-check"></i>Bring it into force</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newVer(x)" no-busy-guard data-e2e="sfy-doc-ver"><i class="fas fa-file-upload"></i>{{ x.current ? 'Add a new version' : 'Add its first version' }}</button></div>
+      </div>
+    </div>
+  </section>
+  <div class="ta-note" ng-if="vm.rows"><i class="fas fa-folder-open"></i><div><b>Everything else the club hands its members</b> (the Flying Order Book, the price list, forms) is under <a href="" ui-sref="dashboard.v2.mc_documents">Manage Club → Club documents</a>. A club document can ask for confirmation too, and is counted under “To acknowledge”.</div></div>
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newDoc()" no-busy-guard><i class="fas fa-plus"></i>Add a document</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

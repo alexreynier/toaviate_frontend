@@ -1,0 +1,28 @@
+<!-- <vbi-voucher bk="vm"> — the voucher block in the v2 book-in's Times card (mockups/manage-club/voucher-book-in.html, timesCard).
+     Only on a voucher flight. js/v2/voucher_public/voucher_public.js vbiVoucherDirective; styles css/v2/vouchers-public.css (vbi-). -->
+<div class="vbi-v" id="vbi-v" ng-if="x" data-e2e="vbi-v">
+  <div class="vbi-v__hd"><span class="ta-ic ta-ic--brand"><i class="fas fa-gift"></i></span>
+    <span class="vbi-v__t"><b>{{ x.len ? 'A ' + x.len + '-minute voucher flight' : 'A voucher flight' }}</b><span>{{ x.v.title }}<span ng-if="x.v.who"> · {{ x.v.who }}</span> · {{ x.v.code_display }}</span></span></div>
+
+  <!-- not priced yet: say what will happen -->
+  <p class="vbi-v__say" ng-if="!x.priced && x.len">The voucher is <b>{{ x.len }} minutes, brakes off to brakes on</b>. Once the times are in, you can round the flight to it if it ran within 10 minutes.</p>
+  <p class="vbi-v__say" ng-if="!x.len">The voucher pays for this flight: nothing is charged, however long it ran.</p>
+
+  <!-- within 10 minutes: round it (already chosen) or keep it -->
+  <div ng-if="x.priced && x.can" class="vbi-v__can">
+    <p class="vbi-v__say">Brakes off to brakes on, the flight ran <b>{{ hm(x.flown) }}</b>: <b>{{ x.by }} {{ x.over ? 'over' : 'under' }}</b> the voucher’s {{ x.len }} minutes.</p>
+    <button type="button" class="ta-opt" ng-class="{'ta-opt--on': x.round}" aria-pressed="{{ x.round ? 'true' : 'false' }}" ng-click="set(true)" id="vbi-opt-yes" no-busy-guard>
+      <span class="ta-opt__ic"><i class="fas fa-compress-arrows-alt"></i></span>
+      <span><span class="ta-opt__t">Round it {{ x.over ? 'down' : 'up' }} to the voucher’s {{ x.len }} minutes</span><span class="ta-opt__s">Brakes {{ x.off }} to {{ x.onRound }}. {{ x.first }}’s record and certificate say {{ hm(x.len) }}.</span></span><span class="ta-opt__dot"></span></button>
+    <button type="button" class="ta-opt" ng-class="{'ta-opt--on': !x.round}" aria-pressed="{{ !x.round ? 'true' : 'false' }}" ng-click="set(false)" id="vbi-opt-no" no-busy-guard>
+      <span class="ta-opt__ic"><i class="fas fa-stopwatch"></i></span>
+      <span><span class="ta-opt__t">Keep {{ hm(x.flown) }}</span><span class="ta-opt__s">Brakes as flown: {{ x.off }} to {{ x.onFlown }}.</span></span><span class="ta-opt__dot"></span></button>
+    <div id="vbi-delta" ng-if="x.round"><mc-delta rows="x.delta" title="false" mod="stack"></mc-delta></div>
+    <p class="vbi-v__say vbi-quiet" id="vbi-before-landing" ng-if="x.round && x.beforeLd">Brakes on becomes {{ x.onRound }}, before the landing at {{ x.ldAt }}{{ x.ld ? '' : ' (no landing entered, so brakes on as flown)' }}. That is fine for a voucher flight: the airborne time is kept as it was.</p>
+  </div>
+
+  <div id="vbi-exact" ng-if="x.priced && x.exact"><div class="ta-note ta-note--good"><i class="fas fa-check-circle"></i><div><b>Exactly the voucher’s {{ x.len }} minutes.</b> Nothing to round.</div></div></div>
+  <div id="vbi-far" ng-if="x.priced && x.far"><div class="ta-note"><i class="fas fa-info-circle"></i><div><b>{{ x.by }} {{ x.over ? 'over' : 'under' }} the voucher’s {{ x.len }} minutes.</b> That is more than 10 minutes away, so it is recorded as flown. Whether anything more is charged is for the club to decide on the day; nothing is added here.</div></div></div>
+  <div id="vbi-takeoff" ng-if="x.priced && x.takeoff"><div class="ta-note"><i class="fas fa-info-circle"></i><div><b>{{ x.by }} over the voucher’s {{ x.len }} minutes.</b> Rounding down would put brakes on before the take-off, so it is recorded as flown; nothing is added here.</div></div></div>
+  <div id="vbi-landing" ng-if="x.priced && x.landing"><div class="ta-note"><i class="fas fa-info-circle"></i><div><b>{{ x.by }} over the voucher’s {{ x.len }} minutes.</b> The landing was at {{ x.ld || 'a later time' }}, so it can’t be rounded down to {{ x.len }} minutes: brakes on would come before the landing. It is recorded as flown; nothing is added here.</div></div></div>
+</div>

@@ -1,0 +1,382 @@
+/* ═══ Manage Club v2 — Manage Club home and search (package `home`, 20 Nov 2026) ═══
+   Design: mockups/manage-club/css/club-home.css (verbatim where it maps). Prefix mch-. Tokens only, on css/ta-base.css +
+   css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Shared pieces it stands on: .ta-hero, .ta-combo (the search IS picker B), .ta-list / .ta-group, .ta-tiles (<mc-tiles>),
+   .ta-pickmenu (the bar's area menu), .ta-skel (<mc-skel>), .ta-dlg, .mc-tag, .mc-effects, .mc-rule.
+   Section 5 dresses the shared page bar (<mc-bar>, js/v2/mc_core): the tag that is a menu and the Search button beside Back. ═══ */
+
+/* hosts that only carry markup */
+mch-find, mch-find-btn, .mch-tagwrap { display: contents; }
+
+/* ═════ 0. the five areas — PROPOSED fixed identity colours (decision 1, built as drawn; as booking types are fixed).
+   None is a status colour: today's green (Accounting) and amber (Safety) read as "fine" and "needs you" the moment they sit in a
+   list beside real statuses. Super admin takes the zone's graphite. An area is ALSO always named in words. ═════ */
+:where(body[data-zone="club"]) {
+  --mch-ops: #0f766e;
+  --mch-accounting: #6d28d9;
+  --mch-admin: #2d5a8e;
+  --mch-safety: #0369a1;
+  --mch-super: var(--ta-zone);
+  /* what sits ON the hero or on a filled area colour: white in both themes, as .ta-hero's own. One scale, so the pieces drawn
+     on the hero (who is signed in, the pins) can't drift apart */
+  --mch-on: var(--mc-on, #fff);
+  --mch-on-2: color-mix(in srgb, var(--mch-on) 80%, transparent);
+  --mch-on-3: color-mix(in srgb, var(--mch-on) 72%, transparent);
+  --mch-glass: color-mix(in srgb, var(--mch-on) 12%, transparent);
+  --mch-glass-2: color-mix(in srgb, var(--mch-on) 20%, transparent);
+  --mch-glass-line: color-mix(in srgb, var(--mch-on) 22%, transparent);
+}
+.mch-z--ops { --mz: var(--mch-ops, #0f766e); } .mch-z--accounting { --mz: var(--mch-accounting, #6d28d9); } .mch-z--admin { --mz: var(--mch-admin, #2d5a8e); }
+.mch-z--safety { --mz: var(--mch-safety, #0369a1); } .mch-z--super_admin { --mz: var(--mch-super, #475569); }
+.mch-z { --mz-wash: color-mix(in srgb, var(--mz) 9%, var(--ta-paper)); --mz-line: color-mix(in srgb, var(--mz) 34%, var(--ta-paper)); --mz-ink: color-mix(in srgb, var(--mz) 74%, var(--ta-ink)); }
+.mch-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mz, var(--ta-line-2)); }
+
+/* small pieces. Every line that lights under the pointer takes the radius of the search's own rows (var(--ta-r-control)) */
+/* a key cap in running text and in the search box (ta-base draws <kbd> only inside .ta-combo__foot) */
+.mch-key, .mch-enter { display: inline-block; min-width: 20px; padding: 0 6px; border: 1px solid var(--ta-line); border-bottom-width: 2px; border-radius: 5px; background: var(--ta-paper-2); font-family: inherit; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; color: var(--ta-muted); }
+/* how many things wait on a page, a section or an area: amber, red when one of them can't wait */
+.mch-n { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; margin-left: 7px; padding: 0 6px; border-radius: var(--ta-r-pill); background: var(--ta-warn-bg); color: var(--ta-warn-ink); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mch-n--bad { background: var(--ta-bad-bg); color: var(--ta-bad-ink); }
+/* the icon that starts a result, a recent thing, a coming-up line: its SHAPE says what it is, its colour which area.
+   page = a filled square · action = an outlined circle (you do it) · setting = a quiet grey square · list = dashed */
+.mch-lead { flex: none; width: 32px; height: 32px; border-radius: var(--ta-r-control); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--ta-group); color: var(--ta-accent); }
+.mch-lead--page { background: var(--mz); color: var(--mch-on); }
+.mch-lead--act { border-radius: 50%; background: var(--mz-wash); color: var(--mz-ink); box-shadow: inset 0 0 0 1.5px var(--mz-line); }
+.mch-lead--set { background: var(--ta-paper-3); color: var(--ta-muted); box-shadow: inset 3px 0 0 var(--mz); }
+.mch-lead--in { background: transparent; color: var(--ta-muted); box-shadow: inset 0 0 0 1px var(--ta-line-2); }
+.mch-lead--ac { background: var(--ta-group); color: var(--ta-accent); }
+/* the pin: a star you press on a result, a section or a page (a toggle, kept per person). Not .ta-ib: it has an "on" state */
+.mch-star { flex: none; width: 32px; height: 32px; border: 0; border-radius: var(--ta-r-control); background: transparent; color: var(--ta-faint); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; transition: color 0.15s ease, background 0.15s ease; }
+.mch-star:hover { background: var(--ta-paper-3); color: var(--ta-accent); }
+.mch-star--on { color: var(--ta-accent); }
+.mch-star--pop i { animation: mch-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.5) backwards; }
+/* the one keyframe of its own: a star, a tick or a step number POPS when you set it */
+@keyframes mch-pop { from { transform: scale(0.4); opacity: 0; } }
+
+/* ═════ 1. the hero: the club, then the search ═════ */
+.mch-hero { overflow: visible; gap: 14px; }
+.mch-hero::before { border-radius: inherit; }
+.mch-hero__title { font-variant-numeric: normal; letter-spacing: -0.01em; }
+.mch-hero .ta-hero__sub { font-variant-numeric: tabular-nums; }
+/* who is signed in, on the hero (opens "Who can do what here") */
+.mch-me { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 4px 12px 4px 5px; border: 1px solid var(--mch-glass-line); border-radius: var(--ta-r-pill); background: var(--mch-glass); color: var(--mch-on); text-align: left; }
+.mch-me:hover, .mch-me:focus { background: var(--mch-glass-2); color: var(--mch-on); }
+.mch-me__av { width: 30px; height: 30px; border-radius: 50%; background: var(--mch-glass-2); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.mch-me__txt { display: grid; line-height: 1.2; }
+.mch-me__txt b { font-size: 12.5px; font-weight: 800; }
+.mch-me__txt span { font-size: 11px; color: var(--mch-on-2); }
+.mch-hero--in .mch-find, .mch-hero--in .mch-pins { animation: ta-pop 0.32s ease-out 0.05s backwards; }
+
+/* the search box (picker B, .ta-combo): larger on the home and in the palette */
+.mch-find--hero .ta-combo__box, .mch-find--pal .ta-combo__box { min-height: 56px; padding-left: 18px; border-color: transparent; border-radius: var(--ta-r-tile); box-shadow: var(--ta-shadow-2); }
+.mch-find--hero .ta-combo__box:focus-within, .mch-find--hero.ta-combo--open .ta-combo__box, .mch-find--pal .ta-combo__box { border-color: var(--ta-brand-2); box-shadow: var(--ta-focus), var(--ta-shadow-2); }
+.mch-find .ta-combo__ic { font-size: 16px; }
+.mch-find .ta-combo__in { height: 54px; }
+.mch-find .ta-combo__in:focus-visible { outline: 0; }
+.mch-find__end { flex: none; display: inline-flex; align-items: center; }
+.mch-find .mch-find__end > .mch-key { margin-right: 8px; }
+.mch-find .ta-combo__menu { max-height: min(600px, 68vh); color: var(--ta-ink); }
+.mch-find .ta-combo__menu[hidden] { display: none; }
+.mch-find .ta-combo__grp { align-items: center; }
+.mch-find .ta-combo__grp i { margin-right: 4px; font-size: 10px; }
+.mch-find .ta-combo__grp .ta-link { font-size: 11.5px; letter-spacing: 0; text-transform: none; }
+@media (min-width: 769px) { .mch-find--hero .ta-combo__in, .mch-find--pal .ta-combo__in { font-size: 16px; } }
+/* a result */
+.mch-opt { cursor: pointer; }
+.mch-opt .ta-combo__t { font-size: 14px; font-weight: 700; letter-spacing: 0; }
+.mch-opt--ac .ta-combo__t { font-weight: 800; letter-spacing: 0.01em; }
+.mch-opt__w { font-weight: 700; color: var(--mz-ink); }
+.mch-opt__pv { font-weight: 700; color: var(--ta-ink); }
+.mch-opt__via { flex: none; max-width: 240px; padding: 2px 9px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); color: var(--ta-muted); font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mch-opt__r { justify-items: end; }
+.mch-opt__val { max-width: 260px; font-size: 13px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mch-opt__lock { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--ta-muted); }
+.mch-opt--locked { cursor: default; }
+.mch-opt--locked .ta-combo__t { color: var(--ta-muted); font-weight: 600; }
+.mch-opt--locked .mch-lead { background: var(--ta-paper-3); color: var(--ta-faint); box-shadow: none; }
+.mch-opt--in .ta-combo__t { font-weight: 600; color: var(--ta-ink-2); }
+.mch-enter { display: none; flex: none; }
+.mch-opt.ta-combo__opt--hi > .mch-enter { display: inline-block; }
+.mch-opt:not(.ta-combo__opt--hi):not(:hover) > .mch-star:not(.mch-star--on) { opacity: 0.45; }
+.mch-none { justify-items: center; }
+.mch-none .ta-link { display: inline; font-size: inherit; }
+.mch-none__more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; padding: 4px 12px 14px; }
+.mch-keys { flex-wrap: wrap; row-gap: 4px; }
+.mch-keys kbd + kbd { margin-left: 3px; }
+/* the palette: the same box, over any page */
+.mch-pal { align-items: flex-start; padding-top: 11vh; }
+.mch-pal__box { width: min(700px, 100%); }
+.mch-find--pal .ta-combo__menu { position: static; margin-top: 8px; max-height: min(540px, 62vh); }
+@media (max-width: 768px) {
+  .mch-find:not(.ta-combo--open) > .ta-combo__cancel { display: none; }
+  .mch-opt .mch-star { width: 40px; height: 40px; margin-right: -6px; }
+  .mch-opt__r .ta-pill { max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
+  .mch-find .ta-combo__menu { max-height: none; }
+  .mch-find--pal .ta-combo__menu { margin-top: 0; }
+  .mch-find.ta-combo--open .ta-combo__box { box-shadow: var(--ta-focus); }
+  .mch-pal { padding-top: 0; }
+}
+
+/* pinned: yours, under the search */
+.mch-pins { display: flex; align-items: center; gap: 8px 10px; min-width: 0; }
+.mch-pins__k { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mch-on-3); }
+.mch-pins__row { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.mch-pins__none { font-size: 12.5px; color: var(--mch-on-2); }
+/* a pinned thing ON the hero: a glass pill with its own remove button. Not .ta-chip (a filter on paper) */
+.mch-pin { flex: none; display: inline-flex; align-items: stretch; border: 1px solid var(--mch-glass-line); border-radius: var(--ta-r-pill); background: var(--mch-glass); overflow: hidden; }
+.mch-pin--in { animation: ta-pop 0.26s ease-out backwards; }
+.mch-pin__go { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border: 0; background: transparent; color: var(--mch-on); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.mch-pin__go i { font-size: 11px; opacity: 0.85; }
+.mch-pin__go:hover, .mch-pin__x:hover { background: var(--mch-glass-2); }
+.mch-pin__x { width: 32px; border: 0; border-left: 1px solid var(--mch-glass-line); background: transparent; color: var(--mch-on); font-size: 11px; }
+.mch-pins__edit { flex: none; margin-left: auto; min-height: 34px; padding: 0 10px; border: 0; border-radius: var(--ta-r-pill); background: transparent; color: var(--mch-on-2); font-size: 12.5px; font-weight: 700; }
+.mch-pins__edit:hover { background: var(--mch-glass); color: var(--mch-on); }
+.mch-pins__hint { font-size: 12.5px; color: var(--mch-on-2); }
+@media (max-width: 768px) {
+  .mch-hero { padding-top: 12px; }
+  .mch-me { padding-right: 5px; } .mch-me__txt { display: none; }
+  .mch-pins { margin-right: -16px; }
+  .mch-pins__k { display: none; }
+  .mch-pins__row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 4px; }
+  .mch-pins__row::-webkit-scrollbar { display: none; }
+  .mch-pin__go { min-height: 40px; }
+  .mch-pins__edit { margin-right: 12px; min-height: 40px; background: var(--mch-glass); }
+}
+
+/* ═════ 2. "Needs you": one ranked list from every area ═════
+   A .ta-list with .ta-group headings. Its rows (.mch-nd) are their own: each is ONE link with the area's colour down its edge,
+   the area in words and how long it has waited; nothing opens under it. */
+.mch-needs__hd { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 14px 16px 12px; border-bottom: 1px solid var(--ta-line); }
+.mch-needs__ttl h3 { font-size: 17px; }
+.mch-needs__ttl p { margin-top: 2px; font-size: 12.5px; color: var(--ta-muted); }
+.mch-needs__chips .ta-chip { gap: 7px; }
+.mch-needs__chips .ta-chip--on .mch-dot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mch-on) 55%, transparent); }
+.mch-stale { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-bottom: 1px solid var(--ta-line); background: var(--ta-warn-bg); color: var(--ta-warn-ink); font-size: 12.5px; font-weight: 600; }
+.mch-grp i { margin-right: 7px; }
+.mch-grp--now { background: var(--ta-bad-wash); border-bottom-color: var(--ta-bad-line); color: var(--ta-bad-ink); }
+.mch-nd { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-areas: "ic txt" "ic meta" "ic go"; gap: 5px 12px; align-items: center; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--ta-line); color: inherit; text-decoration: none; transition: background 0.15s ease; }
+.mch-nd::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--mz); }
+.mch-nd:hover, .mch-nd:focus { background: var(--ta-paper-2); color: inherit; text-decoration: none; }
+.mch-nd__ic { grid-area: ic; align-self: start; }
+.mch-nd__txt { grid-area: txt; min-width: 0; display: grid; gap: 1px; }
+.mch-nd__t { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--ta-ink); }
+.mch-nd__s { font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); }
+.mch-nd__meta { grid-area: meta; min-width: 0; display: flex; align-items: center; gap: 2px 10px; flex-wrap: wrap; }
+.mch-nd__area { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; color: var(--mz-ink); white-space: nowrap; }
+.mch-nd__area i { font-size: 10px; }
+.mch-nd__age { font-size: 12px; color: var(--ta-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mch-nd__go { grid-area: go; justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-pill); background: var(--ta-paper); font-size: 12.5px; font-weight: 800; color: var(--ta-accent); white-space: nowrap; }
+.mch-nd__go i { font-size: 10px; transition: transform 0.15s ease; }
+.mch-nd:hover .mch-nd__go i { transform: translateX(3px); }
+.mch-needs--in .mch-nd { animation: ta-pop 0.3s ease-out backwards; }
+.mch-needs--in .mch-nd:nth-of-type(2) { animation-delay: 0.04s; } .mch-needs--in .mch-nd:nth-of-type(3) { animation-delay: 0.08s; } .mch-needs--in .mch-nd:nth-of-type(4) { animation-delay: 0.12s; }
+.mch-needs--in .mch-nd:nth-of-type(n+5) { animation-delay: 0.16s; }
+/* "Show the other N": the last line of the list itself, full width */
+.mch-morebtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--ta-line); background: var(--ta-paper); color: var(--ta-accent); font-size: 13px; font-weight: 700; }
+.mch-morebtn:hover { background: var(--ta-paper-2); }
+.mch-morebtn i { font-size: 10px; }
+/* Q78 (a): the rest of "Now" stays inside the Now group: its own ink, so it can't be read as "Waiting for you" */
+.mch-morebtn--now { color: var(--ta-bad-ink); border-bottom-color: var(--ta-bad-line); }
+.mch-morebtn--now:hover { background: var(--ta-bad-wash); }
+.mch-needs__ft { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; padding: 10px 16px; background: var(--ta-paper-2); font-size: 12px; color: var(--ta-muted); }
+.mch-needs__ft .ta-link { font-size: 12px; }
+@media (min-width: 769px) {
+  .mch-nd { grid-template-columns: 34px minmax(0, 1fr) 176px 128px; grid-template-areas: "ic txt meta go"; gap: 14px; padding: 12px 16px 12px 20px; }
+  .mch-nd__ic { align-self: center; }
+  .mch-nd__meta { display: grid; gap: 2px; align-content: center; }
+  .mch-nd__go { justify-self: end; min-height: 0; padding: 0; border: 0; background: none; }
+}
+
+/* a quiet day: a card that says so and shows what is coming. Not .ta-empty: the day is going well, and the card carries what
+   happens next */
+.mch-calm { gap: 16px; }
+.mch-calm--in .mch-calm__ic { animation: mch-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
+.mch-calm__top { display: flex; align-items: center; gap: 16px; }
+.mch-calm__ic { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--ta-good-bg); color: var(--ta-good); display: inline-flex; align-items: center; justify-content: center; font-size: 22px; }
+.mch-calm__ic--wait { background: var(--ta-group); color: var(--ta-accent); }
+.mch-calm__top h3 { font-size: 18px; }
+.mch-calm__top p { margin-top: 4px; font-size: 13px; color: var(--ta-muted); max-width: 62ch; }
+.mch-calm__next { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--ta-paper-3); }
+.mch-calm__next > .ta-sec-k { margin-bottom: 4px; }
+.mch-cm { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--ta-r-control); color: inherit; text-decoration: none; }
+.mch-cm:hover, .mch-cm:focus { background: var(--ta-paper-2); color: inherit; text-decoration: none; }
+.mch-cm__txt { flex: 1 1 auto; min-width: 0; display: grid; line-height: 1.3; }
+.mch-cm__txt b { font-size: 13.5px; color: var(--ta-ink); }
+.mch-cm__txt span { font-size: 12.5px; color: var(--ta-muted); }
+.mch-cm__go { font-size: 10px; color: var(--ta-faint); }
+
+/* a brand-new club: five steps. A checklist where each step has its own button and says which area it lives in */
+.mch-setup { gap: 14px; }
+.mch-setup__hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.mch-setup__hd h3 { font-size: 18px; }
+.mch-setup__hd p { margin-top: 3px; font-size: 13px; color: var(--ta-muted); }
+.mch-setup__n { flex: none; font-size: 13px; font-weight: 700; color: var(--ta-muted); white-space: nowrap; }
+.mch-setup__n b { font-size: 22px; font-weight: 800; color: var(--ta-ink); }
+.mch-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mch-step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.mch-step--next { border-color: var(--ta-brand-line); background: var(--ta-tint-2); }
+.mch-step--done { background: var(--ta-paper-2); }
+.mch-step__n { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--ta-line-2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: var(--ta-muted); }
+.mch-step--next .mch-step__n { border-color: var(--ta-brand-2); color: var(--ta-accent); }
+.mch-step--done .mch-step__n { border-color: var(--ta-good); background: var(--ta-good); color: var(--mch-on); }
+.mch-step__txt { min-width: 0; display: grid; gap: 1px; }
+.mch-step__txt b { font-size: 14px; color: var(--ta-ink); }
+.mch-step--done .mch-step__txt b { color: var(--ta-muted); }
+.mch-step__txt > span { font-size: 12.5px; color: var(--ta-muted); }
+.mch-step__txt > .mch-step__w { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11.5px; font-weight: 800; color: var(--mz-ink); }
+.mch-step__w i { font-size: 10px; }
+.mch-step > .ta-btn, .mch-step__lock { grid-column: 2; justify-self: start; }
+.mch-step__lock { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ta-muted); }
+.mch-setup__later { display: grid; gap: 6px; }
+.mch-setup__links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.mch-setup__ft { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+@media (min-width: 769px) {
+  .mch-step { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 12px 14px; }
+  .mch-step > .ta-btn, .mch-step__lock { grid-column: auto; justify-self: end; }
+}
+
+/* ═════ 3. the side: today at a glance, and where you were ═════ */
+.mch-side__hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mch-side__hd h3 { font-size: 15px; }
+.mch-side__hd span { font-size: 12px; color: var(--ta-muted); }
+.mch-glance, .mch-recent { gap: 12px; padding: 16px; }
+/* the figures are the shared tiles (<mc-tiles>); here they sit two-up in the narrow rail at every width */
+.mch-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mch-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.mch-rcs { display: grid; gap: 2px; }
+.mch-rc { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px; margin: 0 -8px; border-radius: var(--ta-r-control); color: inherit; text-decoration: none; }
+.mch-rc:hover, .mch-rc:focus { background: var(--ta-paper-2); color: inherit; text-decoration: none; }
+.mch-rc--in { animation: ta-pop 0.26s ease-out backwards; }
+.mch-rc .ta-combo__av { width: 32px; height: 32px; }
+.mch-rc__txt { min-width: 0; display: grid; line-height: 1.3; }
+.mch-rc__txt b { font-size: 13px; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mch-rc__txt span { font-size: 12px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ═════ 4. the areas: the way in for people who browse ═════
+   An area (.mch-area) is its own card: its colour runs along the top edge, its heading is one button (it opens the area; on a
+   phone it folds the card), and inside are sections (.mch-sec) with their pages as pills (.mch-pg, a LINK with a pin badge). */
+.mch-sh { align-items: center; margin-top: 6px; }
+.mch-sh p { max-width: 78ch; }
+.mch-areas { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.mch-area { min-width: 0; border: 1px solid var(--ta-line); border-top: 4px solid var(--mz); border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); overflow: hidden; }
+.mch-area__hd { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 12px 14px; border: 0; background: transparent; color: inherit; text-align: left; }
+.mch-area__hd:hover { background: var(--mz-wash); }
+.mch-area__ic { flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--mz); color: var(--mch-on); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+.mch-area__ttl { flex: 1 1 auto; min-width: 0; display: grid; line-height: 1.25; }
+.mch-area__ttl b { font-size: 16px; font-weight: 800; color: var(--ta-ink); }
+.mch-area__ttl span { font-size: 12.5px; color: var(--ta-muted); }
+.mch-area__n { flex: none; }
+.mch-area__chev { flex: none; font-size: 11px; color: var(--ta-faint); transition: transform 0.15s ease; }
+.mch-area--open .mch-area__chev { transform: rotate(180deg); }
+.mch-area__secs { display: grid; gap: 0; padding: 2px 8px 10px; border-top: 1px solid var(--ta-paper-3); }
+.mch-sec { display: flex; align-items: center; gap: 4px; min-width: 0; border-radius: var(--ta-r-control); }
+.mch-sec--multi { display: grid; gap: 0; padding-bottom: 4px; }
+.mch-sec__t { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 4px 8px; border-radius: var(--ta-r-control); font-size: 13.5px; font-weight: 700; color: var(--ta-ink); text-decoration: none; }
+.mch-sec__t > i { flex: none; width: 18px; text-align: center; font-size: 12.5px; color: var(--mz-ink); }
+.mch-sec__t small { margin-left: 2px; font-size: 12px; font-weight: 500; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.mch-sec__t:hover, a.mch-sec__t:focus { background: var(--mz-wash); color: var(--ta-ink); text-decoration: none; }
+.mch-sec__pages { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 0 4px 4px 35px; }
+.mch-pg { position: relative; display: inline-flex; align-items: center; border: 1px solid var(--ta-line); border-radius: var(--ta-r-pill); background: var(--ta-paper); }
+.mch-pg > a { display: inline-flex; align-items: center; min-height: 30px; padding: 0 11px; font-size: 12.5px; font-weight: 600; color: var(--ta-ink-2); text-decoration: none; white-space: nowrap; }
+.mch-pg:hover { border-color: var(--mz-line); background: var(--mz-wash); }
+.mch-pg > a:hover, .mch-pg > a:focus { color: var(--ta-ink); text-decoration: none; }
+.mch-pg__pinned { margin-left: 6px; font-size: 9px; color: var(--ta-accent); }
+/* the pin button of a page pill: a small badge on its corner, only under the pointer or the keyboard (pills never change width) */
+.mch-pg > .mch-star { position: absolute; right: -9px; top: -11px; z-index: 1; width: 24px; height: 24px; border: 1px solid var(--ta-line); border-radius: 50%; background: var(--ta-paper); box-shadow: var(--ta-shadow-2); font-size: 10px; opacity: 0; pointer-events: none; }
+.mch-pg:hover > .mch-star, .mch-pg > .mch-star:focus-visible { opacity: 1; pointer-events: auto; }
+.mch-star--sm { width: 28px; height: 28px; font-size: 11px; }
+.mch-sec--locked { justify-content: space-between; gap: 10px; min-height: 40px; padding: 4px 8px; }
+.mch-sec--locked .mch-sec__t { flex: 0 1 auto; padding: 0; color: var(--ta-faint); font-weight: 600; }
+.mch-sec--locked .mch-sec__t > i { color: var(--ta-faint); }
+.mch-sec__lock { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ta-muted); white-space: nowrap; }
+.mch-others { padding: 0 4px; }   /* a .mc-rule line under the areas */
+@media (min-width: 769px) {
+  .mch-areas--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mch-areas--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mch-areas__col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  /* one or two areas: the card is wide, so its sections flow into columns (no holes beside a long section) */
+  .mch-areas--1 .mch-area__secs { display: block; columns: 3; column-gap: 18px; padding-top: 6px; }
+  .mch-areas--2 .mch-area__secs { display: block; columns: 2; column-gap: 14px; padding-top: 6px; }
+  .mch-areas--1 .mch-sec, .mch-areas--2 .mch-sec { break-inside: avoid; }
+  .mch-area__chev { display: none; }
+  .mch-sec > .mch-star--sm:not(.mch-star--on) { opacity: 0; }
+  .mch-sec:hover > .mch-star--sm, .mch-sec > .mch-star--sm:focus-visible { opacity: 1; }
+}
+@media (max-width: 768px) {
+  .mch-areas { gap: 8px; }
+  .mch-areas__col { display: contents; }
+  .mch-areas__it { order: var(--o); }
+  .mch-pg > .mch-star { display: none; }
+  .mch-area { border-top-width: 1px; border-left: 4px solid var(--mz); }
+  .mch-area__secs { display: none; }
+  .mch-area--open .mch-area__secs { display: grid; }
+  .mch-area__n i { display: none; }
+  .mch-sec__t { min-height: 46px; }
+  .mch-pg > a { min-height: 40px; padding-left: 14px; }
+  .mch-sec > .mch-star--sm { width: 40px; height: 40px; }
+  .mch-sec__pages { padding-left: 8px; }
+  .mch-view { width: 100%; } .mch-view .ta-scope__set { width: 100%; } .mch-view .ta-scope__opt { flex: 1 1 0; }
+}
+/* every page, A to Z (today's "Flat view") */
+.mch-az { display: block; columns: 1; column-gap: 28px; }
+.mch-az__grp { break-inside: avoid; display: grid; gap: 0; padding-bottom: 10px; }
+.mch-az__l { padding: 0 8px 2px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--ta-faint); }
+.mch-az__pg { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 4px 8px; border-radius: var(--ta-r-control); font-size: 13.5px; font-weight: 600; color: var(--ta-ink); text-decoration: none; }
+.mch-az__pg:hover, .mch-az__pg:focus { background: var(--mz-wash); color: var(--ta-ink); text-decoration: none; }
+.mch-az__pg small { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--mz-ink); white-space: nowrap; }
+@media (min-width: 769px) { .mch-az { columns: 3; } }
+@media (max-width: 768px) { .mch-az__pg { min-height: 44px; } }
+
+/* loading: the rows are the shared grey rows (<mc-skel>); the grey heading and tiles stand where this page's own pieces will be */
+.mch-skel__h { display: block; width: 170px; height: 18px; }
+.mch-skel__tile { height: 84px; }
+
+/* ═════ 5. on every Manage Club page: the tag that is a menu, and the search button beside Back (the shared <mc-bar>) ═════ */
+.mch-am { position: relative; display: inline-block; }
+.mch-tagbtn { cursor: pointer; font-family: inherit; transition: border-color 0.15s ease, background 0.15s ease; }
+.mch-tagbtn:hover, .mch-tagbtn[aria-expanded="true"] { border-color: var(--ta-zone); background: var(--ta-paper); }
+.mch-tagbtn > .mch-tagbtn__chev { margin-left: 1px; font-size: 8px; }
+.mch-am__menu--still { animation: none; }
+.mch-am__menu .mch-lead { width: 28px; height: 28px; font-size: 12px; }
+.mch-am__go { flex: none; font-size: 10px; color: var(--ta-faint); }
+.mch-am__menu .ta-pickmenu__opt .mch-n { margin-left: 0; }
+.mch-am__menu .ta-pickmenu__foot .ta-link { display: inline-flex; align-items: center; gap: 7px; }
+.mch-barnav { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+/* the Search button beside Back: on a phone the same 36px square as .ta-back, on a computer the shape of a search field */
+.mch-findbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--ta-paper-3); color: var(--ta-muted); font-size: 13px; font-weight: 600; }
+.mch-findbtn:hover, .mch-findbtn:focus { color: var(--ta-accent); }
+.mch-findbtn__t, .mch-findbtn .mch-key { display: none; }
+/* phones: the tag takes the first line with Search and Back beside it; the icon, title and hint sit under (the same markup) */
+@media (max-width: 768px) {
+  .mch-anybar > .ta-bar__row:first-child { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "tag tag nav" "ic h h" "ic p p"; gap: 0 12px; align-items: center; }
+  .mch-anybar .ta-bar__title, .mch-anybar .ta-bar__title > div { display: contents; }
+  .mch-anybar .mch-am, .mch-anybar .ta-bar__title .mc-tag:not(.mch-tagbtn) { grid-area: tag; justify-self: start; min-width: 0; max-width: 100%; margin-bottom: 8px; }
+  .mch-anybar .mch-tagbtn { max-width: 100%; min-height: 36px; margin-bottom: 0; padding-inline: 10px; overflow: hidden; }
+  .mch-anybar .mch-tagbtn > span { overflow: hidden; text-overflow: ellipsis; }
+  .mch-anybar .ta-bar__icon { grid-area: ic; }
+  .mch-anybar h2 { grid-area: h; align-self: end; }
+  .mch-anybar .ta-bar__title p { grid-area: p; align-self: start; }
+  .mch-anybar .mch-barnav { grid-area: nav; margin-bottom: 8px; }
+}
+@media (min-width: 769px) {
+  .mch-am__menu { right: auto; width: 348px; top: calc(100% + 5px); max-height: 520px; }
+  .mch-barnav { gap: 18px; }
+  .mch-findbtn { width: auto; min-width: 200px; height: 36px; justify-content: flex-start; padding: 0 8px 0 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper-2); }
+  .mch-findbtn:hover, .mch-findbtn:focus { border-color: var(--ta-line-2); background: var(--ta-paper); color: var(--ta-ink-2); }
+  .mch-findbtn__t { display: inline; flex: 1 1 auto; text-align: left; }
+  .mch-findbtn .mch-key { display: inline-block; }
+}
+
+/* the "how it is ordered" dialog */
+.mch-rank { display: grid; gap: 12px; margin: 0 0 4px; padding: 0; list-style: none; }
+.mch-rank li { display: flex; align-items: flex-start; gap: 12px; }
+.mch-rank b { font-size: 14px; }
+.mch-rank p { margin-top: 1px; font-size: 12.5px; color: var(--ta-muted); }
+
+/* ═════ 6. motion is a courtesy: none of it when the person asks for less ═════ */
+@media (prefers-reduced-motion: reduce) {
+  .mch-star--pop i, .mch-hero--in .mch-find, .mch-hero--in .mch-pins, .mch-pin--in, .mch-needs--in .mch-nd, .mch-calm--in .mch-calm__ic,
+  .mch-rc--in { animation: none; }
+  .mch-star, .mch-nd, .mch-nd__go i, .mch-area__chev, .mch-tagbtn { transition: none; }
+  .mch-nd:hover .mch-nd__go i { transform: none; }
+}

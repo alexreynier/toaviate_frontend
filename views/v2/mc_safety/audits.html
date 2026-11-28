@@ -1,0 +1,85 @@
+<!-- ═══ Manage Club v2 › Safety › Audits & findings (dashboard.v2.mc_safety_audits, + mc_safety_finding /finding/:id, McSafetyAuditsController) ═══
+     Design: safety.html page "Audits & findings" (safety-register.js SG.vAudits): audits open in place with one button per step (can't close
+     while a finding is open); "What the audits found": each finding is fixed by one person and signed off by another. -->
+<main class="ta-page sfy-page" data-e2e="sfy-audits">
+  <mc-bar icon="fa-clipboard-check" area="safety" title="Audits & findings" sub="Is the club doing what its manuals say" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newAudit()" no-busy-guard data-e2e="sfy-new-audit"><i class="fas fa-plus"></i>Plan an audit</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.audits && vm.st.loading && !vm.st.locked"><mc-skel n="4"></mc-skel></section>
+
+  <section class="ta-card" ng-if="vm.audits && !vm.audits.length && !vm.finds.length">
+    <mc-empty icon="fa-clipboard-check" title="No audits yet" text="An audit checks the club does what its manuals say. Plan one, and what it finds is followed here until it is fixed and signed off.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newAudit()" no-busy-guard><i class="fas fa-plus"></i>Plan an audit</button></mc-empty>
+  </section>
+
+  <div class="sfy-contents" ng-if="vm.audits && (vm.audits.length || vm.finds.length) && !vm.st.locked">
+    <section class="ta-list sfy-audl" aria-label="Audits" data-e2e="sfy-auditlist">
+      <div class="ta-group"><span><i class="fas fa-clipboard-check"></i>Audits</span><span>{{ vm.audits.length }}</span></div>
+      <div class="ta-list__cols"><span></span><span>Audit</span><span>When</span><span>Findings</span><span>Status</span><span></span></div>
+      <div class="ta-row sfy-row" ng-repeat="a in vm.audits track by a.id" ng-class="{'ta-row--open': vm.openA === a.id, 'sfy-flash': vm.flash === 'a' + a.id}" data-e2e="sfy-audit">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleA(a)" aria-expanded="{{ vm.openA === a.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-ic" ng-class="{'ta-ic--warn': a.type === 'CAA'}"><i class="fas" ng-class="a.type === 'CAA' ? 'fa-landmark' : 'fa-clipboard-check'"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ a.title }}</span><span class="ta-row__sub">{{ a.ref }} · {{ a.type === 'CAA' ? 'By the CAA' : (a.type || 'Internal') + (a.auditor ? ', by ' + vm.nm(a.auditor) : '') }}</span></span>
+          <span class="ta-row__meta"><span class="ta-row__date">{{ vm.date(a.conducted_date || a.planned_date) }}</span><span class="sfy-next" ng-class="{'sfy-next--warn': a.findings_open}">{{ a.findings ? (a.findings_open ? a.findings_open + ' of ' + vm.plural(a.findings, 'finding') + ' open' : vm.plural(a.findings, 'finding') + ', all closed') : 'No findings' }}</span><span class="ta-pill {{ vm.audSt(a).cls }}"><i class="fas {{ vm.audSt(a).ic }}"></i>{{ vm.audSt(a).label }}</span></span>
+          <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+        <div class="ta-detail" ng-if="vm.openA === a.id">
+          <dl class="ta-facts">
+            <div class="ta-fact"><dt>What it covers</dt><dd><span ng-if="a.scope">{{ a.scope }}</span><span class="ta-muted" ng-if="!a.scope">Not written</span></dd></div>
+            <div class="ta-fact"><dt>Who audits</dt><dd><span ng-if="a.type === 'CAA'">The CAA’s inspector</span><sfy-who p="a.auditor" ng-if="a.type !== 'CAA'" none="Nobody named yet"></sfy-who></dd></div>
+            <div class="ta-fact"><dt>Planned for</dt><dd>{{ a.planned_date ? vm.dayLong(a.planned_date) : 'No date' }}</dd></div>
+            <div class="ta-fact"><dt>Carried out</dt><dd><span ng-if="a.conducted_date">{{ vm.date(a.conducted_date) }}</span><span class="ta-muted" ng-if="!a.conducted_date">Not yet</span></dd></div>
+          </dl>
+          <div class="sfy-linkrow" ng-if="vm.findsOf(a).length"><i class="fas fa-clipboard-list"></i><span><span ng-repeat="f in vm.findsOf(a) track by f.id"><span class="ta-ic sfy-lvl {{ vm.lvl(f).cls }}" title="{{ vm.lvl(f).title }}">{{ vm.lvl(f).t }}</span> <a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_finding({ id: f.id })">{{ f.ref }}</a> {{ f.title }} · {{ (f.st && f.st.label || '').toLowerCase() }}<br ng-if="!$last"></span></span></div>
+          <div class="ta-note ta-note--info" ng-if="a.type === 'CAA'"><i class="fas fa-search"></i><div>For a visit from the CAA, open the <a href="" ng-click="vm.go('auditor')">auditor’s view</a>: one read-only page with the evidence.</div></div>
+          <div class="ta-note ta-note--warn" ng-if="vm.blocked(a)"><i class="fas fa-lock"></i><div><b>It can’t be closed yet:</b> {{ vm.plural(a.findings_open, 'finding') }} not signed off.</div></div>
+          <div class="ta-detail__foot" ng-if="vm.can.manage && a.status !== 'closed'"><button type="button" class="ta-btn" ng-click="vm.newFind(a)" no-busy-guard><i class="fas fa-plus"></i>Add a finding</button><span class="ta-sp"></span>
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.AUD_NEXT[a.status] && !vm.blocked(a)" ng-click="vm.step(a)" data-e2e="sfy-audit-step"><i class="fas {{ vm.AUD_NEXT[a.status][2] }}"></i>{{ vm.AUD_NEXT[a.status][1] }}</button></div>
+        </div>
+      </div>
+      <mc-empty ng-if="!vm.audits.length" icon="fa-clipboard-check" title="No audits yet" text="Plan one: what it finds is followed below until it is fixed and signed off."></mc-empty>
+    </section>
+
+    <section class="ta-list sfy-findl" aria-label="Findings" data-e2e="sfy-findlist">
+      <div class="ta-list__tools"><div class="sfy-tools"><div><b class="sfy-h">What the audits found</b><span class="ta-hint">Each finding is fixed by one person and signed off by another.</span></div>
+        <div class="ta-chips" role="group" aria-label="Which findings"><button type="button" class="ta-chip" ng-repeat="c in vm.fchips track by c[0]" ng-class="{'ta-chip--on': vm.ff === c[0], 'ta-chip--attn': c[0] === 'sign' && c[2]}" ng-click="vm.setFf(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button></div></div></div>
+      <div class="ta-list__cols"><span></span><span>Finding</span><span>Who is fixing it</span><span>By</span><span>Status</span><span></span></div>
+      <div class="ta-row sfy-row" ng-repeat="f in vm.flist track by f.id" ng-class="{'ta-row--open': vm.openF === f.id, 'sfy-flash': vm.flash === 'f' + f.id}" data-e2e="sfy-finding">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleF(f)" aria-expanded="{{ vm.openF === f.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-ic sfy-lvl {{ vm.lvl(f).cls }}" title="{{ vm.lvl(f).title }}">{{ vm.lvl(f).t }}</span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ f.title }}</span><span class="ta-row__sub">{{ f.ref }}{{ f.audit ? ' · from ' + f.audit.ref : '' }}{{ f.regulation_ref ? ' · ' + f.regulation_ref : '' }}</span></span>
+          <span class="ta-row__meta"><span class="sfy-col-who"><sfy-who p="f.owner"></sfy-who></span><span class="ta-row__date">{{ f.due_date ? vm.date(f.due_date) : 'No date' }}</span><span class="ta-pill {{ vm.pill(f.st).cls }}"><i class="fas {{ vm.pill(f.st).ic }}"></i>{{ vm.pill(f.st).label }}</span></span>
+          <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+        <div class="ta-detail" ng-if="vm.openF === f.id">
+          <dl class="ta-facts sfy-facts1">
+            <div class="ta-fact"><dt>How serious</dt><dd><b>{{ vm.FIND_T[f.type][0] }}.</b> {{ vm.FIND_T[f.type][1] }}</dd></div>
+            <div class="ta-fact"><dt>Against</dt><dd><span ng-if="f.regulation_ref">{{ f.regulation_ref }}</span><span class="ta-muted" ng-if="!f.regulation_ref">No rule quoted</span></dd></div>
+            <div class="ta-fact"><dt>Who is fixing it</dt><dd><sfy-who p="f.owner"></sfy-who></dd></div>
+            <div class="ta-fact"><dt>What was done</dt><dd><span ng-if="f.fix">{{ f.fix }}</span><span class="ta-muted" ng-if="!f.fix">Nothing yet</span><small ng-if="f.fixed"> · said fixed by {{ vm.nm(f.fixed.by) }}, {{ vm.date(f.fixed.at) }}</small></dd></div>
+            <div class="ta-fact" ng-if="f.signed"><dt>Signed off</dt><dd><sfy-who p="f.signed.by"></sfy-who> <small>{{ vm.date(f.signed.at) }}</small></dd></div>
+            <div class="ta-fact" ng-if="f.sent_back"><dt>Sent back</dt><dd>{{ vm.date(f.sent_back.at) }}: {{ f.sent_back.reason }}</dd></div>
+          </dl>
+          <div class="ta-note ta-note--info" ng-if="f.st.key === 'sign' && (!vm.canSign || (vm.more[f.id].can && !vm.more[f.id].can.sign))"><i class="fas fa-signature"></i><div><b>Waiting for the safety or compliance manager.</b> The person who fixed a finding doesn’t sign it off.</div></div>
+          <div class="ta-detail__foot" ng-if="f.st.key !== 'done' && (vm.can.manage || vm.isOwner(f))">
+            <button type="button" class="ta-btn" ng-if="vm.can.manage" ng-click="vm.actionForm({ source_ref: f.ref, title: f.ref, sub: f.title }, vm.load)" no-busy-guard><i class="fas fa-plus"></i>Add an action</button>
+            <span class="ta-sp"></span>
+            <button type="button" class="ta-btn" ng-if="f.st.key === 'sign' && vm.canSign && !(vm.more[f.id].can && !vm.more[f.id].can.sign)" ng-click="vm.sendBack(f)" no-busy-guard data-e2e="sfy-find-back"><i class="fas fa-undo"></i>Send it back</button>
+            <button type="button" class="ta-btn ta-btn--good" ng-if="f.st.key === 'sign' && vm.canSign && !(vm.more[f.id].can && !vm.more[f.id].can.sign)" ng-click="vm.sign(f)" data-e2e="sfy-find-sign"><i class="fas fa-signature"></i>Sign it off</button>
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="f.st.key !== 'sign'" ng-click="vm.fixed(f)" no-busy-guard data-e2e="sfy-find-fixed"><i class="fas fa-check"></i>Say it is fixed</button>
+          </div>
+        </div>
+      </div>
+      <mc-empty ng-if="!vm.flist.length" icon="fa-check-circle" title="Nothing here" text="No finding fits."><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setFf('all')" no-busy-guard>Show every finding</button></mc-empty>
+    </section>
+  </div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newAudit()" no-busy-guard><i class="fas fa-plus"></i>Plan an audit</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

@@ -1,0 +1,76 @@
+<!-- At a glance (the mockup's STV.vGlance): four figures, the period as a column chart, "Worth a look", the flying by kind and the
+     money by source as one thin bar each, then "Choose what to look at" (nine questions, each with its answer). -->
+<stt-tiles items="vm.V.kpis" cls="mc-tiles--4 mc-tiles--lead stt-kpis" on-fig="vm.behind(key)" on-link="vm.tileLink(item)"></stt-tiles>
+
+<div class="stt-grid stt-grid--2">
+  <section class="ta-card stt-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-chart-bar"></i></span>
+      <div class="ta-card__ttl"><h3>{{ vm.V.metric === 'income' ? 'Income over the period' : 'Hours flown over the period' }}</h3>
+        <p>{{ vm.V.thin ? 'A chart of the period, once there is enough to draw' : (vm.V.metric === 'income' ? 'What was invoiced, ' : 'Hours flown, ') + vm.V.chart.unit + '. Point at a column for its figure; click it for what is behind it.' }}<span ng-if="!vm.V.thin && vm.V.chart.split"> The solid part was claimed; the hatched part was recorded by a tracker and is not claimed yet.</span><span ng-if="!vm.V.thin && vm.V.metric === 'income' && vm.V.split"> Flights not claimed yet have no invoice, so they add nothing here.</span></p></div>
+      <span class="ta-card__right stt-card__tools stt-card__tools--views" ng-if="!vm.V.thin">
+        <span class="stt-inc" ng-if="vm.V.money"><mc-view options="[['hours', 'Hours'], ['income', 'Income']]" value="vm.V.metric" on-change="vm.setMetric(value)" cls="stt-view"></mc-view></span>
+        <mc-view options="[['chart', 'Chart', 'fa-chart-bar'], ['table', 'Table', 'fa-table']]" value="vm.tbl.trend ? 'table' : 'chart'" on-change="vm.setTbl('trend', value)" cls="stt-view"></mc-view>
+      </span>
+    </div>
+    <div class="stt-inc" ng-if="vm.V.thin">
+      <mc-empty icon="fa-seedling" title="Too little to draw yet" text="{{ vm.plural(vm.V.N.flights, 'flight') }} in {{ vm.plural(vm.V.P.days, 'day') }} does not make a chart worth reading. One appears here after two weeks of flying. Until then, every flight is one click away."><button type="button" class="ta-btn" ng-click="vm.behind('all')" no-busy-guard><i class="fas fa-list"></i>See the {{ vm.plural(vm.V.N.flights, 'flight') }} so far</button></mc-empty>
+    </div>
+    <div class="stt-inc" ng-if="!vm.V.thin && !vm.tbl.trend">
+      <div class="stt-chart" role="group" aria-label="{{ vm.V.chart.label }}">
+        <div class="stt-chart__y" aria-hidden="true"><span ng-repeat="t in vm.V.chart.ticks" style="--y: {{ t.y }}%">{{ t.t }}</span></div>
+        <div class="stt-chart__plot"><i class="stt-gl" ng-repeat="g in vm.V.chart.grid track by $index" style="--y: {{ g }}%"></i><button type="button" class="stt-col" ng-repeat="c in vm.V.chart.cols" ng-class="{'stt-col--zero': c.zero, 'stt-col--part': c.part}" style="--v: {{ c.h }}%; --i: {{ c.i }}" ng-click="vm.behind(c.key)" aria-label="{{ c.aria }}" no-busy-guard><span class="stt-col__bar"><span class="stt-col__un" ng-if="c.u" style="--u: {{ c.u }}%"></span></span><span class="stt-col__was" ng-if="c.was !== null" style="--w: {{ c.was }}%"></span><span class="stt-tip {{ c.side }}"><b>{{ c.tipV }}</b>{{ c.tipT }}<span ng-if="c.tipU"><br>{{ c.tipU }}</span><span ng-if="c.wasT"><br>{{ c.wasT }}</span></span></button></div>
+        <div class="stt-chart__x" aria-hidden="true"><span ng-repeat="x in vm.V.chart.xs track by $index" ng-class="{'stt-x--we': x.we}">{{ x.t }}</span></div>
+      </div>
+      <div class="stt-legend" ng-if="vm.V.chart.was || vm.V.chart.parts || vm.V.chart.split">
+        <span ng-if="vm.V.chart.split"><i class="stt-sw stt-k--flown"></i>Claimed</span><span ng-if="vm.V.chart.split"><i class="stt-sw stt-k--unclaimed stt-sw--un"></i>Not claimed yet: recorded by a tracker, nobody has claimed or booked it in</span>
+        <span ng-if="vm.V.chart.was && !vm.V.chart.split"><i class="stt-sw stt-k--flown"></i>{{ vm.V.P.label }}</span><span ng-if="vm.V.chart.was"><i class="stt-sw stt-sw--tick"></i>The same month a year earlier{{ vm.V.chart.split ? ', all flights' : '' }}</span>
+        <span ng-if="vm.V.chart.parts"><i class="stt-sw stt-sw--part"></i>Not a whole {{ vm.V.chart.partWord }}</span>
+      </div>
+    </div>
+    <div class="ta-table-wrap stt-table-wrap" ng-if="!vm.V.thin && vm.tbl.trend">
+      <table class="ta-table" ng-if="!vm.V.chart.tsplit">
+        <thead><tr><th>{{ vm.V.chart.colT }}</th><th class="ta-r">Flights</th><th class="ta-r">Hours</th><th class="ta-r" ng-if="vm.V.money">Income</th><th class="ta-r" ng-if="vm.V.chart.was">{{ vm.V.chart.wasT }}</th></tr></thead>
+        <tbody><tr ng-repeat="r in vm.V.chart.rows"><td>{{ r.t }}</td><td class="ta-r">{{ r.n }}</td><td class="ta-r">{{ r.h }}</td><td class="ta-r" ng-if="vm.V.money">{{ r.inc }}</td><td class="ta-r" ng-if="vm.V.chart.was">{{ r.was }}</td></tr></tbody>
+        <tfoot><tr><td>All {{ vm.V.P.days }} days</td><td class="ta-r">{{ vm.V.N.flights }}</td><td class="ta-r">{{ vm.hm(vm.V.N.mins) }}</td><td class="ta-r" ng-if="vm.V.money">{{ vm.m0(vm.V.N.income) }}</td><td ng-if="vm.V.chart.was"></td></tr></tfoot>
+      </table>
+      <!-- Q77: the same table with flights and hours split (claimed + not claimed yet = all) -->
+      <table class="ta-table stt-table--split" ng-if="vm.V.chart.tsplit" data-e2e="stt-trend-split">
+        <thead>
+          <tr><th rowspan="2">{{ vm.V.chart.colT }}</th><th class="ta-r stt-th-grp" colspan="3" scope="colgroup">Flights</th><th class="ta-r stt-th-grp" colspan="3" scope="colgroup">Hours</th><th class="ta-r" rowspan="2" ng-if="vm.V.money">Income</th><th class="ta-r" rowspan="2" ng-if="vm.V.chart.was">{{ vm.V.chart.wasT }}</th></tr>
+          <tr><th class="ta-r" scope="col">All</th><th class="ta-r" scope="col">Claimed</th><th class="ta-r" scope="col">Not claimed yet</th><th class="ta-r" scope="col">All</th><th class="ta-r" scope="col">Claimed</th><th class="ta-r" scope="col">Not claimed yet</th></tr>
+        </thead>
+        <tbody><tr ng-repeat="r in vm.V.chart.rows"><td>{{ r.t }}</td><td class="ta-r">{{ r.n }}</td><td class="ta-r">{{ r.cn }}</td><td class="ta-r">{{ r.un }}</td><td class="ta-r">{{ r.h }}</td><td class="ta-r">{{ r.ch }}</td><td class="ta-r">{{ r.uh }}</td><td class="ta-r" ng-if="vm.V.money">{{ r.inc }}</td><td class="ta-r" ng-if="vm.V.chart.was">{{ r.was }}</td></tr></tbody>
+        <tfoot><tr><td>All {{ vm.V.P.days }} days</td><td class="ta-r">{{ vm.V.N.flights }}</td><td class="ta-r">{{ vm.V.chart.tot.cn }}</td><td class="ta-r">{{ vm.V.chart.tot.un }}</td><td class="ta-r">{{ vm.hm(vm.V.N.mins) }}</td><td class="ta-r">{{ vm.V.chart.tot.ch }}</td><td class="ta-r">{{ vm.V.chart.tot.uh }}</td><td class="ta-r" ng-if="vm.V.money">{{ vm.m0(vm.V.N.income) }}</td><td ng-if="vm.V.chart.was"></td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section class="ta-card stt-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-binoculars"></i></span><div class="ta-card__ttl"><h3>Worth a look</h3><p>What stands out in these {{ vm.V.P.days }} days. Each one opens where it comes from.</p></div></div>
+    <ul class="stt-looks" ng-if="vm.V.looks.length">
+      <li ng-repeat="l in vm.V.looks"><button type="button" class="stt-look" ng-click="vm.look(l.v)" no-busy-guard><span class="stt-look__ic"><i class="fas {{ l.ic }}"></i></span><span><span class="stt-look__t">{{ l.t }}</span><span class="stt-look__s">{{ l.s }}</span></span><i class="fas fa-arrow-right stt-look__go"></i></button></li>
+    </ul>
+    <div class="stt-inc" ng-if="!vm.V.looks.length && vm.V.thin"><mc-empty icon="fa-binoculars" title="Nothing to point at yet" text="When an aircraft sits idle, an instructor’s diary fills up or members stop flying, it is said here first."></mc-empty></div>
+    <div class="stt-inc" ng-if="!vm.V.looks.length && !vm.V.thin"><mc-empty icon="fa-check" title="Nothing stands out" text="Every aircraft is flying, no diary is full or empty, and nobody has dropped away."></mc-empty></div>
+  </section>
+</div>
+
+<div class="stt-grid" ng-class="{'stt-grid--even': vm.V.money}">
+  <section class="ta-card stt-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-layer-group"></i></span><div class="ta-card__ttl"><h3>What kind of flying</h3><p>The {{ vm.hm(vm.V.N.mins) }} flown, by what the flight was.</p></div></div>
+    <stt-split parts="vm.V.kinds" label="Hours by kind of flight" on-open="vm.behind(key)"></stt-split>
+    <stt-legs parts="vm.V.kindLegs" cols="{{ vm.V.kindCols }}" on-open="vm.behind(key)"></stt-legs>
+    <p class="stt-means"><b>Supervised solo:</b> a student flying alone on an instructor’s say-so. It is instruction, so it sits beside lessons. <b>Voucher flights</b> are trial lessons flown on a voucher.</p>
+  </section>
+  <section class="ta-card stt-card" ng-if="vm.V.money">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-coins"></i></span><div class="ta-card__ttl"><h3>Where the money came from</h3><p>{{ vm.m0(vm.V.N.income) }} invoiced in these days, in six parts.</p></div></div>
+    <stt-split parts="vm.V.src" label="Income by source" on-open="vm.behind(key)"></stt-split>
+    <stt-legs parts="vm.V.srcLegs" on-open="vm.behind(key)"></stt-legs>
+    <div class="stt-foot"><span class="stt-means">Each part against the days before, and against a year earlier, is on the Money page.</span><button type="button" class="ta-link" ng-click="vm.go('money')" no-busy-guard>Open Money <i class="fas fa-arrow-right"></i></button></div>
+  </section>
+</div>
+
+<div class="stt-h"><h3>Choose what to look at</h3><p>Nine questions. Each opens the page that answers it, for the same days.</p></div>
+<div class="stt-asks">
+  <button type="button" class="stt-ask" ng-repeat="a in vm.V.asks" ng-class="{'stt-ask--lock': a.lock}" style="--i: {{ a.i }}" ng-click="vm.look(a.v)" no-busy-guard><span class="stt-ask__ic"><i class="fas {{ a.ic }}"></i></span><span class="stt-ask__q">{{ a.q }}</span><span class="stt-ask__a">{{ a.a }}</span><i class="fas fa-arrow-right stt-ask__go"></i></button>
+</div>

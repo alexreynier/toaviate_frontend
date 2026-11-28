@@ -92,8 +92,8 @@ app.directive('bkiPickField', function () {
 });
  app.controller('BookinV2Controller', BookinV2Controller);
 
-    BookinV2Controller.$inject = ['$sce', 'UserService', 'MemberService', 'FoxService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'PlaneService', 'InstructorCharges', 'PaymentService', 'InvoicesService', 'PackageService', 'CourseService', '$anchorScroll', 'smoothScroll', 'EnvConfig', 'ToastService', 'DefectMediaService', 'FoxTrackService', 'ClubService', 'TimeDisplayService', 'BookinV2Payment', 'BookinV2Data', 'ClaimV2Data', '$q'];
-    function BookinV2Controller($sce, UserService, MemberService, FoxService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, PlaneService, InstructorCharges, PaymentService, InvoicesService, PackageService, CourseService, $anchorScroll, smoothScroll, EnvConfig, ToastService, DefectMediaService, FoxTrackService, ClubService, TimeDisplayService, BookinV2Payment, BookinV2Data, ClaimV2Data, $q) {
+    BookinV2Controller.$inject = ['$sce', 'UserService', 'MemberService', 'FoxService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'PlaneService', 'InstructorCharges', 'PaymentService', 'InvoicesService', 'PackageService', 'CourseService', '$anchorScroll', 'smoothScroll', 'EnvConfig', 'ToastService', 'DefectMediaService', 'FoxTrackService', 'ClubService', 'TimeDisplayService', 'BookinV2Payment', 'BookinV2Data', 'ClaimV2Data', '$q', 'BookinCheckFlight'];
+    function BookinV2Controller($sce, UserService, MemberService, FoxService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, PlaneService, InstructorCharges, PaymentService, InvoicesService, PackageService, CourseService, $anchorScroll, smoothScroll, EnvConfig, ToastService, DefectMediaService, FoxTrackService, ClubService, TimeDisplayService, BookinV2Payment, BookinV2Data, ClaimV2Data, $q, BookinCheckFlight) {
         
         var vm = this;
 
@@ -147,6 +147,153 @@ app.directive('bkiPickField', function () {
                 ToastService.warning('Tuition rates not loaded', (typeof data.message === 'string' && data.message) || "You can't see this club's tuition rates.");
             }
             return (data && angular.isArray(data.items)) ? data.items : [];
+        }
+
+        // Instruction prices (the owner's price for every course, 23 Nov 2026): the tuition chosen BY ITSELF when a course is
+        // chosen. Its list now reads "PPL £70" (the course's own) and "Flight instruction £60" (the club's, for every
+        // course), so "the only one on the list" no longer finds the course's own. In order:
+        //   one on the list                              → that one (as it always was)
+        //   the course has exactly ONE type of its own   → that one, whatever was chosen before: a flight booked out with
+        //                                                  no course carries the club's every-course type, chosen by
+        //                                                  itself, and it must not stay by accident once the course is picked
+        //   the one already chosen is on the list        → nothing changes
+        //   none of its own and ONE every-course type    → that one
+        //   several to choose from                       → none: the instructor chooses
+        // course_id: only for the list of EVERY type of the club (the one this page opens with), where "its own" means the
+        // types of the flight's course; a course's own list needs none. Rows without any_course (an older server) all read
+        // as "its own", which is the rule as it was. (The same rule: bo_default_tuition in js/v2/bookout/bookout.js;
+        // tests/instruction-default-tuition-test.js.)
+        function bki_default_tuition(list, cur, course_id){
+            list = list || [];
+            if(list.length == 1){ return list[0]; }
+            var own = list.filter(function(c){ return !c.any_course && (course_id === undefined || (+c.course_id || 0) === (+course_id || 0)); });
+            var every = list.filter(function(c){ return !!c.any_course; });
+            if(course_id !== undefined && !(+course_id > 0)){ own = []; }
+            if(own.length == 1 && every.length){ return (cur && cur.id == own[0].id) ? null : own[0]; }
+            if(cur && cur.id > 0 && list.some(function(c){ return c.id == cur.id; })){ return null; }
+            if(!own.length && every.length == 1){ return every[0]; }
+            return null;
+        }
+        // When the page OPENS (the list is then every type of the club): only for a flight WITH an instructor on board, ON A
+        // COURSE, and no tuition chosen yet. Tuition is required there, so this never adds a charge: it only says which one
+        // (the course's own, else the club's one for every course). Never for a supervised solo (tuition is optional there:
+        // choosing one by itself would add a charge nobody asked for). Never for a flight with NO course: this list also
+        // offers every course's own type ("PPL £70"), and most of those flights are a lesson of one of them, so the cheaper
+        // every-course type is not chosen by itself there: the instructor chooses, as before.
+        function bki_default_tuition_on_load(){
+            var b = vm.bookout || {};
+            if(!(b.instructor_id > 0) || b.authorised_solo || vm.this_was_supervised_solo){ return false; }
+            if(b.tuition_required && b.tuition_required.id > 0){ return false; }
+            if(!(+b.course_id > 0)){ return false; }
+            var pick = bki_default_tuition(vm.instructor_charges, null, +b.course_id);
+            if(!pick){ return false; }
+            b.tuition_required = pick;
+            return true;
+        }
+
+        /* ── "A lesson is always on a course" (owner, 23 Nov 2026, B7) ──
+           A lesson or a supervised solo, at a club that has courses, can't be finished without a course; never a voucher or
+           maintenance flight, a hire, a club with no courses. The server decides it (Models\FlightCourse: the commit answers
+           COURSE_REQUIRED) and every quote says it for the crew on the form: quote.course {required, kind, student_id,
+           suggestion {course_id, title, why bookout | booking | enrolled | last_record, words} | null}.
+             - the course is part of "Crew & lesson" on the checklist; there is no "No course" choice;
+             - what is chosen by itself: the course the flight came with (the book-out's, else the booking's), else the one
+               the student is enrolled on, else their last lesson's, with one quiet line saying why. A course the
+               instructor chose is never replaced; one chosen by itself follows the student when the student changes;
+             - the instruction type follows the course (bki_types_follow_course): with no course none is offered or chosen;
+               changing the course chooses again unless the instructor picked a type by hand for THAT course. The flight's
+               own course and type (the book-out's pair) count as picked by hand. */
+        vm.bk_course = { rule: null, exempt: false, by_hand: false, auto: 0, loaded: false };
+        var bki_tuition_by_hand = {};   // course id → the instruction type picked by hand for it (and the book-out's pair)
+        var bki_parked_tuition = null;  // the type the flight had while no course was chosen: what the default starts from
+        var bki_types_seq = 0;
+        function bki_training(){
+            var b = vm.bookout || {};
+            return !!(vm.this_claim_was_instructional || vm.this_was_supervised_solo || (b.put_id > 0 && b.put_id != b.pic_id)
+                || (b.instructor_id > 0 && b.pic_id > 0 && b.instructor_id != b.pic_id));
+        }
+        function bki_student_id(){
+            var b = vm.bookout || {};
+            return (b.put_id > 0 && b.put_id != b.pic_id) ? +b.put_id : ((b.instructor_id > 0 && b.pic_id > 0 && b.instructor_id != b.pic_id) ? +b.pic_id : 0);
+        }
+        vm.bk_course_required = function(){
+            // never a voucher or maintenance flight (the quote's rule says which; the context knows before the first quote)
+            var c = vm.ctx || {};
+            if(vm.bk_course.exempt || c.voucher || (c.booking && +c.booking.maintenance_flight === 1)){ return false; }
+            return bki_training() && (vm.club_courses || []).length > 0;
+        };
+        vm.bk_course_chosen = function(){ var b = vm.bookout || {}; return !!(b.course && b.course.id > 0); };
+        vm.bk_course_missing = function(){ return vm.bk_course_required() && !vm.bk_course_chosen(); };
+        vm.bk_course_ask = function(){ return vm.this_was_supervised_solo ? 'Which course is this solo on?' : 'Which course is this lesson on?'; };
+        // the one quiet line under the course: why it is the one chosen (while it IS the one the server chose for this student)
+        vm.bk_course_why = function(){
+            var r = vm.bk_course.rule, s = r && r.suggestion;
+            if(!s || !vm.bk_course_required() || !vm.bk_course_chosen() || +vm.bookout.course.id !== +s.course_id || typeof s.words !== 'string'){ return ''; }
+            if((s.why === 'enrolled' || s.why === 'last_record') && +r.student_id !== bki_student_id()){ return ''; }
+            return s.words;
+        };
+        // the quote's `course` block: remembered, and the course chosen by itself where nothing (or only our own earlier
+        // choice for another student) is chosen. Never over the instructor's choice, never over the flight's own course.
+        function bki_course_take(rule){
+            if(!rule || typeof rule !== 'object'){ return; }
+            vm.bk_course.rule = rule;
+            var was_required = vm.bk_course_required();
+            vm.bk_course.exempt = (rule.kind === 'voucher' || rule.kind === 'maintenance');
+            // it turned out to be a voucher / maintenance flight after its types were emptied for want of a course: offer them again
+            if(was_required && !vm.bk_course_required() && vm.bk_course.loaded && !vm.bk_course_chosen()){ vm.update_course(); return; }
+            if(!vm.bk_course.loaded || !vm.bk_course_required() || vm.bk_course.by_hand){ return; }
+            var b = vm.bookout, s = rule.suggestion, has = vm.bk_course_chosen();
+            if(has && !(vm.bk_course.auto > 0 && b.course.id == vm.bk_course.auto)){ return; }
+            if(s && (s.why === 'enrolled' || s.why === 'last_record') && +rule.student_id !== bki_student_id()){ return; }   // an answer for the crew before
+            var c = s ? (vm.club_courses || []).filter(function(x){ return x.id == s.course_id; })[0] : null;
+            if(c){
+                if(has && b.course.id == c.id){ return; }
+                b.course = c; vm.bk_course.auto = c.id; vm.update_course();
+            } else if(has){
+                b.course = {}; vm.bk_course.auto = 0; vm.update_course();   // chosen for another student: nothing is known about this one
+            }
+        }
+        // The instruction type when a course's list arrives (it follows the course): the one picked by hand for THIS course
+        // (hand_id; the book-out's own pair counts), else the one chosen by itself (bki_default_tuition: the course's own,
+        // else the club's one for every course) — never by itself on a supervised solo (the instructor says what the
+        // supervision costs) — else the one already chosen while this course offers it, else none.
+        function bki_type_for_course(list, cur, hand_id, solo){
+            list = list || [];
+            var find = function(id){ return id > 0 ? (list.filter(function(c){ return c.id == id; })[0] || null) : null; };
+            // the flight's own pair stays even when its type is no longer offered (taken off sale since the book-out)
+            var kept = (hand_id > 0 && cur && cur.id == hand_id) ? cur : null;
+            return find(hand_id) || kept || (solo ? null : bki_default_tuition(list, cur)) || find(cur && cur.id);
+        }
+        function bki_set_tuition(t){
+            var b = vm.bookout;
+            if(t && t.id > 0){
+                if(b.tuition_required && b.tuition_required.id == t.id && b.tuition_id == t.id && b.tuition_charges){ return; }
+                b.tuition_required = t;
+                vm.ignore_next_tuition_change = true;
+                vm.update_tuition_charges();
+            } else {
+                var had = b.tuition_id > 0 || (b.tuition_required && b.tuition_required.id > 0);
+                b.tuition_required = {}; b.tuition_id = 0;
+                if(had){ vm.calculate_invoice_for_flight(); }
+            }
+        }
+        // the instruction types offered are the course's (its own, then the club's for every course); the one chosen is
+        // the one picked by hand for this course, else the course's own, else the club's one for every course
+        function bki_types_follow_course(){
+            var b = vm.bookout || {}, cid = (b.course && b.course.id > 0) ? b.course.id : 0, seq = ++bki_types_seq;
+            if(!cid){
+                if(b.tuition_required && b.tuition_required.id > 0){ bki_parked_tuition = b.tuition_required; }
+                vm.instructor_charges = [];
+                bki_set_tuition(null);
+                return $q.when();
+            }
+            return InstructorCharges.GetByCourseId(cid).then(function(data){
+                if(seq !== bki_types_seq){ return; }   // the course changed again meanwhile
+                var list = vm.instructor_charges = charges_of(data);
+                var cur = (b.tuition_required && b.tuition_required.id > 0) ? b.tuition_required : bki_parked_tuition;
+                bki_parked_tuition = null;
+                bki_set_tuition(bki_type_for_course(list, cur, bki_tuition_by_hand[cid], !!(vm.this_was_supervised_solo || b.authorised_solo)));
+            });
         }
 
         vm.instructors = [];
@@ -1415,34 +1562,24 @@ app.directive('bkiPickField', function () {
                     ? vm.bookout.course.id
                     : 0;
 
-                // IF nothing selected --> give ALL OPTIONS
-                if(vm.bookout.course && vm.bookout.course.id > 0){
-
-                    console.log("vm.bookout.course", vm.bookout.course);
-
-                     InstructorCharges.GetByCourseId(vm.bookout.course.id)
-                    .then(function(data){
-                        vm.instructor_charges = charges_of(data);
-
-                        //check if updates selected tuition received list?
-                        if(vm.instructor_charges.length == 1){
-                            //set this automatically?
-                            vm.bookout.tuition_required = vm.instructor_charges[0];
-                        }
-                         //UPDATE TUITION CHARGES
-                        vm.ignore_next_tuition_change = true;
-                        vm.update_tuition_charges(); //>> is this right?
-                    });
-
+                // a lesson is always on a course (23 Nov 2026): the instruction type follows the course: its list, and the
+                // one chosen (bki_types_follow_course). With no course yet, on a flight that needs one, none is offered.
+                if((vm.bookout.course && vm.bookout.course.id > 0) || vm.bk_course_required()){
+                    return bki_types_follow_course();
                 } else {
-                     InstructorCharges.GetByClubId(vm.bookout.club_id)
+                     // a flight that needs no course and has none (a club with no courses, a voucher flight):
+                     // Instruction prices (23 Nov 2026): it is offered the club's every-course types only
+                     // (?offered=1 rides on the id: the classic service puts what it is given after "club/")
+                     InstructorCharges.GetByClubId((+vm.bookout.club_id || 0) + '?offered=1')
                     .then(function(data){
                         vm.instructor_charges = charges_of(data);
 
                         //check if updates selected tuition received list?
-                        if(vm.instructor_charges.length == 1){
+                        // the one chosen by itself: the only one, else the course's own, else the club's one (bki_default_tuition)
+                        var bki_pick = bki_default_tuition(vm.instructor_charges, vm.bookout.tuition_required);
+                        if(bki_pick){
                             //set this automatically?
-                            vm.bookout.tuition_required = vm.instructor_charges[0];
+                            vm.bookout.tuition_required = bki_pick;
                         }
                          //UPDATE TUITION CHARGES
                         vm.ignore_next_tuition_change = true;
@@ -3807,6 +3944,9 @@ app.directive('bkiPickField', function () {
                 // top-level only: the backend's pilot gate reads it from the request and strips
                 // it; inside plane_log_sheet every key becomes an UPDATE column (no such column).
                 authorising_instructor_id: authorised_by,
+                // "a lesson is always on a course" (23 Nov 2026): a v2 page asks, so the server refuses a lesson with no
+                // course on this route too (a split flight saves here; a classic page sends no such key)
+                course_rule: 1,
                 plane_log_sheet: {
                     dual_flight: is_dual_flight,
                     authorised_solo: authorised_solo,
@@ -4154,6 +4294,12 @@ app.directive('bkiPickField', function () {
                       }); // end GetClubStripeKey().then for booking 3DS auth
 
 
+                    } else if(data.error === 'COURSE_REQUIRED'){
+
+                        // a lesson is always on a course (23 Nov 2026): nothing was saved; the course field asks
+                        vm.show_loading = false;
+                        bki_course_ask(typeof data.message === 'string' ? data.message : '');
+
                     } else if(data.error && BOOK_IN_REFUSALS[data.error]){
 
                         // refused before anything was saved (§16.2) — this used to fall into
@@ -4387,6 +4533,9 @@ app.directive('bkiPickField', function () {
         }
 
         function after_success_bookin(where_to, data){
+                // owner, 21 Nov 2026 (Q17): the instructor who flew a new member's check flight is offered to sign it off
+                // before the page leaves (js/v2/bookin/bookin_check_flight.js; it calls this again when answered)
+                if(BookinCheckFlight.intercept(vm, where_to, data, function(){ after_success_bookin(where_to, data); })){ return; }
                 // A zero-charge (package/free) instructional flight was sent "home"
                 // and never debriefed — the record is owed regardless of payment.
                 if(where_to == "home" && vm.is_instructional_completion()){
@@ -4506,13 +4655,26 @@ app.directive('bkiPickField', function () {
             console.log(vm.bookout.course_id);
             console.log(vm.club_courses);
             if(vm.bookout.course_id > 0){
-                var selected_course = vm.club_courses.find(item => item.id === vm.bookout.course_id);
+                var selected_course = vm.club_courses.find(item => item.id == vm.bookout.course_id);
                 vm.bookout.course = selected_course;
+                // a course that was deleted since (not on the club's list) is no course: the field asks again
+                if(!selected_course && vm.bk_course.loaded){ vm.bookout.course = {}; vm.bookout.course_id = 0; }
+            }
+
+            // a lesson is always on a course (23 Nov 2026): the course chosen by itself (a quote may have answered before
+            // the courses arrived), then the instruction types of THAT course; the flight's own type stays
+            if(vm.bk_course.loaded && vm.bk_course_required()){
+                bki_course_take(vm.bk_course.rule);
+                bki_types_follow_course();
+                return;
             }
 
             if(vm.instructor_charges.length == 1){
                 //var selected_tuition = vm.instructor_charges.find(item => item.id === vm.bookout.instruction_required_id);
                 vm.bookout.tuition_required = vm.instructor_charges[0];
+            } else {
+                // several on the list (every type of the club): the flight's course's own, else the club's one for every course
+                bki_default_tuition_on_load();
             }
 
             vm.update_tuition_charges();
@@ -4696,7 +4858,14 @@ app.directive('bkiPickField', function () {
 
                 InstructorCharges.GetByClubId(booking.club_id)
                 .then(function(data){
+                    // a flight that needs a course has the types of that course (bki_types_follow_course), not this list
+                    if(vm.bk_course.loaded && (vm.bk_course_required() || vm.bk_course_chosen())){ return; }
                     vm.instructor_charges = charges_of(data);
+                    // the list can arrive after the page pre-selected (preselect_course_and_tuition): the same default, once it is here
+                    if(vm.instructor_charges.length != 1 && bki_default_tuition_on_load()){
+                        vm.ignore_next_tuition_change = true;
+                        vm.update_tuition_charges();
+                    }
                 });
 
                 
@@ -4772,6 +4941,9 @@ app.directive('bkiPickField', function () {
                 } else if(booking.booking && booking.booking.course_id && booking.booking.course_id > 0){
                     vm.bookout.course_id = booking.booking.course_id;
                 }
+                // the flight's own course and type (the book-out's, or its booking's course): kept as the instructor's choice
+                // for that course (23 Nov 2026), so a flight that already has a course is charged exactly as before
+                if(vm.bookout.course_id > 0 && booking.tuition_id > 0){ bki_tuition_by_hand[vm.bookout.course_id] = +booking.tuition_id; }
 
                 vm.bookout.start_tacho = Number.parseFloat(booking.last_tacho);
                 
@@ -4940,6 +5112,7 @@ app.directive('bkiPickField', function () {
             CourseService.GetCoursesByClubId(booking.club_id)
                 .then(function(data){
                     vm.club_courses = CourseService.sortByDisplayOrder(data.items);
+                    vm.bk_course.loaded = true;
 
                     if(vm.bookout.instructor_id > 0 || vm.bookout.put_id > 0 || vm.this_claim_was_instructional || vm.bookout.course_id > 0){
                         // console.log("process bookout to book in");
@@ -5135,7 +5308,7 @@ app.directive('bkiPickField', function () {
                     $timeout(schedule_quote, 0);
                 }
                 var fields = data.fields || (data.message && data.message.fields) || [];
-                return { source: 'server', complete: false, error: code || 'QUOTE_FAILED', message: msg, missing: fields, fields: fields,
+                return { source: 'server', complete: false, error: code || 'QUOTE_FAILED', message: msg, missing: fields, fields: fields, course: data.course || undefined,
                          units: { basis: null, hours: null }, lines: [], packages_used: [], flight_total: NaN, previous_legs_total: 0, booking_total: NaN,
                          vat: { registered: false, rate: 0, included: 0 }, currency: vm.club_currency || 'GBP', free: !!vm.free_flight, warnings: [] };
             });
@@ -5268,6 +5441,9 @@ app.directive('bkiPickField', function () {
                 split: split_quote(),
                 // an admin's free (non-revenue) flight (owner, 17 Nov 2026): the server checks who is asking
                 free_flight: vm.bk_free_on() ? true : undefined, free_reason: vm.bk_free_on() ? vm.bk.free.reason : undefined,
+                // a voucher flight (vouchers_customer, 20 Nov 2026): round brakes to brakes to the voucher's length — already chosen;
+                // "Keep" sends false (<vbi-voucher>, js/v2/voucher_public). Sent only on a voucher flight.
+                voucher_round: (vm.ctx && vm.ctx.voucher) ? (vm.bk.voucherRound !== false) : undefined,
                 receipt_ids: (vm.lubricant_receipts || []).filter(function(r){ return r.reimbursement == 1; }).map(function(r){ return r.id; }),
                 _local: {
                     units: units, charge_type: pc.charge_type, tpc: is_tpc_charging(), claimed: !!vm.has_used_claimed_flight,
@@ -5386,6 +5562,21 @@ app.directive('bkiPickField', function () {
 
         var quote_seq = 0, quote_timer = null, quote_waiters = [], quote_inflight = 0;
         vm.bk_requote = function(){ schedule_quote(); };   // the charges card's "Try again"
+        // Rental items counted back from this page (<ta-rental-count>, owner 23 Nov 2026): "took fewer" / "did not take it"
+        // and their Undo change what the booking is charged for, so the quote is asked again AT ONCE (its stale
+        // context_hash comes back with the new context; Finish / Pay wait for the fresh, complete quote as after any
+        // other change). "Returned" is charged as booked: nothing to ask. rentalSeen keeps the line on the page when
+        // nothing is left to charge (the context then has no `rental` block, and Undo must still be there).
+        vm.bk_rental_counted = function(kind){
+            vm.bk.rentalSeen = true;
+            if(kind === 'taken' || kind === 'undo'){ schedule_quote(); }
+        };
+        // the VAT label must not claim ONE rate when a rental line carries VAT at its item's own rate (5%, say) beside the
+        // club's. (An item with no VAT in it, 0%, leaves one rate of VAT on the page: the label stays.)
+        vm.bk_vat_mixed = function(){
+            var q = vm.quote, rate = q && q.vat ? Number(q.vat.rate) || 0 : 0;
+            return !!(q && (q.lines || []).some(function(l){ var r = Number(l.vat_rate) || 0; return l.key === 'rental' && r > 0 && r !== rate; }));
+        };
         function schedule_quote(){
             vm.bk.quoteState = 'updating';
             if(quote_timer){ $timeout.cancel(quote_timer); }
@@ -5414,6 +5605,7 @@ app.directive('bkiPickField', function () {
         }
         function apply_quote(q){
             vm.quote = q;
+            if(q && q.course){ bki_course_take(q.course); }   // a lesson is always on a course: required? which one by itself?
             if(q._v1){
                 // the local fallback: v1's fields, penny-rounded per line so the posted lines add up to the total charged
                 var pc = angular.copy(q._v1.plane_charges);
@@ -5571,9 +5763,13 @@ app.directive('bkiPickField', function () {
         }
         vm.bk_claimed_amended = function(){ var t = amend_target(); return t ? vm.bk_amended(t.row) : null; };
         vm.bk_amend_can = function(){ var t = amend_target(); return !!(t && t.can) && !vm.split_flight && !vm.split_flight_confirmation; };
+        // the sheet this book-in is open on, sent as `book_in` with the amend / revert (owner's Q47 answer, 21 Nov 2026: on the
+        // club setting 'staff' an instructor may amend a waiting flight's times only while booking that flight in; the server
+        // checks it covers the flight — ClaimTimes::book_in_covers)
+        function amend_book_in(){ return (vm.bookout && +vm.bookout.id > 0) ? +vm.bookout.id : 0; }
         vm.bk_amend_open = function(){
             var t = amend_target(); if(!t || !t.can){ return; }
-            vm.bk.amend = ClaimV2Data.form(t.row, is_tpc_charging(), (vm.ctx && vm.ctx.club && vm.ctx.club.tpc_pad_minutes) || 5, { pls: t.pls });
+            vm.bk.amend = ClaimV2Data.form(t.row, is_tpc_charging(), (vm.ctx && vm.ctx.club && vm.ctx.club.tpc_pad_minutes) || 5, { pls: t.pls, bookIn: amend_book_in() });
         };
         // after a save or a revert the sheet's stored times (and derived fields) changed: a direct claim reloads the page; a claim
         // onto the pilot's own sheet takes the row's new times, re-fills the card, re-fetches the context and re-quotes
@@ -5598,7 +5794,7 @@ app.directive('bkiPickField', function () {
         vm.bk_revert = function(){
             var t = amend_target(); if(!t || !t.can || vm.bk.reverting){ return; }
             vm.bk.reverting = true;
-            return ClaimV2Data.RevertTimes(t.pls, {}).then(function(data){
+            return ClaimV2Data.RevertTimes(t.pls, amend_book_in() ? { book_in: amend_book_in() } : {}).then(function(data){
                 vm.bk.reverting = false;
                 if(data && data.success){ amend_refresh(data.flight, 'Tracker times back'); return; }
                 ToastService.handledInline();
@@ -5625,9 +5821,27 @@ app.directive('bkiPickField', function () {
             return vm.bk._win;
         };
         function span_hm(a, b){ var m = minutesBetween(a, b); return m === null ? null : hm(m / 60); }
+        // a voucher flight rounded to the voucher (vouchers_customer, review 20 Nov): the hero fact + the Finish summary say the
+        // RECORDED brakes to brakes ("Brakes to brakes 1:00 · 10:05–11:05 · rounded to the 60-minute voucher (flown 1:05)"),
+        // never the flown time; null otherwise (then vm.bk_window() as before). Memoised: ng-if watches it by reference.
+        vm.bk_voucher_win = function(){
+            var vq = vm.quote && vm.quote.voucher;
+            if(!vq || !vq.rounded || !vq.brakes_off || !vq.brakes_on_recorded || /after brakes off/.test(time_errs(false).on || '')){ return null; }
+            var ro = String(vq.brakes_off).slice(0, 5), rb = String(vq.brakes_on_recorded).slice(0, 5);
+            var rec = vq.recorded_minutes != null ? hm((+vq.recorded_minutes) / 60) : span_hm(ro, rb), flown = vq.flown_minutes != null ? hm((+vq.flown_minutes) / 60) : '';
+            var key = [ro, rb, rec, flown, vq.minutes].join('|');
+            if(vm.bk._vw_key === key){ return vm.bk._vw; }
+            vm.bk._vw_key = key;
+            vm.bk._vw = { hm: rec, from: ro, to: rb, mins: +vq.minutes || 0, flown: flown };
+            return vm.bk._vw;
+        };
         vm.bk_block_tile = function(){ return stable('bt', bt_raw()); };
         // the tiles stay "—" while the times entered are the wrong way round (the field says why)
-        function bt_raw(){ var e = vm.bk_eff(); var a = shown(e.off, e.off_r), b = shown(e.on, e.on_r); if(/after brakes off/.test(time_errs(false).on || '')){ return null; } return (a && b) ? { v: span_hm(a, b), s: a + ' to ' + b + (vm.bk_rounded() ? ', to 5 min' : '') } : null; };
+        function bt_raw(){ var e = vm.bk_eff(); var a = shown(e.off, e.off_r), b = shown(e.on, e.on_r); if(/after brakes off/.test(time_errs(false).on || '')){ return null; }
+            // a voucher flight rounded to the voucher (vouchers_customer): the recorded brakes to brakes, never the airborne time
+            var vq = vm.quote && vm.quote.voucher;
+            if(a && b && vq && vq.rounded && vq.brakes_off && vq.brakes_on_recorded){ var ro = String(vq.brakes_off).slice(0, 5), rb = String(vq.brakes_on_recorded).slice(0, 5); return { v: span_hm(ro, rb), s: ro + ' to ' + rb + ', rounded to the voucher' }; }
+            return (a && b) ? { v: span_hm(a, b), s: a + ' to ' + b + (vm.bk_rounded() ? ', to 5 min' : '') } : null; };
         vm.bk_air_tile = function(){ return stable('at', at_raw()); };
         function at_raw(){ var e = vm.bk_eff(); var a = shown(e.to, e.to_r), b = shown(e.ld, e.ld_r); if(/after takeoff/.test(time_errs(false).ld || '')){ return null; } return (a && b) ? { v: span_hm(a, b), s: a + ' to ' + b + (vm.bk_rounded() ? ', to 5 min' : '') } : null; };
         vm.bk_charged_tile = function(){
@@ -5689,7 +5903,8 @@ app.directive('bkiPickField', function () {
         };
 
         /* ═════ times (manual entry) ═════ */
-        // <ta-time> fields (js/v2/core/timefield.js): typed or picked, 5-minute steps, v1's value format ('H:mm' in
+        // <ta-time> fields (js/v2/core/timefield.js): typed or picked, brakes in 5-minute steps, takeoff / landing to the
+        // minute (step="1", owner 22 Nov 2026, E10), v1's value format ('H:mm' in
         // {time}) so every v1 calculation reads them unchanged. (Until 11 Nov 2026: four native selects of 288 options.)
         // Where a field's list opens while it is still empty: at the time before it; brakes off at the booked-out time,
         // else the booking's start, else now.
@@ -5845,18 +6060,27 @@ app.directive('bkiPickField', function () {
                 if(vm.this_was_supervised_solo){ return 'Authorised solo · ' + (person_name(b.instructor_id) || 'instructor to choose'); }
                 return person_name(b.pic_id) + ' instructing ' + (person_name(b.put_id) || '…');
             }
+            // the booking's instructor aboard only as a passenger (24 Nov 2026; the quote's course block says who)
+            var r = vm.bk_course && vm.bk_course.rule;
+            if(r && r.kind === 'instructor_passenger' && r.passenger && r.passenger.name){
+                return person_name(b.pic_id) + ' · self-fly hire · ' + r.passenger.name + ' aboard as a passenger';
+            }
             return person_name(b.pic_id) + ' · self-fly hire';
         };
         function crew_errs(){
             var b = vm.bookout || {}, e = {};
+            var vfl = !!(vm.ctx && vm.ctx.voucher);   // a voucher flight needs no tuition: the voucher pays (vouchers_customer, be §5)
             if(!(b.pic && b.pic.user_id > 0)){ e.pic = 'Choose the pilot in command'; return e; }
             if(vm.this_claim_was_instructional || vm.this_was_supervised_solo){
                 if(vm.this_was_supervised_solo){
                     if(!(b.instructor_id > 0) || b.instructor_id == b.pic_id){ e.instr = 'Choose the instructor who authorised this solo'; }
                 } else if(!(b.put_id > 0)){ e.put = 'Choose the student'; }
                 else if(!(b.instructor_id > 0)){ e.put = 'Choose the student again'; }
-                if(!(b.tuition_id > 0)){ e.tuition = 'Choose the tuition'; }
-            } else if(b.instructor_id > 0 && !(b.tuition_id > 0)){ e.tuition = 'Choose the tuition'; }
+                // a lesson is always on a course (23 Nov 2026); the instruction type follows it, so it is asked for after
+                if(vm.bk_course_missing()){ e.course = 'Choose the course'; }
+                else if(!(b.tuition_id > 0) && !vfl){ e.tuition = 'Choose the tuition'; }
+            } else if(vm.bk_course_missing()){ e.course = 'Choose the course'; }   // the server's rule says training (an instructor named)
+            else if(b.instructor_id > 0 && !(b.tuition_id > 0) && !vfl){ e.tuition = 'Choose the tuition'; }
             if(!e.pic && !(b.payer_id > 0)){ e.pic = 'Choose the pilot in command again'; }
             if(!e.pic && b.payer_id > 0 && vm.bk_payer_ok && !vm.bk_payer_ok()){ e.payer = 'Choose who the invoice goes to'; }
             return e;
@@ -5903,6 +6127,7 @@ app.directive('bkiPickField', function () {
             var b = vm.bookout || {};
             return [vm.bk.loaded, vm.has_used_claimed_flight, vm.bk.t.off, vm.bk.t.to, vm.bk.t.ld, vm.bk.t.on, b.start_tacho, b.end_tacho, vm.start_tacho_orig, vm.bk.startAck,
                     b.flight_type && b.flight_type.id, b.from_airfield && b.from_airfield.title, b.to_airfield && b.to_airfield.title, b.landings, b.tng, b.remote_landings, vm.bk.noLand,
+                    b.course && b.course.id, (vm.club_courses || []).length, vm.bk_course.exempt,
                     vm.bk.defMode, b.pic && b.pic.user_id, b.put_id, vm.quote && vm.quote.error, vm.quote && (vm.quote.fields || []).join(','), b.instructor_id, b.tuition_id, b.payer_id, vm.this_claim_was_instructional, vm.this_was_supervised_solo,
                     vm.split_flight, vm.split_flight_confirmation, (vm.lubricant_receipts || []).length, vm.quote && vm.quote.complete, vm.quote && vm.quote.quote_hash,
                     vm.ctx && vm.ctx.context_hash, vm.claim_a_flight && vm.claim_a_flight.length,
@@ -5959,9 +6184,22 @@ app.directive('bkiPickField', function () {
         function viewer_is_payer(){ return !!(vm.bookout && vm.user.id == vm.bookout.payer_id); }
         function staff_here(){
             var c = vm.bookout && vm.bookout.club_id;
-            return !!(vm.can_authorise || (vm.user.access && vm.user.access.super_admin && vm.user.access.super_admin.indexOf(c) > -1));
+            if(vm.can_authorise || (vm.user.access && vm.user.access.super_admin && vm.user.access.super_admin.indexOf(c) > -1)){ return true; }
+            // E2E 22 Nov 2026: the server decides who may charge someone else (book_in_payers_allowed: staff, the club's
+            // office = Ops staff, the booking's instructor); the context's payer_options lists other people only for them
+            return ((vm.ctx && vm.ctx.payer_options) || []).some(function(o){ return +o.user_id !== +vm.user.id; });
         }
         vm.bk_split_continue = function(){ return !!(vm.bookout && vm.bookout.fox_log_id > 0 && vm.split_flight_confirmation == 1); };
+        /* account credit first (owner, 21 Nov 2026, Q26 — money package): the quote's `credit` block is the server's split for
+           the payer ("£25.00 from your credit, £75.00 to pay", Models\AccountCredit). The page only shows it and sends what it
+           showed (credit_seen); the commit pays from credit when it covers the flight, else the card asks for the rest. */
+        // only on the server's commit (a split flight saves on today's route, which uses no credit: shown and charged in full)
+        // round 2: once the server said the credit changed right before the card was confirmed (CREDIT_CHANGED), its NEW plan wins
+        function bk_credit(){ return (vm.pay && vm.pay.creditNow) || (vm.quote && vm.quote.credit); }
+        vm.bk_credit_from = function(){ var c = bk_credit(); return (c && +c.from_credit > 0 && vm.bk_use_commit()) ? +c.from_credit : 0; };
+        vm.bk_credit_covers = function(){ var c = bk_credit(); return !!(c && c.covered && vm.bk_credit_from() > 0); };
+        vm.bk_to_pay = function(){ var q = vm.quote || {}, c = bk_credit(); return vm.bk_credit_from() > 0 ? +c.to_pay : q.booking_total; };
+        vm.bk_credit_words = function(){ var c = bk_credit(); return (c && c.words) || ''; };
         // which finish this is — v1's pay sections, judged on the BOOKING total (v1 tested this leg only)
         vm.bk_mode = function(){
             if(vm.bk.ctxError){ return 'noperm'; }   // the server refused the context (FORBIDDEN): say so, nothing to finish
@@ -5995,14 +6233,19 @@ app.directive('bkiPickField', function () {
                 return vm.bk_debriefs() ? { ic: 'fa-clipboard-check', t: 'Finish part 1 & debrief ' + vm.bk_student_first(), s: 'Part 2 waits as an open flight' }
                                         : { ic: 'fa-cut', t: 'Book in part 1', s: 'Then part 2 · paid when the flight is finished' };
             }
+            // a voucher flight (vouchers_customer, voucher-book-in.html): the button says what booking it in does
+            if(mode === 'free' && q && q.voucher && !vm.bk_free_on()){ var vwho = String(q.voucher.who || '').trim().split(/\s+/)[0];
+                return { ic: vm.bk_debriefs() ? 'fa-clipboard-check' : 'fa-check', t: vm.bk_debriefs() ? 'Book in & debrief ' + vm.bk_student_first() : 'Book in', s: 'Marks the voucher flown and makes ' + (vwho ? vwho + '’s' : 'the') + ' certificate' }; }
             if(mode === 'free'){ return { ic: vm.bk_debriefs() ? 'fa-clipboard-check' : 'fa-flag-checkered', t: vm.bk_debriefs() ? 'Finish & debrief ' + vm.bk_student_first() : (vm.bk_free_on() ? 'Finish · free flight' : 'Finish · nothing to pay'),
                                         s: vm.bk_free_on() ? 'Nothing is charged' : (package_used_line() || (vm.bk_debriefs() ? 'Nothing to pay' : 'Back to My Account')) }; }
             if(mode === 'credit'){ return { ic: 'fa-flag-checkered', t: 'Finish · ' + money(-q.booking_total) + ' credit', s: vm.bk_debriefs() ? 'Then the debrief' : 'Back to My Account' }; }
-            if(mode === 'pay' && vm.bk.committed && vm.pay && vm.pay.after){ return { ic: 'fa-lock', t: 'Pay ' + money(q.booking_total) + ' with the card', s: 'The flight is booked in' }; }
-            if(mode === 'pay'){ return { ic: 'fa-lock', t: 'Finish & pay ' + money(q.booking_total), s: vm.pay ? vm.pay.words() : '' }; }
+            // Q26: the payer's account credit pays first: the button asks for what is left, its line says how (the server's words)
+            if(mode === 'pay' && vm.bk_credit_covers()){ return { ic: 'fa-wallet', t: 'Finish · paid from your credit', s: vm.bk_credit_words() }; }
+            if(mode === 'pay' && vm.bk.committed && vm.pay && vm.pay.after){ return { ic: 'fa-lock', t: 'Pay ' + money(vm.bk_to_pay()) + ' with the card', s: vm.bk_credit_from() > 0 ? vm.bk_credit_words() : 'The flight is booked in' }; }
+            if(mode === 'pay'){ return { ic: 'fa-lock', t: 'Finish & pay ' + money(vm.bk_to_pay()), s: vm.bk_credit_from() > 0 ? vm.bk_credit_words() + (vm.pay && vm.pay.words() ? ' · ' + vm.pay.words() : '') : (vm.pay ? vm.pay.words() : '') }; }
             if(mode === 'invoice'){
-                return vm.bk_debriefs() ? { ic: 'fa-clipboard-check', t: 'Finish & debrief ' + vm.bk_student_first(), s: money(q.booking_total) + ' is invoiced to ' + payer }
-                                        : { ic: 'fa-paper-plane', t: 'Finish & invoice ' + payer, s: money(q.booking_total) + ' goes to ' + person_name(vm.bookout.payer_id) };
+                return vm.bk_debriefs() ? { ic: 'fa-clipboard-check', t: 'Finish & debrief ' + vm.bk_student_first(), s: money(q.booking_total) + ' is invoiced to ' + payer + (vm.bk_credit_from() > 0 ? ' · ' + q.credit.words : '') }
+                                        : { ic: 'fa-paper-plane', t: 'Finish & invoice ' + payer, s: money(q.booking_total) + ' goes to ' + person_name(vm.bookout.payer_id) + (vm.bk_credit_from() > 0 ? ' · ' + q.credit.words : '') };
             }
             return { ic: 'fa-lock', t: 'Finish', s: '', off: true };
         }
@@ -6032,6 +6275,13 @@ app.directive('bkiPickField', function () {
             return true;
         }
         vm.bk_block = function(card){ vm.bk.showErr = true; vm.bk_goto(card); };
+        // the course is missing (the server's COURSE_REQUIRED): the field turns red and the page goes to it
+        function bki_course_ask(message){
+            vm.bk.showErr = true;
+            ToastService.warning('Choose the course', (typeof message === 'string' && message) ? message : vm.bk_course_ask() + ' A lesson is always on a course.');
+            vm.bk_goto('crew');
+            $timeout(function(){ var el = document.getElementById('bki-course'); if(el && el.scrollIntoView){ try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e){ el.scrollIntoView(); } } }, 450);
+        }
 
         /* ── the save: C4.3 POST plane_log_sheets/v2/book_in/{pls} — the server prices, saves, then charges. Split flights
               (and a refused SPLIT_NOT_SUPPORTED) stay on today's PUT plane_log_sheets/booking_in through v1's book_in_flight. ── */
@@ -6050,6 +6300,7 @@ app.directive('bkiPickField', function () {
             var body = quote_inputs(); delete body._local;
             body.context_hash = vm.ctx && vm.ctx.context_hash;
             body.quote_hash = vm.quote && vm.quote.quote_hash;
+            body.credit_seen = vm.bk_credit_from();   // Q26: what the pilot was shown as coming from credit (the server re-checks it)
             body.idempotency_key = IDEMPOTENCY_KEY;
             body.payment = angular.extend({ method: method }, extra || {});
             body.book_in = obj;
@@ -6070,6 +6321,10 @@ app.directive('bkiPickField', function () {
                     vm.bk.link = { booking_id: vm.bk.link && vm.bk.link.booking_id, ok: false, error: code, message: msg };
                     ToastService.warning('Not on your booking', (msg || 'This flight can\'t go on that booking.') + ' Nothing was saved: finish again to book it in on its own.');
                     schedule_quote(); load_context();
+                    return { ok: false, error: code };
+                }
+                if(code === 'COURSE_REQUIRED'){   // a lesson is always on a course (23 Nov 2026): nothing was saved; the course field asks
+                    bki_course_ask(msg);
                     return { ok: false, error: code };
                 }
                 if(code === 'IN_PROGRESS'){ ToastService.warning('Already being booked in', 'This flight is being saved right now. Wait a moment, then try again.'); return { ok: false, error: code }; }
@@ -6109,6 +6364,8 @@ app.directive('bkiPickField', function () {
             after_success_bookin(where_to, { success: true, split: null });
         }
         vm.bk_after_commit = after_commit;
+        vm.cfoSign = function(){ BookinCheckFlight.sign(vm); };   // Q17: the check-flight sign-off dialog (vm.cfo)
+        vm.cfoSkip = function(){ BookinCheckFlight.skip(vm); };
         // a staff / free / credit finish, or "add another leg": nothing is charged here
         function finish_without_payment(outcome, legacy_fn){
             vm.bk.outcome = outcome;
@@ -6139,6 +6396,8 @@ app.directive('bkiPickField', function () {
                 if(mode === 'free'){ finish_without_payment('free', function(){ vm.book_in_flight('home', 'free'); }); return; }
                 if(mode === 'credit'){ finish_without_payment('credit', function(){ vm.book_in_flight((staff_here() && !viewer_is_payer()) ? 'debrief' : 'home'); }); return; }
                 if(mode === 'invoice'){ finish_without_payment('invoice', function(){ vm.book_in_flight('debrief'); }); return; }
+                // Q26: the payer's account credit covers it: booked in and paid from credit (the commit does it), no card
+                if(mode === 'pay' && vm.bk_credit_covers() && vm.bk_use_commit()){ finish_without_payment('credit_paid', function(){ vm.pay.go(); }); return; }
                 if(mode === 'pay'){
                     if(!vm.pay || !vm.pay.ready()){ ToastService.warning('Choose how to pay', 'Pick a way to pay at the bottom of the page.'); vm.bk_goto('final'); return; }
                     vm.pay.go();
@@ -6165,8 +6424,10 @@ app.directive('bkiPickField', function () {
             var pay = vm.pay && vm.pay.paidWith;
             var sub;
             if(o === 'pay' && pay){ sub = pay.method === 'direct-debit' ? money(due) + ' added to your direct debit' : pay.method === 'card-machine' ? 'Paid ' + money(due) + ' at the card machine' : 'Paid ' + money(due) + ' ' + pay.words; }
+            else if(o === 'free' && q.voucher && !vm.bk.free){ sub = 'The voucher is flown and the certificate is in their account'; }   // vouchers_customer
             else if(o === 'free'){ sub = vm.bk.free ? 'Free flight · nothing charged' : (package_used_line() ? 'Nothing to pay · ' + package_used_line() : 'Nothing to pay'); }
             else if(o === 'credit'){ sub = money(-due) + ' credited to the account'; }
+            else if(o === 'credit_paid'){ var cp = vm.bk.committed && vm.bk.committed.payment; sub = (cp && cp.status === 'paid_from_credit') ? money(cp.amount) + ' paid from your account credit' : (q.credit && q.credit.words) || ''; }   // Q26
             else if(o === 'invoice'){ sub = money(due) + ' invoiced to ' + payer; }
             else if(o === 'machine_unpaid'){ sub = money(due) + ' to pay — it is on an invoice to ' + payer; }
             else if(o === 'next'){ sub = 'Now book out the next leg'; }
@@ -6263,7 +6524,8 @@ app.directive('bkiPickField', function () {
             });
         }
         function machine_send(){
-            if(machine_saved.invoice_id){ return { club_id: vm.bookout.club_id, user_id: vm.bookout.payer_id, invoice_id: machine_saved.invoice_id }; }
+            // use_credit (Q26): the reader shows what is left after the payer's account credit (the commit's credit block)
+            if(machine_saved.invoice_id){ return { club_id: vm.bookout.club_id, user_id: vm.bookout.payer_id, invoice_id: machine_saved.invoice_id, use_credit: 1 }; }
             return { club_id: vm.bookout.club_id, user_id: vm.bookout.payer_id, booking_id: machine_saved.booking_id };
         }
         // a claimed tracker sheet with no booking gets one when it is booked in: read it back from the sheet
@@ -6796,12 +7058,19 @@ app.directive('bkiPickField', function () {
             } else if(pk.f === 'course'){
                 var cs = (vm.club_courses || []).filter(function(c){ return String(c.title || '').toLowerCase().indexOf(ql) > -1; });
                 var citems = cs.map(function(c){ return { id: c.id, kind: 'course', c: c, t: c.title, sub: (b.booking && c.id == b.booking.course_id) ? 'The booking\'s course' : '' }; });
-                if(!q && b.course && b.course.id){ citems.unshift({ id: 0, kind: 'course', c: null, t: 'No course', sub: 'Clear the course' }); }
+                // a lesson is always on a course (23 Nov 2026): no "No course" choice on a flight that needs one
+                if(!q && b.course && b.course.id && !vm.bk_course_required()){ citems.unshift({ id: 0, kind: 'course', c: null, t: 'No course', sub: 'Clear the course' }); }
                 if(citems.length){ groups.push({ label: '', items: citems }); } else { empty = { t: 'No course called ‘' + q + '’', s: '' }; }
             } else if(pk.f === 'tuition'){
                 var ts = (vm.instructor_charges || []).filter(function(c){ return String(c.title || '').toLowerCase().indexOf(ql) > -1; });
                 if(ts.length){ groups.push({ label: '', items: ts.map(function(c){ return { id: c.id, kind: 'tuition', c: c, t: c.title, sub: tuition_sub(c) }; }) }); }
-                else { empty = { t: (vm.instructor_charges || []).length ? 'No tuition called ‘' + q + '’' : 'No tuition rates for this course', s: (vm.instructor_charges || []).length ? '' : 'Try another course, or none.' }; }
+                // Instruction prices (23 Nov 2026, review): "or none" was the way out while a lesson with no course listed every rate of
+                // the club. It is offered the club's every-course rates only now, and an empty list means the club has none of
+                // those, so "none" leads nowhere: say what does.
+                else { empty = (vm.instructor_charges || []).length ? { t: 'No tuition called ‘' + q + '’', s: '' }
+                    : vm.bk_course_missing() ? { t: 'Choose the course first', s: 'The tuition follows the course.' }
+                    : (b.course && b.course.id) ? { t: 'No tuition rates for this course', s: 'The club has none for every course either. Try another course.' }
+                    : { t: 'No tuition rates without a course', s: 'Choose the course first: the club has no rate for every course.' }; }
             } else if(pk.f === 'from' || pk.f === 'to'){
                 var list = vm.airfields || [];
                 try { list = $filter('orderAirfields')(list, vm.wgs_n, vm.wgs_e) || list; } catch(e){}
@@ -6861,8 +7130,14 @@ app.directive('bkiPickField', function () {
                 vm.bookout.put = it.p; $scope.update_put(); return;
             }
             if(f === 'instr'){ vm.bookout.instructor = it.p; $scope.update_instructor(); vm.calculate_invoice_for_flight(); return; }
-            if(f === 'course'){ vm.bookout.course = it.c || {}; vm.update_course(); return; }
-            if(f === 'tuition'){ vm.bookout.tuition_required = it.c; vm.update_tuition_charges(); return; }
+            // the instructor's own choices (23 Nov 2026): a course picked by hand is never replaced by a suggestion; a type
+            // picked by hand is remembered for THAT course
+            if(f === 'course'){ vm.bookout.course = it.c || {}; vm.bk_course.by_hand = true; vm.bk_course.auto = 0; vm.update_course(); return; }
+            if(f === 'tuition'){
+                var pc = vm.bookout.course;
+                if(pc && pc.id > 0 && it.c && it.c.id > 0){ bki_tuition_by_hand[pc.id] = it.c.id; }
+                vm.bookout.tuition_required = it.c; vm.update_tuition_charges(); return;
+            }
             if(f === 'payer'){ vm.bookout.payer_id = it.id; vm.bk.payerPicked = true; vm.calculate_invoice_for_flight(); return; }
             if(f === 'from'){ vm.bookout.from_airfield = it.a; vm.bk.ftEdited = true; return; }
             if(f === 'to'){ vm.bookout.to_airfield = it.a; vm.bk.ftEdited = true; return; }
@@ -6947,11 +7222,14 @@ app.directive('bkiPickField', function () {
         vm.bk_fuel_line = function(){
             var r = vm.lubricant_receipts || [];
             if(!r.length){ return ''; }
-            return r.map(function(x){ return x.quantity + ' ' + (x.item === 'Oil' ? 'qt oil' : 'L fuel') + (x.reimbursement == 1 ? ' (claimed)' : ''); }).join(', ');
+            // "Fuel 40 L · £90.80 back" (+ " to you" when it comes back on the person's own account — fuel package, 20 Nov 2026)
+            return r.map(function(x){ var claim = x.reimbursement == 1 && !(x.declined_claim == 1), qty = Math.round((Number(x.quantity) || 0) * 100) / 100;
+                return (x.item === 'Oil' ? 'Oil ' + qty + ' qt' : 'Fuel ' + qty + ' L') + (claim ? ' · ' + money(x.reimbursed_amount, x.reimbursed_currency || undefined) + ' back' + (String(x.credit_to) === 'filer' ? (vm.user && x.user_id == vm.user.id ? ' to you' : ' to ' + (person_name(x.user_id) || 'whoever paid')) : '') : ''); }).join(', ');
         };
         vm.bk_missing_words = function(){
             var q = vm.quote; if(!q || !q.missing){ return ''; }
-            var w = { brakes_off: 'brakes off', brakes_on: 'brakes on', takeoff: 'takeoff', landing: 'landing', tacho_end: 'the end meter reading', tuition_id: 'the tuition',
+            // (no tuition because no course yet: the course is what is missing — the tuition follows it, 23 Nov 2026)
+            var w = { brakes_off: 'brakes off', brakes_on: 'brakes on', takeoff: 'takeoff', landing: 'landing', tacho_end: 'the end meter reading', tuition_id: vm.bk_course_missing() ? 'the course' : 'the tuition',
                       payer_id: 'the pilot in command', previous_legs: 'the earlier legs', units: 'the charged time', claimed_flight: 'the tracker flight',
                       tacho_start: 'a start meter reading the club can take' };
             var TIMES = { brakes_off: 1, brakes_on: 1, takeoff: 1, landing: 1, units: 1 }, out = [];
@@ -6969,6 +7247,20 @@ app.directive('bkiPickField', function () {
             if(l.kind === 'included'){ return 'Included'; }
             if(l.kind === 'no_charge'){ return 'No charge'; }
             return money(l.amount);
+        };
+        // Rental items (23 Nov 2026): the booking took rental items and this book-in does not charge them — the server's
+        // reason (quote.rental_not_charged {why, amount, items}) in a sentence
+        vm.bk_rental_note = function(r){
+            if(!r){ return ''; }
+            // how many THINGS (two headsets are "the rental items"): r.items counts the kinds, the context has the quantities
+            var things = 0;
+            ((vm.ctx && vm.ctx.rental && vm.ctx.rental.items) || []).forEach(function(i){ things += parseInt(i.quantity, 10) || 0; });
+            var one = (things || r.items) === 1;
+            var n = one ? 'The rental item on this booking is' : 'The rental items on this booking are', a = money(r.amount);
+            if(r.why === 'free_flight'){ return n + ' not charged on a free flight (' + a + ').'; }
+            if(r.why === 'maintenance'){ return n + ' not charged on a maintenance flight (' + a + ').'; }
+            if(r.why === 'voucher'){ return n + ' not charged on a voucher flight (' + a + ').'; }
+            return n + ' not charged here (' + a + '): on a split flight the club charges for ' + (one ? 'it' : 'them') + ' by hand.';
         };
         // earlier legs on this booking (split / "add another leg"): the server's invoice lines
         var prev_key = null, prev_cache = [];
@@ -7011,8 +7303,8 @@ app.directive('bkiPickField', function () {
                 case 'pic': return pf_person(b.pic, vm.bk_is_instr(b.pic) ? 'Instructor' : (vm.this_claim_was_instructional ? 'Student' : 'Member'));
                 case 'put': return pf_person(b.put, 'Pilot under training');
                 case 'instr': return pf_person(b.instructor && b.instructor.user_id ? (person_of(b.instructor.user_id) || b.instructor) : null, 'Instructor');
-                case 'course': return { nm: (b.course && b.course.title) || '', sub: b.course && b.course.title ? 'Course' : '', icon: 'fa-book' };
-                case 'tuition': return { nm: (b.tuition_required && b.tuition_required.title) || '', sub: vm.bk_tuition_sub(), icon: 'fa-chalkboard' };
+                case 'course': return { nm: (b.course && b.course.title) || '', sub: b.course && b.course.title ? 'Course' : '', icon: 'fa-book', ph: vm.bk_course_required() ? vm.bk_course_ask() : '' };
+                case 'tuition': return { nm: (b.tuition_required && b.tuition_required.title) || '', sub: vm.bk_tuition_sub(), icon: 'fa-chalkboard', ph: vm.bk_course_missing() ? 'Choose the course first' : '' };
                 case 'from': var fa = vm.bk_from(); return { nm: fa ? vm.bk_code(fa) + (fa.code && fa.code !== 'ZZZZ' ? ' · ' + af_name(fa) : '') : '', sub: '', icon: 'fa-plane-departure' };
                 case 'to': var ta = vm.bk_to(); return { nm: ta ? vm.bk_code(ta) + (ta.code && ta.code !== 'ZZZZ' ? ' · ' + af_name(ta) : '') : '', sub: '', icon: 'fa-plane-arrival' };
             }
@@ -7062,11 +7354,23 @@ app.directive('bkiPickField', function () {
    ═══════════════════════════════════════════════════════════════════════════ */
 app.factory('BookinV2Payment', BookinV2Payment);
 
-BookinV2Payment.$inject = ['PaymentService', 'BookoutService', 'ToastService', '$timeout', '$q'];
-function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout, $q) {
+BookinV2Payment.$inject = ['PaymentService', 'BookoutService', 'ToastService', '$timeout', '$q', '$http'];
+function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout, $q, $http) {
     var service = {};
     service.create = create;
     return service;
+
+    /* round 2 (owner, 21 Nov 2026: "dont we wait for confirmation from the backend?"): a card the account credit made smaller is
+       confirmed only after the server says that credit is still there — { go: true }, or CREDIT_CHANGED + the new plan (the
+       server cancelled that card payment: the pilot presses Pay again). Resolves, never rejects. */
+    function credit_check(pi){
+        return $http.post('/api/v1/invoices/v2/credit_check', { payment_intent_id: pi }).then(function(res){ return res.data || {}; },
+            function(res){ return (res && res.data && typeof res.data === 'object') ? res.data : { success: false, error: 'REQUEST_FAILED' }; });
+    }
+    function checked(credit, pi){
+        if(!(credit && +credit.from_credit > 0) || !pi){ return $q.when({ success: true, go: true }); }
+        return credit_check(pi);
+    }
 
     function create(o) {
         var p = {
@@ -7251,7 +7555,14 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                 var pay = res.data.payment || {}, st = pay.status;
                 p.paidWith = { method: 'saved-card', words: 'with ' + card_title(card) };
                 if(st === 'requires_action' && pay.client_secret){
-                    // 3-D Secure: the bank's check here, then the payment is confirmed on the server
+                    // 3-D Secure: the bank's check here, then the payment is confirmed on the server — once the server says the
+                    // account credit beside it is still there (round 2; CREDIT_CHANGED: it cancelled the charge, nothing taken)
+                    return checked(res.data.credit, pay.paymentID || res.data.paymentID).then(function(chk){
+                    if(!(chk && chk.success !== false && chk.go !== false)){
+                        inline();
+                        o.onCommitted(res.data, 'failed', (chk && typeof chk.message === 'string' && chk.message) ? chk.message.replace(/\.$/, '') : 'the payment could not be checked, so nothing was charged');
+                        return;
+                    }
                     return PaymentService.GetClubStripeKey(o.clubId()).then(function(stripeKey){
                         var s = Stripe(stripeKey);
                         var opts = {};
@@ -7268,6 +7579,7 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                             });
                         });
                     }).catch(function(){ o.onCommitted(res.data, 'failed', 'the secure card check could not be loaded'); });
+                    });
                 }
                 if(st === 'failed'){ o.onCommitted(res.data, 'failed', pay.message || ''); return; }
                 o.onCommitted(res.data, 'ok');
@@ -7281,7 +7593,7 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                 if(!res || !res.ok){ if(res && res.legacy){ return pay_new(); } return; }
                 var send = o.send() || {};
                 p.after = { invoice_id: res.data.invoice_id, data: res.data };
-                p.sendOverride = { club_id: o.clubId(), user_id: send.user_id, invoice_id: res.data.invoice_id };
+                p.sendOverride = { club_id: o.clubId(), user_id: send.user_id, invoice_id: res.data.invoice_id, use_credit: 1 };   // Q26: the card asks for the rest after credit
                 p.nc = { state: 'idle', amount: null, msg: '' };
                 p.prepareNewCard();
                 if(o.onAwaitingCard){ o.onAwaitingCard(res.data); }
@@ -7332,6 +7644,20 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                 return fail('The total changed — enter the card details again.');
             }
             p.busy = true;
+            // round 2: the account credit this card form was made smaller by must still be there — asked first
+            checked(intent && intent.credit, intent && intent.payment_intent_id).then(function(chk){
+                if(chk && chk.success !== false && chk.go !== false){ confirm_new(send); return; }
+                if(chk && chk.error === 'CREDIT_CHANGED'){
+                    // the server cancelled that card form: the new amount is said, and a fresh form is made for it
+                    p.creditNow = chk.credit || null;
+                    p.nc = { state: 'idle', amount: null, msg: '' };
+                    p.prepareNewCard();
+                    return fail((typeof chk.message === 'string' && chk.message) || 'Your account credit has changed. Nothing was charged: check the amount and press Pay again.');
+                }
+                fail((chk && typeof chk.message === 'string' && chk.message) || 'The payment could not be checked. Nothing was charged: try again in a moment.');
+            });
+        }
+        function confirm_new(send){
             var save = (p.saveCard && intent && intent.payment_intent_id && send && send.user_id > 0)
                 ? PaymentService.SetSaveCardOnIntent({ payment_intent_id: intent.payment_intent_id, club_id: o.clubId(), user_id: send.user_id }) : $q.when(null);
             save.then(function(){
@@ -7442,6 +7768,9 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                     $q.when(o.onMachinePaid(data.paymentIntent)).then(function(){ p.busy = false; });
                     return;
                 }
+                // round 2: the account credit it was made smaller by is gone — the server cancelled it before the reader saw it
+                // again; "Try again" now starts a fresh payment for the new amount
+                if(data && data.error === 'CREDIT_CHANGED'){ stop_polling = true; p.creditNow = data.credit || null; p.mach.payment_id = null; }
                 inline(); p.mach.step = -1; p.mach.msg = (data && typeof data.message === 'string' && data.message) || 'The reader could not be reached.';
             });
         };
@@ -8507,6 +8836,12 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
             return any ? { amount: Math.round(v * 100) / 100, rate: ((vm.invoices[0].items || []).filter(function(it){ return Number(it.vat_rate) > 0; })[0] || {}).vat_rate } : null;
         };
         vm.fp_vat_rate = function(){ var v = vm.fp_vat(); return v ? v.rate : 0; };
+        // more than one rate of VAT on these invoices (a rental item at its own rate): the label says "Includes VAT", no rate
+        vm.fp_vat_mixed = function(){
+            var seen = {}, n = 0;
+            (vm.invoices || []).forEach(function(inv){ (inv.items || []).forEach(function(it){ var r = Number(it.vat_rate) || 0; if(r > 0 && !seen[r]){ seen[r] = 1; n++; } }); });
+            return n > 1;
+        };
         vm.fp_vat_amount = function(){ var v = vm.fp_vat(); return v ? v.amount : 0; };
         vm.fp_reg = function(){ var i = vm.invoices && vm.invoices[0]; return i ? (i.plane_registration || '') : ((vm.bookout && vm.bookout.registration) || ''); };
         vm.fp_type = function(){ var i = vm.invoices && vm.invoices[0]; return i ? (i.plane_type || '') : ''; };

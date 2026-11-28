@@ -1,0 +1,45 @@
+<!-- <bkr-uplift> (BkrUpliftController as up): one uplift — mockups/my-account/book-in-fuel-oil.html fuelCard() form + limitBox().
+     mode 'card' = the v2 book-in's panel; 'dialog' = the body + foot of the v2 aircraft page's "Add fuel or oil" dialog. -->
+<div ng-class="up.mode === 'dialog' ? 'ta-dlg__body bkr-dlgbody' : 'ta-panel bkr-form'" id="bkr-form" data-e2e="bkr-form">
+  <div class="ta-panel__hd" ng-if="up.mode !== 'dialog'"><i class="fas fa-plus-circle"></i>Add an uplift</div>
+  <div class="ta-seg ta-seg--row bkr-seg2" role="radiogroup" aria-label="Fuel or oil">
+    <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': up.f.item === 'Fuel'}" role="radio" aria-checked="{{ up.f.item === 'Fuel' ? 'true' : 'false' }}" ng-click="up.setItem('Fuel')" no-busy-guard data-e2e="bkr-fuel"><i class="fas fa-gas-pump"></i>Fuel</button>
+    <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': up.f.item === 'Oil'}" role="radio" aria-checked="{{ up.f.item === 'Oil' ? 'true' : 'false' }}" ng-click="up.setItem('Oil')" no-busy-guard data-e2e="bkr-oil"><i class="fas fa-oil-can"></i>Oil</button>
+  </div>
+  <div class="bkr-grid3">
+    <div class="ta-field" ng-class="{'ta-field--error': up.err.qty}"><label class="ta-label" for="bkr-qty">Quantity</label>
+      <div class="bkr-unit"><input class="ta-input" id="bkr-qty" inputmode="decimal" autocomplete="off" ng-model="up.f.qty" ng-change="up.changed('qty')" placeholder="{{ up.f.item === 'Oil' ? '1' : '40' }}" data-e2e="bkr-qty"><span>{{ up.K.unit(up.f.item, true) }}</span></div>
+      <span class="ta-field__msg" ng-if="up.err.qty">{{ up.err.qty }}</span></div>
+    <div class="ta-field" ng-class="{'ta-field--error': up.err.price}"><label class="ta-label" for="bkr-price">Price paid <em ng-if="!up.f.reimb">(optional)</em></label>
+      <div class="bkr-price"><mc-pick ng-model="up.f.cur" list="up.cur.list" recent="up.recentCur" recent-label="Most used" noun="currency" icon="fa-coins" label="Currency" bar></mc-pick><input class="ta-input" id="bkr-price" inputmode="decimal" autocomplete="off" ng-model="up.f.price" ng-change="up.changed('price')" placeholder="0.00" data-e2e="bkr-price"></div>
+      <span class="ta-field__msg" ng-if="up.err.price">{{ up.err.price }}</span><span class="ta-hint" ng-if="!up.err.price">The total on the receipt, VAT included.</span></div>
+    <div class="ta-field" ng-class="{'ta-field--error': up.err.on}"><span class="ta-label">Bought on</span>
+      <ta-date-picker ng-model="up.f.on" options="up.dOpts" format="short" block="true"></ta-date-picker>
+      <span class="ta-field__msg" ng-if="up.err.on">{{ up.err.on }}</span><span class="ta-hint" ng-if="!up.err.on">The date on the receipt.{{ up.rules.home_price_on ? ' It decides which of the club’s prices applies.' : '' }}</span></div>
+  </div>
+  <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" id="bkr-claim" ng-model="up.f.reimb" ng-change="up.toggleClaim()" no-busy-guard data-e2e="bkr-claim"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-hand-holding-usd"></i>Claim it back</span><span class="ta-toggle__s">{{ up.f.reimb ? 'You need a photo of the receipt.' : 'For fuel or oil ' + (up.notMine() ? 'someone on the flight paid for' : 'you paid for yourself') + ', at another airfield for example.' }}</span></span><span class="ta-switch"></span></label>
+  <!-- "Who paid for it?": the person booking in is not the one who pays for the flight -->
+  <div class="ta-field" ng-if="up.askWho()" data-e2e="bkr-who"><span class="ta-label">Who paid for it?</span>
+    <div class="ta-seg ta-seg--row bkr-seg2" role="radiogroup" aria-label="Who paid for it">
+      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': up.f.by === 'me'}" role="radio" aria-checked="{{ up.f.by === 'me' ? 'true' : 'false' }}" ng-click="up.setBy('me')" no-busy-guard data-e2e="bkr-by-me"><i class="fas fa-user-tie"></i>I did</button>
+      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': up.f.by === 'payer'}" role="radio" aria-checked="{{ up.f.by === 'payer' ? 'true' : 'false' }}" ng-click="up.setBy('payer')" no-busy-guard data-e2e="bkr-by-payer"><i class="fas fa-user"></i>{{ up.payerFirst() }} did</button>
+    </div>
+    <span class="ta-hint">{{ up.whoHint() }}</span></div>
+  <!-- what the club pays back, worked out by the server as you type -->
+  <div class="bkr-limit" ng-if="up.f.reimb && up.box()" ng-class="up.box().over ? 'bkr-limit--over' : 'bkr-limit--ok'" id="bkr-limit" aria-live="polite" data-e2e="bkr-limit">
+    <i class="fas" ng-class="up.box().over ? 'fa-level-up-alt' : 'fa-check-circle'"></i>
+    <div><div class="bkr-limit__big"><span>You get back</span><strong data-e2e="bkr-back">{{ up.box().back }}</strong><span ng-if="up.box().over">of the {{ up.box().paid }} you paid</span></div>
+      <span ng-bind-html="up.box().line"></span><span class="ta-hint" ng-bind-html="up.box().hint"></span></div>
+  </div>
+  <div class="bkr-rule" ng-if="!(up.f.reimb && up.box()) && up.rule()" data-e2e="bkr-rule"><i class="fas fa-hand-holding-usd"></i><span ng-bind-html="up.rule()"></span></div>
+  <!-- the receipt: a drop zone, then the photo itself (it opens full screen) -->
+  <div class="ta-field" ng-if="up.f.reimb || up.mode === 'dialog'" ng-class="{'ta-field--error': up.err.photo}"><span class="ta-label"><i class="fas fa-receipt"></i> Receipt <em ng-if="!up.f.reimb">(optional)</em></span>
+    <div class="bkr-photo" ng-if="up.f.file && up.thumb" data-e2e="bkr-photo"><button type="button" class="bkr-photo__img" ng-click="up.fullForm()" aria-label="See the receipt full screen" no-busy-guard><img ng-src="{{ up.thumb }}" alt="Your receipt"></button><span><b>Receipt attached</b>Check the total and the date can be read.</span>
+      <label class="ta-link bkr-replace">Replace<input class="bkr-file" type="file" accept="image/*" bkr-file="up.attach(file)"></label></div>
+    <label class="ta-drop ta-drop--sm bkr-drop" ng-if="!(up.f.file && up.thumb)" bkr-drop="up.attach(file)" data-e2e="bkr-drop"><i class="fas fa-camera"></i>Take a photo or drop your receipt here<input class="bkr-file" id="bkr-file" type="file" accept="image/*" bkr-file="up.attach(file)" data-e2e="bkr-file"></label>
+    <span class="ta-field__msg" ng-if="up.err.photo">{{ up.err.photo }}</span><span class="ta-hint" ng-if="!up.err.photo && !up.f.file">The whole receipt, flat and in good light, so the total can be read.</span></div>
+  <div class="ta-note ta-note--bad" ng-if="up.err.all"><i class="fas fa-times-circle"></i><div>{{ up.err.all }}</div></div>
+  <div class="bki-row bki-row--end" ng-if="up.mode !== 'dialog'"><button type="button" class="ta-btn ta-btn--quiet" ng-click="up.cancel()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="up.add()" ng-disabled="up.busy" no-busy-guard id="bkr-add" data-e2e="bkr-add"><span class="ta-spin" ng-if="up.busy"></span><i class="fas fa-plus" ng-if="!up.busy"></i>Add {{ up.f.item === 'Oil' ? 'oil' : 'fuel' }}</button></div>
+</div>
+<div class="ta-dlg__ft" ng-if="up.mode === 'dialog' && !up.closing"><button type="button" class="ta-btn" ng-click="up.cancel()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+  <button type="button" class="ta-btn ta-btn--primary" ng-click="up.add()" ng-disabled="up.busy" no-busy-guard data-e2e="acs-fuel-save"><span class="ta-spin" ng-if="up.busy"></span><i class="fas fa-save" ng-if="!up.busy"></i>Save {{ up.f.item === 'Oil' ? 'oil' : 'fuel' }}</button></div>

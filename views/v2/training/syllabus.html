@@ -3,7 +3,7 @@
 <main class="ta-page trn-page">
   <div ng-include="'views/v2/training/_hub.html'"></div>
 
-  <div class="trn-sec-h"><h3>Your courses</h3><p>Courses you have training records on</p></div>
+  <div class="trn-sec-h"><h3>Your courses</h3><p>Courses you are on or have training records on</p></div>
 
   <section class="ta-card" ng-show="vm.loading" aria-busy="true"><span class="ta-skel trn-skel__h"></span><span class="ta-skel trn-skel__box"></span></section>
 
@@ -48,6 +48,7 @@
       </div>
       <div class="ta-note ta-note--warn" ng-show="m.progError"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div>Your progress couldn't be loaded just now. Open the course, or come back in a moment.</div></div>
       <div class="trn-course__foot">
+        <span class="trn-who trn-who--wrap" ng-show="m.since && !m.p.latest" data-e2e="trn-started"><i class="fas fa-play-circle" aria-hidden="true"></i>{{ m.fresh ? 'Started today' : 'On the course since ' + vm.D.fDate(m.since) }} · no lessons flown on it yet</span>
         <span class="trn-who" ng-show="m.p.latest">Last flown {{ vm.D.fDay(m.p.latest.date) }} with <span class="ta-av ta-av--sm" style="--av:{{ m.p.latest.ins.colour || 'var(--ta-brand-2)' }}" title="{{ m.p.latest.insName }} (instructor)">{{ m.p.latest.ins.code }}</span>{{ m.p.latest.insName }}</span>
         <span class="ta-skel trn-skel__line" ng-show="m.loading"></span>
         <span class="ta-link">Open course <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
@@ -59,7 +60,7 @@
     <div class="ta-empty">
       <span class="ta-empty__ic"><i class="fas fa-plane-departure" aria-hidden="true"></i></span>
       <h4>You haven't started a course yet</h4>
-      <p>When your instructor files the debrief for your first lesson, the course appears here with your progress, hours and next lesson. Until then, browse what your clubs teach below.</p>
+      <p>When your instructor files the debrief for your first lesson, the course appears here with your progress, hours and next lesson. Until then, browse what your clubs teach below.<span ng-if="vm.canStartAny"> Some you can start yourself.</span></p>
     </div>
   </section>
 
@@ -76,8 +77,15 @@
           <span class="ta-row__acts"><i class="fas fa-chevron-right trn-go" aria-hidden="true"></i></span>
           <span class="ta-row__chev"><i class="fas fa-chevron-right" aria-hidden="true"></i></span>
         </a>
+        <!-- E30 (22 Nov 2026): the club lets members start this course themselves -->
+        <div class="trn-start" ng-if="x.join && x.join.can_start" data-e2e="trn-start-row">
+          <span class="trn-start__t"><i class="fas fa-door-open" aria-hidden="true"></i>{{ g.club.title }} lets members start it themselves{{ x.join.fees.length ? ' · enrolment fee ' + vm.D.feeWords(x.join) + ', after your first flight' : ' · no enrolment fee' }}</span>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.askStart(x.join, g.club)" no-busy-guard data-e2e="trn-start-btn"><i class="fas fa-play" aria-hidden="true"></i>Start this course</button>
+        </div>
+        <div class="trn-start trn-start--why" ng-if="vm.joinWhy(x)"><span class="trn-start__t"><i class="fas fa-info-circle" aria-hidden="true"></i>{{ vm.joinWhy(x) }}</span></div>
       </div>
     </div>
   </section>
   <p class="trn-foot-note" ng-repeat="c in vm.noCourseClubs"><i class="fas fa-info-circle" aria-hidden="true"></i> {{ c.title }} has no courses.</p>
+  <div ng-include="'views/v2/training/_start.html'"></div>
 </main>

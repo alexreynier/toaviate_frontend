@@ -1,0 +1,36 @@
+<!-- the fields of a document the club corrects or adds (members-be.md documents/write: poid · licence · medical · differences).
+     Scope: dv.f = the draft, dv.refs = licence types, authorities, differences, ratings, medical classes. -->
+<!-- proof of ID -->
+<div ng-if="dv.q.k === 'poid'" class="mbr-dc">
+  <div class="ta-field"><label class="ta-label" for="rev-f-title">Document</label><mc-pick ng-model="dv.f.title" list="[{v: 'Passport', t: 'Passport'}, {v: 'Driving licence', t: 'Driving licence'}, {v: 'National identity card', t: 'National identity card'}]" pick-id="rev-f-title" noun="document" icon="fa-id-card" free="Another document" wide></mc-pick></div>
+  <div class="ta-field"><span class="ta-label">Expires</span><span><ta-date-picker ng-model="dv.f.expiry_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
+</div>
+<!-- licence -->
+<div ng-if="dv.q.k === 'licence'" class="mbr-dc">
+  <div class="ta-field"><label class="ta-label" for="rev-f-lic">Licence</label><mc-pick ng-model="dv.f.licence_id" list="dv.refs.types" pick-id="rev-f-lic" noun="licence" icon="fa-id-badge" placeholder="Choose…" wide></mc-pick></div>
+  <div class="ta-field"><label class="ta-label" for="rev-f-auth">Issued by</label><mc-pick ng-model="dv.f.authority_id" list="dv.refs.auth" pick-id="rev-f-auth" noun="authority" icon="fa-landmark" placeholder="Choose…" wide></mc-pick></div>
+  <div class="ta-field"><label class="ta-label" for="rev-f-no">Number</label><input class="ta-input" id="rev-f-no" ng-model="dv.f.licence_number" maxlength="120" autocomplete="off"></div>
+  <div class="ta-field"><span class="ta-label">Issued on</span><span><ta-date-picker ng-model="dv.f.licence_issue_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
+  <div class="ta-field"><span class="ta-label">The licence expires <em>if it does</em></span><span><ta-date-picker ng-model="dv.f.licence_expiry_date" placeholder="Does not expire" format="short" block="true"></ta-date-picker></span></div>
+  <div class="ta-field" ng-repeat="r in dv.f.ratings"><span class="ta-label">{{ r.title }} valid until</span><span><ta-date-picker ng-model="r.expiry_date" placeholder="Does not expire" format="short" block="true"></ta-date-picker></span></div>
+  <div class="ta-field" ng-if="dv.mode === 'add'"><label class="ta-label" for="rev-f-rat">Add a rating</label><mc-pick ng-model="dv.newRating" list="dv.refs.ratings" pick-id="rev-f-rat" noun="rating" icon="fa-star" placeholder="Choose…" wide on-change="dv.addRating(value)"></mc-pick></div>
+</div>
+<!-- medical -->
+<div ng-if="dv.q.k === 'medical'" class="mbr-dc">
+  <div class="ta-field"><label class="ta-label" for="rev-f-mauth">Authority</label><mc-pick ng-model="dv.f.authority_id" list="dv.refs.auth" pick-id="rev-f-mauth" noun="authority" icon="fa-landmark" placeholder="Choose…" wide></mc-pick></div>
+  <div class="ta-field" ng-repeat="c in dv.f.components"><span class="ta-label">{{ c.title }} valid until</span><span><ta-date-picker ng-model="c.expiry_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
+  <div class="ta-field" ng-if="dv.mode === 'add'"><label class="ta-label" for="rev-f-cls">Add a class</label><mc-pick ng-model="dv.newComp" list="dv.refs.comps" pick-id="rev-f-cls" noun="class" icon="fa-heartbeat" placeholder="Choose…" wide on-change="dv.addComp(value)"></mc-pick></div>
+  <div class="ta-field"><label class="ta-label" for="rev-f-cert">Certificate number</label><input class="ta-input" id="rev-f-cert" ng-model="dv.f.certificate_number" maxlength="120" autocomplete="off"></div>
+  <div class="ta-field"><span class="ta-label">Examined on</span><span><ta-date-picker ng-model="dv.f.examination_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
+  <div class="ta-field"><label class="ta-label" for="rev-f-lim">Limitations</label><input class="ta-input" id="rev-f-lim" ng-model="dv.f.limitations" maxlength="120" placeholder="None" autocomplete="off"></div>
+</div>
+<!-- differences -->
+<div ng-if="dv.q.k === 'differences'" class="mbr-dc">
+  <div class="ta-field" ng-if="dv.mode === 'add'"><label class="ta-label" for="rev-f-diff">Differences training</label><mc-pick ng-model="dv.f.differences_id" list="dv.refs.diffs" pick-id="rev-f-diff" noun="differences training" icon="fa-exchange-alt" placeholder="Choose…" wide></mc-pick></div>
+  <div class="ta-field"><span class="ta-label">Signed off on</span><span><ta-date-picker ng-model="dv.f.sign_off_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
+  <div class="ta-field"><span class="ta-label">Conditions</span><div class="ta-chips">
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.day}" ng-click="dv.f.day = !dv.f.day" aria-pressed="{{ dv.f.day }}" no-busy-guard>Day</button>
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.night}" ng-click="dv.f.night = !dv.f.night" aria-pressed="{{ dv.f.night }}" no-busy-guard>Night</button>
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.vfr}" ng-click="dv.f.vfr = !dv.f.vfr" aria-pressed="{{ dv.f.vfr }}" no-busy-guard>VFR</button>
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.ifr}" ng-click="dv.f.ifr = !dv.f.ifr" aria-pressed="{{ dv.f.ifr }}" no-busy-guard>IFR</button></div></div>
+</div>

@@ -691,25 +691,18 @@ function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $inter
             heartbeat();
         });
     }
+    /* 23 Nov 2026: the video is played by <ta-video> (js/v2/core/video.js: the hosted player, in byte ranges, no download);
+       it tells this page its state, in the app's one word set (being prepared · couldn't be prepared · ready) */
     function loadVideo(meta) {
-        if (meta.processing_status && meta.processing_status !== 'ready') {
-            vm.loading = false;
-            vm.failed = meta.processing_status === 'failed';
-            vm.processing = !vm.failed;
-            if (vm.failed) { return; }
-            $timeout(function () {
-                CourseMaterialService.GetStatus(vm.id).then(function (st) { meta.processing_status = (st && st.processing_status) || meta.processing_status; loadVideo(meta); });
-            }, 5000);
-            return;
-        }
-        CourseMaterialService.GetVideoObjectUrl(vm.id).then(function (res) {
-            vm.loading = false; vm.processing = false;
-            if (!res || !res.success) { vm.error = (res && res.message) || 'The video couldn’t be loaded.'; return; }
-            vm.videoUrl = $sce.trustAsResourceUrl(res.url);
-            revoke = res.revoke;
-            heartbeat();
-        });
+        vm.loading = false;
+        vm.processing = !!meta.processing_status && meta.processing_status !== 'ready' && meta.processing_status !== 'failed';
+        vm.failed = meta.processing_status === 'failed';
     }
+    vm.videoState = function (state) {
+        vm.processing = state === 'preparing' || state === 'loading';
+        vm.failed = state === 'failed' || state === 'error';
+        if (state === 'ready' && !beat) { heartbeat(); }
+    };
     function toBlobUrl(uri) {
         try {
             var p = String(uri).split(','), mime = (/data:([^;]+)/.exec(p[0]) || [])[1] || 'application/pdf', bin = atob(p[1]), arr = new Uint8Array(bin.length);

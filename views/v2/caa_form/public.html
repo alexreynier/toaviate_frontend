@@ -1,0 +1,88 @@
+<!-- The public v2 signing page (caa_form_confirm_v2, /v2/caa_form_confirm/:token) — an outside examiner's e-mailed link: no login,
+     no app menu. Design mockups/instructor-dashboard/caa-form.html, page "E-mailed link". CffPublicV2Controller as vm. The same
+     sections as the form page, the revalidation check when there is one, who else signs, then the same signing block. -->
+<div class="v2-host cff-pubhost">
+<main class="ta-page cff-pubpage">
+  <div class="cff-pub">
+    <div class="cff-pub__top"><img class="cff-pub__logo" src="images/main_logo.png" alt="ToAviate"><span class="cff-pub__safe"><i class="fas fa-lock"></i>Private signing page</span></div>
+
+    <!-- loading -->
+    <div class="cff-in" ng-if="vm.st === 'loading'">
+      <section class="ta-card cff-skel" aria-busy="true"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
+      <div class="ta-runway-float"><ta-runway text="Opening the form…" compact="true"></ta-runway></div>
+    </div>
+
+    <!-- signing / declining: the runway in the card -->
+    <section class="ta-card" ng-if="vm.fly"><div class="cff-fly"><ta-runway steps="vm.fly.steps" step="vm.fly.step" compact="true"></ta-runway></div></section>
+
+    <!-- the ends -->
+    <section class="ta-card cff-pub__end" ng-if="!vm.fly && vm.st === 'done'"><span class="cff-pub__big cff-pub__big--good"><i class="fas fa-check"></i></span><h2>Signed. Thank you{{ vm.first ? ', ' + vm.first : '' }}</h2><p>{{ vm.done.p }}</p>
+      <button type="button" class="ta-btn" ng-if="vm.done.copy" ng-click="vm.getCopy()" ng-disabled="vm.copyBusy" no-busy-guard><i class="fas" ng-class="vm.copyBusy ? 'fa-spinner fa-spin' : 'fa-download'"></i>Download a copy of what you signed</button>
+      <span class="ta-hint">You can close this page. The link no longer works for signing{{ vm.done.copy ? '; the copy can be downloaded until ' + vm.done.until : '' }}.</span></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'declinedByMe'"><span class="cff-pub__big cff-pub__big--bad"><i class="fas fa-times"></i></span><h2>You declined to sign</h2><p>{{ vm.declinedBy }} at {{ vm.club }} has been told why. If they correct the form, you get a new e-mail with a new link.</p><span class="ta-hint">You can close this page.</span></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'signed'"><span class="cff-pub__big cff-pub__big--good"><i class="fas fa-check-double"></i></span><h2>This link has been used</h2><p>The form was signed from this link, so there is nothing more to do. A link works once.</p>
+      <button type="button" class="ta-btn" ng-if="vm.copy" ng-click="vm.getCopy()" ng-disabled="vm.copyBusy" no-busy-guard><i class="fas" ng-class="vm.copyBusy ? 'fa-spinner fa-spin' : 'fa-download'"></i>Download a copy of what you signed</button><span class="ta-hint" ng-if="vm.copy">You can download it until {{ vm.copy.until }}.</span></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'declined'"><span class="cff-pub__big cff-pub__big--bad"><i class="fas fa-times-circle"></i></span><h2>This form was declined</h2><p>Someone declined to sign it, so it has stopped. If it is corrected and still needs you, you get a new e-mail.</p></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'expired'"><span class="cff-pub__big"><i class="fas fa-hourglass-end"></i></span><h2>This link has run out</h2><p>Signing links last 30 days. Ask whoever sent it to you for a new one: they can send it again in a moment.</p></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'withdrawn'"><span class="cff-pub__big"><i class="fas fa-inbox"></i></span><h2>Nothing to sign here any more</h2><p>The form this link was for has been changed or withdrawn. If you are still needed, you get a new e-mail.</p></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'invalid'"><span class="cff-pub__big"><i class="fas fa-unlink"></i></span><h2>This link does not work</h2><p>Check that the whole address was copied from the e-mail. If it still doesn’t open, ask whoever sent it for a new link.</p></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'busy'"><span class="cff-pub__big"><i class="fas fa-hand-paper"></i></span><h2>Too many tries</h2><p>Too many links that do not work were tried from here. Wait an hour, then open the link from the e-mail again.</p></section>
+    <section class="ta-card cff-pub__end" ng-if="vm.st === 'error'"><span class="cff-pub__big"><i class="fas fa-plug"></i></span><h2>This page could not be opened</h2><p>ToAviate did not answer. Nothing was lost: try again in a moment.</p><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></section>
+
+    <!-- the form: read, confirm, sign -->
+    <div class="cff-in" ng-if="!vm.fly && vm.st === 'open'">
+      <section class="ta-card cff-pub__hello">
+        <h2>{{ vm.first ? vm.first + ', please sign' : 'Please sign' }} {{ vm.f.subject_name }}’s {{ vm.t.short }}</h2>
+        <p><b>{{ vm.f.initiator_name }}</b> at {{ vm.club }} prepared this {{ vm.t.code || 'form' }} and asks you to sign it as <b>{{ vm.roleThe }}</b>. Read it through first. Nothing can be changed from this page: if something is wrong, decline and say what.</p>
+        <div class="cff-pub__steps"><span><b>1</b>Read the form</span><span><b>2</b>{{ vm.cert ? 'Confirm the declaration' : 'Check your details' }}</span><span><b>3</b>Sign</span></div>
+      </section>
+      <div class="cff-in" ng-include="'views/v2/caa_form/_read.html'"></div>
+      <div class="cff-in" ng-include="'views/v2/caa_form/_matrix.html'"></div>
+      <div class="cff-in" ng-include="'views/v2/caa_form/_elig.html'"></div>
+      <section class="ta-card" ng-if="vm.others.length">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-friends"></i></span><div class="ta-card__ttl"><h3>Who else signs it</h3></div></div>
+        <div class="cff-others">
+          <div class="cff-fixed" ng-repeat="o in vm.others track by $index">
+            <span class="ta-av" ng-if="o.ins" title="{{ o.n }} (instructor)">{{ vm.D.initials(o.n) }}</span><span class="ta-av ta-av--member" ng-if="!o.ins" aria-hidden="true"><i class="fas" ng-class="o.ic || 'fa-user'"></i></span>
+            <div><b>{{ o.n }}</b><small>{{ o.role }}</small></div>
+            <span class="ta-pill ta-pill--{{ o.pill.tone }}"><i class="fas" ng-class="o.pill.ic"></i>{{ o.pill.t }}</span>
+          </div>
+        </div>
+      </section>
+      <section class="ta-card cff-pub__sign" id="cff-pub-sign">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pen-nib"></i></span><div class="ta-card__ttl"><h3>Your signature</h3><p>{{ vm.after }}</p></div></div>
+        <div class="ta-field" ng-if="vm.cert" ng-class="{'ta-field--error': vm.pg.err.decl}">
+          <label class="cff-oath" ng-class="{'cff-oath--on': vm.pg.decl}"><input type="checkbox" ng-model="vm.pg.decl" ng-change="vm.pg.err.decl = null"><span><b>I confirm this declaration applies to me</b><span>{{ vm.me.declaration }}</span></span></label>
+          <span class="ta-field__msg" ng-if="vm.pg.err.decl">{{ vm.pg.err.decl }}</span>
+        </div>
+        <div class="ta-field" ng-if="vm.me.needs_note" ng-class="{'ta-field--error': vm.pg.err.note}">
+          <label class="ta-label" for="cff-pg-note"><i class="fas fa-exclamation-triangle"></i>The revalidation check was not met. Why are you signing?</label>
+          <textarea class="ta-textarea" id="cff-pg-note" ng-model="vm.pg.note" ng-change="vm.pg.err.note = null" rows="2" placeholder="For example: the training flight is in the paper logbook, which I have seen"></textarea>
+          <span class="ta-field__msg" ng-if="vm.pg.err.note">{{ vm.pg.err.note }}</span>
+          <span class="ta-hint" ng-if="!vm.pg.err.note">It is added to the declaration you sign and kept in the history.</span>
+        </div>
+        <div class="ta-grid-2" ng-if="vm.me.role !== 'applicant'">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.pg.err.name}"><label class="ta-label" for="cff-pg-name">Your full name</label><input class="ta-input" id="cff-pg-name" ng-model="vm.pg.name" ng-change="vm.pg.err.name = null" autocomplete="name"><span class="ta-field__msg" ng-if="vm.pg.err.name">{{ vm.pg.err.name }}</span></div>
+          <div class="ta-field"><label class="ta-label" for="cff-pg-num">Licence or certificate number</label><input class="ta-input" id="cff-pg-num" ng-model="vm.pg.num" placeholder="e.g. GBR.FE.471102K" autocomplete="off"></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.pg.err.sig}">
+          <cff-pad ng-model="vm.pg.sig" ng-change="vm.pg.err.sig = null" who="{{ vm.whatTheySign() }}"></cff-pad>
+          <span class="ta-field__msg" ng-if="vm.pg.err.sig">{{ vm.pg.err.sig }}</span>
+        </div>
+        <div class="ta-confirm" ng-if="vm.pg.declining">
+          <b>Decline to sign?</b><span>The form stops for everyone, and {{ vm.f.initiator_name }} is told why.</span>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.pg.derr}"><label class="ta-label" for="cff-pg-reason">What is wrong with it?</label><textarea class="ta-textarea" id="cff-pg-reason" ng-model="vm.pg.reason" ng-change="vm.pg.derr = null" rows="3" placeholder="Say what needs to change"></textarea><span class="ta-field__msg" ng-if="vm.pg.derr">{{ vm.pg.derr }}</span></div>
+          <div class="ta-confirm__btns"><button type="button" class="ta-btn" ng-click="vm.pg.declining = false; vm.pg.derr = null" no-busy-guard>Go back</button><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.declineGo()" ng-disabled="vm.pg.busy"><i class="fas fa-times"></i>Decline to sign</button></div>
+        </div>
+        <div class="cff-pub__acts" ng-if="!vm.pg.declining">
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.sign()" no-busy-guard><i class="fas fa-pen-nib"></i>Sign the form as {{ vm.roleThe }}</button>
+          <button type="button" class="ta-link" ng-click="vm.startDecline()" no-busy-guard>I can’t sign this</button>
+        </div>
+      </section>
+      <p class="cff-pub__foot" ng-if="vm.runs">This link is yours alone, works once and runs out on {{ vm.runs }}.</p>
+    </div>
+
+    <p class="cff-pub__foot">ToAviate is the software {{ vm.club || 'the club' }} runs on. You don’t need an account, and nothing is installed.</p>
+  </div>
+</main>
+</div>

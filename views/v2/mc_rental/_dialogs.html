@@ -1,0 +1,86 @@
+<!-- the page's dialogs (mockup: rental-ui.js overlay): save a new price / count · remove · take it off one booking · count items back ·
+     leave without saving · what members see (phones). Each closes with Esc the way its × does (ta-esc); none while it is saving. -->
+
+<!-- ═══ Save the new price? · Have 1 from now? ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'save'" ta-esc="vm.dlgClose()" ng-click="$event.target === $event.currentTarget && vm.dlgClose()">
+  <div class="ta-dlg rnt-dlg" mc-rental-dlg role="dialog" aria-modal="true" aria-labelledby="rnt-dlg-t" data-dlg="save">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-pound-sign"></i>Rental items</div><div class="ta-dlg__title" id="rnt-dlg-t">{{ vm.dlg.title }}</div><div class="ta-dlg__sub">{{ vm.dlg.it.title }}</div><button type="button" class="ta-dlg__x" ng-if="!vm.dlg.busy" ng-click="vm.dlgClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <ta-runway ng-if="vm.dlg.busy" text="Saving {{ vm.dlg.it.title }}…" steps="['Saving the item', 'Updating the booking form']" step="vm.dlg.step"></ta-runway>
+      <mc-delta ng-if="!vm.dlg.busy" rows="vm.dlg.rows"></mc-delta>
+      <mc-effects ng-if="!vm.dlg.busy" items="vm.dlg.fx"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft" ng-if="!vm.dlg.busy"><button type="button" class="ta-btn ta-btn--primary" id="rnt-savego" ng-click="vm.saveGo()" no-busy-guard><i class="fas fa-check"></i>{{ vm.dlg.price ? 'Save the new price' : 'Save it' }}</button><button type="button" class="ta-btn" ng-click="vm.dlgClose()" no-busy-guard>Keep editing</button></div>
+  </div>
+</div>
+
+<!-- ═══ Remove an item ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'del'" ta-esc="vm.dlgClose()" ng-click="$event.target === $event.currentTarget && vm.dlgClose()">
+  <div class="ta-dlg rnt-dlg" mc-rental-dlg role="dialog" aria-modal="true" aria-labelledby="rnt-dlg-t" data-dlg="del">
+    <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><div class="ta-dlg__grab"></div><span class="ta-dlg__ic"><i class="fas fa-trash-alt"></i></span><div><div class="ta-dlg__eyebrow">Remove a rental item</div><div class="ta-dlg__title" id="rnt-dlg-t">Remove {{ vm.W.plain(vm.dlg.it.title) }}?</div><div class="ta-dlg__sub">{{ vm.dlg.it.title }} · you have {{ vm.dlg.it.have }}</div></div><button type="button" class="ta-dlg__x" ng-click="vm.dlgClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <p class="rnt-dlgp" ng-if="vm.dlg.bookings.length"><b>{{ vm.fmt.plural(vm.dlg.bookings.length, 'booking') }} ahead hold{{ vm.dlg.bookings.length === 1 ? 's' : '' }} it:</b></p>
+      <div class="rnt-dlgbks" ng-if="vm.dlg.bookings.length"><div class="rnt-dlgbk" ng-repeat="b in vm.dlg.bookings track by b.booking_id"><span>{{ b.day_word }} · {{ b.from }}–{{ b.to }}</span><span class="ta-ac" style="--ac: {{ b.colour || 'var(--ta-faint)' }}" ng-if="b.reg">{{ b.reg }}<span ng-if="b.type">{{ b.type }}</span></span><span ng-if="!b.reg"></span><span class="rnt-dlgbk__who">{{ b.who.name }} <small>× {{ b.booked }}</small></span></div></div>
+      <p class="rnt-dlgp" ng-if="!vm.dlg.bookings.length">No booking ahead holds it.</p>
+      <mc-effects items="vm.dlg.fx"></mc-effects>
+      <div class="ta-note ta-note--info" ng-if="vm.dlg.it.offered"><i class="fas fa-eye-slash"></i><div><b>Gentler: stop offering it.</b> Bookings already made keep it; new bookings can’t take it. Switch it back on whenever you like.</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--primary" id="rnt-deloff" ng-if="vm.dlg.it.offered" ng-click="vm.delOff()"><i class="fas fa-eye-slash"></i>Stop offering it instead</button><button type="button" class="ta-btn ta-btn--danger-solid" id="rnt-delgo" ng-click="vm.delGo()" no-busy-guard><i class="fas fa-trash-alt"></i>Remove it</button><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.dlgClose()" no-busy-guard>Keep it</button></div>
+  </div>
+</div>
+
+<!-- ═══ Take it off one booking ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'off'" ta-esc="vm.dlgClose()" ng-click="$event.target === $event.currentTarget && vm.dlgClose()">
+  <div class="ta-dlg rnt-dlg" mc-rental-dlg role="dialog" aria-modal="true" aria-labelledby="rnt-dlg-t" data-dlg="off">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-minus-circle"></i>Rental items</div><div class="ta-dlg__title" id="rnt-dlg-t">{{ vm.dlg.title }}</div><div class="ta-dlg__sub">{{ vm.dlg.sub }}</div><button type="button" class="ta-dlg__x" ng-if="!vm.dlg.busy" ng-click="vm.dlgClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <ta-runway ng-if="vm.dlg.busy" text="Taking it off…" steps="['Taking it off the booking', 'E-mailing ' + vm.dlg.b.who.first]" step="vm.dlg.step"></ta-runway>
+      <mc-delta ng-if="!vm.dlg.busy" rows="vm.dlg.rows"></mc-delta>
+      <mc-effects ng-if="!vm.dlg.busy" items="vm.dlg.fx"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft" ng-if="!vm.dlg.busy"><button type="button" class="ta-btn ta-btn--danger-solid" id="rnt-offgo" ng-click="vm.offGo()" no-busy-guard><i class="fas fa-minus-circle"></i>Take it off</button><button type="button" class="ta-btn" ng-click="vm.dlgClose()" no-busy-guard>Keep both</button></div>
+  </div>
+</div>
+
+<!-- ═══ Count items back: Returned · Did not take it after all / Took fewer than booked ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'ret'" ta-esc="vm.dlgClose()" ng-click="$event.target === $event.currentTarget && vm.dlgClose()">
+  <div class="ta-dlg rnt-dlg" mc-rental-dlg role="dialog" aria-modal="true" aria-labelledby="rnt-dlg-t" data-dlg="ret">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-undo-alt"></i>Count items back</div><div class="ta-dlg__title" id="rnt-dlg-t">{{ vm.dlg.b.return_label }}</div><div class="ta-dlg__sub">{{ vm.dlg.sub }}</div><button type="button" class="ta-dlg__x" ng-click="vm.dlgClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <div class="rnt-retopts" role="radiogroup" aria-label="What happened">
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.dlg.opt === 'ret'}" role="radio" aria-checked="{{ vm.dlg.opt === 'ret' }}" ng-click="vm.retOpt('ret')" data-opt="ret" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-undo-alt"></i></span><span><span class="ta-opt__t">Returned</span><span class="ta-opt__s">Back now, {{ vm.dlg.nowHm }}{{ vm.dlg.early ? ': before the booking’s end, so it shows as early' : '' }}.</span></span><span class="ta-opt__dot"></span></button>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.dlg.opt === 'fewer'}" role="radio" aria-checked="{{ vm.dlg.opt === 'fewer' }}" ng-click="vm.retOpt('fewer')" data-opt="fewer" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-minus-circle"></i></span><span><span class="ta-opt__t">{{ vm.dlg.unflown ? 'Did not take ' + (vm.dlg.b.taken_all === 1 ? 'it' : 'them') + ' after all' : 'Took fewer than booked' }}</span><span class="ta-opt__s">Say how many were taken. The rest are free for others at once and not charged.</span></span><span class="ta-opt__dot"></span></button>
+      </div>
+      <div class="rnt-took" ng-if="vm.dlg.opt === 'fewer'">
+        <div class="rnt-took__r" ng-repeat="x in vm.dlg.things track by x.item_id">
+          <span class="ta-ic ta-ic--sm rnt-pic rnt-pic--sm" aria-hidden="true"><i class="fas {{ x.icon }}"></i></span>
+          <span class="rnt-took__t"><b>{{ x.title }}</b><small>Took {{ vm.dlg.took[x.item_id] }} of {{ x.booked }}</small></span>
+          <span class="ta-stepper ta-stepper--joined"><button type="button" class="ta-stepper__b" ng-click="vm.retStep(x, -1)" ng-disabled="vm.dlg.took[x.item_id] <= 0" aria-label="One fewer {{ x.title }}" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.dlg.took[x.item_id] }}</span><button type="button" class="ta-stepper__b" ng-click="vm.retStep(x, 1)" ng-disabled="vm.dlg.took[x.item_id] >= x.taken" aria-label="One more {{ x.title }}" no-busy-guard><i class="fas fa-plus"></i></button></span>
+        </div>
+      </div>
+      <mc-effects items="vm.dlg.fx"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--primary" id="rnt-retgo" ng-click="vm.retGo()" ng-disabled="vm.dlg.busy || (vm.dlg.opt === 'fewer' && !vm.dlg.freed)"><i class="fas fa-check"></i>{{ vm.dlg.opt === 'fewer' ? 'Save what was taken' : 'Count them back' }}</button><button type="button" class="ta-btn" ng-click="vm.dlgClose()" no-busy-guard>Cancel</button></div>
+  </div>
+</div>
+
+<!-- ═══ Leave without saving? ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'leave'" ta-esc="vm.dlgClose()" ng-click="$event.target === $event.currentTarget && vm.dlgClose()">
+  <div class="ta-dlg rnt-dlg" mc-rental-dlg role="dialog" aria-modal="true" aria-labelledby="rnt-dlg-t" data-dlg="leave">
+    <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--warn"><div class="ta-dlg__grab"></div><span class="ta-dlg__ic"><i class="fas fa-exclamation-triangle"></i></span><div><div class="ta-dlg__eyebrow">Not saved</div><div class="ta-dlg__title" id="rnt-dlg-t">Leave without saving?</div><div class="ta-dlg__sub">Your changes to {{ vm.dlg.name }} are not saved.</div></div><button type="button" class="ta-dlg__x" ng-click="vm.dlgClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body"><p class="rnt-dlgp">Save them first, or let them go.</p></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--primary" id="rnt-keep" ng-click="vm.dlgClose()" no-busy-guard>Keep editing</button><button type="button" class="ta-btn ta-btn--danger-line" id="rnt-discard" ng-click="vm.leaveGo()" no-busy-guard>Discard the changes</button></div>
+  </div>
+</div>
+
+<!-- ═══ What members see (phones: the phone beside the list becomes a sheet) ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'preview'" ta-esc="vm.dlgClose()" ng-click="$event.target === $event.currentTarget && vm.dlgClose()">
+  <div class="ta-dlg rnt-dlg" mc-rental-dlg role="dialog" aria-modal="true" aria-labelledby="rnt-dlg-t" data-dlg="preview">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-mobile-alt"></i>Members see</div><div class="ta-dlg__title" id="rnt-dlg-t">What members see when they book</div><div class="ta-dlg__sub">The booking panel’s Extras card with this list</div><button type="button" class="ta-dlg__x" ng-click="vm.dlgClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <div class="rnt-slotsw"><span>For a booking</span><mc-view options="vm.pv.options" value="vm.pv.slot" on-change="vm.pvSlot(value)"></mc-view></div>
+      <mc-skel n="3" ng-if="!vm.pv.rows"></mc-skel><div ng-include="'views/v2/mc_rental/_preview.html'" ng-if="vm.pv.rows"></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.dlgClose()" no-busy-guard>Close</button></div>
+  </div>
+</div>

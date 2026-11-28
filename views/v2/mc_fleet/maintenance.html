@@ -1,0 +1,66 @@
+<!-- Manage Club v2 › Ops › Aircraft › Maintenance: what is due across the fleet (mockup maintenance.html "What's due") — McFleetMxController as vm -->
+<main class="ta-page flt-page" data-e2e="flt-mx">
+  <mc-bar icon="fa-wrench" area="ops" title="Maintenance" sub="{{ vm.rows.length ? 'What is due next across the fleet, most urgent first' : 'Checks, certificates and defects for every aircraft' }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div ng-include="'views/v2/mc_fleet/_subnav.html'" ng-init="on = 'mx'"></div>
+      <span class="mc-baracts" ng-if="vm.rows.length > 1 && vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.recForOpen()" no-busy-guard data-e2e="flt-recfor"><i class="fas fa-clipboard-check"></i><span>Record a check</span></button></span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.rows.length"><div class="flt-bartools mc-full"><div class="ta-chips">
+      <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.filter === 'all'}" ng-click="vm.filter = 'all'" no-busy-guard>All<span class="ta-chip__n">{{ vm.n('all') }}</span></button>
+      <button type="button" class="ta-chip ta-chip--attn" ng-class="{'ta-chip--on': vm.filter === 'bad'}" ng-show="vm.n('bad')" ng-click="vm.filter = 'bad'" no-busy-guard>Can’t fly<span class="ta-chip__n">{{ vm.n('bad') }}</span></button>
+      <button type="button" class="ta-chip ta-chip--attn" ng-class="{'ta-chip--on': vm.filter === 'warn'}" ng-show="vm.n('warn')" ng-click="vm.filter = 'warn'" no-busy-guard>Due soon<span class="ta-chip__n">{{ vm.n('warn') }}</span></button>
+      <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.filter === 'defects'}" ng-show="vm.n('defects')" ng-click="vm.filter = 'defects'" no-busy-guard>Open defects<span class="ta-chip__n">{{ vm.n('defects') }}</span></button>
+    </div><label class="ta-search"><i class="fas fa-search"></i><input type="search" id="mx-q" placeholder="Registration or type" ng-model="vm.q" aria-label="Search aircraft"></label></div></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <span class="mc-rule" ng-if="!vm.loading && !vm.err && vm.rows.length && !vm.can.manage && vm.can.offline"><i class="fas fa-lock"></i><span>You can see what is due, take an aircraft offline or put it back online<span ng-if="vm.can.correct_hours">, and correct its logbook hours</span>. Recording checks and signing off defects is for the club’s admins and super admins.</span></span>
+  <span class="mc-rule" ng-if="!vm.loading && !vm.err && vm.rows.length && !vm.can.manage && !vm.can.offline"><i class="fas fa-lock"></i>You can see what is due. Recording checks and signing off defects is for the club’s admins and super admins; taking an aircraft offline is for them and the club’s Ops staff.</span>
+
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="vm.err"><i class="fas fa-exclamation-circle"></i><div><b>{{ vm.err }}</b></div></div>
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && !vm.rows.length">
+    <mc-empty icon="fa-wrench" title="No aircraft to maintain yet" text="Add an aircraft and its last check, and the countdown to the next one starts here.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ui-sref="dashboard.v2.mc_aircraft_add" no-busy-guard><i class="fas fa-plus"></i>Add an aircraft</button></mc-empty>
+  </section>
+
+  <div ng-repeat="g in vm.groups" ng-show="vm.list(g[0]).length">
+    <div class="ta-sh"><div><h3>{{ g[1] }} <span class="ta-muted">· {{ vm.list(g[0]).length }}</span></h3><p>{{ g[2] }}</p></div></div>
+    <div class="flt-plan">
+      <article class="flt-ac" ng-repeat="r in vm.list(g[0]) track by r.id" ng-class="{'flt-ac--bad': r.st.tone === 'bad', 'flt-ac--warn': r.st.tone === 'warn'}" style="--ac: {{ r.c }}" aria-label="{{ r.reg }}, {{ r.st.label }}" data-e2e="flt-ac">
+        <div class="flt-ac__hd"><div class="flt-ac__id"><button type="button" class="flt-ac__reg" ng-click="vm.open(r)" no-busy-guard>{{ r.reg }}</button><span class="flt-ac__model">{{ r.model }}</span><span class="ta-tag" ng-repeat="t in r.tags" ng-class="{'flt-tag--warn': t.warn}"><i class="fas" ng-class="t.ic"></i>{{ t.t }}</span></div>
+          <div class="flt-ac__end"><span class="ta-pill" ng-class="'ta-pill--' + r.st.tone"><i class="fas" ng-class="r.st.ic"></i>{{ r.st.label }}</span><button type="button" class="ta-link ta-desk-only" ng-click="vm.open(r)" no-busy-guard>Open <i class="fas fa-arrow-right"></i></button></div></div>
+        <div class="ta-note" ng-if="r.st.tone !== 'good'" ng-class="'ta-note--' + r.st.tone"><i class="fas" ng-class="r.st.ic"></i><div>{{ r.st.why }}</div></div>
+        <div class="flt-ac__body"><div class="ta-stack">
+          <div class="flt-figs" ng-if="!r.figs.none">
+            <div class="ta-tile" ng-class="{'ta-tile--bad': r.figs.h.tone === 'bad', 'ta-tile--attn': r.figs.h.tone === 'warn'}"><span class="ta-tile__k">Hours to next check</span><span class="ta-tile__v">{{ r.figs.h.v }}</span><span class="ta-tile__s">{{ r.figs.h.s }}</span><div class="ta-meter" ng-class="r.figs.h.tone ? 'ta-meter--' + r.figs.h.tone : ''"><div class="ta-meter__bar" style="--v: {{ r.figs.h.pct }}%"></div></div></div>
+            <div class="ta-tile" ng-class="{'ta-tile--bad': r.figs.d.tone === 'bad', 'ta-tile--attn': r.figs.d.tone === 'warn'}"><span class="ta-tile__k">Days to next check</span><span class="ta-tile__v">{{ r.figs.d.v }}</span><span class="ta-tile__s">{{ r.figs.d.s }}</span><div class="ta-meter" ng-class="r.figs.d.tone ? 'ta-meter--' + r.figs.d.tone : ''"><div class="ta-meter__bar" style="--v: {{ r.figs.d.pct }}%"></div></div></div>
+          </div>
+          <div class="flt-quick">
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage" ng-class="{'ta-btn--primary': r.st.k === 'soon' || r.st.k === 'overdue' || r.st.k === 'norecord'}" ng-click="vm.record(r.id)" no-busy-guard><i class="fas fa-clipboard-check"></i>Record a check</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.offline && r.offline" ng-click="vm.dlgFor('online', r)" no-busy-guard><i class="fas fa-play"></i>Back online</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.offline && !r.offline" ng-click="vm.dlgFor('offline', r)" no-busy-guard><i class="fas fa-ban"></i>Take offline</button>
+            <button type="button" class="ta-btn ta-btn--sm ta-phone-only" ng-click="vm.open(r)" no-busy-guard>Open <i class="fas fa-arrow-right"></i></button>
+          </div>
+        </div>
+          <div class="flt-sum"><div class="flt-fr" ng-repeat="l in r.sum" ng-class="l.tone ? 'flt-fr--' + l.tone : ''"><span class="flt-fr__k"><i class="fas" ng-class="l.ic"></i>{{ l.k }}</span><span class="flt-fr__v" ng-bind-html="vm.html(l.html)"></span></div></div>
+        </div>
+      </article>
+    </div>
+  </div>
+  <section class="ta-card" ng-if="!vm.loading && vm.rows.length && !vm.anyShown()"><mc-empty icon="fa-search" title="No aircraft match" text="Clear the search or choose All."></mc-empty></section>
+
+  <!-- "Record a check": which aircraft was checked? -->
+  <div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'recfor'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="flt-rf-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-clipboard-check"></i>Record a check</div><div class="ta-dlg__title" id="flt-rf-t">Which aircraft was checked?</div>
+        <div class="ta-dlg__sub">A check is recorded for one aircraft. Each one shows its status and what is left to its next check.</div></div>
+      <div class="ta-dlg__body"><div class="ta-field"><label class="ta-label" for="recfor-ac">Aircraft <span class="ta-req">Required</span></label>
+        <mc-ac-pick ng-model="vm.recFor.id" key="id" list="vm.recList" wide pick-id="recfor-ac" label="Aircraft"></mc-ac-pick>
+        <span class="ta-hint">{{ vm.recForRow() ? 'Next for ' + vm.recForRow().reg + ': ' + vm.F.nextWords(vm.recForRow().m) + (vm.recForRow().m.next_maintenance ? ', due by ' + vm.fmt.date(vm.recForRow().m.next_maintenance) : '') + '.' : 'Type the last letters of the registration, or the type.' }}</span></div></div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-class="{'ta-btn--disabled': !vm.recForRow()}" aria-disabled="{{ !vm.recForRow() }}" ng-click="vm.recForRow() && vm.record(vm.recForRow().id)" no-busy-guard data-e2e="flt-recfor-go"><i class="fas fa-arrow-right"></i>{{ vm.recForRow() ? 'Record a check for ' + vm.recForRow().reg : 'Choose the aircraft' }}</button></div>
+    </div>
+  </div>
+  <div ng-include="'views/v2/mc_fleet/_mx_dialogs.html'"></div>
+</main>

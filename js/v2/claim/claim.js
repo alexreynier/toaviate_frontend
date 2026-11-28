@@ -46,7 +46,10 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 /* ClaimV2Data — staff amending a waiting flight's times (owner, 10 Nov 2026; be-alex-3e contract, club setting
    clubs.claim_times_edit off | admins | staff, OFF by default). Like the TPC import: the tracker's original times are kept
    on the server (snapshot + log), every change has a reason, and Revert puts the tracker's times back. Only while the
-   flight is unclaimed; the backend decides who may (can_amend_times per flight) and does the TPC ±5 minutes itself. */
+   flight is unclaimed; the backend decides who may (can_amend_times per flight) and does the TPC ±5 minutes itself.
+   Since 21 Nov 2026 (QUESTIONS.md Q47): 'admins' = Ops staff, admins and super admins (list + book-in); 'staff' = those, plus
+   instructors only on the v2 book-in of that flight — the book-in passes `bookIn` (its own sheet id) in the dialog's state,
+   sent as `book_in`; this page's list never sends one, so an instructor's rows carry can_amend_times false here. */
 app.factory('ClaimV2Data', ClaimV2Data);
 ClaimV2Data.$inject = ['$http', '$window', 'LgbFmt'];
 function ClaimV2Data($http, $window, LgbFmt) {
@@ -60,7 +63,9 @@ function ClaimV2Data($http, $window, LgbFmt) {
         NOT_AVAILABLE: 'Changing flight times isn’t switched on yet. Try again later.',
         NOT_AMENDED: 'These are already the tracker’s own times.',
         AMEND_FAILED: 'The times weren’t changed — nothing was saved. Try again in a moment.',
-        REVERT_FAILED: 'The tracker’s times weren’t put back — nothing was changed. Try again in a moment.'
+        REVERT_FAILED: 'The tracker’s times weren’t put back — nothing was changed. Try again in a moment.',
+        // FORBIDDEN with detail BOOK_IN_ONLY (Q47, 21 Nov 2026): an instructor away from the flight's book-in
+        BOOK_IN_ONLY: 'Instructors change a flight’s times only while booking that flight in. Open its book-in, or ask the club’s Ops staff or an admin.'
     };
     service.AmendTimes = AmendTimes;
     service.RevertTimes = RevertTimes;
@@ -134,10 +139,16 @@ function ClaimV2Data($http, $window, LgbFmt) {
     function body(am) {
         var b = { takeoff_time: hmD(am.to), landing_time: hmD(am.ld), reason: String(am.reason).trim() };
         if (!am.tpc) { b.brakes_off = hmD(am.off); b.brakes_on = hmD(am.on); }
+        if (am.bookIn > 0) { b.book_in = am.bookIn; }   // the v2 book-in's own sheet (Q47): an instructor may amend only there
         return b;
     }
     function safeMsg(m) { return typeof m === 'string' && m.length < 240 && m.indexOf('<') === -1 ? m : ''; }
-    function whyOf(data, fallback) { var code = data && data.error; if (code && WHY[code]) { return WHY[code]; } return safeMsg(data && data.message) || fallback; }
+    function whyOf(data, fallback) {
+        var code = data && data.error, detail = data && data.detail;
+        if (detail && WHY[detail]) { return WHY[detail]; }
+        if (code && WHY[code]) { return WHY[code]; }
+        return safeMsg(data && data.message) || fallback;
+    }
 
     // POST fox/claim_times/{pls} { takeoff_time, landing_time, brakes_off?, brakes_on?, reason } → { success, flight }
     function AmendTimes(plsId, body) { return $http.post('/api/v1/fox/claim_times/' + plsId, body).then(handleSuccess, handleError2); }
@@ -152,7 +163,7 @@ function ClaimV2Data($http, $window, LgbFmt) {
     function handleSuccess(res) { return res.data; }
     function handleError2(res) {
         var d = res.data;
-        if (d && typeof d === 'object' && d.error) { return { success: false, error: d.error, message: d.message, fields: d.fields, status: res.status }; }
+        if (d && typeof d === 'object' && d.error) { return { success: false, error: d.error, detail: d.detail, message: d.message, fields: d.fields, status: res.status }; }
         return { success: false, message: d, status: res.status };
     }
 }

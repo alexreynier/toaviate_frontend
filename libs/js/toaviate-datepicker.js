@@ -50,11 +50,13 @@
         otherDays: true,      // show the grey padding days of adjacent months
         weekends: true,       // tint Sat / Sun
         allowPast: true,      // false disables days before today
+        dimPast: true,        // false = days (months, years) before today are drawn like any other: a picker FOR past dates (22 Nov 2026)
         shortcuts: true,      // Today · Tomorrow · This Saturday · Next week
         doneButton: false,    // picking only highlights; Done confirms (onPick(d, true))
         inline: false,        // borderless, full-width, 1fr cells
         min: null,            // 'YYYY-MM-DD' inclusive
         max: null,            // 'YYYY-MM-DD' inclusive
+        dayOff: null,         // function (dateStr) -> true greys that day out (can't be picked), like a day past max (22 Nov 2026)
         today: null,          // 'YYYY-MM-DD' override (tests / fixed-clock harnesses)
         locale: null,         // partial override of DEFAULT_LOCALE
         getBusy: null,        // function (dateStr) -> 0..3, synchronous (call refresh() when data arrives)
@@ -202,6 +204,7 @@
             if (past && !o.allowPast) { return true; }
             if (o.min && ds < o.min) { return true; }
             if (o.max && ds > o.max) { return true; }
+            if (typeof o.dayOff === 'function') { try { if (o.dayOff(ds)) { return true; } } catch (e) { /* the host's rule failed: the day stays pickable */ } }
             return false;
         }
 
@@ -280,7 +283,7 @@
                             (other ? ' tadp__d--other' + (o.otherDays ? '' : ' tadp__d--hide') : '') +
                             (isToday ? ' tadp__d--today' : '') +
                             (isSel ? ' tadp__d--sel' : '') +
-                            (past ? ' tadp__d--past' : '') +
+                            (past && o.dimPast !== false ? ' tadp__d--past' : '') +
                             (off ? ' tadp__d--off' : '') +
                             (o.weekends && (d.getDay() === 0 || d.getDay() === 6) ? ' tadp__d--we' : '') +
                             (n ? ' tadp__d--busy' + n : '');
@@ -299,7 +302,7 @@
                     var mPast = cur.getFullYear() < TODAY.getFullYear() || (cur.getFullYear() === TODAY.getFullYear() && m < TODAY.getMonth());
                     var mSel = sel.getFullYear() === cur.getFullYear() && sel.getMonth() === m;
                     var mNow = cur.getFullYear() === TODAY.getFullYear() && m === TODAY.getMonth();
-                    html += '<button type="button" class="tadp__m' + (mNow ? ' tadp__m--now' : '') + (mSel ? ' tadp__m--sel' : '') + (mPast ? ' tadp__m--past' : '') + '"' +
+                    html += '<button type="button" class="tadp__m' + (mNow ? ' tadp__m--now' : '') + (mSel ? ' tadp__m--sel' : '') + (mPast && o.dimPast !== false ? ' tadp__m--past' : '') + '"' +
                         ' data-m="' + m + '" tabindex="' + (mSel || (!selVisibleYear() && mNow) || (!selVisibleYear() && !hasNowYear() && m === 0) ? '0' : '-1') + '"' +
                         ' aria-label="' + esc(loc.months[m]) + ' ' + cur.getFullYear() + '">' + esc(loc.monthsShort[m]) + '</button>';
                 }
@@ -311,7 +314,7 @@
                 html += '<div class="tadp__view ' + anim + '"><div class="tadp__years" role="grid">';
                 for (var y = y0; y < y0 + 12; y++) {
                     var tab = selInPage ? y === sel.getFullYear() : nowInPage ? y === TODAY.getFullYear() : y === y0;
-                    html += '<button type="button" class="tadp__y' + (y === TODAY.getFullYear() ? ' tadp__y--now' : '') + (y === sel.getFullYear() ? ' tadp__y--sel' : '') + (y < TODAY.getFullYear() ? ' tadp__y--past' : '') + '"' +
+                    html += '<button type="button" class="tadp__y' + (y === TODAY.getFullYear() ? ' tadp__y--now' : '') + (y === sel.getFullYear() ? ' tadp__y--sel' : '') + (y < TODAY.getFullYear() && o.dimPast !== false ? ' tadp__y--past' : '') + '"' +
                         ' data-y="' + y + '" tabindex="' + (tab ? '0' : '-1') + '">' + y + '</button>';
                 }
                 html += '</div></div>';

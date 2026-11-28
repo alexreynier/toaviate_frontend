@@ -1,0 +1,93 @@
+<!-- ═══ Manage Club v2 › Safety › Worklist (dashboard.v2.mc_safety, McSafetyHomeController) ═══
+     Design: mockups/manage-club/safety.html page "Worklist" (safety-reports.js SR.vHome): the audit banner, "Start here", the worklist
+     (Nobody has it yet · Overdue · Waiting for a sign-off · In the next 14 days; Mine and unowned / Everyone's), four figures, who holds
+     which post, and "Are we getting safer?". Read: GET manage_club/v2/safety/{club}/home. -->
+<main class="ta-page sfy-page" data-e2e="sfy-home">
+  <mc-bar icon="fa-inbox" area="safety" title="Safety" sub="What came in, what is yours, what is overdue" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn" ng-click="vm.go('auditor')" no-busy-guard><i class="fas fa-search"></i><span>Auditor’s view</span></button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newReport()" no-busy-guard data-e2e="sfy-new-rep"><i class="fas fa-plus"></i>Record a report</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+
+  <div class="sfy-contents" ng-if="!vm.st.locked && !vm.st.homeError">
+    <!-- a CAA audit is planned: the worklist leads with it -->
+    <section class="sfy-audit" ng-if="vm.auditOn" data-e2e="sfy-audit-banner"><span class="sfy-audit__ic"><i class="fas fa-landmark"></i></span>
+      <div class="sfy-audit__txt"><b>The CAA audits the club on {{ vm.dayLong(vm.auditOn) }}, {{ vm.inDays(vm.F.daysFrom(vm.auditOn)) }}.</b><span>An auditor asks three things first: what is overdue, what is still high, and who has not been told. Today {{ vm.plural(vm.lateOrNew, 'thing') }} would show as overdue or unowned.</span></div>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('auditor')" no-busy-guard><i class="fas fa-search"></i>See what they will see</button></section>
+
+    <!-- nothing set up yet -->
+    <section class="ta-card ta-card--attn" ng-if="vm.start" data-e2e="sfy-start">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-flag-checkered"></i></span><div class="ta-card__ttl"><h3>Start here</h3><p>Four things, in this order. Members can already send reports.</p></div></div>
+      <div class="sfy-start">
+        <div class="sfy-start__s" ng-repeat="s in vm.start track by $index" ng-class="{'sfy-start__s--done': s.done}"><span class="sfy-start__n"><i class="fas fa-check" ng-if="s.done"></i><span ng-if="!s.done">{{ $index + 1 }}</span></span>
+          <span class="sfy-start__txt"><b>{{ s.t }}</b><span>{{ s.s }}</span></span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="!s.done && vm.can.manage" ng-class="{'ta-btn--primary': $index === 0}" ng-click="vm.go(s.page)" no-busy-guard>{{ s.go }}</button></div>
+      </div>
+    </section>
+
+    <div class="sfy-home">
+      <div class="sfy-home__main">
+        <section class="ta-list sfy-work" aria-label="The worklist" data-e2e="sfy-work">
+          <div class="ta-list__tools"><div class="sfy-tools"><div><b class="sfy-h">Needs somebody</b><span class="ta-hint">Each line is one thing to do, with who has it.</span></div>
+            <div class="ta-seg ta-seg--row sfy-scope" style="--seg-n:2" role="radiogroup" aria-label="Whose">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.scope === 'mine'}" role="radio" aria-checked="{{ vm.scope === 'mine' ? 'true' : 'false' }}" ng-click="vm.setScope('mine')" no-busy-guard data-e2e="sfy-scope-mine">Mine and unowned · {{ vm.mine.length || 0 }}</button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.scope === 'all'}" role="radio" aria-checked="{{ vm.scope === 'all' ? 'true' : 'false' }}" ng-click="vm.setScope('all')" no-busy-guard data-e2e="sfy-scope-all">Everyone’s · {{ vm.all.length || 0 }}</button></div></div></div>
+          <mc-skel n="4" ng-if="!vm.home"></mc-skel>
+          <div class="sfy-contents" ng-repeat="g in vm.GROUPS track by g[0]"><div class="sfy-contents" ng-if="vm.list && vm.inGroup(g[0]).length">
+            <div class="ta-group" ng-class="{'ta-group--attn': g[0] === 'new' || g[0] === 'late'}"><span><i class="fas {{ g[2] }}"></i>{{ g[1] }}</span><span>{{ vm.inGroup(g[0]).length }}</span></div>
+            <button type="button" class="sfy-wk" ng-repeat="w in vm.inGroup(g[0])" ng-class="{'sfy-wk--bad': w.tone === 'bad'}" ng-click="vm.openWork(w)" no-busy-guard data-e2e="sfy-wk">
+              <span class="ta-ic" ng-class="w.tone === 'bad' ? 'ta-ic--bad' : w.tone === 'warn' ? 'ta-ic--warn' : 'ta-ic--info'"><i class="fas {{ w.icon }}"></i></span>
+              <span class="sfy-wk__txt"><b>{{ w.t }}</b><span>{{ w.s }}</span></span>
+              <span class="sfy-wk__who"><sfy-who p="w.who"></sfy-who></span>
+              <span class="sfy-wk__go">{{ w.go }}<i class="fas fa-arrow-right"></i></span></button>
+          </div></div>
+          <mc-empty ng-if="vm.list && !vm.list().length" icon="fa-check-circle" title="{{ vm.scope === 'mine' ? 'Nothing is waiting for you' : 'Nothing is waiting for anybody' }}" text="{{ vm.scope === 'mine' && vm.all.length ? 'Other people hold ' + vm.plural(vm.all.length, 'thing') + '.' : 'No new reports, nothing overdue, nothing to sign off.' }}">
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.scope === 'mine' && vm.all.length" ng-click="vm.setScope('all')" no-busy-guard>See everyone’s</button>
+          </mc-empty>
+        </section>
+      </div>
+      <aside class="sfy-home__side">
+        <mc-tiles items="vm.stand" cls="sfy-stand" on-act="vm.tile(item)" ng-if="vm.stand"></mc-tiles>
+        <section class="ta-card sfy-pm" ng-if="vm.postsMini" data-e2e="sfy-postsmini"><div class="sfy-pm__hd"><span class="ta-sec-k">Who holds which post</span><button type="button" class="ta-link" ng-click="vm.go('posts')" no-busy-guard>{{ vm.can.posts ? 'Change' : 'See' }}</button></div>
+          <div class="sfy-pm__r" ng-repeat="p in vm.postsMini track by p.k" ng-class="{'sfy-pm__r--none': !p.who}"><span>{{ p.t }}</span><sfy-who p="p.who" ng-if="p.who"></sfy-who><b ng-if="!p.who"><i class="fas fa-exclamation-circle"></i>Nobody</b></div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- are we getting safer? -->
+    <section class="ta-card" ng-if="vm.chart && vm.chart.bars.length && !vm.start" data-e2e="sfy-safer">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-chart-line"></i></span><div class="ta-card__ttl"><h3>Are we getting safer?</h3><p>Four things an auditor, and your members, would ask</p></div></div>
+      <div class="sfy-safer">
+        <div class="sfy-chart">
+          <div class="sfy-chart__hd"><div><span class="ta-sec-k">Reports a month</span><p class="ta-hint">The last twelve months. More reports is good news: people are telling you.</p></div>
+            <div class="sfy-chart__keys"><span><i class="sfy-key sfy-key--haz"></i>Hazards</span><span><i class="sfy-key sfy-key--occ"></i>Occurrences</span><button type="button" class="ta-link" ng-click="vm.figs = !vm.figs" no-busy-guard>{{ vm.figs ? 'See the chart' : 'See the figures' }}</button></div></div>
+          <div class="sfy-plot" role="img" aria-label="Reports a month for twelve months, hazards and occurrences stacked" ng-if="!vm.figs">
+            <span class="sfy-plot__y" style="--y:100%">{{ vm.chart.max }}</span><span class="sfy-plot__y" style="--y:50%">{{ vm.chart.mid }}</span><span class="sfy-plot__y" style="--y:0%">0</span>
+            <div class="sfy-plot__bars">
+              <div class="sfy-bar" tabindex="0" ng-repeat="b in vm.chart.bars track by $index" aria-label="{{ b.m }} {{ b.yr }}: {{ vm.plural(b.h, 'hazard') }}, {{ vm.plural(b.o, 'occurrence') }}">
+                <span class="sfy-bar__tip"><b>{{ b.m }} {{ b.yr }}{{ b.last ? ' so far' : '' }}</b><span><i class="sfy-key sfy-key--haz"></i>{{ vm.plural(b.h, 'hazard') }}</span><span><i class="sfy-key sfy-key--occ"></i>{{ vm.plural(b.o, 'occurrence') }}</span></span>
+                <span class="sfy-bar__col"><span class="sfy-bar__n" ng-if="b.lab">{{ b.t }}</span><span class="sfy-bar__seg sfy-bar__seg--occ" ng-if="b.o" ng-attr-style="{{ b.hO }}"></span><span class="sfy-bar__seg sfy-bar__seg--haz" ng-if="b.h" ng-attr-style="{{ b.hH }}"></span></span>
+                <span class="sfy-bar__m">{{ b.m }}</span></div>
+            </div>
+          </div>
+          <div class="ta-table-wrap" ng-if="vm.figs"><table class="ta-table"><thead><tr><th>Month</th><th class="ta-r">Hazards</th><th class="ta-r">Occurrences</th><th class="ta-r">All</th></tr></thead>
+            <tbody><tr ng-repeat="b in vm.chart.bars track by $index"><td>{{ b.m }} {{ b.yr }}</td><td class="ta-r">{{ b.h }}</td><td class="ta-r">{{ b.o }}</td><td class="ta-r">{{ b.t }}</td></tr></tbody></table></div>
+        </div>
+        <div class="sfy-safer__side">
+          <div class="sfy-bands"><span class="ta-sec-k">Risks, by how serious</span>
+            <div class="sfy-bb" ng-repeat="r in vm.bandRows track by r.k"><span class="sfy-bb__k">{{ r.k }}</span><span class="sfy-bb__bar"><span class="sfy-bb__seg sfy-bb__seg--{{ s.b }}" ng-repeat="s in r.segs track by s.b" ng-attr-style="{{ s.st }}" title="{{ s.w }}: {{ s.n }}"><b>{{ s.n }}</b></span><span class="ta-hint" ng-if="!r.segs.length">No open risks</span></span></div>
+            <div class="sfy-legend sfy-legend--row"><span class="sfy-legend__i" ng-repeat="b in ['low', 'medium', 'high', 'extreme']"><i class="sfy-sw sfy-sw--{{ b }}"></i><b>{{ vm.M.BANDS[b][0] }}</b></span></div>
+            <p class="ta-hint">Each open risk as it was when it was found, and with what the club does about it today.</p></div>
+          <mc-tiles items="vm.saferTiles"></mc-tiles>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn" ng-click="vm.go('auditor')" aria-label="Auditor’s view" no-busy-guard><i class="fas fa-search"></i></button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newReport()" no-busy-guard><i class="fas fa-plus"></i>Record a report</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

@@ -1,0 +1,39 @@
+<!-- one sale (r) under Sales, opening in place: what was on it, how it was paid, and what can still be done -->
+<div class="ta-row shp-row" ng-class="{'ta-row--open': vm.sopen === r.invoice_id, 'shp-row--off': r.status === 'cancelled', 'shp-row--new': vm.snew === r.invoice_id}" data-row="{{ r.number }}">
+  <button type="button" class="ta-row__main" ng-click="vm.sToggle(r)" aria-expanded="{{ vm.sopen === r.invoice_id }}" no-busy-guard>
+    <span class="ta-row__lead"><span class="ta-ic {{ r._st[3] }}"><i class="fas {{ r._st[2] }}"></i></span></span>
+    <span class="ta-row__txt"><span class="ta-row__title">{{ r._who }} <span class="ta-tag" ng-if="r.customer && !r.customer.member">Not a member</span> <span class="ta-pill ta-pill--warn" ng-if="r._examOpen"><i class="fas fa-graduation-cap"></i>Result to enter</span></span><span class="ta-row__sub">{{ r._what }}</span></span>
+    <span class="ta-row__meta"><span class="ta-row__date" title="{{ r.at | mcDayLong }}">{{ r._day === vm.fmt.today() || !(r.status === 'unpaid' || r.needs_complete) ? vm.fmt.time(r.at) : (r.at | mcDay) }}</span><span class="ta-row__date shp-c-by">{{ r.seller.name }}</span><span class="shp-c-how"><span class="ta-pill ta-pill--{{ r._st[0] }}"><i class="fas {{ r._st[2] }}"></i>{{ r.needs_complete ? 'Paid · to finish' : r._st[1] }}</span></span></span>
+    <span class="ta-row__end"><span class="ta-money">{{ r.total | mcMoney }}</span></span>
+    <span class="ta-row__acts"><i class="fas fa-chevron-down shp-row__go"></i></span><i class="fas fa-chevron-down ta-row__chev"></i>
+  </button>
+  <div class="ta-detail" ng-if="vm.sopen === r.invoice_id">
+    <div class="ta-note ta-note--warn" ng-if="r.status === 'unpaid'"><i class="fas fa-hourglass-half"></i><div><b>Recorded, and nothing has been taken.</b> Take the payment now, change it on the till, or cancel it.</div></div>
+    <div class="ta-note ta-note--warn" ng-if="r.needs_complete"><i class="fas fa-box-open"></i><div><b>Paid, and never finished.</b> The stock, hours, vouchers and the receipt wait for “Finish the sale”.</div></div>
+    <div class="ta-note" ng-if="r.status === 'cancelled'"><i class="fas fa-ban"></i><div><b>Cancelled before it was paid.</b> {{ r._who }} owes nothing for it.</div></div>
+    <div class="shp-exres" data-slot="examtodo" ng-if="r.exams.length && r.status !== 'cancelled'">
+      <div class="shp-exres__row" ng-repeat="x in r.exams track by x.purchase_id" ng-class="{'shp-exres__row--done': !x.result_needed}"><span class="ta-ic ta-ic--sm" ng-class="x.result_needed ? 'ta-ic--warn' : 'ta-ic--good'"><i class="fas" ng-class="x.result_needed ? 'fa-graduation-cap' : 'fa-check'"></i></span><span class="shp-exres__t"><b>{{ x.title }}</b><small>{{ x.result_needed ? (r.status === 'unpaid' ? 'Not paid yet · no result entered' : 'No result entered yet') : 'Result entered' }}</small></span><mct-exam-result ng-if="x.result_needed" purchase-id="{{ x.purchase_id }}" club-id="{{ vm.club }}" user-id="{{ x.user_id }}" label="Enter the result" on-saved="vm.reload()"></mct-exam-result></div>
+    </div>
+    <div class="shp-rcpt">
+      <div class="shp-rcpt__lines">
+        <div class="shp-rcpt__r" ng-repeat="l in r.lines track by l.id"><span>{{ l.title }}</span><span class="ta-num">{{ l.quantity }} × {{ l.price | mcMoney }}</span><span class="ta-num shp-rcpt__vat" ng-if="vm.vatOn">VAT {{ l.vat_rate }}%</span><b class="ta-num">{{ l.total | mcMoney }}</b></div>
+        <div class="shp-rcpt__r shp-rcpt__r--sum"><span>Total <small ng-if="vm.vatOn">of which VAT {{ r.vat | mcMoney }}</small></span><span></span><span ng-if="vm.vatOn"></span><b class="ta-money">{{ r.total | mcMoney }}</b></div>
+      </div>
+      <dl class="ta-facts shp-rcpt__facts">
+        <div class="ta-fact"><dt>Invoice</dt><dd><span class="ta-ref">{{ r.number }}</span></dd></div>
+        <div class="ta-fact"><dt>Sold by</dt><dd>{{ r.seller.name || 'Someone' }} <small>{{ r.at | mcDate }}, {{ vm.fmt.time(r.at) }}</small></dd></div>
+        <div class="ta-fact"><dt>{{ r.status === 'unpaid' ? 'Not paid' : r.status === 'cancelled' ? 'Never paid' : 'Paid' }}</dt><dd>{{ vm.howOf(r) || (r.status === 'unpaid' || r.status === 'cancelled' ? 'Nothing taken' : r._st[1]) }}</dd></div>
+        <div class="ta-fact"><dt>Receipt sent to</dt><dd>{{ r.receipt_sent_at && r.customer.email ? r.customer.email : r.customer.email ? r.customer.email + ' (not sent yet)' : 'Not sent' }} <small ng-if="!r.customer.email">no email was given</small><small ng-if="r.customer.email && !r.customer.member"> · not a member</small></dd></div>
+      </dl>
+    </div>
+    <div class="ta-confirm ta-confirm--inline" ng-if="vm.sconfirm === r.invoice_id"><span>Cancel this sale? {{ r.number }} is voided and {{ r._who }} owes nothing for it.</span><button type="button" class="ta-btn ta-btn--danger-solid ta-btn--sm" ng-click="vm.voidGo(r)">Cancel the sale</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.sconfirm = null" no-busy-guard>Keep it</button></div>
+    <div class="ta-detail__foot" ng-if="r.status === 'unpaid' && vm.sconfirm !== r.invoice_id"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.take(r)" no-busy-guard><i class="fas fa-hand-holding-usd"></i>Take payment · {{ r.total | mcMoney }}</button><button type="button" class="ta-btn" ng-click="vm.change(r)" no-busy-guard><i class="fas fa-pen"></i>Change it on the till</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.sconfirm = r.invoice_id" no-busy-guard><i class="fas fa-ban"></i>Cancel the sale</button></div>
+    <div class="ta-detail__foot" ng-if="r.needs_complete"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.finish(r)"><i class="fas fa-box-open"></i>Finish the sale</button></div>
+    <div class="ta-field" ng-if="r._ask"><label class="ta-label" for="shp-rm-{{ r.invoice_id }}">Their email, for the receipt</label><div class="shp-mailrow"><input class="ta-input" id="shp-rm-{{ r.invoice_id }}" type="email" ng-model="r._email" placeholder="name@example.com" autocomplete="off"><button type="button" class="ta-btn" ng-click="vm.receiptTo(r)"><i class="fas fa-envelope"></i>Send</button></div><span class="ta-field__msg" ng-if="r._mailErr">{{ r._mailErr }}</span></div>
+    <div class="ta-detail__foot" ng-if="(r.status === 'paid' || r.status === 'dd' || r.status === 'refunded' || r.status === 'closed') && !r.needs_complete">
+      <button type="button" class="ta-btn" ng-if="vm.canAccounts()" ng-click="vm.openInvoice(r)" no-busy-guard><i class="fas fa-file-invoice"></i>Open the invoice</button>
+      <button type="button" class="ta-btn" ng-if="!r._ask" ng-click="vm.receipt(r)"><i class="fas fa-envelope"></i>{{ r.receipt_sent_at ? 'Send the receipt again' : 'Email the receipt' }}</button>
+      <span class="ta-sp"></span><span class="ta-muted shp-refund">A refund is made under Accounting → Payments.</span>
+    </div>
+  </div>
+</div>

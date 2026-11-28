@@ -1,0 +1,208 @@
+<!-- Manage Club v2 › Maintenance › a logbook / the journey log (mockup maintenance.html "A logbook") — McFleetLogbookController as vm -->
+<main class="ta-page flt-page" data-e2e="flt-logbook">
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err && !vm.p">
+    <mc-empty icon="fa-book" title="{{ vm.err === 'notfound' ? 'This aircraft is not in your fleet' : 'This logbook could not be loaded' }}" text="{{ vm.err === 'notfound' ? 'It may have been removed from the club, or it belongs to another club.' : vm.err }}">
+      <a class="ta-btn ta-btn--primary" ui-sref="dashboard.v2.mc_maintenance"><i class="fas fa-arrow-left"></i>All maintenance</a></mc-empty>
+  </section>
+
+  <div class="flt-contents" ng-if="vm.p">
+    <section class="ta-hero mc-hero" aria-label="{{ vm.p.reg }} {{ vm.name() | lowercase }} logbook">
+      <div class="ta-hero__top"><a class="ta-hero__back" href="" ng-click="vm.toMx(vm.book === 'journey' ? 'books' : null)"><i class="fas fa-arrow-left"></i>{{ vm.p.reg }} maintenance</a>
+        <flt-switch planes="vm.planes" current="vm.planeId" mx="true" on-go="vm.hopTo(id)"></flt-switch><mc-tag area="ops"></mc-tag></div>
+      <div class="mc-hero__row"><div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas" ng-class="vm.book === 'journey' ? 'fa-route' : 'fa-book'"></i></span><div><div class="ta-hero__title">{{ vm.p.reg }}</div>
+        <div class="mc-hero__sub"><span ng-if="vm.book !== 'journey'">{{ vm.name() }} logbook · {{ vm.part ? vm.part.name : vm.p.model }}<span ng-if="vm.part && vm.part.date_removed"> · removed {{ vm.part.removedWords }}</span></span><span ng-if="vm.book === 'journey'">Journey log · {{ vm.p.model }}</span></div></div></div>
+        <div class="mc-hero__btns">
+          <button type="button" class="ta-hero__btn" ng-if="vm.book !== 'journey' && vm.can.correct_hours" ng-click="vm.correctOpen()" no-busy-guard data-e2e="flt-correct"><i class="fas fa-pen"></i>Correct the hours</button>
+          <button type="button" class="ta-hero__btn" ng-if="vm.book === 'journey' && vm.can.manage" ng-click="vm.addFlight()" no-busy-guard><i class="fas fa-plus"></i>Add a flight</button>
+          <button type="button" class="ta-hero__btn" ng-click="vm.exportOpen()" no-busy-guard data-e2e="flt-export"><i class="fas fa-download"></i>Export</button></div></div>
+    </section>
+    <span class="mc-rule" ng-if="vm.book !== 'journey' && vm.can.correct_hours && !vm.can.manage"><i class="fas fa-lock"></i>You can correct this logbook’s hours. Rechecking a logbook is for the club’s admins and super admins.</span>
+    <span class="mc-rule" ng-if="vm.book !== 'journey' && !vm.can.correct_hours"><i class="fas fa-lock"></i>Correcting a logbook’s hours is for the club’s Ops staff, admins and super admins.</span>
+
+    <!-- ═════ a logbook ═════ -->
+    <div ng-if="vm.book !== 'journey'" class="ta-stack">
+      <section class="ta-tiles flt-band flt-band--4" aria-label="This logbook today">
+        <div class="ta-tile"><span class="ta-tile__k"><i class="fas" ng-class="vm.book === 'airframe' ? 'fa-plane' : vm.book === 'engine' ? 'fa-cog' : 'fa-fan'"></i>Total time</span>
+          <span class="ta-tile__v">{{ vm.F.h1(vm.lb.summary.total_hours) }}<small>hours</small></span><span class="ta-tile__s flt-1line">{{ vm.book === 'airframe' ? 'On the airframe' : 'Since new' + (vm.part && vm.part.date_fitted ? ' · fitted ' + vm.fmt.date(vm.part.date_fitted) : '') }}</span></div>
+        <div class="ta-tile" ng-if="vm.part"><span class="ta-tile__k"><i class="fas fa-redo"></i>Since overhaul</span><span class="ta-tile__v">{{ vm.F.h1(vm.part.tso) }}<small>hours</small></span>
+          <span class="ta-tile__s flt-1line">{{ vm.F.partLeftWords(vm.part) }}</span>
+          <div class="ta-meter" ng-if="vm.part.tbo_hours && !vm.part.on_condition"><div class="ta-meter__bar" style="--v: {{ vm.F.pct(vm.part.tbo_hours - vm.part.tso, vm.part.tbo_hours) }}%"></div></div></div>
+        <div class="ta-tile" ng-if="!vm.part" ng-class="{'ta-tile--bad': vm.F.hoursTone(vm.p.m.hours_remaining) === 'bad', 'ta-tile--attn': vm.F.hoursTone(vm.p.m.hours_remaining) === 'warn'}"><span class="ta-tile__k"><i class="fas fa-hourglass-half"></i>To next check</span>
+          <span class="ta-tile__v">{{ vm.p.m.next_maintenance ? vm.fmt.hm(vm.F.num(vm.p.m.hours_remaining) > 0 ? vm.p.m.hours_remaining : 0) : '—' }}</span><span class="ta-tile__s flt-1line">{{ vm.p.m.next_check_type ? vm.F.check(vm.p.m.next_check_type).short + ' check' : 'The next check' }}<span ng-if="vm.p.m.next_maintenance">, or by {{ vm.p.m.next_maintenance | mcDate }}</span></span>
+          <div class="ta-meter" ng-class="vm.F.hoursTone(vm.p.m.hours_remaining) ? 'ta-meter--' + vm.F.hoursTone(vm.p.m.hours_remaining) : ''"><div class="ta-meter__bar" style="--v: {{ vm.F.pct(vm.p.m.hours_remaining, 50) }}%"></div></div></div>
+        <button type="button" class="ta-tile" ng-click="vm.setView('maintenance')" no-busy-guard><i class="fas fa-chevron-right flt-tilechev"></i><span class="ta-tile__k"><i class="fas fa-wrench"></i>Last maintenance</span>
+          <span class="ta-tile__v ta-tile__v--words">{{ vm.lastMx() ? vm.lastMx().t : 'None yet' }}</span><span class="ta-tile__s flt-1line">{{ vm.lastMx() ? vm.fmt.date(vm.lastMx().d) : 'Nothing written in this logbook' }}</span></button>
+        <button type="button" class="ta-tile" ng-click="vm.setView('maintenance')" no-busy-guard><i class="fas fa-chevron-right flt-tilechev"></i><span class="ta-tile__k"><i class="fas fa-folder"></i>Maintenance entries</span>
+          <span class="ta-tile__v">{{ vm.lb.counts.maintenance || 0 }}<small>on record</small></span><span class="ta-tile__s flt-1line">{{ vm.lb.summary.first_entry ? 'Since ' + vm.fmt.date(vm.lb.summary.first_entry) : 'Checks, extensions and defect fixes' }}</span></button>
+      </section>
+      <div class="flt-lbtools"><div class="ta-tabs" role="tablist" aria-label="Which record">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.tabs" ng-class="{'ta-tab--on': vm.book === t[0]}" role="tab" aria-selected="{{ vm.book === t[0] }}" ng-click="vm.goTab(t[0])" ng-disabled="!vm.tabOk(t[0])" title="{{ vm.tabOk(t[0]) ? '' : 'Not entered yet' }}" no-busy-guard data-e2e="flt-book-{{ t[0] }}"><i class="fas" ng-class="t[1]"></i>{{ t[2] }}</button></div>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="lb-q" ng-model="vm.q" ng-change="vm.typed()" placeholder="Date, workpack or engineer" aria-label="Search the logbook" data-e2e="flt-lb-q"></label></div>
+
+      <section class="ta-card flt-lbcard"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list-ul"></i></span><div class="ta-card__ttl"><h3>{{ vm.view === 'maintenance' ? 'Maintenance entries' : vm.view === 'flights' ? 'Flying days' : 'Entries' }}</h3>
+          <p>{{ vm.view === 'maintenance' ? 'Every check, defect fix and extension, with its workpack and who signed' : vm.view === 'flights' ? 'One line per day flown, newest first' : 'Flying days and maintenance entries, newest first' }}</p></div></div>
+        <div class="ta-chips" role="tablist" aria-label="Which entries">
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.view === 'all'}" role="tab" aria-selected="{{ vm.view === 'all' }}" ng-click="vm.setView('all')" no-busy-guard>All<span class="ta-chip__n">{{ vm.lb.counts.all || 0 }}</span></button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.view === 'maintenance'}" role="tab" aria-selected="{{ vm.view === 'maintenance' }}" ng-click="vm.setView('maintenance')" no-busy-guard data-e2e="flt-lb-mx">Maintenance<span class="ta-chip__n">{{ vm.lb.counts.maintenance || 0 }}</span></button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.view === 'flights'}" role="tab" aria-selected="{{ vm.view === 'flights' }}" ng-click="vm.setView('flights')" no-busy-guard>Flights<span class="ta-chip__n">{{ vm.lb.counts.flights || 0 }}</span></button></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.err && vm.p"><i class="fas fa-exclamation-circle"></i><div>{{ vm.err }}</div></div>
+        <mc-skel n="4" ng-if="vm.busy && !vm.logs.length"></mc-skel>
+        <mc-empty ng-if="!vm.busy && !vm.logs.length && !vm.err" icon="{{ vm.q ? 'fa-search' : 'fa-wrench' }}" title="{{ vm.q ? 'Nothing matches' : vm.view === 'maintenance' ? 'No maintenance entries yet' : 'Nothing in this logbook yet' }}" text="{{ vm.q ? 'Try a date (4 Nov), a workpack number or an engineer’s name.' : 'Record a check or sign off a defect fix and it is written here, with its workpack and who signed.' }}"></mc-empty>
+
+        <!-- Maintenance: entries as cards -->
+        <div class="flt-mxl" ng-if="vm.view === 'maintenance' && vm.logs.length">
+          <article class="flt-mxe" ng-repeat="e in vm.logs" ng-class="'flt-mxe--' + e.tone" data-e2e="flt-mxe">
+            <div class="flt-mxe__hd"><b>{{ e.day | mcDate }}</b><span class="ta-pill" ng-class="'ta-pill--' + e.tone"><i class="fas" ng-class="e.ic"></i>{{ e.t }}</span><span class="ta-sp"></span><span class="flt-mxe__tt" ng-if="e.tt !== null">at {{ vm.F.h1(e.tt) }} h</span></div>
+            <p class="flt-mxe__work" ng-class="{'flt-mxe__work--empty': !e.text}">{{ e.text || 'No description of the work was written.' }}</p>
+            <div class="flt-mxe__kv"><dl class="mc-kv">
+              <div><dt>Workpack</dt><dd ng-class="{'mc-kv__v--quiet': !e.wp}"><button type="button" class="ta-ref flt-wpref" ng-if="e.wp && e.wp.document" ng-click="vm.wpDoc(e.wp)" no-busy-guard><i class="fas fa-folder"></i>{{ e.wp.number }}</button><span class="ta-ref" ng-if="e.wp && !e.wp.document">{{ e.wp.number }}</span><span ng-if="!e.wp">None</span></dd></div>
+              <div><dt>{{ e.who }}</dt><dd ng-class="{'mc-kv__v--quiet': !e.by}">{{ e.by || 'Not recorded' }}<span class="mc-kv__s" ng-if="!e.by && e.recorded">Entered by {{ e.recorded }}</span></dd></div>
+              <div><dt>Licence or approval</dt><dd ng-class="{'mc-kv__v--quiet': !e.lic}">{{ e.lic || 'Not recorded' }}</dd></div>
+              <div><dt>Release certificate</dt><dd ng-class="{'mc-kv__v--quiet': !e.crs}">{{ e.crs ? 'On file' : e.needCrs ? 'Not uploaded' : 'Not needed' }}</dd></div></dl></div>
+            <div class="flt-ev__tags"><span class="ta-tag" ng-if="e.defect"><i class="fas fa-flag"></i>Reported: {{ e.defect }}</span><span class="ta-tag" ng-if="e.plus"><i class="fas fa-plus"></i>{{ e.plus }} hours<span ng-if="e.until">, until {{ e.until | mcDate }}</span></span>
+              <button type="button" class="ta-tag flt-tagbtn" ng-if="e.crs" ng-click="vm.crsDoc(e)" no-busy-guard><i class="fas fa-file-signature"></i>Release certificate</button></div>
+          </article>
+        </div>
+
+        <!-- All / Flights: phones = stacked, computers = the table -->
+        <div class="flt-mxl ta-phone-only" ng-if="vm.view !== 'maintenance' && vm.logs.length">
+          <div ng-repeat="e in vm.logs">
+            <button type="button" class="flt-lbd flt-lbd--go" ng-if="e.kind === 'flights'" ng-click="vm.goTab('journey', e.day)" aria-label="{{ e.day | mcDate }}: open the {{ vm.fmt.plural(e.f, 'flight') }} in the journey log" no-busy-guard>
+              <div class="flt-lbd__a"><b>{{ e.day | mcDate }}</b><span>{{ vm.fmt.plural(e.f, 'flight') }} · {{ vm.fmt.plural(e.l, 'landing') }} · {{ vm.fmt.hm(e.h) }} flown</span></div>
+              <div class="flt-lbd__n"><b>{{ vm.F.h1(e.tt) }} h</b><span ng-class="vm.nxTone(e)">{{ vm.part ? vm.nxText(e) + ' since overhaul' : vm.nxText(e) + ' to the check' }}</span></div><i class="fas fa-chevron-right flt-lbd__go"></i></button>
+            <article class="flt-mxe" ng-if="e.kind !== 'flights'" ng-class="'flt-mxe--' + e.tone">
+              <div class="flt-mxe__hd"><b>{{ e.day | mcDate }}</b><span class="ta-pill" ng-class="'ta-pill--' + e.tone"><i class="fas" ng-class="e.ic"></i>{{ e.t }}</span><span class="ta-sp"></span><span class="flt-mxe__tt" ng-if="e.tt !== null">at {{ vm.F.h1(e.tt) }} h</span></div>
+              <p class="flt-mxe__work" ng-class="{'flt-mxe__work--empty': !e.text}">{{ e.text || 'No description of the work was written.' }}</p>
+              <div class="flt-mxe__kv"><dl class="mc-kv"><div><dt>Workpack</dt><dd ng-class="{'mc-kv__v--quiet': !e.wp}">{{ e.wp ? e.wp.number : 'None' }}</dd></div><div><dt>{{ e.who }}</dt><dd ng-class="{'mc-kv__v--quiet': !e.by}">{{ e.by || 'Not recorded' }}</dd></div></dl></div>
+            </article>
+          </div>
+        </div>
+        <div class="ta-table-wrap mc-plain ta-desk-only" ng-if="vm.view !== 'maintenance' && vm.logs.length"><table class="ta-table flt-lb">
+          <thead><tr><th>Date</th><th>Entry</th><th class="ta-r">Flights</th><th class="ta-r">Landings</th><th class="ta-r">Hours flown</th><th class="ta-r">Total time</th><th class="ta-r">{{ vm.part ? 'Since overhaul' : 'To next check' }}</th><th>Workpack</th><th>Signed off by</th></tr></thead>
+          <tbody ng-repeat="e in vm.logs">
+            <tr ng-if="e.kind === 'flights'"><td>{{ e.day | mcDate }}</td><td><span class="flt-lb__fl"><i class="fas fa-plane-departure"></i>Flights</span></td><td class="ta-r">{{ e.f }}</td><td class="ta-r">{{ e.l }}</td><td class="ta-r">{{ vm.fmt.hm(e.h) }}</td>
+              <td class="ta-r"><b>{{ vm.F.h1(e.tt) }}</b></td><td class="ta-r" ng-class="vm.nxTone(e)">{{ vm.nxText(e) }}</td><td colspan="2"><button type="button" class="ta-link flt-lb__see" ng-click="vm.goTab('journey', e.day)" title="Open these flights in the journey log" no-busy-guard>See the {{ vm.fmt.plural(e.f, 'flight') }}<i class="fas fa-arrow-right"></i></button></td></tr>
+            <tr ng-if="e.kind !== 'flights'" class="flt-lb__mx" ng-class="'flt-lb__mx--' + e.tone"><td>{{ e.day | mcDate }}</td><td><span class="ta-pill" ng-class="'ta-pill--' + e.tone"><i class="fas" ng-class="e.ic"></i>{{ e.t }}</span></td>
+              <td colspan="3" class="flt-lb__work"><span class="flt-lb__workt" ng-class="{'ta-muted': !e.text}">{{ e.text || 'No description written' }}</span><span class="flt-ev__tags" ng-if="e.defect || e.plus || e.crs"><span class="ta-tag" ng-if="e.defect"><i class="fas fa-flag"></i>Reported: {{ e.defect }}</span><span class="ta-tag" ng-if="e.plus"><i class="fas fa-plus"></i>{{ e.plus }} hours</span><button type="button" class="ta-tag flt-tagbtn" ng-if="e.crs" ng-click="vm.crsDoc(e)" no-busy-guard><i class="fas fa-file-signature"></i>Release certificate</button></span></td>
+              <td class="ta-r"><b>{{ vm.F.h1(e.tt) }}</b></td><td class="ta-r">{{ vm.nxText(e) }}</td>
+              <td><button type="button" class="ta-ref flt-wpref" ng-if="e.wp && e.wp.document" ng-click="vm.wpDoc(e.wp)" no-busy-guard><i class="fas fa-folder"></i>{{ e.wp.number }}</button><span class="ta-ref" ng-if="e.wp && !e.wp.document">{{ e.wp.number }}</span><span class="ta-muted" ng-if="!e.wp">None</span></td>
+              <td class="flt-lb__by"><b ng-if="e.by">{{ e.by }}</b><span class="ta-muted" ng-if="!e.by">Not recorded</span><small ng-if="e.lic">{{ e.lic }}</small></td></tr>
+          </tbody></table></div>
+        <div class="mc-center" ng-if="vm.more"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.loadMore()" ng-disabled="vm.busy" no-busy-guard data-e2e="flt-lb-more"><i class="fas fa-spinner fa-spin" ng-if="vm.busy"></i>Show 25 more</button></div>
+      </section>
+
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas" ng-class="vm.book === 'airframe' ? 'fa-plane' : vm.book === 'engine' ? 'fa-cog' : 'fa-fan'"></i></span><div class="ta-card__ttl"><h3>{{ vm.book === 'airframe' ? 'The airframe' : 'The ' + vm.book + (vm.part && vm.part.date_removed ? ' (removed)' : ' fitted') }}</h3><p>What this logbook belongs to</p></div></div>
+        <dl class="mc-kv mc-kv--3"><div ng-repeat="f in vm.facts()"><dt>{{ f[0] }}</dt><dd ng-class="{'mc-kv__v--quiet': f[2]}">{{ f[1] }}<span class="mc-kv__s" ng-if="f[3]">{{ f[3] }}</span></dd></div></dl>
+        <div class="flt-cardfoot"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.corrOpen = !vm.corrOpen" aria-expanded="{{ vm.corrOpen }}" no-busy-guard><i class="fas fa-history"></i>Corrections made ({{ (vm.corrections || []).length }})</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="vm.can.manage" ng-click="vm.recheck()" ng-disabled="vm.rechecking"><i class="fas fa-spinner fa-spin" ng-if="vm.rechecking"></i>Recheck this logbook</button></div>
+        <div class="ta-panel" ng-if="vm.corrOpen"><span class="ta-sec-k">Corrections made</span>
+          <div class="ta-note ta-note--warn" ng-if="vm.corrFuture"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.corrFuture === 1 ? 'One correction is' : vm.corrFuture + ' corrections are' }} dated later than now. <span ng-if="vm.can.correct_hours">Use “Change the date” to give it the real date and time.</span><span ng-if="!vm.can.correct_hours">The club’s Ops staff, admins and super admins can change it.</span></div></div>
+          <div class="flt-corr" ng-repeat="c in vm.corrections" data-e2e="flt-corr">
+            <span class="flt-line"><b>{{ vm.whenOf(c.correction_datetime || c.created_at) }}</b><span ng-if="c.first_name || c.corrected_by_name"> · {{ c.corrected_by_name || (c.first_name + ' ' + (c.last_name || '')) }}</span> set the {{ vm.book }} to <b>{{ vm.F.h1(c.corrected_hours) }} h</b><span ng-if="c.previous_hours !== undefined && c.previous_hours !== null"> (was {{ vm.F.h1(c.previous_hours) }} h)</span>.<span ng-if="c.reason"> “{{ c.reason }}”</span>
+              <span class="ta-pill ta-pill--warn" ng-if="c._future"><i class="fas fa-exclamation-triangle"></i>Later than now</span></span>
+            <span class="flt-corr__chg" ng-repeat="x in c._changes"><i class="fas fa-history"></i><span>{{ x.only ? 'Date changed' : 'Moved' }} from {{ x.from }} to <b>{{ x.to }}</b><span ng-if="x.by"> by {{ x.by }}</span> on {{ x.on }}.<span ng-if="x.reason"> “{{ x.reason }}”</span></span></span>
+            <button type="button" class="ta-btn ta-btn--sm flt-corr__btn" ng-class="{'ta-btn--primary': c._future}" ng-if="vm.can.correct_hours" ng-click="vm.moveOpen(c)" no-busy-guard data-e2e="flt-corr-move"><i class="fas fa-calendar-alt"></i>Change the date</button>
+          </div>
+          <span class="flt-line" ng-if="!(vm.corrections || []).length">No corrections to this logbook.</span></div>
+      </section>
+    </div>
+
+    <!-- ═════ the journey log ═════ -->
+    <div ng-if="vm.book === 'journey'" class="ta-stack">
+      <section class="ta-tiles flt-band flt-band--4" aria-label="The journey log today" ng-if="vm.jt">
+        <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-plane-departure"></i>Flights</span><span class="ta-tile__v">{{ vm.jt.n }}<small>in 30 days</small></span><span class="ta-tile__s flt-1line">{{ vm.fmt.plural(vm.jt.ld, 'landing') }}</span></div>
+        <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-clock"></i>Hours flown</span><span class="ta-tile__v">{{ vm.fmt.hm(vm.jt.h) }}<small>in 30 days</small></span><span class="ta-tile__s flt-1line">Brakes off to brakes on</span></div>
+        <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-history"></i>Last flight</span><span class="ta-tile__v ta-tile__v--words">{{ vm.jt.lastDay ? vm.fmt.date(vm.jt.lastDay) : 'None yet' }}</span><span class="ta-tile__s flt-1line">{{ vm.jt.last ? (vm.jt.last._pic || 'A tracker flight') + ' · ' + vm.jt.last._off + ' to ' + vm.jt.last._on : 'Nothing booked in' }}</span></div>
+        <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-tachometer-alt"></i>Tacho</span><span class="ta-tile__v">{{ vm.jt.tacho !== null ? vm.F.h1(vm.jt.tacho) : '—' }}<small ng-if="vm.jt.tacho !== null">hours</small></span><span class="ta-tile__s flt-1line">At the last book-in</span></div>
+      </section>
+      <div class="flt-lbtools"><div class="ta-tabs" role="tablist" aria-label="Which record">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.tabs" ng-class="{'ta-tab--on': vm.book === t[0]}" role="tab" aria-selected="{{ vm.book === t[0] }}" ng-click="vm.goTab(t[0])" ng-disabled="!vm.tabOk(t[0])" no-busy-guard><i class="fas" ng-class="t[1]"></i>{{ t[2] }}</button></div>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="jl-q" ng-model="vm.q" ng-change="vm.typed()" placeholder="Date, pilot or airfield" aria-label="Search the journey log"></label></div>
+      <section class="ta-card flt-lbcard"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-route"></i></span><div class="ta-card__ttl"><h3>Flights</h3><p>Every flight, newest first, as the pilots see it</p></div></div>
+        <div class="ta-chips" ng-if="vm.day"><button type="button" class="ta-chip ta-chip--on" ng-click="vm.allDays()" aria-label="Show every day again" no-busy-guard>Only {{ vm.day | mcDate }}<i class="fas fa-times flt-jl__x"></i></button><button type="button" class="ta-link" ng-click="vm.allDays()" no-busy-guard>Show every day</button></div>
+        <mc-skel n="4" ng-if="vm.busy && !vm.days.length"></mc-skel>
+        <mc-empty ng-if="!vm.busy && !(vm.shownDays || []).length" icon="fa-search" title="No flights match" text="Try a date (4 Nov), a pilot’s name or an airfield (EGTK or Oxford)."><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.q || vm.day" ng-click="vm.allDays()" no-busy-guard>Show every flight</button></mc-empty>
+        <div class="flt-mxl ta-phone-only" ng-if="(vm.shownDays || []).length">
+          <div ng-repeat="d in vm.shownDays">
+            <div class="flt-jl__dayp"><b>{{ d.day | mcDayLong }}</b><span>{{ vm.daySum(d) }}</span></div>
+            <div class="flt-jlc" ng-repeat="f in d.flights">
+              <div class="flt-jlc__a"><b>{{ f._off }} → {{ f._on }}</b><b>{{ f._time }}</b></div>
+              <span class="flt-jl__crew"><span><em>PIC</em>{{ f._pic || 'Not booked in' }}</span><span ng-if="f._put"><em>PUT</em>{{ f._put }}</span></span>
+              <div class="flt-jlc__m"><span class="ta-route"><b class="ta-icao">{{ f.from.code || '—' }}</b><i class="fas fa-long-arrow-alt-right"></i><b class="ta-icao">{{ f.to.code || '—' }}</b><span>{{ vm.routeWord(f) }}</span></span></div>
+              <div class="flt-jlc__f"><span>{{ vm.fmt.plural(+f.landings || 0, 'landing') }}</span><span ng-if="f.tacho_start">Tacho {{ vm.F.h1(f.tacho_start) }} → {{ vm.F.h1(f.tacho_end) }}</span><span ng-if="f.fuel_uplift_litres"><i class="fas fa-gas-pump"></i> {{ f.fuel_uplift_litres }} L</span>
+                <button type="button" class="ta-ib" ng-if="f.has_track" ng-click="vm.replay(f)" title="Flight replay" aria-label="Flight replay" no-busy-guard><i class="fas fa-play-circle"></i></button></div>
+            </div>
+          </div>
+        </div>
+        <div class="ta-table-wrap mc-plain ta-desk-only" ng-if="(vm.shownDays || []).length"><table class="ta-table flt-lb flt-jl">
+          <thead><tr><th>Brakes off → on</th><th>Crew</th><th>Route</th><th class="ta-r">Landings</th><th class="ta-r">Flight time</th><th class="ta-r">Tacho</th><th>Fuel uplift</th><th></th></tr></thead>
+          <tbody ng-repeat="d in vm.shownDays">
+            <tr class="flt-jl__day"><td colspan="8"><b>{{ d.day | mcDayLong }}</b><span>{{ vm.daySum(d) }}</span></td></tr>
+            <tr ng-repeat="f in d.flights"><td><b>{{ f._off }}</b> <i class="fas fa-long-arrow-alt-right flt-jl__arr"></i> <b>{{ f._on }}</b></td>
+              <td><span class="flt-jl__crew"><span><em>PIC</em>{{ f._pic || 'Not booked in' }}</span><span ng-if="f._put"><em>PUT</em>{{ f._put }}</span></span></td>
+              <td><span class="ta-route"><b class="ta-icao">{{ f.from.code || '—' }}</b><i class="fas fa-long-arrow-alt-right"></i><b class="ta-icao">{{ f.to.code || '—' }}</b><span>{{ vm.routeWord(f) }}</span></span></td>
+              <td class="ta-r">{{ f.landings }}</td><td class="ta-r"><b>{{ f._time }}</b></td>
+              <td class="ta-r"><span ng-if="f.tacho_start">{{ vm.F.h1(f.tacho_start) }} <i class="fas fa-long-arrow-alt-right flt-jl__arr"></i> {{ vm.F.h1(f.tacho_end) }}</span><span class="ta-muted" ng-if="!f.tacho_start">—</span></td>
+              <td><span class="flt-jl__up" ng-if="f.fuel_uplift_litres"><i class="fas fa-gas-pump"></i>{{ f.fuel_uplift_litres }} L</span><span class="ta-muted" ng-if="!f.fuel_uplift_litres">None</span></td>
+              <td class="ta-r"><button type="button" class="ta-ib" ng-if="f.has_track" ng-click="vm.replay(f)" title="Flight replay" aria-label="Flight replay" no-busy-guard><i class="fas fa-play-circle"></i></button></td></tr>
+          </tbody></table></div>
+        <div class="mc-center" ng-if="vm.more"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.loadMore()" ng-disabled="vm.busy" no-busy-guard><i class="fas fa-spinner fa-spin" ng-if="vm.busy"></i>Show more days</button></div>
+      </section>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>This is the same journey log members open from <b>My Account → Aircraft status</b>. The airframe, engine and propeller logbooks add these flights up, one line per day: open a day there to land on its flights here.</div></div>
+    </div>
+  </div>
+
+  <!-- correct the hours -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg === 'correct'" ng-click="vm.closeDlg()" ta-esc="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="lb-cor-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd" style="--edge: {{ vm.p.c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-pen"></i>Correct the {{ vm.name() | lowercase }} hours</div><div class="ta-dlg__title" id="lb-cor-t">{{ vm.F.h1(vm.currentHours()) }} h today</div><div class="ta-dlg__sub">For a meter change or a mistake in the record</div></div>
+      <div class="ta-dlg__body"><div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field"><span class="ta-label">As of</span><ta-date-picker ng-model="vm.cx.date" options="vm.pastOpts" block="true" format="short"></ta-date-picker><span class="ta-hint">Flights after this moment are added on top.</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.cx.whenErr}"><label class="ta-label" for="cor-time">At <em>UTC</em></label><ta-time ng-model="vm.cx.time" input-id="cor-time" label="At, UTC" step="1" format="HH:mm" not-after-now utc-day="vm.cx.date"></ta-time><span class="ta-field__msg" ng-if="vm.cx.whenErr" data-e2e="flt-cor-when-err">{{ vm.cx.whenErr }}</span><span class="ta-hint" ng-if="!vm.cx.whenErr">Empty = the end of that day, or now if it is today. Never later than now.</span></div>
+        <div class="ta-field ta-span-2" ng-class="{'ta-field--error': vm.cx.err && vm.F.num(vm.cx.hours) === null}"><label class="ta-label" for="cor-h">The correct hours at that moment <span class="ta-req">Required</span></label><span class="flt-unit"><input class="ta-input" id="cor-h" inputmode="decimal" ng-model="vm.cx.hours"><span>hours</span></span></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.cx.err && !vm.cx.why}"><label class="ta-label" for="cor-why">Why <span class="ta-req">Required</span></label><textarea class="ta-textarea" id="cor-why" ng-model="vm.cx.why" placeholder="Tacho replaced on 2 Sep; hours carried over from the old meter."></textarea><span class="ta-field__msg" ng-if="vm.cx.err && !vm.cx.why">Say why, for whoever reads the logbook later</span></div>
+        <mc-delta ng-if="vm.correctDelta()" rows="vm.correctDelta()" title="What this changes"></mc-delta>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.correctSave()" ng-disabled="vm.saving"><i class="fas fa-check"></i>Save the correction</button></div>
+    </div>
+  </div>
+
+  <!-- change a correction's date and time (owner's answer to E12, 22 Nov 2026) -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg === 'move'" ng-click="vm.closeDlg()" ta-esc="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="lb-mv-t" ng-click="$event.stopPropagation()" data-e2e="flt-move-dlg">
+      <div class="ta-dlg__hd" style="--edge: {{ vm.p.c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-calendar-alt"></i>Change a correction’s date</div><div class="ta-dlg__title" id="lb-mv-t">{{ vm.F.h1(vm.mv.c.corrected_hours) }} h, dated {{ vm.whenOf(vm.mv.c.correction_datetime) }}</div>
+        <div class="ta-dlg__sub">The hours stay the same. Give the date and time they were really right.</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-note ta-note--warn" ng-if="vm.mv.c._future"><i class="fas fa-exclamation-triangle"></i><div>This correction is dated later than now. The new date and time can’t be later than now either.</div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mv.err && !vm.mv.date}"><span class="ta-label">The real date <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.mv.date" options="vm.pastOpts" block="true" format="short"></ta-date-picker></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mv.whenErr}"><label class="ta-label" for="mv-time">The real time <em>UTC</em> <span class="ta-req">Required</span></label><ta-time ng-model="vm.mv.time" input-id="mv-time" label="The real time, UTC" step="1" format="HH:mm" not-after-now utc-day="vm.mv.date"></ta-time>
+            <span class="ta-field__msg" ng-if="vm.mv.whenErr" data-e2e="flt-mv-when-err">{{ vm.mv.whenErr }}</span><span class="ta-hint" ng-if="!vm.mv.whenErr">Never later than now.</span></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mv.whyErr}"><label class="ta-label" for="mv-why">Why <span class="ta-req">Required</span></label><textarea class="ta-textarea" id="mv-why" ng-model="vm.mv.why" placeholder="Typed December for November: the meter was read on 11 Nov."></textarea><span class="ta-field__msg" ng-if="vm.mv.whyErr">{{ vm.mv.whyErr }}</span></div>
+        <mc-delta ng-if="vm.mv.rows" rows="vm.mv.rows" title="What this changes"></mc-delta>
+        <div class="ta-note" ng-if="vm.mv.rows && vm.mv.only"><i class="fas fa-info-circle"></i><div>A later correction has set this logbook’s hours since, so they stay as it set them. Only this record’s date and time change.</div></div>
+        <div class="ta-note" ng-if="vm.mv.rows && !vm.mv.only"><i class="fas fa-info-circle"></i><div>The logbook is worked out again: at the new date and time the {{ vm.name() | lowercase }} is at {{ vm.F.h1(vm.mv.c.corrected_hours) }} h, and the flights that took off after it are added on top, up to the next correction. What it said before, who changed it, when and why are kept under Corrections made.</div></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.mv.prevErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.mv.prevErr }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.moveSave()" ng-disabled="vm.mv.busy" data-e2e="flt-mv-save"><i class="fas fa-check"></i>Change the date</button></div>
+    </div>
+  </div>
+
+  <!-- export -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg === 'export'" ng-click="vm.closeDlg()" ta-esc="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="lb-ex-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd" style="--edge: {{ vm.p.c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-download"></i>Export {{ vm.book === 'journey' ? 'the journey log' : 'the logbook' }}</div><div class="ta-dlg__title" id="lb-ex-t">{{ vm.p.reg }} {{ vm.name() | lowercase }}</div><div class="ta-dlg__sub">For the engineer, the CAA or your own records</div></div>
+      <div class="ta-dlg__body"><span class="ta-sec-k">Which entries</span>
+        <div class="ta-seg" style="--seg-n: 4"><button type="button" class="ta-seg__opt" ng-repeat="o in [['all', 'Everything'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['year', 'This year']]" ng-class="{'ta-seg__opt--on': vm.ex.range === o[0]}" ng-click="vm.ex.range = o[0]" no-busy-guard>{{ o[1] }}</button></div>
+        <span class="ta-sec-k">As</span>
+        <button type="button" class="ta-opt" ng-repeat="o in [['pdf', 'fa-file-pdf', 'PDF', 'In the UK CAA logbook layout'], ['xlsx', 'fa-file-excel', 'Excel', 'One row per entry'], ['csv', 'fa-file-csv', 'CSV', 'For another system']]" ng-class="{'ta-opt--on': vm.ex.fmt === o[0]}" ng-click="vm.ex.fmt = o[0]" no-busy-guard><span class="ta-opt__ic"><i class="fas" ng-class="o[1]"></i></span><span><span class="ta-opt__t">{{ o[2] }}</span><span class="ta-opt__s">{{ o[3] }}</span></span><span class="ta-opt__dot"></span></button>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.exportGo()" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.exporting ? 'fa-spinner fa-spin' : 'fa-download'"></i>Download</button></div>
+    </div>
+  </div>
+  <div ng-include="'views/v2/mc_fleet/_doc_dialog.html'"></div>
+</main>

@@ -1,0 +1,106 @@
+<!-- one TEMPORARY member › Overview (member-temp.js page + account) -->
+<div class="ta-note"><i class="fas fa-user-tag"></i><div><b>{{ vm.first }} is a temporary member.</b> {{ vm.tsrc.how }} {{ vm.first }} can’t sign in, so they can’t see their bookings or records, book for themselves or pay online. Invite them and this record becomes their own account.</div></div>
+<div class="ta-cols ta-cols--rail">
+  <div class="mbr-cards">
+    <!-- who this is -->
+    <section class="ta-card mbr-tmp__who">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-id-badge"></i></span><div class="ta-card__ttl"><h3>Who this is</h3><p>What the club knows about them so far</p></div>
+        <span class="ta-card__right" ng-if="!vm.tEdit && !vm.tInv && vm.can.write"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.tEditOn()" no-busy-guard><i class="fas fa-pen"></i>Correct</button></span></div>
+      <div class="ta-form" ng-if="vm.tEdit">
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tEdit.err.name}"><label class="ta-label" for="tmp-f">First name</label><input class="ta-input" id="tmp-f" ng-model="vm.tEdit.first" autocomplete="off"></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tEdit.err.name}"><label class="ta-label" for="tmp-l">Last name</label><input class="ta-input" id="tmp-l" ng-model="vm.tEdit.last" autocomplete="off"><span class="ta-field__msg" ng-if="vm.tEdit.err.name">{{ vm.tEdit.err.name }}</span></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.tEdit.err.email}"><label class="ta-label" for="tmp-e2">Their real email</label>
+          <input class="ta-input" id="tmp-e2" type="email" ng-model="vm.tEdit.email" ng-model-options="{allowInvalid: true}" placeholder="name@example.com" autocapitalize="off" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.tEdit.err.email">{{ vm.tEdit.err.email }}</span><span class="ta-hint" ng-if="!vm.tEdit.err.email">Where the invitation will go. Leave it empty if you don’t know it yet.</span></div>
+        <div class="mbr-cardfoot"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.tEdit = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.tEditSave()"><i class="fas fa-check"></i>Save</button></div>
+      </div>
+      <dl class="mc-kv" ng-if="!vm.tEdit"><div ng-repeat="r in vm.tWhoKv"><dt>{{ r[0] }}</dt><dd ng-class="{'mc-kv__v--quiet': r[2]}">{{ r[1] }}<span class="mc-kv__s" ng-if="r[3]">{{ r[3] }}</span></dd></div></dl>
+      <span class="mbr-line" ng-if="vm.tInv && !vm.tEdit">Cancel the invitation to correct the name or email.</span>
+    </section>
+
+    <!-- what is on this record -->
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-box-open"></i></span><div class="ta-card__ttl"><h3>What is on this record</h3><p>It all stays with {{ vm.first }} when they get their account</p></div></div>
+      <mc-tiles items="vm.tTiles"></mc-tiles>
+      <span class="mbr-line" ng-if="!vm.tp.bookings && !vm.tp.flights && !vm.tp.records">Nothing has been booked, flown or recorded for {{ vm.first }} here. If they no longer fly with the club there is no need to invite them.</span>
+    </section>
+
+    <!-- where it came from -->
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas {{ vm.tsrc.ic }}"></i></span><div class="ta-card__ttl"><h3>Where this record came from</h3><p>{{ vm.tsrc.t }}</p></div></div>
+      <dl class="mc-kv"><div ng-repeat="r in vm.tFromKv"><dt>{{ r[0] }}</dt><dd>{{ r[1] }}<span class="mc-kv__s" ng-if="r[3]">{{ r[3] }}</span></dd></div></dl>
+      <span class="mbr-line" ng-if="vm.tp.source === 'bookedscheduler'">Each sync files this person’s BookedScheduler bookings on this record, and keeps doing so after they have their own account.</span>
+      <span class="mbr-line" ng-if="vm.tp.source === 'training_import'">Made on <b>Training → Missing students</b>, so the {{ vm.tp.flights == 1 ? 'flight' : 'flights' }} with that name had a student.</span>
+      <div class="mbr-cardfoot">
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.tp.source !== 'training_import'" ng-click="vm.goBs()" no-busy-guard><i class="fas fa-link"></i>See the BookedScheduler match</button>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.tp.source === 'training_import'" ng-click="vm.goMissing()" no-busy-guard><i class="fas fa-user-slash"></i>Open Missing students</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══ give them their own account (the rail) ═══ -->
+  <aside class="ta-rail"><div class="ta-card mbr-tmp__acc" id="tmp-acc">
+    <!-- invited -->
+    <div class="mbr-dc" ng-if="vm.tInv && !vm.cv.edit">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-envelope"></i></span><div class="ta-card__ttl"><h3>Invited on {{ vm.tInv.at | mcDate }}</h3><p>{{ vm.tInv.join ? 'To join with the account they already have' : 'Waiting for ' + vm.first + ' to accept' }}</p></div></div>
+      <div class="mbr-steps"><mc-steps steps="vm.tInv.steps" now="1"></mc-steps></div>
+      <div class="ta-panel"><dl class="mc-kv"><div ng-repeat="r in vm.tInv.kv"><dt>{{ r[0] }}</dt><dd ng-class="{'mc-kv__v--quiet': r[2]}">{{ r[1] }}<span class="mc-kv__s" ng-if="r[3]">{{ r[3] }}</span></dd></div></dl></div>
+      <span class="mbr-line"><b ng-if="vm.tInv.join">When they accept, everything on this record moves to their account</b><span ng-if="vm.tInv.join"> ({{ vm.tMoves }}) and this temporary record is deleted.</span><b ng-if="!vm.tInv.join">When they accept, this record becomes their account.</b><span ng-if="!vm.tInv.join"> Nothing moves: {{ vm.tMoves }} stay where they are.</span> They also show under <button type="button" class="ta-link" ng-click="vm.M.go('dashboard.v2.mc_joining')" no-busy-guard>Joining</button>.</span>
+      <div class="ta-confirm" ng-if="vm.confirm === 'tinv'"><span><b>Cancel {{ vm.first }}’s invitation?</b> The link in their email stops working. {{ vm.first }} stays a temporary member and you can invite them again.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.tCancelInv()">Cancel the invitation</button></div></div>
+      <div class="mbr-cardfoot" ng-if="vm.confirm !== 'tinv' && vm.can.write">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.tResend()"><i class="fas fa-paper-plane"></i>Send it again</button>
+        <button type="button" class="ta-btn" ng-if="!vm.tInv.join" ng-click="vm.tChange(true)" no-busy-guard><i class="fas fa-pen"></i>Change the membership or dates</button>
+        <button type="button" class="ta-btn ta-btn--danger" ng-click="vm.confirm = 'tinv'" no-busy-guard>Cancel the invitation</button>
+      </div>
+    </div>
+
+    <!-- the email is a member's: merge -->
+    <div class="mbr-dc" ng-if="!(vm.tInv && !vm.cv.edit) && vm.tp.email_status === 'existing_member' && !vm.cv.other">
+      <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--bad"><i class="fas fa-code-branch"></i></span><div class="ta-card__ttl"><h3>{{ vm.first }} is already a member</h3><p>The email on this record belongs to someone here</p></div></div>
+      <div class="ta-note ta-note--bad"><i class="fas fa-user-friends"></i><div><b>{{ vm.tMail }} is {{ vm.tp.email_owner.name }}’s email</b>, and {{ vm.tp.email_owner.name }} is a member of {{ vm.clubTitle }} with an account of their own. This looks like the same person twice.</div></div>
+      <span class="mbr-line"><b>Merge this record into {{ vm.tp.email_owner.name }}’s:</b> {{ vm.tMoves }} move across and this temporary record is deleted. It can’t be undone.</span>
+      <div class="mbr-cardfoot" ng-if="vm.can.write"><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.dlg = {k: 'merge', owner: vm.tp.email_owner.name, mail: vm.tMail, pre: true}" no-busy-guard><i class="fas fa-code-branch"></i>Merge into {{ vm.tp.email_owner.name }}…</button><button type="button" class="ta-btn" ng-click="vm.cvOther(true)" no-busy-guard>A different person: use another email</button></div>
+    </div>
+
+    <!-- the form: give them their own account (or invite and merge an existing account) -->
+    <div class="mbr-dc" ng-if="!(vm.tInv && !vm.cv.edit) && !(vm.tp.email_status === 'existing_member' && !vm.cv.other) && vm.cv">
+      <div class="ta-card__hd" ng-if="vm.tp.email_status === 'existing_account' && !vm.cv.other && !vm.cv.edit"><span class="ta-card__icon ta-card__icon--warn"><i class="fas fa-user-check"></i></span><div class="ta-card__ttl"><h3>{{ vm.first }} already uses ToAviate</h3><p>Invite the account they have, and merge when they accept</p></div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.tp.email_status === 'existing_account' && !vm.cv.other && !vm.cv.edit"><i class="fas fa-user-check"></i><div><b>{{ vm.tMail }} already has a ToAviate account</b><span ng-if="vm.tp.email_owner"> ({{ vm.tp.email_owner.name }})</span> that is not a member of {{ vm.clubTitle }}. They are invited to join with that account. When they accept, everything on this record moves to it ({{ vm.tMoves }}) and this temporary record is deleted.</div></div>
+      <div class="ta-card__hd" ng-if="!(vm.tp.email_status === 'existing_account' && !vm.cv.other) || vm.cv.edit"><span class="ta-card__icon"><i class="fas fa-user-plus"></i></span><div class="ta-card__ttl"><h3>{{ vm.cv.edit ? 'Change the invitation' : 'Give ' + vm.first + ' their own account' }}</h3><p>{{ vm.cv.edit ? 'They get a new email; the old link stops working' : 'One invitation, and this record becomes theirs' }}</p></div></div>
+      <div class="mbr-dc" ng-if="!vm.can.write"><span class="mc-rule"><i class="fas fa-info-circle"></i>Admins and super admins invite temporary members.</span></div>
+      <div class="mbr-dc" ng-if="vm.can.write">
+        <!-- where it goes -->
+        <div class="ta-field" ng-if="vm.cvAsk()" ng-class="{'ta-field--error': vm.cv.err.email}"><label class="ta-label" for="tmp-mail">{{ vm.tMail ? 'Send it to' : 'Their email' }} <span class="ta-req">Required</span></label>
+          <input class="ta-input" id="tmp-mail" type="email" ng-model="vm.cv.email" ng-model-options="{allowInvalid: true}" ng-change="vm.cv.err.email = null" placeholder="name@example.com" autocapitalize="off" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.cv.err.email">{{ vm.cv.err.email }}</span>
+          <span class="ta-hint" ng-if="!vm.cv.err.email">{{ vm.tMail ? 'The invitation goes here instead of ' + vm.tMail + ', and this becomes the account’s email.' : 'There is no email on this record. The invitation goes to the one you type, and it becomes the account’s email.' }}</span>
+          <button type="button" class="ta-link mbr-tmp__swap" ng-if="vm.tMail" ng-click="vm.cvOther(false)" no-busy-guard>Use {{ vm.tMail }} after all</button></div>
+        <div class="mbr-tmp__to" ng-if="!vm.cvAsk()"><span class="ta-sec-k">The invitation goes to</span><b>{{ vm.tMail }}</b><button type="button" class="ta-link" ng-click="vm.cvOther(true)" no-busy-guard>Send it to a different address</button></div>
+        <!-- membership + dates + first payment -->
+        <div class="ta-field" ng-class="{'ta-field--error': vm.cv.err.tier}"><label class="ta-label" for="tmp-tier">Membership <span class="ta-req">Required</span></label>
+          <mc-pick ng-model="vm.cv.tier" list="vm.tierItems" pick-id="tmp-tier" noun="membership" icon="fa-id-card" placeholder="Choose…" wide error="vm.cv.err.tier" on-change="vm.cvTierChanged()"></mc-pick>
+          <span class="ta-field__msg" ng-if="vm.cv.err.tier">{{ vm.cv.err.tier }}</span>
+          <span class="ta-hint" ng-if="!vm.cv.err.tier">{{ vm.cv.given ? 'Given when the BookedScheduler people file was brought in. Change it if it is no longer right.' : 'Nothing is chosen for you: the membership sets the end date and what they pay.' }}</span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><span class="ta-label">This period starts</span><span><ta-date-picker ng-model="vm.cv.start" format="short" block="true"></ta-date-picker></span></div>
+          <div class="ta-field"><span class="ta-label">Ends</span>
+            <input class="ta-input" value="No end date" disabled ng-if="vm.cvTier() && !vm.cvEnds()">
+            <span ng-show="!vm.cvTier() || vm.cvEnds()"><ta-date-picker ng-model="vm.cv.end" placeholder="{{ vm.cvEnds() ? (vm.cvEnds() | mcDate) : 'Choose a membership first' }}" format="short" block="true" ng-change="vm.cv.endOwn = true"></ta-date-picker></span>
+            <span class="ta-hint" ng-if="!vm.cvTier()">Choose a membership first.</span>
+            <span class="ta-hint" ng-if="vm.cvTier() && vm.cvEnds() && !vm.cv.endOwn">Worked out from the membership. Change it if they are paid up to another day.</span>
+            <span class="ta-hint" ng-if="vm.cv.endOwn">Set by you. <button type="button" class="ta-link" ng-click="vm.cv.endOwn = false; vm.cv.end = null" no-busy-guard>Work it out again</button></span></div>
+        </div>
+        <div class="ta-field" ng-if="vm.cvPriced()"><span class="ta-label">First payment</span>
+          <div class="ta-seg" style="--seg-n:2"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !vm.cvPays()}" ng-click="vm.cv.pay = false" no-busy-guard><i class="fas fa-check"></i>Already paid up</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.cvPays()}" ng-click="vm.cv.pay = true" no-busy-guard><i class="fas fa-bolt"></i>When they join</button></div>
+          <span class="ta-hint">{{ vm.payHint(vm.cvPays(), vm.cvEnds()) }}</span></div>
+        <!-- the button -->
+        <div class="ta-confirm" ng-if="vm.confirm === 'tjoin'"><span><b>Invite {{ vm.cv.owner || (vm.tp.email_owner && vm.tp.email_owner.name) || 'their' }}’s existing account to join?</b> When they accept, this record is merged into it and deleted.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.cvSend(true)">Invite and merge</button></div></div>
+        <div class="mbr-cardfoot" ng-if="vm.confirm !== 'tjoin' && vm.tp.email_status === 'existing_account' && !vm.cv.other && !vm.cv.edit"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.cvJoinAsk()" no-busy-guard><i class="fas fa-paper-plane"></i>Invite and merge…</button></div>
+        <div class="mbr-cardfoot" ng-if="vm.confirm !== 'tjoin' && !(vm.tp.email_status === 'existing_account' && !vm.cv.other && !vm.cv.edit)"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.cvSend(false)"><i class="fas fa-paper-plane"></i>{{ vm.cv.edit ? 'Save and send it again' : 'Send the invitation' }}</button><button type="button" class="ta-btn ta-btn--quiet" ng-if="vm.cv.edit" ng-click="vm.tChange(false)" no-busy-guard>Cancel</button></div>
+        <ol class="mbr-next" ng-if="!vm.cv.edit && vm.tp.email_status !== 'existing_account'"><li><span><b>{{ vm.first }} gets an email</b> with a link and chooses a password.</span></li><li><span><b>This record becomes their account.</b> Nothing moves: {{ vm.tMoves }} stay where they are.</span></li><li><span><b>You approve them to book</b>, as with any new member.</span></li></ol>
+      </div>
+    </div>
+  </div></aside>
+</div>

@@ -1,0 +1,308 @@
+/* ═══ Manage Club v2 — Fuel and oil (office desk) + the pilot's claims page (package `fuel`, 20 Nov 2026) ═══
+   Prefix lub- (the office: mockups/manage-club/css/club-lubricants.css, verbatim from section 1) and bkr- (the pilot's side:
+   mockups/my-account/book-in-fuel-oil.html's page CSS) + a short "app" section at the end. Tokens only, on css/ta-base.css +
+   css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here). Motion: a class the page adds for one render, nothing
+   moves under prefers-reduced-motion. Shared pieces used as they are: mc-tiles, .ta-group, .ta-ic, .ta-tab__n, .mc-rule,
+   .mc-delta, .mc-effects, .ta-empty, .ta-confirm, .ta-meter, .ta-note, the dialogs, TaDocFull. ═══ */
+
+/* The page's OWN colours, in one block. The receipt is a photograph lying on a dark desk: it is not app chrome and looks
+   the same by day and by night, so the desk, the glass button over it and its shadows are not theme tokens.
+   --lub-on-solid is the ink on a solid status colour (ta-base writes the same white for it). */
+:root {
+  --lub-on-solid: var(--mc-on, #fff);
+  --lub-desk-hi: #475569;
+  --lub-desk: #1e293b;
+  --lub-desk-lo: #0f172a;
+  --lub-desk-ink: #fff;
+  --lub-desk-ink-2: rgba(255, 255, 255, 0.7);
+  --lub-glass: rgba(255, 255, 255, 0.12);
+  --lub-glass-hi: rgba(255, 255, 255, 0.22);
+  --lub-glass-line: rgba(255, 255, 255, 0.26);
+  --lub-cast: rgba(0, 0, 0, 0.5);
+  --lub-cast-hi: rgba(0, 0, 0, 0.6);
+  --lub-cast-sm: rgba(0, 0, 0, 0.45);
+  --lub-stamp-ground: rgba(255, 255, 255, 0.92);
+}
+
+/* ═════ 1. the desk: the queue on the left, one receipt on the right ═════ */
+.lub-desk { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .lub-desk { grid-template-columns: minmax(290px, 340px) minmax(0, 1fr); } .lub-queue { position: sticky; top: calc(76px + var(--ta-head-extra, 0px)); } }
+.lub-queue { display: grid; padding: 0; overflow: hidden; gap: 0; }
+.lub-queue__hd { display: grid; gap: 8px; padding: 14px 14px 12px; border-bottom: 1px solid var(--ta-line); }
+.lub-queue__t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lub-queue__t h3 { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.lub-queue__t span { font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.lub-prog { display: grid; gap: 5px; font-size: 12px; color: var(--ta-muted); }
+.lub-prog .ta-meter__bar { transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* a line of the queue: its own row (not .ta-row) because one is always selected and the receipt beside it follows */
+.lub-q { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 11px; align-items: center; width: 100%; min-height: 60px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--ta-paper-3); background: var(--ta-paper); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s ease; }
+.lub-q:last-child { border-bottom: 0; }
+.lub-q:hover { background: var(--ta-paper-2); }
+.lub-q--on, .lub-q--on:hover { background: var(--ta-tint-2); }
+.lub-q--on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: var(--ta-brand-2); animation: lub-edge 0.22s ease-out backwards; }
+/* as approved: the count of receipts waiting is amber while you are on the other tab (the shared .ta-tab__n is neutral; on the selected tab it stays the shared white) */
+.lub-tabn { background: var(--ta-warn); color: var(--lub-on-solid); }
+.lub-q__ic { position: relative; }   /* a .ta-ic that can carry the flag */
+.lub-q__flag { position: absolute; right: -4px; top: -4px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--ta-warn); color: var(--lub-on-solid); font-size: 8px; box-shadow: 0 0 0 2px var(--ta-paper); }
+.lub-q__txt { min-width: 0; }
+.lub-q__txt b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lub-q__txt span { display: block; font-size: 12px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lub-q__end { text-align: right; }
+.lub-q__end b { display: block; font-size: 13.5px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lub-q__end span { display: block; font-size: 11.5px; color: var(--ta-muted); white-space: nowrap; }
+.lub-q__end--none b { font-weight: 600; color: var(--ta-faint); }
+.lub-rule { padding: 10px 14px 12px; border-top: 1px solid var(--ta-line); }   /* a .mc-rule at the foot of the queue */
+.lub-rule i { color: var(--ta-warn); }   /* as approved: these two lines are about money and flags, so their icons keep the amber (the shared rule line is graphite) */
+
+/* ═════ 2. one receipt: the photo beside what it says, then what approving does ═════ */
+.lub-review { gap: 14px; }
+.lub-in { animation: ta-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.lub-rv__hd { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
+.lub-rv__who { min-width: 0; flex: 1 1 200px; }
+.lub-rv__who b { display: block; font-size: 16px; font-weight: 800; color: var(--ta-ink); }
+.lub-rv__who span { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.lub-rv__nav { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.lub-rv__body { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 769px) { .lub-rv__body { grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.15fr); } }
+.lub-rv__side { display: grid; gap: 12px; min-width: 0; }
+/* the receipt, as it was photographed: on a dark ground, a little askew, the paper lit from above */
+.lub-photo { position: relative; display: grid; place-items: center; min-height: 300px; padding: 22px 18px 54px; border-radius: var(--ta-r-card); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, var(--lub-desk-hi) 0%, var(--lub-desk) 62%, var(--lub-desk-lo) 100%); }
+.lub-photo__img { display: block; width: auto; max-width: 100%; max-height: 400px; border: 0; padding: 0; background: none; border-radius: 3px; transform: rotate(var(--rot, -1.5deg)); filter: drop-shadow(0 14px 22px var(--lub-cast)); cursor: zoom-in; transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease; }
+.lub-photo__img img { display: block; max-width: 100%; max-height: 400px; border-radius: 3px; }
+.lub-photo__img:hover, .lub-photo__img:focus-visible { transform: rotate(0deg) scale(1.03); filter: drop-shadow(0 20px 30px var(--lub-cast-hi)); outline: none; }
+.lub-in .lub-photo__img { animation: lub-drop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.06s backwards; }
+.lub-photo__bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lub-photo__btn { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--lub-glass-line); border-radius: var(--ta-r-pill); background: var(--lub-glass); color: var(--lub-desk-ink); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: background 0.15s ease; }
+.lub-photo__btn:hover { background: var(--lub-glass-hi); }
+.lub-photo__cap { font-size: 11.5px; color: var(--lub-desk-ink-2); }
+.lub-photo--none { min-height: 220px; padding: 26px 18px; background: var(--ta-paper-2); border: 1px dashed var(--ta-line-2); text-align: center; gap: 6px; align-content: center; }
+.lub-photo--none > i { font-size: 30px; color: var(--ta-faint); }
+.lub-photo--none b { font-size: 14px; color: var(--ta-ink-2); }
+.lub-photo--none span { font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); max-width: 30ch; }
+/* the stamp that lands on the photo when you decide */
+.lub-stamp { position: absolute; left: 50%; top: 44%; z-index: 2; padding: 8px 18px; border: 4px solid currentColor; border-radius: var(--ta-r-control); font-size: 26px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; background: var(--lub-stamp-ground); transform: translate(-50%, -50%) rotate(-9deg); animation: lub-stamp 0.42s cubic-bezier(0.2, 1.2, 0.3, 1) backwards; box-shadow: var(--ta-shadow-3); }
+.lub-stamp--ok { color: var(--ta-good); } .lub-stamp--no { color: var(--ta-bad); } .lub-stamp--ask { color: var(--ta-brand-2); font-size: 19px; }
+.lub-leaving { animation: lub-out 0.3s ease-in 0.55s forwards; }
+/* what the receipt says: the three things an admin can correct */
+.lub-says { gap: 12px; }
+.lub-says__hd { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13.5px; color: var(--ta-ink); }
+.lub-says__hd > span:first-of-type { white-space: nowrap; }
+.lub-says__sub { font-size: 12px; color: var(--ta-muted); margin-top: -6px; }
+.lub-says__grid { display: grid; gap: 10px 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) { .lub-says__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lub-says__wide { grid-column: 1 / -1; } }
+.lub-unit { position: relative; display: block; }
+.lub-unit .ta-input { padding-right: 62px; font-variant-numeric: tabular-nums; }
+.lub-unit > b { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 700; color: var(--ta-muted); pointer-events: none; }
+.lub-price { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 6px; }   /* the currency (the shared picker, narrow) beside the amount */
+.lub-price .mc-acp { max-width: none; }
+.lub-price .ta-combo__box { gap: 4px; padding: 0 6px 0 10px; }
+.lub-price .ta-combo__ic { display: none; }   /* 100px: the "£ GBP" and the chevron are the field */
+/* on a computer: while it is open the room is for what you type, and the list hangs from the whole price field, right
+   edge to right edge, so it stays inside the panel (on a phone the picker takes the screen, as everywhere) */
+@media (min-width: 769px) {
+  .lub-price .ta-combo--open .ta-combo__val { display: none; }
+  .lub-price .ta-combo--open .ta-combo__in::placeholder { color: var(--ta-faint); }
+  .lub-price { position: relative; } .lub-price .ta-combo { position: static; } .lub-price .mc-acp__menu { left: auto; right: 0; width: 340px; }
+}
+.lub-price .ta-input { font-variant-numeric: tabular-nums; }
+.lub-was { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--ta-warn-ink); font-weight: 600; animation: ta-open 0.18s ease-out backwards; }
+.lub-was .ta-link { font-size: 12px; }
+.lub-field--changed .ta-input, .lub-field--changed .ta-combo__box { border-color: var(--ta-warn); background: var(--ta-warn-wash); }
+/* the sum worked out under a field as you type (the exchange, the home price): quieter than a .ta-note, and it sits in the form's grid */
+.lub-fx { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--ta-tint-2); border: 1px solid var(--ta-brand-line); font-size: 12.5px; line-height: 1.4; color: var(--ta-ink-2); }
+.lub-fx i { color: var(--ta-accent); }
+.lub-fx b { color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.lub-rate { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--ta-paper); border: 1px solid var(--ta-line); font-size: 12.5px; line-height: 1.4; color: var(--ta-ink-2); }
+.lub-rate > i { margin-top: 2px; color: var(--ta-faint); }
+.lub-rate b { color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.lub-rate--over { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); } .lub-rate--over > i { color: var(--ta-warn); }
+.lub-rate--ok { background: var(--ta-good-wash); border-color: var(--ta-good-line); } .lub-rate--ok > i { color: var(--ta-good); }
+.lub-unit.mc-money .ta-input { padding-left: 26px; }
+.lub-unit.mc-money > b.lub-pound { right: auto; left: 12px; }
+.lub-unit.mc-money > b:not(.lub-pound) { left: auto; right: 12px; font-size: 12.5px; }
+.lub-unit.mc-money .ta-input { padding-right: 70px; }
+.lub-gap { margin-top: 6px; }
+.lub-rule b { color: var(--ta-ink-2); }
+.lub-flight { display: grid; gap: 8px; }
+.lub-flight__row { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.lub-flight__row > i { flex: none; width: 16px; margin-top: 3px; text-align: center; }
+.lub-flight__row > span { min-width: 0; }
+.lub-flight__row b { color: var(--ta-ink); }
+.lub-flight__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* what approving does: the same before → after box as everywhere, with the deciding line large */
+.lub-does { transition: border-color 0.2s ease, background 0.2s ease; }
+.lub-does--money { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); }
+.lub-does--money .mc-delta__k { color: var(--ta-warn-ink); }
+.lub-does .mc-delta__row span i { width: 16px; margin-right: 6px; text-align: center; font-size: 11px; color: var(--ta-faint); }
+.lub-tick { animation: lub-tick 0.4s ease-out backwards; }
+.lub-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lub-acts .ta-btn--good { min-width: 180px; }
+/* a key you can press, inside a button and in the hint line (ta-base only draws <kbd> inside the picker's foot) */
+.lub-kbd { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 5px; font-family: var(--ta-mono); font-size: 10.5px; font-weight: 700; line-height: 1.5; opacity: 0.6; }
+/* "are you sure" before money moves: the shared .ta-confirm--inline, in amber (careful, not destructive: ta-base's is red) */
+.lub-sure { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); color: var(--ta-warn-ink); line-height: 1.45; }
+.lub-sure b { color: inherit; }
+.lub-backrow { display: none; align-items: center; justify-content: space-between; gap: 10px; }
+.lub-keys { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--ta-faint); }
+.lub-keys .lub-kbd { margin: 0 3px 0 0; opacity: 0.8; }
+@media (max-width: 999px) { .lub-keys, .lub-kbd { display: none; } }
+@media (max-width: 768px) {
+  .lub-photo { min-height: 240px; } .lub-photo__img, .lub-photo__img img { max-height: 320px; }
+  .lub-acts.ta-actionbar .ta-btn { min-height: 48px; } .lub-acts .ta-btn--good { min-width: 0; flex: 2 1 0; }
+  .lub-acts .lub-ask > span { display: none; } .lub-acts .lub-ask { flex: 0 0 48px; padding-inline: 0; }
+  .lub-backrow { display: flex; }
+}
+
+/* all checked: the end of the queue, a moment of its own (a .ta-empty says "nothing here yet"; this says "you finished") */
+.lub-done { display: grid; justify-items: center; gap: 8px; padding: 46px 20px 42px; text-align: center; }
+.lub-done__ring { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--ta-good-bg); color: var(--ta-good); font-size: 34px; animation: lub-pop 0.5s cubic-bezier(0.2, 1.3, 0.3, 1) backwards; box-shadow: 0 0 0 10px var(--ta-good-wash); }
+.lub-done h3 { font-size: 20px; font-weight: 800; }
+.lub-done p { max-width: 46ch; font-size: 13.5px; line-height: 1.5; color: var(--ta-muted); }
+.lub-done__sum { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 4px 0 6px; }
+
+/* ═════ 3. all receipts ═════ */
+/* the four figures are MC.tiles; here only the unit beside a quantity ("334 litres") */
+.lub-tiles .ta-tile__v small { font-size: 12.5px; font-weight: 700; color: var(--ta-muted); letter-spacing: 0; }
+.lub-by td:first-child { white-space: nowrap; }
+.lub-by td, .lub-by th { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 768px) { .lub-by th:last-child, .lub-by td:last-child { display: none; } .lub-by__bar { min-width: 96px; } }
+.lub-by__bar { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.lub-by__bar .ta-meter { flex: 1 1 auto; }
+.lub-by__bar b { flex: none; min-width: 44px; text-align: right; font-weight: 700; color: var(--ta-ink); }
+.lub-all { --ta-row-cols: 40px minmax(0, 1.4fr) 112px 104px 176px 104px 30px; }
+@media (min-width: 769px) and (max-width: 1099px) { .lub-all { --ta-row-cols: 40px minmax(0, 1.4fr) 104px 176px 104px 30px; } .lub-all .ta-list__cols > :nth-child(3), .lub-all .ta-row__meta > :first-child { display: none; } }
+.lub-all .ta-row__main { cursor: pointer; }
+.lub-all .ta-row__acts { justify-content: flex-end; }
+.lub-noclaim { font-weight: 600; color: var(--ta-faint); }
+.lub-dgrid { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 769px) { .lub-dgrid { grid-template-columns: 200px minmax(0, 1fr); } }
+.lub-thumb { display: grid; place-items: center; min-height: 150px; padding: 12px; border: 0; border-radius: var(--ta-r-tile); background: linear-gradient(160deg, var(--lub-desk-hi), var(--lub-desk)); cursor: zoom-in; }
+.lub-thumb img { display: block; max-width: 100%; max-height: 210px; border-radius: 2px; transform: rotate(-1.5deg); filter: drop-shadow(0 8px 12px var(--lub-cast-sm)); transition: transform 0.2s ease; }
+.lub-thumb:hover img { transform: rotate(0deg) scale(1.03); }
+.lub-thumb--none { cursor: default; background: var(--ta-paper-2); border: 1px dashed var(--ta-line-2); color: var(--ta-faint); font-size: 12.5px; text-align: center; gap: 6px; align-content: center; }
+.lub-thumb--none i { font-size: 22px; }
+.lub-fixed s { color: var(--ta-faint); margin-right: 6px; font-weight: 500; }
+.lub-chev { font-size: 11px; color: var(--ta-faint); transition: transform 0.15s ease; }
+.lub-all .ta-row--open .lub-chev { transform: rotate(180deg); }
+.lub-tools { display: grid; gap: 10px; width: 100%; grid-template-columns: minmax(0, 1fr); }
+.lub-tools .ta-search { max-width: none; width: 100%; }
+@media (min-width: 769px) { .lub-tools { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); align-items: center; } }
+@media (max-width: 768px) { .lub-tools .ta-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; } .lub-tools .ta-chips::-webkit-scrollbar { display: none; } .lub-tools .ta-chip { flex: none; } }
+.lub-acts .ta-sp { flex: 1 1 auto; }
+@media (max-width: 768px) { .lub-acts .ta-sp { display: none; } }
+
+/* ta-pop (a card arriving) and ta-open (a line appearing) come from ta-base; these are the page's own moves */
+@keyframes lub-drop { from { opacity: 0; transform: translateY(-14px) rotate(calc(var(--rot, -1.5deg) - 5deg)) scale(0.97); } }
+@keyframes lub-stamp { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-9deg) scale(2.2); } 60% { opacity: 1; transform: translate(-50%, -50%) rotate(-9deg) scale(0.94); } 100% { transform: translate(-50%, -50%) rotate(-9deg) scale(1); } }
+@keyframes lub-out { to { opacity: 0; transform: translateX(26px); } }
+@keyframes lub-pop { from { opacity: 0; transform: scale(0.5); } }
+@keyframes lub-edge { from { transform: scaleY(0); } }
+@keyframes lub-tick { 0% { background: var(--ta-warn-bg); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .lub-in, .lub-in .lub-photo__img, .lub-stamp, .lub-leaving, .lub-done__ring, .lub-was, .lub-tick, .lub-q--on::before { animation: none; }
+  .lub-photo__img, .lub-thumb img, .lub-prog .ta-meter__bar { transition: none; }
+}
+.lub-rate__old { color: var(--ta-warn-ink); font-weight: 600; }
+.lub-from { animation: ta-open 0.18s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .lub-from { animation: none; } }
+
+/* ═════ 4. the pilot's side (bkr-: the book-in card, the aircraft page's dialog, My Account → Fuel and oil claims) ═════ */
+/* what the club will pay back, worked out as you type */
+.bkr-limit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding: 11px 12px; border-radius: var(--ta-r-tile); border: 1px solid var(--ta-line); background: var(--ta-paper); font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); animation: bkr-in 0.22s ease-out backwards; }
+.bkr-limit > i { margin-top: 3px; color: var(--ta-faint); }
+.bkr-limit b { color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.bkr-limit--over { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); } .bkr-limit--over > i { color: var(--ta-warn); }
+.bkr-limit--ok { background: var(--ta-good-wash); border-color: var(--ta-good-line); } .bkr-limit--ok > i { color: var(--ta-good); }
+.bkr-limit > div > span { display: block; }
+.bkr-limit .ta-hint { margin-top: 4px; }
+.bkr-limit__big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.bkr-limit__big strong { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.bkr-rule { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.bkr-rule i { margin-top: 2px; color: var(--ta-accent); }
+.bkr-rule b { color: var(--ta-ink-2); }
+.bkr-grid3 { display: grid; gap: 10px 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) { .bkr-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the receipt, once attached */
+.bkr-photo { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--ta-good-line); border-radius: var(--ta-r-tile); background: var(--ta-good-wash); font-size: 13px; color: var(--ta-ink-2); }
+.bkr-photo__img { flex: none; display: grid; place-items: center; width: 54px; height: 66px; padding: 4px; border: 0; border-radius: 8px; background: linear-gradient(160deg, var(--lub-desk-hi), var(--lub-desk)); cursor: zoom-in; }
+.bkr-photo__img img { max-width: 100%; max-height: 100%; border-radius: 1px; transform: rotate(-2deg); }
+.bkr-photo b { display: block; color: var(--ta-ink); }
+.bkr-photo .ta-link { margin-left: auto; flex: none; }
+.bkr-back { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--ta-paper-2); font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.bkr-back--over { background: var(--ta-warn-wash); color: var(--ta-warn-ink); }
+.bkr-back i { margin-top: 2px; }
+.bkr-back b { color: inherit; font-variant-numeric: tabular-nums; }
+/* afterwards: one card per claim */
+.bkr-claims { display: grid; gap: 10px; }
+.bkr-claim { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 640px) { .bkr-claim { grid-template-columns: 96px minmax(0, 1fr); } }
+.bkr-claim__img { display: grid; place-items: center; min-height: 116px; padding: 8px; border: 0; border-radius: var(--ta-r-tile); background: linear-gradient(160deg, var(--lub-desk-hi), var(--lub-desk)); cursor: zoom-in; }
+.bkr-claim__img img { max-width: 100%; max-height: 130px; border-radius: 2px; transform: rotate(-1.5deg); filter: drop-shadow(0 6px 10px var(--lub-cast-sm)); transition: transform 0.2s ease; }
+.bkr-claim__img:hover img { transform: rotate(0deg) scale(1.04); }
+.bkr-claim__body { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.bkr-claim__hd { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.bkr-claim__hd b { font-size: 14.5px; font-weight: 800; color: var(--ta-ink); }
+.bkr-claim__hd > span:last-child { margin-left: auto; }
+.bkr-claim__s { font-size: 12.5px; color: var(--ta-muted); }
+.bkr-money { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--ta-ink-2); }
+.bkr-money strong { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.bkr-money s { color: var(--ta-faint); }
+@media (max-width: 639px) { .bkr-claim__img { min-height: 0; justify-self: start; width: 84px; } .bkr-claim__hd > span:last-child { margin-left: 0; } }
+@keyframes bkr-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .bkr-limit { animation: none; } .bkr-claim__img img { transition: none; } }
+
+/* ═════ 5. the app's own pieces (not in the mockups: loading, paging, the file inputs, the hot files' hosts) ═════ */
+.lub-photo__wait { width: 26px; height: 26px; border-color: var(--lub-glass-line); border-top-color: var(--lub-desk-ink); }
+.lub-photo__gone { display: grid; justify-items: center; gap: 6px; font-size: 12.5px; color: var(--lub-desk-ink-2); }
+.lub-photo__gone i { font-size: 26px; }
+.lub-photo__btn:disabled { opacity: 0.5; cursor: default; }
+.lub-does__spin { margin-left: 8px; vertical-align: -2px; width: 12px; height: 12px; }
+.lub-busy { opacity: 0.6; transition: opacity 0.2s ease; }
+.lub-allwrap { display: grid; gap: 14px; }
+.lub-more, .bkr-more { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px; font-size: 12.5px; color: var(--ta-muted); }
+.lub-period .mc-acp, .lub-period .ta-combo { min-width: 170px; }
+.lub-rlbox { display: grid; gap: 12px; }
+/* the uplift form (book-in panel / aircraft dialog body) */
+.bkr-form, .bkr-dlgbody { display: grid; gap: 12px; }
+.bkr-seg2 { --seg-n: 2; }
+.bkr-unit { position: relative; }
+.bkr-unit .ta-input { padding-right: 64px; font-variant-numeric: tabular-nums; }
+.bkr-unit > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 700; color: var(--ta-faint); pointer-events: none; }
+.bkr-price { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 6px; }
+.bkr-price .mc-acp { max-width: none; }
+.bkr-price .ta-combo__box { gap: 4px; padding: 0 6px 0 10px; }
+.bkr-price .ta-combo__ic { display: none; }
+.bkr-price .ta-input { font-variant-numeric: tabular-nums; }
+@media (min-width: 769px) {
+  .bkr-price .ta-combo--open .ta-combo__val { display: none; }
+  .bkr-price { position: relative; } .bkr-price .ta-combo { position: static; } .bkr-price .mc-acp__menu { left: 0; right: auto; width: 320px; }
+}
+.bkr-drop { position: relative; cursor: pointer; }
+.bkr-drop--over { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
+.bkr-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.bkr-drop:focus-within, .bkr-replace:focus-within, .bkr-upbtn:focus-within { outline: 2px solid var(--ta-brand-2); outline-offset: 2px; }
+.bkr-replace { position: relative; cursor: pointer; }
+.bkr-upbtn { position: relative; cursor: pointer; }
+.bkr-upbtn--busy { opacity: 0.7; pointer-events: none; }
+.bkr-claim__img--none { cursor: default; background: var(--ta-paper-2); border: 1px dashed var(--ta-line-2); color: var(--ta-faint); font-size: 12px; gap: 4px; align-content: center; }
+.bkr-claim__img--none i, .bkr-claim__noimg { font-size: 20px; color: var(--ta-faint); }
+.bkr-skel { display: grid; gap: 10px; }
+.bkr-skel .ta-skel { height: 18px; }
+.bkr-skel .ta-skel + .ta-skel { width: 60%; }
+.bkr-how { gap: 10px; }
+.bkr-filer { margin-top: 2px; }
+/* the directives' host elements add no box: their markup sits straight in the book-in card / the dialog / the rail */
+bkr-fuel-card, bkr-uplift, bkr-filer-note, bkr-how { display: contents; }
+/* the way in from My Account → Invoices */
+.bkr-invlink { display: inline-flex; align-items: center; gap: 8px; justify-self: start; font-size: 13px; }
+.bkr-invlink .fa-arrow-right { font-size: 11px; }
+/* phones: the All receipts column never grows past the screen (a grid item's min-width is its content), and the period
+   picker takes the card's width under its title */
+.lub-allwrap { grid-template-columns: minmax(0, 1fr); }
+.lub-allwrap > .ta-card, .lub-allwrap > .ta-list { min-width: 0; }
+.lub-allwrap .ta-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; }
+@media (max-width: 768px) {
+  .lub-period { flex: 1 1 100%; min-width: 0; max-width: 100%; margin-left: 0; }
+  .lub-period .mc-acp, .lub-period .ta-combo { min-width: 0; width: 100%; max-width: 100%; }
+}
+@media (max-width: 768px) { .lub-allwrap .lub-by__bar { min-width: 70px; gap: 6px; } .lub-allwrap .lub-by__bar b { min-width: 34px; } }

@@ -75,6 +75,12 @@ body[data-zone="instructor"] {
   --ta-zone: #7a3366; --ta-zone-grad: linear-gradient(135deg, #4c1d48 0%, #8a3a70 100%); --ta-zone-ink: #7a3366;
   --ta-zone-wash: #f7eef4; --ta-zone-line: #e7cfe0;
 }
+/* Manage Club = graphite (mockups/manage-club/css/club.css, 19 Nov 2026): a neutral dark slate that means nothing else
+   anywhere (not navy = My Account, not mulberry = Instructor, not a status colour). Set on dashboard.v2.mc_* by design.js. */
+body[data-zone="club"] {
+  --ta-zone: #334155; --ta-zone-grad: linear-gradient(135deg, #111827 0%, #475569 100%); --ta-zone-ink: #334155;
+  --ta-zone-wash: #eef1f5; --ta-zone-line: #d5dbe3;
+}
 
 /* ═════ page shell + legacy neutralisers ═════ */
 .ta-page, .ta-page *, .ta-page *::before, .ta-page *::after,
@@ -508,6 +514,20 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-dlg__body { padding: 16px 20px; display: grid; gap: 10px; }
 .ta-dlg__ft { display: flex; align-items: center; gap: 8px; padding: 0 20px 18px; flex-wrap: wrap; }
 .ta-dlg__ft .ta-sp { flex: 1; }
+/* In a long dialog the buttons stay in view (owner, 22 Nov 2026, E43). The dialog is still the one scroller; its footer sticks
+   to the dialog's bottom edge and what is above scrolls under it. A short dialog looks exactly as before. While there is more
+   to scroll, a 12px band of paper with a hairline sits above the buttons (::before, scroll-driven where the browser has it).
+   Opt out with .ta-dlg--ft-flow. A dialog holding a signature pad (<sig-pad>, <cff-pad>, any canvas) never sticks: on phones
+   a stuck footer covered the pad (the CAA signing sheet). */
+.ta-dlg .ta-dlg__ft { position: sticky; bottom: 0; z-index: 2; background: var(--ta-paper); }
+.ta-dlg .ta-dlg__ft::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; background: var(--ta-paper); box-shadow: 0 -1px 0 var(--ta-line); opacity: 0; pointer-events: none; }
+.ta-dlg--ft-flow .ta-dlg__ft, .ta-dlg:has(sig-pad, cff-pad, canvas) .ta-dlg__ft { position: static; }
+.ta-dlg--ft-flow .ta-dlg__ft::before, .ta-dlg:has(sig-pad, cff-pad, canvas) .ta-dlg__ft::before { content: none; }
+@supports (animation-timeline: scroll()) {
+  .ta-dlg { scroll-timeline: --ta-dlg-y block; }
+  .ta-dlg .ta-dlg__ft::before { animation: ta-ft-band linear both; animation-timeline: --ta-dlg-y; }
+}
+@keyframes ta-ft-band { from, 98% { opacity: 1; } to { opacity: 0; } }
 .ta-dlg__done { display: grid; justify-items: center; gap: 8px; padding: 28px 22px 8px; text-align: center; }
 .ta-dlg__check { width: 64px; height: 64px; border-radius: 50%; background: var(--ta-good-bg); color: var(--ta-good); display: inline-flex; align-items: center; justify-content: center; font-size: 28px; animation: ta-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
 .ta-dlg__done h3 { font-size: 19px; }
@@ -843,8 +863,9 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 
 /* ═════════════ the runway (<ta-runway>, js/v2/core/runway.js) — v2's "we're working on it" piece ═════════════
    Asphalt is a fixed colour (decorative, stays dark at night); the aircraft sits in a paper disc in the brand colour.
-   Markings as on the ground: threshold stripes, designators 06 / 24 (06 reads clockwise, 24 anticlockwise), touchdown-zone
-   pairs, aiming blocks, a dashed centreline, amber edge lights. Steps + bar are optional. */
+   Markings as on the ground: threshold stripes, designators 03 / 21 by default, else the person's own (TaRunwayPref; the
+   near one reads clockwise, the far one anticlockwise), touchdown-zone pairs, aiming blocks, a dashed centreline, amber
+   edge lights. Steps + bar are optional. */
 .ta-runway { display: grid; gap: 12px; }
 .ta-runway__strip-wrap { position: relative; height: 92px; margin: 6px 0 2px; }
 .ta-runway__strip { position: absolute; left: 0; right: 0; top: 50%; height: 50px; transform: translateY(-50%); border-radius: 4px; background: #2b3340; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); overflow: hidden; }
@@ -855,6 +876,11 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-runway__aim { left: 94px; width: 14px; background: linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9)) top / 100% 10px no-repeat, linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9)) bottom / 100% 10px no-repeat; }
 .ta-runway__keys--end { left: auto; right: 8px; } .ta-runway__num--end { left: auto; right: 44px; transform: translateY(-50%) rotate(-90deg); } .ta-runway__tdz--end { left: auto; right: 72px; } .ta-runway__aim--end { left: auto; right: 94px; }
 .ta-runway__line { position: absolute; left: 68px; right: 68px; top: 50%; height: 3px; margin-top: -1.5px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.9) 0 12px, transparent 12px 22px); }
+/* turned round (owner, 23 Nov 2026: 24 / 06 → 06 / 24): each number spins once on the spot; the directive swaps the digits at the half-way point, where they are faint */
+.ta-runway--turn .ta-runway__num { animation: ta-runway-turn 0.5s ease-in-out; }
+.ta-runway--turn .ta-runway__num--end { animation-name: ta-runway-turn-end; }
+@keyframes ta-runway-turn { 0% { transform: translateY(-50%) rotate(90deg); } 50% { transform: translateY(-50%) rotate(270deg) scale(0.6); opacity: 0.1; } 100% { transform: translateY(-50%) rotate(450deg); } }
+@keyframes ta-runway-turn-end { 0% { transform: translateY(-50%) rotate(-90deg); } 50% { transform: translateY(-50%) rotate(-270deg) scale(0.6); opacity: 0.1; } 100% { transform: translateY(-50%) rotate(-450deg); } }
 .ta-runway__lights { position: absolute; left: 6px; right: 6px; height: 4px; background: repeating-linear-gradient(90deg, var(--ta-warn) 0 4px, transparent 4px 28px); border-radius: 2px; opacity: 0.9; }
 .ta-runway__lights--top { top: 11px; } .ta-runway__lights--bot { bottom: 11px; }
 .ta-runway__plane { position: absolute; left: 4px; top: 50%; width: 40px; height: 40px; margin-top: -20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ta-paper); color: var(--ta-brand); box-shadow: var(--ta-shadow-2); font-size: 17px; transform: rotate(-20deg); }
@@ -881,7 +907,7 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 @media (max-width: 768px) { .ta-runway-float { bottom: max(72px, env(safe-area-inset-bottom, 0px)); } }   /* above a bottom action bar / the switch pill */
 
 @media (prefers-reduced-motion: reduce) {
-  .ta-runway__plane, .ta-runway-float { animation: none !important; }
+  .ta-runway__plane, .ta-runway-float, .ta-runway__num { animation: none !important; }
   .ta-page *:not(.ta-spin), .ta-dlg-scrim *:not(.ta-spin), .ta-dlg-scrim { animation: none !important; transition: none !important; }
 }
 
@@ -909,6 +935,9 @@ ta-time { display: block; min-width: 0; }
 .ta-time__askbtn { margin: 0; padding: 0; border: 0; background: transparent; color: var(--ta-warn-ink); font-size: 12.5px; line-height: 1.35; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap; }
 .ta-time__askbtn--quiet { font-weight: 600; opacity: 0.85; }
 .ta-time__askbtn:hover { color: var(--ta-ink); }
+/* not-after-now (22 Nov 2026): "That is later than now (14:22 UTC)." once someone says the time they typed is UTC */
+.ta-time__late { margin-top: 6px; color: var(--ta-bad-ink); font-size: 12.5px; line-height: 1.35; font-weight: 600; text-align: left; }
+.ta-time__late i { margin-right: 6px; font-size: 11px; }
 .ta-time :where(input, button, div, span) { font-family: var(--ta-font); }   /* it also lives in classic dialogs (styles.css: * { Arial }) */
 .ta-time__none { padding: 12px; font-size: 13px; color: var(--ta-muted); text-align: center; }
 @media (max-width: 768px) { .ta-time__opt { min-height: 44px; font-size: 16px; } }
@@ -985,3 +1014,27 @@ body.ta-docfull-open { overflow: hidden; }
 }
 @media (hover: none) { .ta-docfull__hint { font-size: 12px; } .ta-docfull__hint-mouse { display: none; } .ta-docfull__hint-touch { display: inline; } }
 @media (prefers-reduced-motion: reduce) { .ta-docfull, .ta-docfull__img, .ta-docfull__pdf { animation: none; } .ta-docfull__btn, .ta-docfull__pb, .ta-docfull__pv { transition: none; } }
+
+/* ── The hosted video player, <ta-video> (js/v2/core/video.js; owner, 23 Nov 2026) ─────────────────────────────────────
+   A lesson or course video the club uploaded, played inside ToAviate only. The stage is black in both themes (a film's
+   own ground, like the document lightbox's); its shape is reserved before the video arrives (--tv-ar, set from the
+   video's own size), so nothing jumps. The words on it are the app's one set: Being prepared · Couldn't be prepared. */
+.ta-video { display: grid; gap: 8px; min-width: 0; }
+.ta-video__stage { position: relative; width: 100%; aspect-ratio: var(--tv-ar, 16 / 9); max-height: 72vh; margin: 0 auto; border-radius: var(--ta-r-tile); overflow: hidden; background: #000; color: #fff; }
+.ta-video--upright .ta-video__stage { width: auto; height: 72vh; max-width: 100%; }
+.ta-video__screen, .ta-video__screen video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ta-video__screen video { display: block; object-fit: contain; background: #000; outline: none; animation: ta-fade 0.2s ease-out backwards; }
+.ta-video__screen:empty { display: none; }
+.ta-video__msg { position: absolute; inset: 0; z-index: 1; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 18px; text-align: center; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, 0.82); animation: ta-fade 0.2s ease-out backwards; }
+.ta-video__msg b { font-size: 15px; font-weight: 700; color: #fff; }
+.ta-video__msg > span:not(.ta-spin) { max-width: 46ch; }
+.ta-video__msg > i { font-size: 22px; color: #fff; }
+.ta-video__msg .ta-spin { width: 22px; height: 22px; border-width: 3px; }
+.ta-video__msg .ta-btn { margin-top: 4px; }
+.ta-video__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: 12.5px; color: var(--ta-muted); }
+.ta-video__q { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+@media (max-width: 768px) {
+  .ta-video__stage { max-height: 60vh; }
+  .ta-video--upright .ta-video__stage { height: 60vh; }
+}
+@media (prefers-reduced-motion: reduce) { .ta-video__screen video, .ta-video__msg { animation: none; } }

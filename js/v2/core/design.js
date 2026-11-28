@@ -137,6 +137,8 @@ app.run(['$rootScope', '$state', '$location', 'DesignService', 'DesignRoutes', f
         document.body.classList.toggle('ta-v2', v2);
         // views/dashboard.html swaps its two .centre_align_boxes2 wrappers for .v2-shell while a v2 page shows
         $rootScope.v2Page = v2;
+        // a Manage Club v2 page (js/v2/mc_*): the header's club switcher shows there too (views/dashboard.html)
+        $rootScope.mcV2Page = /^dashboard\.v2\.mc_/.test(toState.name);
         applyZone();
     });
     // the switch can flip without a page change (a page with no other design), so follow it too
@@ -146,6 +148,10 @@ app.run(['$rootScope', '$state', '$location', 'DesignService', 'DesignRoutes', f
     // My Account (v1 + v2 pages) = 'account', the Instructor Dashboard = 'instructor'. Only while the v2 switch is on.
     function zoneOf(name) {
         if (/^dashboard\.v2\.instructor_/.test(name)) { return 'instructor'; }   // Instructor Dashboard v2 (before the dashboard.v2.* catch-all)
+        // Manage Club v2 (js/v2/mc_*, 19 Nov 2026): graphite. The v2 CAA form page is shared by instructors, the Head of
+        // Training and the student: no zone from here (the page sets 'instructor' itself for instructors)
+        if (/^dashboard\.v2\.mc_/.test(name)) { return 'club'; }
+        if (/^dashboard\.v2\.caa_form(\.|$)/.test(name)) { return ''; }
         // the scheduler v2 (/dashboard/bookings_v2) is a My Account page too (owner, 11 Nov 2026)
         if (/^dashboard\.(my_account|v2\.|questions_link|scheduler_v2(\.|$))/.test(name)) { return 'account'; }   // the booking panel (scheduler_v2.add / .edit) keeps the strip
         if (/^dashboard\.manage_user(\.|$)/.test(name)) { return 'instructor'; }
@@ -159,6 +165,8 @@ app.run(['$rootScope', '$state', '$location', 'DesignService', 'DesignRoutes', f
         if (/^dashboard\.(slot_search|v2\.find_a_slot)(\.|$)/.test(name)) { return 'find_slot'; }
         if (/^dashboard\.(manage_user(\.|$)|v2\.instructor_)/.test(name)) { return 'instructor'; }
         if (/^dashboard\.(manage_club|manage_instructor_bookings)(\.|$)/.test(name)) { return 'manage_club'; }
+        if (/^dashboard\.v2\.mc_/.test(name)) { return 'manage_club'; }   // Manage Club v2 (before the dashboard.v2.* catch-all)
+        if (/^dashboard\.v2\.caa_form(\.|$)/.test(name)) { return ''; }
         if (/^dashboard\.super_admin(\.|$)/.test(name)) { return 'admin'; }
         if (/^dashboard\.(my_account|v2\.|questions_link)/.test(name)) { return 'account'; }
         return '';

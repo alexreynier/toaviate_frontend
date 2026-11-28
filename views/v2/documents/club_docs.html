@@ -62,9 +62,19 @@
     <div class="ta-note ta-note--info vd-note" ng-show="vm.view.changed.length">
       <i class="fas fa-bell" aria-hidden="true"></i>
       <div class="vd-note__body">
-        <b>{{ vm.F.plural(vm.view.changed.length, 'document') }} new or changed since your last visit</b> on {{ vm.F.fDate(vm.seen.last) }}<span ng-show="vm.view.changed.length <= 2">: <span ng-repeat="d in vm.view.changed">{{ d.title }} ({{ d.club.title }}){{ $last ? '.' : ', ' }}</span></span><span ng-show="vm.view.changed.length > 2"> — marked below.</span>
+        <b>{{ vm.F.plural(vm.view.changed.length, 'document') }} new or changed{{ vm.view.server ? '' : ' since your last visit' }}</b><span ng-if="!vm.view.server"> on {{ vm.F.fDate(vm.seen.last) }}</span><span ng-show="vm.view.changed.length <= 2">: <span ng-repeat="d in vm.view.changed">{{ d.title }} ({{ d.club.title }}){{ $last ? '.' : ', ' }}</span></span><span ng-show="vm.view.changed.length > 2"> — marked below.</span>
       </div>
-      <button type="button" class="ta-btn ta-btn--sm vd-note__act" ng-click="vm.markAllSeen()" no-busy-guard><i class="fas fa-check"></i>Mark as seen</button>
+      <button type="button" class="ta-btn ta-btn--sm vd-note__act" ng-if="!vm.view.server" ng-click="vm.markAllSeen()" no-busy-guard><i class="fas fa-check"></i>Mark as seen</button>
+    </div>
+
+    <!-- club documents v2 (trackers_tv_docs): the terms a club replaced, and what it asks members to confirm (both from the server) -->
+    <div ng-repeat="card in vm.view.cards" ng-show="card.told.length || card.acks.length">
+      <div class="ta-note ta-note--info vd-note" ng-repeat="t in card.told" data-e2e="vd-terms-told"><i class="fas fa-bell" aria-hidden="true"></i>
+        <div class="vd-note__body"><b>The {{ t.title.toLowerCase() }}<span ng-show="vm.clubs.length > 1"> at {{ card.club.title }}</span> changed on {{ vm.F.fDay(t.toldAt) }}.</b> You don’t need to agree again, but please read them.</div>
+        <button type="button" class="ta-btn ta-btn--sm vd-note__act" ng-click="vm.viewDoc(t)" no-busy-guard><i class="fas fa-eye"></i>Read them</button></div>
+      <div class="ta-note ta-note--warn vd-note" ng-show="card.acks.length" data-e2e="vd-to-ack"><i class="fas fa-signature" aria-hidden="true"></i>
+        <div class="vd-note__body"><b>{{ vm.F.plural(card.acks.length, 'document') }} to acknowledge:</b> <span ng-repeat="d in card.acks">{{ d.title }}<span ng-show="d.toAck.due"> (by {{ vm.F.fDate(d.toAck.due) }})</span>{{ $last ? '.' : ', ' }}</span> The same list is under Safety → To acknowledge.</div>
+        <button type="button" class="ta-btn ta-btn--sm vd-note__act" ng-click="vm.viewDoc(card.acks[0])" no-busy-guard><i class="fas fa-check"></i>Open it</button></div>
     </div>
 
     <section class="ta-list vd-club" ng-repeat="card in vm.view.cards">
@@ -82,9 +92,14 @@
         <div class="ta-group"><span><i class="fas fa-file-contract" aria-hidden="true"></i>Terms and policies</span><span>{{ card.terms.length }}</span></div>
         <div class="vd-doc" ng-repeat="d in card.terms" ng-class="{'vd-doc--fresh': d.fresh}" ng-include="'views/v2/documents/_doc_row.html'"></div>
       </div>
-      <div ng-show="card.docs.length">
+      <div ng-show="card.docs.length && !card.groups">
         <div class="ta-group"><span><i class="fas fa-folder-open" aria-hidden="true"></i>Club documents</span><span>{{ card.docs.length }}</span></div>
-        <div class="vd-doc" ng-repeat="d in card.docs" ng-class="{'vd-doc--fresh': d.fresh}" ng-include="'views/v2/documents/_doc_row.html'"></div>
+        <div class="vd-doc" ng-repeat="d in card.docs" id="vd-doc-{{ card.club.id }}-{{ d.id }}" ng-class="{'vd-doc--fresh': d.fresh}" ng-include="'views/v2/documents/_doc_row.html'"></div>
+      </div>
+      <!-- the club's own sections, in its order (club documents v2) -->
+      <div ng-repeat="g in card.groups" ng-show="card.groups">
+        <div class="cdo-msec"><i class="fas {{ g.sec.icon || 'fa-folder' }}" aria-hidden="true"></i>{{ g.sec.name }}<span>{{ g.docs.length }}</span></div>
+        <div class="vd-doc" ng-repeat="d in g.docs" id="vd-doc-{{ card.club.id }}-{{ d.id }}" ng-class="{'vd-doc--fresh': d.fresh}" ng-include="'views/v2/documents/_doc_row.html'"></div>
       </div>
 
       <button type="button" class="vd-acdocs" ng-show="card.aircraft" ng-click="vm.go('dashboard.my_account.aircraft_status')" no-busy-guard>

@@ -1,0 +1,52 @@
+<!-- BookedScheduler › People (bs-sync.js vPeople): who each BookedScheduler sign-in is in ToAviate -->
+<section class="ta-card" data-card="finding" ng-if="vm.found.busy"><div class="bsy-work"><ta-runway text="{{ vm.found.what === 'people' ? 'Reading BookedScheduler’s people…' : 'Reading who made each booking…' }}" steps="['Reading BookedScheduler', 'Matching by email, then by name', 'Done']" step="vm.found.step"></ta-runway></div></section>
+<div class="ta-note ta-note--good" data-slot="found" ng-if="vm.found && !vm.found.busy && !vm.found.err"><i class="fas fa-check-circle"></i><div><b>{{ vm.foundLine() }}</b> {{ vm.found.what === 'people' ? 'Someone already matched is never matched again: only their name and email are refreshed.' : 'A person nobody here matches gets a temporary member when BookedScheduler has an email for them.' }} <button type="button" class="ta-link" ng-click="vm.found = null" no-busy-guard>OK</button></div></div>
+<div class="ta-note ta-note--bad" ng-if="vm.found.err"><i class="fas fa-times-circle"></i><div>{{ vm.found.err }} <button type="button" class="ta-link" ng-click="vm.found = null" no-busy-guard>OK</button></div></div>
+
+<div class="ta-note" data-slot="tomembers"><i class="fas fa-user-tag"></i><div><b>This page only says who is who.</b> A sync finds each person by email, then by name, and makes a temporary member for anyone it can’t find. Giving a temporary member their own account, and correcting their name or email, is done in <button type="button" class="ta-link" ng-click="vm.toTemps()" no-busy-guard>Members → Temporary</button>.</div></div>
+
+<section class="ta-list bsy-list bsy-list--ppl" aria-label="BookedScheduler people" ng-class="{'mc-busy': vm.pBusy}">
+  <div class="ta-list__tools"><div class="bsy-tools">
+    <div class="ta-chips" role="group" aria-label="Show"><button type="button" class="ta-chip" ng-repeat="c in vm.pChips track by c[0]" ng-class="{'ta-chip--attn': c[0] === 'none' || c[0] === 'shared', 'ta-chip--on': vm.pf === c[0]}" ng-click="vm.pFilter(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ vm.nf(c[2]) }}</span></button></div>
+    <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="bsy-ppq" placeholder="A name or an email, either side" ng-model="vm.pq" ng-change="vm.pTyped()" aria-label="Search the people"></label>
+  </div></div>
+  <div class="ta-list__cols"><span></span><span>In BookedScheduler</span><span>In ToAviate</span><span>How</span><span>Status</span><span></span></div>
+  <mc-skel n="5" ng-if="!vm.ppl && vm.pBusy"></mc-skel>
+  <div class="ta-row" ng-repeat="u in vm.ppl.rows track by u.bs_user_id" ng-class="{'ta-row--open': vm.popen === u.bs_user_id}" data-row="{{ u.bs_user_id }}">
+    <button type="button" class="ta-row__main" ng-click="vm.pOpen(u)" aria-expanded="{{ vm.popen === u.bs_user_id ? 'true' : 'false' }}" no-busy-guard>
+      <span class="ta-row__lead"><span class="ta-av ta-av--member" title="Member"><i class="fas fa-user"></i></span></span>
+      <span class="ta-row__txt bsy-who"><b>{{ u.name }}</b><span>{{ u.email || 'No email in BookedScheduler' }}</span></span>
+      <span class="ta-row__meta">
+        <span class="bsy-who bsy-to" ng-if="u._to"><b>{{ u._to.first_name }} {{ u._to.last_name }}</b><span>{{ u._to.email || 'No email yet' }}</span></span>
+        <span class="bsy-who bsy-to" ng-if="!u._to"><b class="bsy-quiet">Nobody yet</b><span>{{ u.email ? 'Their bookings wait for a match' : 'No email in BookedScheduler either' }}</span></span>
+        <span class="bsy-how">{{ u.how_words }}</span>
+        <span class="ta-pill ta-pill--{{ vm.tone(u.status.tone) }}"><i class="fas {{ vm.ST_IC[u.status.k] || 'fa-check' }}"></i>{{ u.status.label }}</span>
+      </span>
+      <span class="ta-row__end"><i class="fas fa-chevron-down ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div class="ta-detail" ng-if="vm.popen === u.bs_user_id">
+      <div class="ta-note ta-note--good" data-slot="made" ng-if="u._made"><i class="fas fa-check-circle"></i><div><b>{{ u.name }} now has a temporary record of their own.</b> Nothing moved yet: the next sync files this sign-in’s bookings under it. <button type="button" class="ta-link" ng-click="vm.toTemps()" no-busy-guard>See them in Members → Temporary</button></div></div>
+      <div class="ta-note ta-note--warn" ng-if="u.shares_with.length"><i class="fas fa-user-friends"></i><div><b>{{ u.name }} and {{ u.shares_with[0].name }}{{ u.shares_with.length > 1 ? ' (and ' + (u.shares_with.length - 1) + ' more)' : '' }} are filed as one person</b>, because their BookedScheduler sign-ins have the same email ({{ u.email }}). If they are two people, give this one a record of their own.</div></div>
+      <span class="mbr-line" ng-if="u._to && +u._to.temp && !u.shares_with.length"><b>{{ u._to.first_name }} {{ u._to.last_name }} is a temporary member:</b> a record with no account of their own. Their bookings are brought in all the same. To give them an account, <button type="button" class="ta-link" ng-click="vm.toTemps()" no-busy-guard>invite them in Members</button>.</span>
+      <div class="bsy-res" ng-if="vm.ppick.id === u.bs_user_id">
+        <div class="bsy-res__hd"><b>Who is “{{ u.name }}” in ToAviate?</b><button type="button" class="ta-link" ng-click="vm.pPick(null)" no-busy-guard>Cancel</button></div>
+        <div class="bsy-pick" data-slot="picker"><mc-pick ng-model="vm.ppick.v" on-search="vm.findPeople(q)" pick-id="bsy-pq" on-change="vm.pSetPerson(u, value)" noun="member" icon="fa-user" placeholder="A name or an email" wide more="Type a name or an email to find them"></mc-pick>
+          <span class="ta-hint">They have to be a member first: invite them, or let the next sync make a temporary member.</span></div>
+      </div>
+      <div class="ta-confirm" ng-if="vm.confirm === 'pun' + u.bs_user_id"><span><b>Remove the match for {{ u.name }}?</b> Bookings already brought in stay with {{ u._to.first_name }} {{ u._to.last_name }}. This sign-in’s new bookings are not brought in until it is matched again.</span>
+        <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask(null)" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.pSet(u, {remove: true})" ng-disabled="u._busy">Remove the match</button></div></div>
+      <div class="ta-confirm" ng-if="vm.confirm === 'psep' + u.bs_user_id"><span><b>Give {{ u.name }} a record of their own?</b> A temporary member is made and this sign-in is matched to it. Bookings are not moved now: the next sync files this sign-in’s bookings under the new record.</span>
+        <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask(null)" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.pSep(u)" ng-disabled="u._busy">Give them their own record</button></div></div>
+      <span class="ta-field__msg" ng-if="u._err">{{ u._err }}</span>
+      <div class="ta-detail__foot" ng-if="vm.ppick.id !== u.bs_user_id && vm.confirm !== 'pun' + u.bs_user_id && vm.confirm !== 'psep' + u.bs_user_id">
+        <span class="bsy-meta">BookedScheduler person {{ u.bs_user_id }}{{ u.how_words ? ' · matched ' + u.how_words.toLowerCase() : '' }}</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn" ng-if="u.shares_with.length" ng-click="vm.ask('psep' + u.bs_user_id)" no-busy-guard><i class="fas fa-user-plus"></i>Give them their own record</button>
+        <button type="button" class="ta-btn ta-btn--danger" ng-if="u._to" ng-click="vm.ask('pun' + u.bs_user_id)" no-busy-guard>Remove the match</button>
+        <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': !u._to}" ng-click="vm.pPick(u)" no-busy-guard><i class="fas fa-link"></i>{{ u._to ? 'Change the match' : 'Match them' }}</button>
+      </div>
+    </div>
+  </div>
+  <div class="ta-empty" ng-if="vm.ppl && !vm.ppl.rows.length"><span class="ta-empty__ic"><i class="fas fa-search"></i></span><h4>Nobody matches</h4><p>Search looks at the BookedScheduler name and email, and the ToAviate name.</p></div>
+  <div class="mbr-more" ng-if="vm.ppl.rows.length"><span>{{ vm.nf(vm.ppl.rows.length) }} of {{ vm.nf(vm.ppl.total) }} shown</span><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.ppl.rows.length < vm.ppl.total" ng-click="vm.pMore()" ng-disabled="vm.pBusy" no-busy-guard>Show 50 more</button></div>
+</section>
+<p class="bsy-hint"><i class="fas fa-info-circle"></i>Changing a match moves this sign-in’s bookings to the new person at the next sync, for the dates that sync covers. Older bookings stay where they are.</p>

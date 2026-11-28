@@ -1,0 +1,56 @@
+<!-- the Shop's dialogs: a one-off item · paid another way (someone who is not a member) · the phone's sale sheet -->
+
+<!-- ═══ a one-off item ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.one" ta-esc="vm.oneClose()" ng-click="$event.target === $event.currentTarget && vm.oneClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="shp-o-ttl" data-dlg="oneoff">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-pen"></i>Shop</div><div class="ta-dlg__title" id="shp-o-ttl">A one-off item</div><div class="ta-dlg__sub">For something that isn’t in the shop: sold once, at the price you type.</div><button type="button" class="ta-dlg__x" ng-click="vm.oneClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.one.err.t}"><label class="ta-label" for="shp-o-t">What is it?</label><input class="ta-input" id="shp-o-t" ng-model="vm.one.t" placeholder="e.g. Hangarage, one week" autocomplete="off" maxlength="255"><span class="ta-field__msg" ng-if="vm.one.err.t">{{ vm.one.err.t }}</span><span class="ta-hint" ng-if="!vm.one.err.t">This is the line on the invoice</span></div>
+      <div class="ta-grid-2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.one.err.p}"><label class="ta-label" for="shp-o-p">Price each</label><span class="mc-money"><b>{{ vm.fmt.money(0, vm.cur).charAt(0) }}</b><input class="ta-input" id="shp-o-p" ng-model="vm.one.p" inputmode="decimal" placeholder="0.00" autocomplete="off"></span><span class="ta-field__msg" ng-if="vm.one.err.p">{{ vm.one.err.p }}</span><span class="ta-hint" ng-if="!vm.one.err.p && vm.vatOn">Including any VAT</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.one.err.q}"><label class="ta-label" for="shp-o-q">How many</label><input class="ta-input" id="shp-o-q" ng-model="vm.one.q" inputmode="decimal" autocomplete="off"><span class="ta-field__msg" ng-if="vm.one.err.q">{{ vm.one.err.q }}</span><span class="ta-hint" ng-if="!vm.one.err.q">Part of one is fine: 1.5 for an hour and a half</span></div>
+      </div>
+      <div class="ta-field" ng-if="vm.vatOn"><span class="ta-label">VAT in that price</span><div class="ta-seg shp-seg3" role="radiogroup" aria-label="VAT rate"><button type="button" class="ta-seg__opt" ng-repeat="r in vm.RATES3 track by r[0]" ng-class="{'ta-seg__opt--on': vm.one.vat === r[0]}" role="radio" aria-checked="{{ vm.one.vat === r[0] }}" ng-click="vm.one.vat = r[0]" no-busy-guard><b>{{ r[1] }}</b><small>{{ r[2] }}</small></button></div></div>
+      <label class="ta-check" ng-if="vm.canItems"><input type="checkbox" ng-model="vm.one.keep"><span>Keep it as a shop item, at this price, for next time</span></label>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.oneClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" id="shp-o-add" ng-click="vm.oneAdd()" ng-disabled="vm.one.busy"><i class="fas fa-plus"></i>Add to the sale{{ vm.one.p && vm.one.q && (vm.one.p * vm.one.q) > 0 ? ' · ' + vm.fmt.money(vm.one.p * vm.one.q, vm.cur) : '' }}</button></div>
+  </div>
+</div>
+
+<!-- ═══ someone who is not a member: Take payment (the card machine, or cash / a bank transfer recorded by hand) ═══ -->
+<mc-card-machine ng-if="vm.machineRun" run="vm.machineRun" on-paid="vm.machinePaid()" on-close="vm.machineClosed(how, err)"></mc-card-machine>
+<div class="ta-dlg-scrim" ng-if="vm.other && vm.other.step !== 'machine'" ta-esc="vm.otherClose()" ng-click="$event.target === $event.currentTarget && vm.otherClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="shp-c-ttl" data-dlg="other" data-step="{{ vm.other.step }}">
+    <div class="ta-dlg__hd shp-paidhd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.other.step === 'cash' || vm.other.step === 'busy' ? 'fa-coins' : 'fa-hand-holding-usd'"></i>{{ vm.other.step === 'cash' || vm.other.step === 'busy' ? 'Paid another way' : 'Take payment' }} · {{ vm.custName(vm.other.rec) }}</div><div class="ta-dlg__amt" id="shp-c-ttl">{{ vm.other.rec.total | mcMoney }}</div><div class="ta-dlg__sub">Shop sale · {{ vm.other.rec.number }}</div><button type="button" class="ta-dlg__x" ng-click="vm.otherClose()" aria-label="Close" ng-disabled="vm.other.step === 'busy' || vm.other.step === 'machine'" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <div ng-if="vm.other.step === 'choose'" class="ta-stack">
+        <span class="ta-sec-k">How are they paying?</span>
+        <button type="button" class="ta-opt" ng-if="vm.other.machine" ng-click="vm.otherMachine()" no-busy-guard id="shp-c-machine"><span class="ta-opt__ic"><i class="fas fa-cash-register"></i></span><span><span class="ta-opt__t">The card machine</span><span class="ta-opt__s">They tap or insert their card at the desk</span></span><i class="fas fa-arrow-right"></i></button>
+        <button type="button" class="ta-opt" ng-click="vm.otherCard()" no-busy-guard id="shp-c-card"><span class="ta-opt__ic"><i class="fas fa-credit-card"></i></span><span><span class="ta-opt__t">A card, typed in</span><span class="ta-opt__s">For a sale on the phone: you type their card details</span></span><i class="fas fa-arrow-right"></i></button>
+        <button type="button" class="ta-opt" ng-click="vm.otherCash()" no-busy-guard id="shp-c-cashway"><span class="ta-opt__ic"><i class="fas fa-coins"></i></span><span><span class="ta-opt__t">Cash or a bank transfer</span><span class="ta-opt__s">Recorded by hand, with your name and the time</span></span><i class="fas fa-arrow-right"></i></button>
+        <div class="ta-note" ng-if="!vm.other.machine"><i class="fas fa-info-circle"></i><div>The club has no card machine set up, so a visitor pays with a card typed in, in cash or by bank transfer. A member can also pay with a saved card or by direct debit.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.other.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.other.err }}</div></div>
+      </div>
+      <div ng-if="vm.other.step === 'cash' || vm.other.step === 'busy'" class="ta-stack">
+        <span class="ta-sec-k">How did they pay?</span>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.other.how === 'cash'}" ng-click="vm.other.how = 'cash'" role="radio" aria-checked="{{ vm.other.how === 'cash' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-money-bill-wave"></i></span><span><span class="ta-opt__t">Cash</span><span class="ta-opt__s">Handed over at the desk</span></span><span class="ta-opt__dot"></span></button>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.other.how === 'transfer'}" ng-click="vm.other.how = 'transfer'" role="radio" aria-checked="{{ vm.other.how === 'transfer' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-exchange-alt"></i></span><span><span class="ta-opt__t">Bank transfer</span><span class="ta-opt__s">Seen in the club’s bank account</span></span><span class="ta-opt__dot"></span></button>
+        <div class="ta-field"><label class="ta-label" for="shp-c-n">A note <em>optional</em></label><input class="ta-input" id="shp-c-n" ng-model="vm.other.ref" maxlength="120" placeholder="e.g. in the till, or the transfer’s reference" autocomplete="off"></div>
+        <div class="ta-note ta-note--info"><i class="fas fa-info-circle"></i><div>ToAviate takes no money here. It marks {{ vm.other.rec.number }} as paid {{ vm.other.how === 'cash' ? 'in cash' : 'by bank transfer' }}, with your name and the time.</div></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.other.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.other.err }}</div></div>
+      </div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.other.step === 'choose'"><button type="button" class="ta-btn" ng-click="vm.otherClose()" no-busy-guard>Not now</button></div>
+    <div class="ta-dlg__ft" ng-if="vm.other.step === 'cash' || vm.other.step === 'busy'"><button type="button" class="ta-btn" ng-click="vm.other.step = 'choose'" ng-disabled="vm.other.step === 'busy'" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" id="shp-c-go" ng-click="vm.otherGo()" ng-disabled="vm.other.step === 'busy'"><span class="ta-spin" ng-if="vm.other.step === 'busy'"></span><i class="fas fa-check" ng-if="vm.other.step !== 'busy'"></i>Record {{ vm.other.rec.total | mcMoney }} as paid</button></div>
+  </div>
+</div>
+
+<!-- ═══ phones: the sale as a sheet ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.phone && vm.sheet && vm.page === 'till' && !vm.one && !vm.other" ta-esc="vm.closeSheet()" ng-click="$event.target === $event.currentTarget && vm.closeSheet()">
+  <div class="ta-dlg shp-sheet" role="dialog" aria-modal="true" aria-label="The sale" data-card="salesheet" data-stage="{{ vm.s.stage }}">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-store"></i>Shop</div><div class="ta-dlg__title">{{ vm.s.stage === 'sold' ? 'Sold' : vm.s.stage === 'unpaid' ? 'Not paid yet' : vm.s.stage === 'working' ? 'Recording the sale' : vm.s.rec ? 'Changing ' + vm.s.rec.number : 'This sale' }}</div><button type="button" class="ta-dlg__x" ng-click="vm.closeSheet()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body shp-sheet__body"><div ng-include="'views/v2/mc_shop/_sale.html'" ng-init="inSheet = true"></div>
+      <button type="button" class="ta-link shp-sheet__clear" ng-if="vm.s.stage === 'edit' && (vm.s.lines.length || vm.s.m || vm.s.guest) && !vm.s.clear" ng-click="vm.clearAsk()" no-busy-guard>{{ vm.s.rec ? 'Stop changing it' : 'Start again' }}</button>
+    </div>
+  </div>
+</div>

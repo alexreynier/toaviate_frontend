@@ -1,0 +1,32 @@
+<!-- Manage Club v2 › Ops › Shop (dashboard.v2.mc_shop · mc_shop_sales · mc_shop_items). Design: mockups/manage-club/shop.html.
+     McShopController (js/v2/mc_shop). Prefix shp-. Partials: _till.html (Sell), _sale.html (the sale: the rail on a computer, the sheet on
+     a phone), _sales.html (Sales), _items.html (Shop items), _dialogs.html (one-off item, paid another way, the phone's sheet). -->
+<main class="ta-page shp-page" ng-class="{'shp-page--bar': vm.page === 'till' && vm.phone}">
+  <mc-bar icon="fa-store" area="ops" title="Shop" sub="{{ vm.sub }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Shop">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'till'}" role="tab" aria-selected="{{ vm.page === 'till' }}" ng-click="vm.go('till')" no-busy-guard><i class="fas fa-cash-register"></i>Sell</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'sales'}" role="tab" aria-selected="{{ vm.page === 'sales' }}" ng-click="vm.go('sales')" no-busy-guard><i class="fas fa-receipt"></i>Sales<span class="ta-tab__n" ng-if="vm.t.unpaid.length">{{ vm.t.unpaid.length }}</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'items'}" role="tab" aria-selected="{{ vm.page === 'items' }}" ng-click="vm.go('items')" no-busy-guard><i class="fas fa-tags"></i>Shop items</button>
+        <!-- Rental items (23 Nov 2026): the other list of things the club has, lent with a booking; its own page -->
+        <a class="ta-tab shp-tab-link" ui-sref="dashboard.v2.mc_rental" title="What members can take with a flight: headsets, life jackets, a camera"><i class="fas fa-headset"></i>Rental items<i class="fas fa-arrow-right shp-tab-link__go" aria-hidden="true"></i></a>
+      </div>
+      <span class="mc-baracts">
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.page === 'items' && vm.canItems" ng-click="vm.iNew()" no-busy-guard><i class="fas fa-plus"></i><span>Add an item</span></button>
+        <button type="button" class="ta-btn" ng-if="vm.page === 'till' && vm.t" ng-click="vm.oneOff()" no-busy-guard><i class="fas fa-pen"></i><span>One-off item</span></button>
+      </span>
+    </div>
+    <mc-needs ng-if="vm.t && vm.needs.length" items="vm.needs" on-go="vm.needGo(item)"></mc-needs>
+  </mc-bar>
+
+  <section class="ta-card" ng-if="vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.reload()" no-busy-guard><i class="fas fa-sync-alt"></i>Try again</button></mc-empty>
+  </section>
+  <mc-who rows="vm.who" ng-if="!vm.err"></mc-who>
+  <section class="ta-card" aria-busy="true" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+
+  <div ng-include="'views/v2/mc_shop/_till.html'" ng-if="!vm.loading && !vm.err && vm.page === 'till'"></div>
+  <div ng-include="'views/v2/mc_shop/_sales.html'" ng-if="!vm.loading && !vm.err && vm.page === 'sales'"></div>
+  <div ng-include="'views/v2/mc_shop/_items.html'" ng-if="!vm.loading && !vm.err && vm.page === 'items'"></div>
+  <div ng-include="'views/v2/mc_shop/_dialogs.html'"></div>
+</main>

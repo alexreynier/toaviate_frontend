@@ -62,6 +62,31 @@
         <label>Country</label>
         <input type="text" ng-model="vm.org.country" />
       </div>
+      <!-- The airfield the organisation works from (21 Nov 2026): the clubs' "nearest first" search. Saved on its own. -->
+      <div class="mxo-field mxo-field--full" ng-if="vm.airfieldReady">
+        <label for="mxs_airfield">Airfield you work from</label>
+        <div class="mf-airfield-chip" ng-if="vm.airfield">
+          <span class="mf-airfield-chip__code">{{ vm.airfield.code }}</span>
+          <span class="mf-airfield-chip__title">{{ vm.airfield.title }}</span>
+          <button type="button" class="mf-airfield-chip__clear" ng-click="vm.clearAirfield()" ng-disabled="vm.airfieldBusy" aria-label="Remove the airfield"><i class="fa fa-times"></i></button>
+        </div>
+        <input id="mxs_airfield" type="text" ng-if="!vm.airfield" autocomplete="off"
+               placeholder="Search by name or ICAO code, for example Denham or EGLD"
+               ng-model="vm.airfieldSearch" ng-model-options="{ debounce: 300 }" ng-change="vm.searchAirfields()"
+               ng-focus="vm.airfieldOpen = true" ng-blur="vm.closeAirfields()" />
+        <div class="mf-airfield" ng-if="!vm.airfield && vm.airfieldOpen">
+          <div class="mf-airfield__list">
+            <div class="mf-airfield__group-label" ng-if="vm.airfieldSearch.length < 3">Type at least 3 letters to search</div>
+            <div class="mf-airfield__group-label" ng-if="vm.airfieldSearch.length >= 3 && vm.airfieldSearching"><i class="fa fa-spinner fa-spin"></i> Searching…</div>
+            <button type="button" class="mf-airfield__option" ng-repeat="r in vm.airfieldResults" ng-click="vm.pickAirfield(r)">
+              <span class="mf-airfield__option-code">{{ r.code }}</span>
+              <span class="mf-airfield__option-title">{{ r.title }}</span>
+            </button>
+            <div class="mf-airfield__group-label" ng-if="vm.airfieldSearch.length >= 3 && !vm.airfieldSearching && vm.airfieldResults.length === 0">No airfields found</div>
+          </div>
+        </div>
+        <span class="mxo-field__hint">Clubs choosing a maintenance organisation on ToAviate see the nearest ones first. Choosing an airfield saves it straight away.</span>
+      </div>
       <div class="mxo-field">
         <label>Email</label>
         <input id="mxs_email" type="email" ng-model="vm.org.email" ng-focus="vm.clearFieldError($event)" />

@@ -1,0 +1,33 @@
+<!-- <pkg-pass held who cur anim> — one held package, everywhere it is shown (package-world.js PW.pass): the ring of what is
+     left, the name and status, how it came, the aircraft, the on-hold line, the two pots, the clock; the content is the foot. -->
+<article class="pkg-pass {{ v.cls }}" ng-class="{'pkg-pass--in': anim}" ng-if="v" aria-label="{{ held.name }}" data-e2e="pkg-pass">
+  <div class="pkg-pass__top">
+    <span class="pkg-ring" ng-class="[v.ring.tone ? 'pkg-ring--' + v.ring.tone : '', anim ? 'pkg-ring--in' : '', v.ring.long ? 'pkg-ring--long' : '']" ng-attr-style="{{ v.ring.style }}">
+      <svg viewBox="0 0 80 80" aria-hidden="true"><circle class="pkg-ring__bg" cx="40" cy="40" r="34"></circle><circle class="pkg-ring__fg" cx="40" cy="40" r="34"></circle></svg>
+      <span class="pkg-ring__in"><b>{{ v.ring.big }}</b><span>{{ v.ring.small }}</span></span></span>
+    <div class="pkg-pass__id">
+      <div class="pkg-pass__hd"><h3>{{ held.name }}</h3><span class="ta-pill ta-pill--{{ v.st.tone }}" data-e2e="pkg-status"><i class="fas {{ v.st.icon }}"></i>{{ v.st.words }}</span></div>
+      <p><b ng-if="v.who">{{ v.who }}</b><span ng-if="v.who"> · </span>{{ v.how }}</p>
+      <div class="pkg-pass__ac">
+        <span ng-repeat="c in v.chips track by $index" class="pkg-acwrap">
+          <span class="pkg-type" ng-if="c.type" title="{{ c.title }}"><i class="fas fa-plane"></i>{{ c.t }}<span>{{ c.n }}</span></span>
+          <span class="ta-ac" ng-if="!c.type" ng-attr-style="{{ c.c ? '--ac:' + c.c : '' }}" title="{{ c.reg }}">{{ c.reg }}<span ng-if="c.sub">{{ c.sub }}</span></span>
+        </span>
+      </div>
+    </div>
+  </div>
+  <div class="pkg-hold" ng-if="v.hold" ng-class="{'pkg-hold--bad': v.hold.tone === 'bad'}"><i class="fas {{ v.hold.icon }}"></i><span><b>{{ v.hold.b }}</b> {{ v.hold.t }}</span></div>
+  <div class="pkg-pass__pots">
+    <div class="pkg-pot" ng-repeat="p in v.pots track by p.k">
+      <span class="pkg-pot__k"><i class="fas {{ p.ic }}"></i>{{ p.w }}</span><span class="pkg-pot__v"><b>{{ p.l }}</b> left of {{ p.of }}</span>
+      <div class="ta-meter" ng-class="{'pkg-meter--out': p.out}"><div class="ta-meter__bar" ng-attr-style="{{ p.bar }}"></div></div>
+    </div>
+  </div>
+  <div class="pkg-clock pkg-clock--open" ng-if="v.clock.open"><span class="pkg-clock__k"><i class="fas fa-infinity"></i>No use-by date</span><span class="pkg-clock__v">{{ v.clock.bought }}</span></div>
+  <div class="pkg-clock" ng-if="!v.clock.open" ng-class="v.clock.tone ? 'pkg-clock--' + v.clock.tone : ''">
+    <div class="pkg-clock__row"><span class="pkg-clock__k"><i class="fas fa-hourglass-half"></i>Use by <b>{{ v.clock.useBy }}</b></span><span class="pkg-clock__v">{{ v.clock.v }}</span></div>
+    <div class="pkg-clock__bar" ng-attr-style="{{ v.clock.bar }}"><i></i><b title="Today"></b></div>
+    <div class="pkg-clock__ends"><span>{{ v.clock.bought }}</span><span>{{ v.clock.pace }}</span></div>
+  </div>
+  <ng-transclude class="pkg-pass__foot"></ng-transclude>
+</article>

@@ -226,3 +226,79 @@ button.pro-doc--img:focus-visible { outline: 2px solid var(--ta-brand-2); outlin
 .pro-doc__pdf i { font-size: 34px; }
 .pro-doc__pdf b { font-size: 11px; letter-spacing: 0.08em; color: var(--ta-ink-2); }
 .pro-doc__pdf small { font-size: 11px; font-weight: 600; color: var(--ta-muted); }
+
+/* ═══ "Your runway" (owner, 23 Nov 2026) — <pro-runway>, views/v2/profile/_runway.html: the numbers on the loading runway.
+   The real <ta-runway> on the left (above, on a phone), the choice on the right: a joined stepper you can type in, Turn it
+   round, the other end (read only). The message line keeps its height, so saving never moves the card. ═══ */
+pro-runway { display: contents; }
+.pro-rwy__grid { display: grid; gap: 14px; min-width: 0; }
+.pro-rwy__show { display: grid; gap: 4px; min-width: 0; padding: 6px 14px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.pro-rwy__show ta-runway { display: block; min-width: 0; }
+/* here the aircraft comes back to the threshold after its take-off, so BOTH numbers can be read at rest (on a real wait it stays at the far end) */
+.pro-rwy__show .ta-runway--flying .ta-runway__plane { animation: pro-rwy-fly 3.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+@keyframes pro-rwy-fly {
+  0% { left: 4px; transform: rotate(-20deg) scale(1); opacity: 1; }
+  40% { left: 58%; transform: rotate(-28deg) scale(1.04) translateY(-4px); opacity: 1; }
+  70% { left: calc(100% - 44px); transform: rotate(-40deg) scale(1.12) translateY(-22px); opacity: 0.96; }
+  78% { left: calc(100% - 34px); transform: rotate(-40deg) scale(1.16) translateY(-30px); opacity: 0; }
+  79% { left: 4px; transform: rotate(-20deg) scale(0.92); opacity: 0; }
+  100% { left: 4px; transform: rotate(-20deg) scale(1); opacity: 1; }
+}
+.pro-rwy__cap { margin: 0; text-align: center; font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); }
+.pro-rwy__cap b { font-weight: 800; color: var(--ta-ink); }
+.pro-rwy__set { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.pro-rwy__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; }
+.pro-rwy__field { flex: none; }
+.pro-rwy__stepper { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.pro-rwy__stepper .ta-stepper__b { cursor: pointer; -webkit-touch-callout: none; }
+.pro-rwy__stepper .ta-stepper__b[disabled] { cursor: default; }
+.pro-rwy__stepper .ta-stepper__b:active:not([disabled]) { background: var(--ta-group); color: var(--ta-brand); }
+.pro-rwy__stepper .ta-stepper__b:focus-visible { outline: 2px solid var(--ta-focus-outline); outline-offset: -2px; }
+.pro-rwy__stepper .pro-rwy__n, .pro-rwy__stepper .pro-rwy__n.ng-dirty { width: 64px; height: 44px; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--ta-line); border-right: 1px solid var(--ta-line); border-radius: 0; background: var(--ta-paper); color: var(--ta-ink); text-align: center; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; -webkit-user-select: text; user-select: text; }
+.pro-rwy__stepper .pro-rwy__n:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ta-brand-2); }
+.pro-rwy__stepper .pro-rwy__n[disabled] { color: var(--ta-faint); background: var(--ta-paper-2); }
+.ta-field--error .pro-rwy__stepper { border-color: var(--ta-bad); box-shadow: 0 0 0 3px var(--ta-bad-bg); animation: ta-shake 0.4s ease-out; }
+.pro-rwy__turn { min-height: 46px; }
+.pro-rwy__turn i { color: var(--ta-accent); }
+.pro-rwy__turn--go i { animation: pro-rwy-turn 0.5s ease-in-out; }
+@keyframes pro-rwy-turn { to { transform: rotate(180deg); } }
+.pro-rwy__other { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.pro-rwy__far { display: flex; align-items: center; justify-content: center; min-width: 64px; height: 46px; padding: 0 12px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-control); background: var(--ta-paper-2); color: var(--ta-ink-2); font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
+.pro-rwy__msg { margin: 0; min-height: 36px; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.pro-rwy__msg > span { display: inline-flex; align-items: flex-start; gap: 7px; }
+.pro-rwy__msg > span > i, .pro-rwy__msg > span > .ta-spin { flex: none; margin-top: 2px; }
+.pro-rwy__msg-bad { color: var(--ta-bad-ink); font-weight: 600; }
+.pro-rwy__msg-bad .ta-link { font-size: 12.5px; margin-left: 4px; }
+.pro-rwy__msg-good { color: var(--ta-good-ink); font-weight: 700; animation: pro-rwy-saved 0.3s ease-out backwards; }
+.pro-rwy__msg-good i { color: var(--ta-good); }
+@keyframes pro-rwy-saved { from { opacity: 0; transform: translateY(3px); } }
+.pro-rwy__foot { display: flex; align-items: center; min-height: 24px; }
+.pro-rwy__foot .ta-link[disabled] { opacity: 0.5; cursor: default; }
+.pro-rwy__std { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ta-muted); }
+.pro-rwy__std i { color: var(--ta-good); font-size: 11px; }
+@media (min-width: 900px) {
+  .pro-rwy__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; }
+  .pro-rwy__show { padding: 8px 18px 14px; }
+}
+@media (max-width: 768px) {
+  /* the number and its other end side by side, the switch full width under them */
+  .pro-rwy__row { gap: 12px; }
+  .pro-rwy__field { order: 1; }
+  .pro-rwy__other { order: 2; margin-left: auto; align-items: flex-end; }
+  .pro-rwy__far { height: 46px; min-width: 76px; }
+  .pro-rwy__turn { order: 3; flex: 1 1 100%; min-height: 46px; }
+  .pro-rwy__msg { min-height: 54px; }
+  .pro-rwy__foot { min-height: 44px; }
+  .pro-rwy__cap-far { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pro-rwy__turn--go i, .pro-rwy__msg-good { animation: none; } }
+
+/* "possibly incorrect" address (mail3, 24 Nov 2026): one quiet line in the Contact card */
+.pro-doubt { margin-top: 12px; }
+.pro-doubt span { overflow-wrap: anywhere; }
+.pro-doubt__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+@media (max-width: 768px) { .pro-doubt__acts > .ta-btn { flex: 1 1 auto; justify-content: center; } }
+/* mail4: the mail service did not switch e-mail back on: the line turns amber and says why (the mark stays) */
+.pro-doubt { transition: background-color .2s ease, color .2s ease; }
+.pro-doubt__said { margin: 6px 0 0; font-weight: 600; overflow-wrap: anywhere; animation: ta-fade .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .pro-doubt { transition: none; } .pro-doubt__said { animation: none; } }

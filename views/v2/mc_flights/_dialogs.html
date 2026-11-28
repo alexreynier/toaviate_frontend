@@ -1,0 +1,145 @@
+<!-- the Flights page's dialogs: the phone's one sheet for aircraft / dates / times, Add a flight, Cancel the claim -->
+
+<!-- ═══ the phone's sheet ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'filters'" ng-click="$event.target === $event.currentTarget && vm.sheetClose()">
+  <div class="ta-dlg fl-dlg" role="dialog" aria-modal="true" aria-label="Aircraft, dates and times">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow">Flights</div><div class="ta-dlg__title">What to show</div><button type="button" class="ta-dlg__x" ng-click="vm.sheetClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body fl-sheetctl">
+      <div class="ta-field"><label class="ta-label" for="fl-ac-sheet">Aircraft</label><mc-ac-pick ng-model="vm.ac" key="id" club-id="{{ vm.club }}" none="All aircraft" placeholder="All aircraft" wide pick-id="fl-ac-sheet" on-change="vm.acChanged(value)"></mc-ac-pick></div>
+      <div class="ta-field"><span class="ta-label">Dates</span><div ng-include="'views/v2/mc_flights/_range.html'"></div></div>
+      <div class="ta-field"><span class="ta-label">How times are shown</span>
+        <div class="ta-stack" role="radiogroup">
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': !vm.viewMode}" role="radio" aria-checked="{{ !vm.viewMode }}" ng-click="vm.setMode('')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-building"></i></span><span><span class="ta-opt__t">The club’s way</span><span class="ta-opt__s">{{ vm.W.MODES[vm.clubMode].title }} · {{ vm.W.MODES[vm.clubMode].sub | lowercase }}</span></span><span class="ta-opt__dot"></span></button>
+          <button type="button" class="ta-opt" ng-repeat="k in vm.MODE_KEYS track by k" ng-class="{'ta-opt--on': vm.viewMode === k}" role="radio" aria-checked="{{ vm.viewMode === k }}" ng-click="vm.setMode(k)" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-stopwatch"></i></span><span><span class="ta-opt__t">{{ vm.W.MODES[k].title }}</span><span class="ta-opt__s">{{ vm.W.MODES[k].sub }}</span></span><span class="ta-opt__dot"></span></button>
+        </div>
+      </div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.reset()" no-busy-guard>Show everything</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.sheetClose()" no-busy-guard>Done</button></div>
+  </div>
+</div>
+
+<!-- ═══ Add a flight ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'add' && vm.add" ng-click="$event.target === $event.currentTarget && vm.addClose()">
+  <div class="ta-dlg ta-dlg--wide fl-dlg" role="dialog" aria-modal="true" aria-label="Add a flight" data-dlg="add" data-step="{{ vm.add.dup ? 'dup' : vm.add.step }}">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-plus"></i>A flight the tracker missed</div><div class="ta-dlg__title">Add a flight</div><div class="ta-dlg__sub">It joins the list as not booked in, like any tracker flight.</div><button type="button" class="ta-dlg__x" ng-click="vm.addClose()" aria-label="Close" ng-disabled="vm.add.step === 'saving'" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <!-- choose -->
+      <div ng-if="vm.add.step === 'choose'" class="ta-stack">
+        <label class="ta-drop ta-drop--lg" id="fl-add-drop" fl-file="vm.addFile(files)"><input type="file" accept=".flightlog,.xml,application/xml" class="fl-file"><span class="ta-drop__ic"><i class="fas fa-file-upload"></i></span><span class="ta-drop__t">Drop a SkyDemon log here, or choose one</span><span class="ta-drop__s">A .flightlog file, up to 20 MB. ToAviate reads the times, the route and the landings for you to check.</span></label>
+        <div class="ta-note ta-note--warn" ng-if="vm.add.readErr"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.add.readErr }}</div></div>
+        <div class="fl-or">or</div>
+        <button type="button" class="ta-opt" ng-click="vm.addHand()" id="fl-add-hand" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-keyboard"></i></span><span><span class="ta-opt__t">Type it in</span><span class="ta-opt__s">The aircraft, the times, the route and the landings</span></span><i class="fas fa-arrow-right"></i></button>
+      </div>
+      <!-- reading -->
+      <div ng-if="vm.add.step === 'reading'" class="ta-dlg__done"><span class="ta-spin ta-spin--dark"></span><h3>Reading the log</h3><p>{{ vm.add.file }}</p></div>
+      <!-- already recorded -->
+      <div ng-if="vm.add.dup" class="ta-stack">
+        <div class="ta-note ta-note--warn"><i class="fas fa-clone"></i><div><b>This flight is already recorded.</b> {{ vm.add.dup.msg }}</div></div>
+        <p class="fl-say">Adding it again makes two records of one flight. If the one on file is wrong, change it instead.</p>
+      </div>
+      <!-- the form -->
+      <div ng-if="(vm.add.step === 'form' || vm.add.step === 'saving') && !vm.add.dup" class="fl-form">
+        <div class="ta-note ta-note--good" data-slot="read" ng-if="vm.add.mode === 'log'"><i class="fas fa-file-alt"></i><div><b>Read from {{ vm.add.file }}.</b> {{ vm.add.read.reg }}<span ng-if="vm.add.read.pilot"> · pilot {{ vm.add.read.pilot }}</span> · {{ vm.add.v.date | mcDay }}<span ng-if="vm.add.v.tko && vm.add.v.ldg"> · in the air {{ vm.add.v.tko }} → {{ vm.add.v.ldg }} UTC</span>. Check it before adding.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.add.mode === 'log' && vm.add.read.start_air"><i class="fas fa-plane-departure"></i><div>The log starts with the aircraft already in the air. SkyDemon doesn’t record the taxi, so set brakes off yourself.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.add.maybeDup"><i class="fas fa-clone"></i><div><b>This may already be recorded.</b> Check the list before adding it again.</div></div>
+        <div class="fl-form__sec"><div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.add.err.plane}"><label class="ta-label" for="fl-a-reg">Aircraft <span class="ta-req">Required</span></label><mc-ac-pick ng-model="vm.add.v.plane" key="id" club-id="{{ vm.club }}" placeholder="Choose an aircraft" wide pick-id="fl-a-reg" error="vm.add.err.plane"></mc-ac-pick><span class="ta-field__msg" ng-if="vm.add.err.plane">{{ vm.add.err.plane }}</span></div>
+          <div class="ta-field"><span class="ta-label">Date <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.add.v.date" format="short" block="true"></ta-date-picker></div>
+        </div></div>
+        <div class="fl-form__sec"><div class="fl-form__k">Times <small>UTC, 24-hour: type 1050 or 10:50</small></div>
+          <div class="fl-grid-4">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.add.err.off}"><label class="ta-label" for="fl-a-off">Brakes off <span class="ta-req">Required</span></label><ta-time ng-model="vm.add.v.off" input-id="fl-a-off" label="Brakes off" step="5" format="HH:mm" not-after-now utc-day="vm.add.v.date"></ta-time><span class="ta-field__msg" ng-if="vm.add.err.off">{{ vm.add.err.off }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.add.err.tko}"><label class="ta-label" for="fl-a-tko">Take-off</label><ta-time ng-model="vm.add.v.tko" input-id="fl-a-tko" label="Take-off" step="1" format="HH:mm" near="vm.add.v.off" not-after-now utc-day="vm.add.v.date"></ta-time><span class="ta-field__msg" ng-if="vm.add.err.tko">{{ vm.add.err.tko }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.add.err.ldg}"><label class="ta-label" for="fl-a-ldg">Landing</label><ta-time ng-model="vm.add.v.ldg" input-id="fl-a-ldg" label="Landing" step="1" format="HH:mm" near="vm.add.v.tko || vm.add.v.off" not-after-now utc-day="vm.add.v.date"></ta-time><span class="ta-field__msg" ng-if="vm.add.err.ldg">{{ vm.add.err.ldg }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.add.err.on}"><label class="ta-label" for="fl-a-on">Brakes on <span class="ta-req">Required</span></label><ta-time ng-model="vm.add.v.on" input-id="fl-a-on" label="Brakes on" step="5" format="HH:mm" near="vm.add.v.ldg || vm.add.v.off" not-after-now utc-day="vm.add.v.date"></ta-time><span class="ta-field__msg" ng-if="vm.add.err.on">{{ vm.add.err.on }}</span></div>
+          </div>
+          <span class="ta-hint">Leave take-off and landing blank to use the brakes times. A flight may run past midnight.</span>
+        </div>
+        <div class="fl-form__sec"><div class="fl-form__k">Route <small>leave blank if you don’t know</small></div><div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><label class="ta-label" for="fl-a-from">From</label><mc-pick ng-model="vm.add.v.from" list="vm.afList" on-search="vm.findAf(q)" noun="airfield" icon="fa-map-marker-alt" none="Not known" placeholder="Not known" wide pick-id="fl-a-from"></mc-pick><span class="ta-hint">{{ vm.add.mode === 'log' && vm.add.read.fromHint ? vm.add.read.fromHint : 'The app searches as you type: an ICAO code or a name.' }}</span></div>
+          <div class="ta-field"><label class="ta-label" for="fl-a-to">To</label><mc-pick ng-model="vm.add.v.to" list="vm.afList" on-search="vm.findAf(q)" noun="airfield" icon="fa-map-marker-alt" none="Not known" placeholder="Not known" wide pick-id="fl-a-to"></mc-pick><span class="ta-hint" ng-if="vm.add.mode === 'log' && vm.add.read.toHint">{{ vm.add.read.toHint }}</span></div>
+        </div></div>
+        <div class="fl-form__sec"><div class="fl-form__k">Landings <small ng-if="vm.add.mode === 'log'">worked out from GPS speed and height: check them</small></div>
+          <div class="fl-grid-3">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.add.err.fs}"><span class="ta-label">Full stop</span><span class="ta-stepper" role="group" aria-label="Full-stop landings"><button type="button" class="ta-stepper__b" ng-click="vm.addStep('fs', -1)" ng-disabled="vm.add.v.fs <= 0" aria-label="Fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.add.v.fs }}</span><button type="button" class="ta-stepper__b" ng-click="vm.addStep('fs', 1)" aria-label="More" no-busy-guard><i class="fas fa-plus"></i></button></span><span class="ta-field__msg" ng-if="vm.add.err.fs">{{ vm.add.err.fs }}</span></div>
+            <div class="ta-field"><span class="ta-label">Touch-and-go</span><span class="ta-stepper" role="group" aria-label="Touch-and-gos"><button type="button" class="ta-stepper__b" ng-click="vm.addStep('tng', -1)" ng-disabled="vm.add.v.tng <= 0" aria-label="Fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.add.v.tng }}</span><button type="button" class="ta-stepper__b" ng-click="vm.addStep('tng', 1)" aria-label="More" no-busy-guard><i class="fas fa-plus"></i></button></span></div>
+            <div class="ta-field"><span class="ta-label">Away from base</span><span class="ta-stepper" role="group" aria-label="Landings away from base"><button type="button" class="ta-stepper__b" ng-click="vm.addStep('away', -1)" ng-disabled="vm.add.v.away <= 0" aria-label="Fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.add.v.away }}</span><button type="button" class="ta-stepper__b" ng-click="vm.addStep('away', 1)" aria-label="More" no-busy-guard><i class="fas fa-plus"></i></button></span></div>
+          </div>
+        </div>
+        <div class="fl-form__sec">
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.add.more"><span class="ta-toggle__txt"><span class="ta-toggle__t">Tacho, fuel, oil and notes</span><span class="ta-toggle__s">Only if you have them.</span></span><span class="ta-switch"></span></label>
+          <div class="fl-grid-4" ng-if="vm.add.more">
+            <div class="ta-field"><label class="ta-label" for="fl-a-t0">Tacho at the start</label><input class="ta-input" id="fl-a-t0" inputmode="decimal" placeholder="1234.5" ng-model="vm.add.v.tacho0"></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.add.err.tacho1}"><label class="ta-label" for="fl-a-t1">Tacho at the end</label><input class="ta-input" id="fl-a-t1" inputmode="decimal" placeholder="1235.4" ng-model="vm.add.v.tacho1"><span class="ta-field__msg" ng-if="vm.add.err.tacho1">{{ vm.add.err.tacho1 }}</span></div>
+            <div class="ta-field"><label class="ta-label" for="fl-a-fuel">Fuel uplift, litres</label><input class="ta-input" id="fl-a-fuel" inputmode="decimal" placeholder="40" ng-model="vm.add.v.fuel"></div>
+            <div class="ta-field"><label class="ta-label" for="fl-a-oil">Oil uplift, quarts</label><input class="ta-input" id="fl-a-oil" inputmode="decimal" placeholder="1" ng-model="vm.add.v.oil"></div>
+          </div>
+          <div class="ta-field" ng-if="vm.add.more"><label class="ta-label" for="fl-a-notes">Notes</label><textarea class="ta-textarea" id="fl-a-notes" placeholder="Anything worth recording about this flight" ng-model="vm.add.v.notes"></textarea></div>
+        </div>
+        <div class="ta-note"><i class="fas fa-info-circle"></i><div>No pilot and no price here. The flight joins the list as not booked in, and booking it in says who flew and what it costs.</div></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.add.msg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.add.msg }}</div></div>
+      </div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.add.step === 'choose'"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.addClose()" no-busy-guard>Cancel</button></div>
+    <div class="ta-dlg__ft" ng-if="vm.add.dup"><button type="button" class="ta-btn" ng-click="vm.add.dup = null" no-busy-guard>No, go back</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addSave(true)" id="fl-add-anyway">Yes, add it anyway</button></div>
+    <div class="ta-dlg__ft" ng-if="(vm.add.step === 'form' || vm.add.step === 'saving') && !vm.add.dup">
+      <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.addBack()" ng-disabled="vm.add.step === 'saving'" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-click="vm.addClose()" ng-disabled="vm.add.step === 'saving'" no-busy-guard>Cancel</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addSave()" id="fl-add-save" ng-disabled="vm.add.step === 'saving'"><span class="ta-spin" ng-if="vm.add.step === 'saving'"></span><i class="fas fa-plus" ng-if="vm.add.step !== 'saving'"></i>{{ vm.add.step === 'saving' ? 'Adding…' : 'Add the flight' }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Cancel the claim ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'cancel' && vm.cc" ng-click="$event.target === $event.currentTarget && vm.ccClose()">
+  <div class="ta-dlg fl-dlg" role="dialog" aria-modal="true" aria-label="Cancel the claim" data-dlg="cancel" data-step="{{ vm.cc.step }}">
+    <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><span class="ta-dlg__ic"><i class="fas fa-user-times"></i></span><div><div class="ta-dlg__title">{{ vm.cc.step === 'done' ? 'The claim is cancelled' : 'Cancel ' + (vm.cc.first || 'the') + '’s claim' }}</div><div class="ta-dlg__sub">{{ vm.cc.f.registration }} · {{ vm.cc.f.date | mcDay }} · {{ vm.W.hm(vm.cc.f._t.off) }} → {{ vm.W.hm(vm.cc.f._t.on) }}</div></div><button type="button" class="ta-dlg__x" ng-click="vm.ccClose()" aria-label="Close" ng-disabled="vm.cc.step === 'busy'" no-busy-guard>×</button></div>
+    <div class="fl-dlg__steps" ng-if="vm.cc.step !== 'load' && vm.cc.step !== 'error'"><mc-steps steps="['What it undoes', 'Why, and the money', 'Done']" now="vm.cc.step === 'done' ? 3 : vm.cc.step === 'see' ? 0 : 1"></mc-steps></div>
+    <div class="ta-dlg__body">
+      <div class="ta-dlg__done" ng-if="vm.cc.step === 'load'"><span class="ta-spin ta-spin--dark"></span><h3>Working out what it undoes</h3></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.cc.step === 'error'"><i class="fas fa-exclamation-circle"></i><div>{{ vm.cc.msg }}</div></div>
+      <!-- see -->
+      <div ng-if="vm.cc.step === 'see' && vm.cc.blocked.length" class="ta-stack">
+        <div class="ta-panel" data-slot="ccblocked"><div class="ta-panel__hd"><i class="fas fa-lock"></i>This split can’t be put back together</div><ul class="fl-blockers"><li ng-repeat="b in vm.cc.blocked track by $index">{{ b }}</li></ul></div>
+        <p class="fl-say">Cancelling the claim on half of a split releases both halves and makes them one flight again. That can’t be done for this one, so the claim stays as it is.</p>
+      </div>
+      <div ng-if="vm.cc.step === 'see' && !vm.cc.blocked.length" class="ta-stack">
+        <p class="fl-say">Use this when a flight was booked in by, or for, the wrong person. It undoes the book-in so the flight can be claimed again.</p>
+        <div data-slot="undoes"><mc-effects items="vm.cc.undo"></mc-effects></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.cc.paid"><i class="fas fa-pound-sign"></i><div><b>{{ vm.cc.paid | mcMoney }} has been paid for this flight.</b> You choose next whether it is credited, refunded or kept.</div></div>
+        <div class="ta-note" ng-if="!vm.cc.paid && vm.cc.f.invoice"><i class="fas fa-info-circle"></i><div>Nothing has been paid, so there is nothing to give back.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.cc.dd"><i class="fas fa-university"></i><div>Part of this is in a direct debit. It can’t be refunded automatically: credit the account, or refund it by hand.</div></div>
+        <div class="ta-note ta-note--bad" data-slot="other" ng-if="vm.cc.theirs"><i class="fas fa-user-friends"></i><div><b>The other half is someone else’s.</b> Cancelling releases their claim as well: their half comes off their logbook and their account, and the two halves go back to Claim a flight as one.</div></div>
+        <label class="ta-check" ng-if="vm.cc.theirs"><input type="checkbox" id="fl-cc-ack" ng-model="vm.cc.ack"><span>I understand the claim on the other half is released too</span></label>
+        <div class="ta-note ta-note--warn" ng-if="vm.cc.msg"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.cc.msg }}</div></div>
+        <button type="button" class="ta-link" ng-click="vm.ccPast()" no-busy-guard>See past cancellations <i class="fas fa-arrow-right"></i></button>
+      </div>
+      <!-- why, and the money -->
+      <div ng-if="vm.cc.step === 'confirm' || vm.cc.step === 'busy'" class="ta-stack">
+        <div class="ta-note ta-note--warn" ng-if="vm.cc.theirs"><i class="fas fa-user-friends"></i><div>Both halves are released. One choice below covers what was paid for both.</div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.cc.err.reason}"><label class="ta-label" for="fl-cc-why">Why is it being cancelled? <span class="ta-req">Required</span></label><textarea class="ta-textarea" id="fl-cc-why" maxlength="500" ng-model="vm.cc.reason" ng-change="vm.cc.err.reason = null; vm.cc.sure = false" placeholder="For example: booked in by the wrong member" ng-disabled="vm.cc.step === 'busy'"></textarea><span class="ta-field__msg" ng-if="vm.cc.err.reason">{{ vm.cc.err.reason }}</span></div>
+        <div class="ta-field" ng-if="vm.cc.paid"><span class="ta-label">{{ vm.cc.paid | mcMoney }} was paid{{ vm.cc.p.split ? ' across both halves' : '' }}. What happens to it?</span>
+          <div class="ta-stack" role="radiogroup">
+            <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.cc.action === 'credit_account'}" role="radio" aria-checked="{{ vm.cc.action === 'credit_account' }}" ng-click="vm.ccAct('credit_account')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-piggy-bank"></i></span><span><span class="ta-opt__t">Credit {{ vm.cc.first }}’s account</span><span class="ta-opt__s">It comes off their next invoice</span></span><span class="ta-opt__dot"></span></button>
+            <button type="button" class="ta-opt" ng-if="vm.cc.card" ng-class="{'ta-opt--on': vm.cc.action === 'stripe_refund'}" role="radio" aria-checked="{{ vm.cc.action === 'stripe_refund' }}" ng-click="vm.ccAct('stripe_refund')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-credit-card"></i></span><span><span class="ta-opt__t">Refund their card</span><span class="ta-opt__s">Back to the card they paid with</span></span><span class="ta-opt__dot"></span></button>
+            <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.cc.action === 'no_refund'}" role="radio" aria-checked="{{ vm.cc.action === 'no_refund' }}" ng-click="vm.ccAct('no_refund')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-ban"></i></span><span><span class="ta-opt__t">No refund</span><span class="ta-opt__s">The invoice is voided and the money is kept</span></span><span class="ta-opt__dot"></span></button>
+          </div>
+        </div>
+        <div class="ta-field" ng-if="vm.cc.paid && vm.cc.action !== 'no_refund'" ng-class="{'ta-field--error': vm.cc.err.amount}"><label class="ta-label" for="fl-cc-amt">How much</label><span class="mc-money"><b>{{ vm.fmt.money(0).charAt(0) }}</b><input class="ta-input" id="fl-cc-amt" inputmode="decimal" ng-model="vm.cc.amount" ng-change="vm.cc.err.amount = null; vm.cc.sure = false" ng-disabled="vm.cc.step === 'busy'"></span><span class="ta-field__msg" ng-if="vm.cc.err.amount">{{ vm.cc.err.amount }}</span><span class="ta-hint" ng-if="!vm.cc.err.amount">Up to {{ (vm.cc.action === 'stripe_refund' && vm.cc.refundable ? vm.cc.refundable : vm.cc.paid) | mcMoney }}, what was paid.</span></div>
+        <div class="ta-note" ng-if="!vm.cc.paid"><i class="fas fa-info-circle"></i><div>Nothing was paid, so there is no refund to decide.</div></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.cc.msg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.cc.msg }}</div></div>
+        <div class="ta-confirm" data-slot="sure" ng-if="vm.cc.sure"><span><b>This can’t be undone.</b> {{ vm.cc.name }} comes off the flight<span ng-if="vm.cc.paid && vm.cc.action !== 'no_refund'">, and {{ vm.cc.amount | mcMoney }} is {{ vm.cc.action === 'credit_account' ? 'credited to their account' : 'refunded to their card' }}</span>.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.cc.sure = false" ng-disabled="vm.cc.step === 'busy'" no-busy-guard>Back</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.ccGo()" id="fl-cc-yes" ng-disabled="vm.cc.step === 'busy'"><span class="ta-spin" ng-if="vm.cc.step === 'busy'"></span>{{ vm.cc.step === 'busy' ? 'Cancelling…' : 'Yes, cancel the claim' }}</button></div></div>
+      </div>
+      <!-- done -->
+      <div ng-if="vm.cc.step === 'done'" class="ta-stack">
+        <div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>{{ vm.cc.first }}’s claim is cancelled</h3><p>The flight is back in Claim a flight{{ vm.cc.p.split ? ' as one flight' : '' }}.</p></div>
+        <mc-effects items="vm.cc.undo"></mc-effects>
+        <span class="ta-muted">It is in “Changes made”.</span>
+      </div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.cc.step === 'see' && vm.cc.blocked.length"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ccClose()" id="fl-cc-close" no-busy-guard>Close</button></div>
+    <div class="ta-dlg__ft" ng-if="vm.cc.step === 'see' && !vm.cc.blocked.length"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.ccClose()" no-busy-guard>Keep the claim</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ccNext()" id="fl-cc-next" ng-disabled="vm.cc.theirs && !vm.cc.ack" no-busy-guard>Continue<i class="fas fa-arrow-right"></i></button></div>
+    <div class="ta-dlg__ft" ng-if="vm.cc.step === 'confirm' && !vm.cc.sure"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.ccBack()" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.ccAsk()" id="fl-cc-ask" no-busy-guard>Cancel the claim</button></div>
+    <div class="ta-dlg__ft" ng-if="vm.cc.step === 'done' || vm.cc.step === 'error'"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ccClose()" id="fl-cc-done" no-busy-guard>Done</button></div>
+  </div>
+</div>

@@ -1,0 +1,383 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   MANAGE CLUB v2 · Safety: the staff side of the SMS (package `safety`, built 20 Nov 2026)
+   From mockups/manage-club/css/club-safety.css verbatim (section 1); section 2 (at the end) = the app's own rules.
+   Prefix sfy-. Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Pre-registered by the foundation (19 Nov 2026) in index.html and the Gruntfile concat.css list.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+/* ═════ the page's own properties, in ONE block (every rule below uses these or a --ta- token) ═════
+   · The four risk bands: PROPOSED for ta-base as --ta-band-low | medium | high | extreme (bg, line, ink).
+     low = good, medium = warn (pale), high = warn (strong, hatched), extreme = bad. Night comes from the tokens they point at.
+   · The two series of the "reports a month" chart (two entity colours, checked as a pair in light and night).
+   · Ink on the zone gradient and on a solid status colour. ta-base writes #fff for this in its own rules and has no
+     token for it (PROPOSED: --ta-on-fill, --ta-on-fill-soft, --ta-on-fill-ink); until it has, the literals live here once. */
+.sfy-sq, .sfy-mx, .sfy-sw, .sfy-bb, .sfy-pickwords, .sfy-chart, .sfy-audit, .sfy-act, .sfy-stages {
+  --sfy-band-low-bg: var(--ta-good-bg); --sfy-band-low-line: var(--ta-good-line); --sfy-band-low-ink: var(--ta-good-ink);
+  --sfy-band-medium-bg: var(--ta-warn-wash); --sfy-band-medium-line: var(--ta-warn-line); --sfy-band-medium-ink: var(--ta-warn-ink);
+  --sfy-band-high-bg: repeating-linear-gradient(135deg, var(--ta-warn-bg) 0 6px, var(--ta-warn-line) 6px 7.5px); --sfy-band-high-line: var(--ta-warn); --sfy-band-high-ink: var(--ta-warn-ink);
+  --sfy-band-extreme-bg: var(--ta-bad-bg); --sfy-band-extreme-line: var(--ta-bad); --sfy-band-extreme-ink: var(--ta-bad-ink);
+  --sfy-band-none-bg: var(--ta-paper-3); --sfy-band-none-line: var(--ta-line-2); --sfy-band-none-ink: var(--ta-faint);
+  --sfy-c-haz: var(--ta-t-hire); --sfy-c-occ: var(--ta-t-solo);
+  --sfy-on: var(--mc-on, #fff); --sfy-on-soft: rgba(255, 255, 255, 0.16); --sfy-on-ink: #111827;
+}
+
+/* ═════ people ═════ */
+.sfy-who { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ta-ink-2); }
+.sfy-who > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-who--none { color: var(--ta-warn-ink); font-weight: 700; }
+.sfy-who .ta-av, .sfy-name .ta-av { flex: none; }
+.sfy-anon { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ta-muted); }
+.sfy-ref { color: var(--ta-accent); text-decoration: none; font-weight: 700; }
+a.sfy-ref:hover, a.sfy-ref:focus { color: var(--ta-brand); text-decoration: underline; }
+.sfy-h { display: block; font-size: 15px; font-weight: 800; color: var(--ta-ink); }
+.sfy-p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ta-ink-2); }
+.sfy-center { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.sfy-wrap { flex-wrap: wrap; }
+/* A short dialog gives an open picker room on a computer: the list hangs under its field, and a dialog clips what is outside
+   it (with one field, four rows of the list showed). On a phone the picker takes the whole screen. Better once, in club.css. */
+/* (a picker's list inside a dialog is laid over the window by ac-pick.js itself: no dialog rule is needed here) */
+.sfy-inline { display: flex; gap: 8px; align-items: center; } .sfy-inline .ta-input { flex: 1 1 auto; min-width: 0; }
+
+/* ═════ a risk score: a square with the number, and the band beside it ═════ */
+.sfy-sq { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ta-ink-2); white-space: nowrap; }
+.sfy-sq > b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--ta-r-sm); border: 1px solid var(--bl); background: var(--bg); color: var(--ink); font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sfy-sq--lg > b { width: 38px; height: 38px; border-radius: 10px; font-size: 17px; } .sfy-sq--lg { font-size: 13.5px; }
+.sfy-sq--low, .sfy-mx__c--low, .sfy-sw--low, .sfy-bb__seg--low, .sfy-pickwords--low { --bg: var(--sfy-band-low-bg); --bl: var(--sfy-band-low-line); --ink: var(--sfy-band-low-ink); }
+.sfy-sq--medium, .sfy-mx__c--medium, .sfy-sw--medium, .sfy-bb__seg--medium, .sfy-pickwords--medium { --bg: var(--sfy-band-medium-bg); --bl: var(--sfy-band-medium-line); --ink: var(--sfy-band-medium-ink); }
+.sfy-sq--high, .sfy-mx__c--high, .sfy-sw--high, .sfy-bb__seg--high, .sfy-pickwords--high { --bg: var(--sfy-band-high-bg); --bl: var(--sfy-band-high-line); --ink: var(--sfy-band-high-ink); }
+.sfy-sq--extreme, .sfy-mx__c--extreme, .sfy-sw--extreme, .sfy-bb__seg--extreme, .sfy-pickwords--extreme { --bg: var(--sfy-band-extreme-bg); --bl: var(--sfy-band-extreme-line); --ink: var(--sfy-band-extreme-ink); }
+.sfy-sq--none { --bg: var(--sfy-band-none-bg); --bl: var(--sfy-band-none-line); --ink: var(--sfy-band-none-ink); color: var(--ta-faint); font-weight: 500; }
+.sfy-ba { display: inline-flex; align-items: center; gap: 8px; } .sfy-ba > i { font-size: 10.5px; color: var(--ta-faint); }
+.sfy-ba .sfy-sq > span { display: none; }
+
+/* ═════ the risk matrix ═════ */
+.sfy-mx { display: grid; grid-template-columns: 18px minmax(0, 1fr); grid-template-areas: "l g" ". s"; gap: 4px 6px; min-width: 0; }
+.sfy-mx__ax { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); text-align: center; }
+.sfy-mx__ax--l { grid-area: l; writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; }
+.sfy-mx__ax--s { grid-area: s; padding-left: 96px; }
+.sfy-mx__grid { grid-area: g; display: grid; grid-template-columns: 96px repeat(5, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.sfy-mx__l, .sfy-mx__s { display: flex; min-width: 0; font-size: 11px; line-height: 1.2; color: var(--ta-muted); }
+.sfy-mx__l { align-items: center; gap: 6px; } .sfy-mx__s { flex-direction: column; align-items: center; text-align: center; gap: 1px; padding-top: 2px; }
+.sfy-mx__l b, .sfy-mx__s b { font-size: 12px; font-weight: 800; color: var(--ta-ink-2); }
+.sfy-mx__l span, .sfy-mx__s span { overflow-wrap: anywhere; }
+.sfy-mx__c { position: relative; display: grid; place-items: center; min-height: 46px; padding: 0; border: 1px solid var(--bl); border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sfy-mx__c > span { opacity: 0.75; }
+button.sfy-mx__c { cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+button.sfy-mx__c:hover { transform: scale(1.04); box-shadow: var(--ta-shadow-2); z-index: 1; }
+button.sfy-mx__c:focus-visible { outline: 3px solid var(--ta-focus-outline); outline-offset: 1px; z-index: 1; }
+/* the chosen square, and where it was: a ring with a gap, drawn as an outline (it is a mark on the picture, not a shadow) */
+.sfy-mx__c--pick, .sfy-mx__c--on { outline: 2px solid var(--ta-brand-2); outline-offset: 3px; z-index: 1; }
+.sfy-mx__c--pick > i { position: absolute; top: 3px; right: 4px; font-size: 10.5px; }
+.sfy-mx__c--pick > span { opacity: 1; font-size: 16px; font-weight: 800; }
+.sfy-mx__c--was { outline: 1.5px solid var(--ta-line-2); outline-offset: 2px; }
+.sfy-mx__c--was::after { content: "was"; position: absolute; bottom: 2px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ta-muted); }
+.sfy-mx__c--none > span { opacity: 0.4; font-weight: 500; }
+.sfy-mx__n { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px; background: var(--ta-paper); border: 1px solid var(--bl); color: var(--ta-ink); font-size: 13px; font-weight: 800; box-shadow: var(--ta-shadow-1); }
+.sfy-mx--mini { display: block; }
+.sfy-mx--mini .sfy-mx__grid { grid-template-columns: repeat(5, 13px); gap: 2px; }
+.sfy-mx--mini .sfy-mx__c { min-height: 0; width: 13px; height: 13px; border-radius: 3px; border-width: 0; opacity: 0.55; }
+.sfy-mx--mini .sfy-mx__c--pick { opacity: 1; outline: 1.5px solid var(--ta-ink); outline-offset: 2px; }
+.sfy-mx--mini .sfy-mx__c--pick > i { width: 5px; height: 5px; border-radius: 50%; background: var(--ta-ink); }
+.sfy-mx--mini .sfy-mx__c--was { opacity: 1; outline: 0; box-shadow: inset 0 0 0 1.5px var(--ta-muted); } .sfy-mx--mini .sfy-mx__c--was::after { content: none; }
+.sfy-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.sfy-legend__i { display: grid; grid-template-columns: 14px auto; gap: 0 7px; align-items: center; font-size: 11.5px; color: var(--ta-muted); line-height: 1.35; }
+.sfy-legend__i b { color: var(--ta-ink-2); font-size: 12px; } .sfy-legend__i > span { grid-column: 2; }
+.sfy-legend--row { display: flex; flex-wrap: wrap; gap: 4px 12px; } .sfy-legend--row .sfy-legend__i > span { display: none; }
+.sfy-sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--bl); background: var(--bg); }
+.sfy-shift { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.sfy-shift__h { display: grid; grid-template-columns: auto auto; grid-template-areas: "k k" "m s"; gap: 5px 10px; align-items: center; justify-content: start; }
+.sfy-shift__h .ta-sec-k { grid-area: k; } .sfy-shift__ar { color: var(--ta-faint); font-size: 14px; margin-top: 14px; }
+.sfy-pickwords { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--ta-r-tile); border: 1px solid var(--bl); background: var(--ta-paper); }
+.sfy-pickwords__n { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: var(--ta-r-tile); border: 1px solid var(--bl); background: var(--bg); color: var(--ink); font-size: 20px; font-weight: 800; }
+.sfy-pickwords b { display: block; font-size: 13.5px; color: var(--ta-ink); } .sfy-pickwords span { font-size: 12.5px; color: var(--ta-muted); }
+@media (max-width: 768px) {
+  .sfy-mx__grid { grid-template-columns: 22px repeat(5, minmax(0, 1fr)); gap: 3px; } .sfy-mx__ax--s { padding-left: 22px; }
+  /* 9.5px: the five severity words under a square a phone leaves 49px wide ("Catastrophic"); each carries its number above it */
+  .sfy-mx__l span { display: none; } .sfy-mx__l { justify-content: center; } .sfy-mx__s span { font-size: 9.5px; letter-spacing: -0.02em; white-space: nowrap; overflow-wrap: normal; }
+  .sfy-mx__c { min-height: 50px; } .sfy-legend { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ═════ the six areas ═════
+   sfy-sub is the page's own: the PAGES of the area you are in, a quiet second row under the area tabs. It is navigation, so
+   it is neither .ta-tabs (the row above it) nor .ta-chips (which filter a list). */
+@media (min-width: 769px) { .sfy-tabs .ta-tab { padding-inline: 11px; gap: 6px; } .sfy-tabs .ta-tab__n { margin-left: 0; } }
+.sfy-sub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 2px 0 0; }
+.sfy-sub__b { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px; border: 0; border-radius: var(--ta-r-pill); background: none; color: var(--ta-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sfy-sub__b i { font-size: 12px; } .sfy-sub__b:hover { background: var(--ta-paper-3); color: var(--ta-ink); }
+.sfy-sub__b--on, .sfy-sub__b--on:hover { background: var(--ta-zone-wash); color: var(--ta-zone-ink); box-shadow: inset 0 0 0 1px var(--ta-zone-line); }
+.sfy-sub__n { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--ta-warn-bg); color: var(--ta-warn-ink); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.sfy-mapbtn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 12px; border: 1px solid var(--ta-zone-line); border-radius: var(--ta-r-tile); background: var(--ta-zone-wash); color: var(--ta-ink); font: inherit; text-align: left; cursor: pointer; }
+.sfy-mapbtn__txt { flex: 1 1 auto; min-width: 0; display: grid; } .sfy-mapbtn__k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-zone-ink); }
+.sfy-mapbtn__t { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sfy-mapbtn__go { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12px; font-weight: 700; color: var(--ta-accent); }
+.sfy-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; align-items: start; }
+.sfy-map__grp { display: grid; gap: 4px; min-width: 0; } .sfy-map__grp > .ta-sec-k { padding: 0 2px 2px; }
+.sfy-map__p { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); color: var(--ta-ink); font: inherit; text-align: left; cursor: pointer; }
+.sfy-map__p:hover { border-color: var(--ta-line-2); background: var(--ta-paper-2); } .sfy-map__p > i { color: var(--ta-faint); font-size: 11px; }
+.sfy-map__p--on { border-color: var(--ta-zone-line); background: var(--ta-zone-wash); }
+.sfy-map__ic { color: var(--ta-zone-ink); }   /* a .ta-ic, in the zone's ink */
+.sfy-map__txt { flex: 1 1 auto; min-width: 0; display: grid; } .sfy-map__txt b { font-size: 13.5px; } .sfy-map__txt span { font-size: 12px; color: var(--ta-muted); line-height: 1.3; }
+.sfy-map__n { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--ta-warn-bg); color: var(--ta-warn-ink); font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; }
+@media (max-width: 768px) { .sfy-map { grid-template-columns: minmax(0, 1fr); } }
+
+/* ═════ lists: columns, tools, the chevron, what a row is waiting for ═════ */
+.sfy-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; width: 100%; min-width: 0; }
+.sfy-tools > .ta-chips { flex: 1 1 280px; } .sfy-tools > .ta-hint { flex: 1 1 260px; }
+.sfy-tools__r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sfy-tools__r .ta-search { flex: 1 1 200px; max-width: 280px; min-width: 0; } .sfy-scope, .sfy-kinds { flex: none; width: auto; }
+.sfy-cat { flex: 0 1 190px; min-width: 160px; }   /* the place of the Area picker (MCPick, bar) in a list's tools */
+.sfy-segrow { display: flex; }
+.sfy-chev { display: none; }
+.sfy-next { font-size: 12.5px; font-weight: 600; color: var(--ta-muted); } .sfy-next--warn { color: var(--ta-warn-ink); font-weight: 700; } .sfy-next--bad { color: var(--ta-bad-ink); font-weight: 800; }
+.sfy-prog { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; } .sfy-prog .ta-meter { display: block; width: 64px; flex: none; } .sfy-prog .ta-meter__bar { display: block; } .sfy-prog b { color: var(--ta-ink); }
+/* a finding's level (L1, L2, Obs, Rec): a .ta-ic with letters in it; level 1 = --bad, level 2 = --warn */
+.sfy-lvl { font-size: 11.5px; font-weight: 800; } .sfy-lvl--quiet { color: var(--ta-ink-2); }
+.sfy-linkrow .sfy-lvl { width: 26px; height: 20px; border-radius: var(--ta-r-sm); font-size: 10.5px; vertical-align: middle; }
+@media (min-width: 769px) {
+  .sfy-tools__r { flex-wrap: nowrap; flex: 0 1 auto; margin-left: auto; } .sfy-tools__r .ta-search { flex: 0 1 240px; width: 240px; }
+  .sfy-chev { display: block; justify-self: end; color: var(--ta-faint); font-size: 12px; transition: transform 0.15s ease; } .sfy-row.ta-row--open > .ta-row__main .sfy-chev { transform: rotate(180deg); }
+  .sfy-reps { --ta-row-cols: 34px minmax(0, 1.6fr) 150px 150px 132px 104px 16px; }
+  .sfy-risks { --ta-row-cols: 34px minmax(0, 1fr) 96px 140px 170px 16px; }
+  .sfy-actl { --ta-row-cols: 34px minmax(0, 1.5fr) 160px 100px 150px 16px; }
+  .sfy-mocl { --ta-row-cols: 34px minmax(0, 1fr) 110px 180px 16px; }
+  .sfy-audl { --ta-row-cols: 34px minmax(0, 1.3fr) 100px 170px 176px 16px; }
+  .sfy-findl { --ta-row-cols: 34px minmax(0, 1.5fr) 160px 100px 176px 16px; }
+  .sfy-meetl { --ta-row-cols: 34px minmax(0, 1.2fr) 150px 170px 150px 16px; }
+  .sfy-instl { --ta-row-cols: 34px minmax(0, 1fr) 220px 190px 16px; }
+  .sfy-stul { --ta-row-cols: 34px minmax(0, 1.5fr) 160px 140px 16px; }
+  .sfy-ackl { --ta-row-cols: 34px minmax(0, 1.3fr) 170px 110px 210px 16px; }
+  .sfy-bull { --ta-row-cols: 34px minmax(0, 1.4fr) 190px 210px 16px; }
+  .sfy-docl { --ta-row-cols: 34px minmax(0, 1.2fr) 150px 180px 120px 16px; }
+  .sfy-mine { --ta-row-cols: 34px minmax(0, 1fr) 170px 16px; }
+  .sfy-reps .ta-row__main, .sfy-reps .ta-list__cols, .sfy-risks .ta-row__main, .sfy-risks .ta-list__cols { gap: 12px; }
+  .sfy-reg .sfy-risks .ta-detail, .sfy-ackl .ta-detail { padding-left: 16px; }
+}
+@media (max-width: 768px) {
+  .sfy-tools__r { width: 100%; } .sfy-tools__r .ta-search { max-width: none; flex: 1 1 100%; } .sfy-scope, .sfy-kinds { flex: 1 1 auto; } .sfy-cat { flex: 1 1 100%; }
+  .sfy-col-who .sfy-who { font-size: 12.5px; }
+}
+
+/* ═════ motion: one render only. Rising in = ta-base's ta-pop; the green glow of a changed row has no shared keyframe. ═════ */
+.sfy-rise { animation: ta-pop 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+.sfy-flash > .ta-row__main, .sfy-flashbox { animation: sfy-flash 1.4s ease-out backwards; }
+@keyframes sfy-flash { from { background-color: var(--ta-good-wash); box-shadow: inset 3px 0 0 var(--ta-good); } }
+
+/* ═════ the worklist ═════
+   sfy-wk is the page's own: one thing to do, with WHO has it and the one way in (a .ta-row opens in place and has no owner
+   column; a .mc-need is the three-item strip in the page bar). The four figures beside it are the shared tiles. */
+.sfy-home { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.sfy-home__main, .sfy-home__side { display: grid; gap: 12px; min-width: 0; }
+.sfy-wk { display: grid; grid-template-columns: 34px minmax(0, 1fr) 150px auto; gap: 12px; align-items: center; width: 100%; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--ta-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sfy-wk:last-child { border-bottom: 0; } .sfy-wk:hover { background: var(--ta-paper-2); }
+.sfy-wk__txt { display: grid; min-width: 0; } .sfy-wk__txt b { font-size: 14px; font-weight: 700; color: var(--ta-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-wk__txt span { font-size: 12.5px; color: var(--ta-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-wk--bad .sfy-wk__txt span { color: var(--ta-bad-ink); }
+.sfy-wk__who { min-width: 0; } .sfy-wk__go { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ta-accent); white-space: nowrap; }
+.sfy-stand.ta-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* two across: the side column is 320px */
+/* sfy-pm__r is the page's own: a name on the left and who / what on the right, one per line (a .ta-facts is label over value) */
+.sfy-pm__hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sfy-pm__r { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; color: var(--ta-muted); min-width: 0; }
+.sfy-pm__r > span:first-child { min-width: 0; } .sfy-pm__r b { color: var(--ta-ink); } .sfy-pm__r small { font-size: 12px; }
+.sfy-pm__r--none > b { display: inline-flex; align-items: center; gap: 6px; color: var(--ta-warn-ink); font-size: 12.5px; }
+/* the audit banner: the page's own (a band in the zone's gradient that leads the worklist when a visit is near) */
+.sfy-audit { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--ta-r-card); background: var(--ta-zone-grad); color: var(--sfy-on); box-shadow: var(--ta-shadow-2); }
+.sfy-audit__ic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--ta-r-tile); background: var(--sfy-on-soft); font-size: 18px; }
+.sfy-audit__txt { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; } .sfy-audit__txt b { font-size: 15px; } .sfy-audit__txt span { font-size: 13px; line-height: 1.45; opacity: 0.9; }
+.sfy-audit .ta-btn { flex: none; background: var(--sfy-on); border-color: var(--sfy-on); color: var(--sfy-on-ink); }
+/* "Start here": the page's own (four numbered things to set up, each with its button; .ta-ready is a book-out's checks) */
+.sfy-start { display: grid; gap: 8px; }
+.sfy-start__s { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.sfy-start__n { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ta-paper-3); color: var(--ta-ink-2); font-size: 13px; font-weight: 800; }
+.sfy-start__s--done .sfy-start__n { background: var(--ta-good-bg); color: var(--ta-good-ink); } .sfy-start__s--done { opacity: 0.75; }
+.sfy-start__txt { flex: 1 1 auto; min-width: 0; display: grid; } .sfy-start__txt b { font-size: 14px; } .sfy-start__txt span { font-size: 12.5px; color: var(--ta-muted); line-height: 1.4; }
+@media (max-width: 900px) { .sfy-home { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) {
+  .sfy-wk { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px 14px; min-height: 60px; } .sfy-wk__txt b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .sfy-wk__who { grid-column: 2; grid-row: 2; } .sfy-wk__go { grid-column: 3; grid-row: 1 / span 2; font-size: 0; gap: 0; } .sfy-wk__go i { font-size: 13px; }
+  .sfy-audit { flex-wrap: wrap; } .sfy-audit .ta-btn { flex: 1 1 100%; min-height: 44px; } .sfy-start__s { flex-wrap: wrap; } .sfy-start__s .ta-btn { min-height: 40px; }
+}
+
+/* ═════ are we getting safer: reports a month (stacked bars) + the bands before and now ═════ */
+.sfy-safer { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 24px; align-items: start; }
+.sfy-safer__side { display: grid; gap: 14px; min-width: 0; }
+.sfy-chart { display: grid; gap: 10px; min-width: 0; } .sfy-chart__hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; } .sfy-chart__hd p { margin: 2px 0 0; }
+.sfy-chart__keys { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; font-weight: 600; color: var(--ta-ink-2); } .sfy-chart__keys > span { display: inline-flex; align-items: center; gap: 6px; }
+.sfy-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; } .sfy-key--haz { background: var(--sfy-c-haz); } .sfy-key--occ { background: var(--sfy-c-occ); }
+.sfy-plot { position: relative; height: 190px; padding: 14px 0 22px 26px; }
+.sfy-plot__y { position: absolute; left: 0; right: 0; bottom: calc(22px + (100% - 36px) * var(--y) / 100%); height: 0; border-top: 1px solid var(--ta-paper-3); font-size: 10.5px; line-height: 0; color: var(--ta-faint); font-variant-numeric: tabular-nums; }
+.sfy-plot__y:last-of-type { border-top-color: var(--ta-line-2); }
+.sfy-plot__bars { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 100%; }
+.sfy-bar { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 22px; min-width: 0; margin-bottom: -22px; outline: none; }
+.sfy-bar__col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; min-height: 0; }
+.sfy-bar__seg { width: min(100%, 24px); height: var(--h); min-height: 3px; flex: none; }
+.sfy-bar__seg--haz { background: var(--sfy-c-haz); } .sfy-bar__seg--occ { background: var(--sfy-c-occ); }
+.sfy-bar__col > .sfy-bar__seg:first-of-type { border-radius: 4px 4px 0 0; }
+.sfy-bar__n { font-size: 11.5px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.sfy-bar__m { align-self: end; text-align: center; font-size: 10.5px; color: var(--ta-muted); }
+.sfy-bar__tip { position: absolute; left: 50%; bottom: calc(100% - 6px); z-index: 5; display: none; gap: 3px; min-width: 132px; padding: 8px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); box-shadow: var(--ta-shadow-2); font-size: 12px; color: var(--ta-ink-2); transform: translateX(-50%); pointer-events: none; white-space: nowrap; }
+.sfy-bar__tip b { color: var(--ta-ink); } .sfy-bar__tip span { display: flex; align-items: center; gap: 6px; }
+.sfy-bar:hover .sfy-bar__tip, .sfy-bar:focus-visible .sfy-bar__tip { display: grid; }
+.sfy-bar:hover .sfy-bar__seg, .sfy-bar:focus-visible .sfy-bar__seg { filter: brightness(1.12); }
+.sfy-bar:nth-child(-n+2) .sfy-bar__tip { left: 0; transform: none; } .sfy-bar:nth-last-child(-n+2) .sfy-bar__tip { left: auto; right: 0; transform: none; }
+.sfy-bands { display: grid; gap: 6px; min-width: 0; } .sfy-bands .ta-hint { margin: 0; }
+.sfy-bb { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; font-weight: 700; color: var(--ta-muted); }
+.sfy-bb__bar { display: flex; gap: 2px; height: 26px; }
+.sfy-bb__seg { flex: var(--n) 1 0; display: grid; place-items: center; min-width: 22px; border: 1px solid var(--bl); background: var(--bg); color: var(--ink); font-size: 12px; }
+.sfy-bb__seg:first-child { border-radius: var(--ta-r-sm) 0 0 var(--ta-r-sm); } .sfy-bb__seg:last-child { border-radius: 0 var(--ta-r-sm) var(--ta-r-sm) 0; } .sfy-bb__seg:only-child { border-radius: var(--ta-r-sm); }
+@media (max-width: 900px) { .sfy-safer { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) { .sfy-plot__bars { gap: 3px; } .sfy-bar__m { letter-spacing: -0.03em; } .sfy-plot { height: 170px; } }
+
+/* ═════ one report ═════
+   The page's own: sfy-stages (the six numbered steps, the width of the card: this page is about that line, and its number
+   is quoted in the page bar; .ta-steps is the small track for a row and is used in an opened change), sfy-nextbox (the next step in words, with the ONE
+   button that does it: a .ta-note has no button), sfy-quote (the reporter's words), sfy-act (an action with its tick),
+   sfy-told (a message), sfy-tl (the timeline: ta-base has none), sfy-linkrow (a line that leads to another record). */
+.sfy-rep { display: grid; gap: 12px; } .sfy-rep__hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sfy-rep__t { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.25; color: var(--ta-ink); }
+.sfy-rep__meta { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; font-size: 13px; color: var(--ta-muted); } .sfy-rep__meta i { margin-right: 6px; color: var(--ta-faint); }
+.sfy-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 4px 0 0; padding: 0; list-style: none; }
+.sfy-stage { position: relative; display: grid; justify-items: center; gap: 5px; min-width: 0; text-align: center; }
+.sfy-stage::before { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 3px; background: var(--ta-line); }
+.sfy-stage:first-child::before { content: none; }
+.sfy-stage--done::before, .sfy-stage--now::before { background: var(--ta-good); }
+.sfy-stage__d { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ta-line-2); background: var(--ta-paper); color: var(--ta-faint); font-size: 12px; font-weight: 800; }
+.sfy-stage--done .sfy-stage__d { border-color: var(--ta-good); background: var(--ta-good); color: var(--sfy-on); font-size: 11px; }
+.sfy-stage--now .sfy-stage__d { border-color: var(--ta-brand-2); color: var(--ta-accent); outline: 4px solid color-mix(in srgb, var(--ta-brand-2) 18%, transparent); }
+.sfy-stage__t { font-size: 12px; font-weight: 700; color: var(--ta-faint); line-height: 1.25; } .sfy-stage--done .sfy-stage__t { color: var(--ta-muted); } .sfy-stage--now .sfy-stage__t { color: var(--ta-ink); font-weight: 800; }
+.sfy-nextbox { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--ta-r-tile); background: var(--ta-tint-2); border: 1px solid var(--ta-brand-line); font-size: 13.5px; line-height: 1.5; color: var(--ta-ink-2); }
+.sfy-nextbox > span { flex: 1 1 320px; min-width: 0; } .sfy-nextbox b { color: var(--ta-ink); } .sfy-nextbox .ta-btn { flex: none; }
+.sfy-nextbox--warn { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); } .sfy-nextbox--done { background: var(--ta-paper-2); border-color: var(--ta-line); }
+.sfy-life { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; } .sfy-life__main, .sfy-life__side { display: grid; gap: 12px; min-width: 0; }
+.sfy-quote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--ta-zone-line); background: var(--ta-paper-2); border-radius: 0 var(--ta-r-control) var(--ta-r-control) 0; font-size: 14px; line-height: 1.55; color: var(--ta-ink); }
+.sfy-files { display: flex; gap: 8px; flex-wrap: wrap; }
+.sfy-by { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; } .sfy-by .sfy-who { font-size: 14px; font-weight: 700; color: var(--ta-ink); } .sfy-by .ta-hint { flex: 1 1 200px; margin: 0; }
+.sfy-linkrow { display: flex; gap: 10px; align-items: baseline; font-size: 13px; line-height: 1.7; color: var(--ta-ink-2); } .sfy-linkrow > i { color: var(--ta-zone-ink); font-size: 12px; width: 14px; text-align: center; flex: none; }
+.sfy-linkrow small { color: var(--ta-muted); }
+.sfy-cardft, .sfy-more { display: flex; gap: 8px; flex-wrap: wrap; }
+.sfy-facts1 { grid-template-columns: minmax(0, 1fr); } .sfy-facts1 .ta-fact dd { font-weight: 500; line-height: 1.5; }
+.sfy-acts { display: grid; gap: 8px; }
+.sfy-act { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.sfy-act__tick { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 10.5px; align-self: start; margin-top: 1px; }
+.sfy-act__tick--done { background: var(--ta-good); color: var(--sfy-on); } .sfy-act__tick--todo { border: 2px solid var(--ta-line-2); color: transparent; } .sfy-act__tick--late { border: 2px solid var(--ta-bad); color: transparent; }
+.sfy-act__txt { display: grid; gap: 3px; min-width: 0; } .sfy-act__txt b { font-size: 13.5px; color: var(--ta-ink); } .sfy-act__txt > span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--ta-muted); }
+.sfy-act__ev { font-style: italic; }
+.sfy-seen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sfy-told { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: 4px var(--ta-r-tile) var(--ta-r-tile) var(--ta-r-tile); background: var(--ta-paper-2); min-width: 0; }
+.sfy-told__hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ta-muted); } .sfy-told__hd b { font-size: 13.5px; color: var(--ta-ink); }
+.sfy-told p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ta-ink-2); } .sfy-told--note { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); border-radius: var(--ta-r-tile); }
+.sfy-told .ta-btn { justify-self: start; }
+.sfy-tl { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.sfy-tl__i { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 0 12px; padding: 0 0 14px 16px; }
+.sfy-tl__i::before { content: ""; position: absolute; left: 3px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--ta-good); }
+.sfy-tl__i::after { content: ""; position: absolute; left: 7px; top: 16px; bottom: -4px; width: 1px; background: var(--ta-line-2); } .sfy-tl__i:last-child::after { content: none; } .sfy-tl__i:last-child { padding-bottom: 0; }
+.sfy-tl__d { font-size: 11.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; padding-top: 1px; } .sfy-tl__w { display: grid; min-width: 0; } .sfy-tl__w b { font-size: 13px; color: var(--ta-ink); } .sfy-tl__w span { font-size: 12px; color: var(--ta-muted); }
+.sfy-tl__i--next::before { background: var(--ta-paper); border: 2px solid var(--ta-brand-2); } .sfy-tl__i--next .sfy-tl__w b { color: var(--ta-accent); } .sfy-tl__i--next .sfy-tl__d { font-weight: 800; color: var(--ta-accent); }
+.sfy-dgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px 22px; align-items: start; min-width: 0; } .sfy-dgrid > div { display: grid; gap: 8px; min-width: 0; }
+@media (max-width: 900px) { .sfy-life { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) {
+  .sfy-rep__t { font-size: 19px; } .sfy-stage__t { display: none; } .sfy-stage--now .sfy-stage__t { display: block; position: absolute; top: 34px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11.5px; }
+  .sfy-stage:first-child.sfy-stage--now .sfy-stage__t { left: 0; transform: none; } .sfy-stage:last-child .sfy-stage__t { display: block; position: absolute; top: 34px; right: 0; white-space: nowrap; font-size: 11.5px; color: var(--ta-good-ink); }
+  .sfy-stage:last-child.sfy-stage--todo .sfy-stage__t { display: none; }
+  .sfy-stages { padding-bottom: 22px; }
+  .sfy-act { grid-template-columns: 24px minmax(0, 1fr); } .sfy-act > .ta-pill, .sfy-act > .ta-btn { grid-column: 2; justify-self: start; } .sfy-act > .ta-btn { min-height: 40px; }
+  .sfy-dgrid { grid-template-columns: minmax(0, 1fr); } .sfy-cardft .ta-btn, .sfy-more .ta-btn { min-height: 44px; flex: 1 1 auto; } .sfy-by .ta-btn { min-height: 40px; }
+}
+
+/* ═════ the risk register page ═════ */
+.sfy-reg { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 12px; align-items: start; }
+.sfy-mxcard { display: grid; gap: 12px; position: sticky; top: 12px; } .sfy-mxcard .sfy-mx__s span { /* 9.5px: see the phone rule of the matrix; the card's squares are 58px wide */ font-size: 9.5px; letter-spacing: -0.02em; white-space: nowrap; overflow-wrap: normal; } .sfy-mxcard .sfy-scope { width: 100%; } .sfy-mxcard .sfy-mx__grid { grid-template-columns: 22px repeat(5, minmax(0, 1fr)); } .sfy-mxcard .sfy-mx__ax--s { padding-left: 22px; } .sfy-mxcard .sfy-mx__l span { display: none; } .sfy-mxcard .sfy-mx__l { justify-content: center; }
+@media (max-width: 1100px) { .sfy-reg { grid-template-columns: minmax(0, 1fr); } .sfy-mxcard { position: static; } }
+@media (max-width: 768px) { .sfy-mxcard .sfy-mx__grid { grid-template-columns: 22px repeat(5, minmax(0, 1fr)); } .sfy-mxcard .sfy-mx__ax--s { padding-left: 22px; } }
+
+/* ═════ checks · members ═════
+   sfy-ring is "who to ring" (the emergency contacts, numbered in the order to ring them): nothing to do with .ta-ring.
+   Who confirmed / opened / has not opened = the shared tiles as buttons (MC.tiles with act + on). sfy-name is the page's
+   own: a person with their picture in a pill (a .ta-tag has no picture). */
+.sfy-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.sfy-ring { display: grid; gap: 8px; }
+.sfy-ring__c { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); min-width: 0; }
+.sfy-ring__n { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--ta-paper-3); font-size: 12px; font-weight: 800; color: var(--ta-ink-2); }
+.sfy-ring__txt { flex: 1 1 auto; min-width: 0; display: grid; } .sfy-ring__txt b { font-size: 14px; } .sfy-ring__txt span { font-size: 12.5px; color: var(--ta-muted); line-height: 1.35; }
+.sfy-ring__tel { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 15px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; white-space: nowrap; } .sfy-ring__tel i { font-size: 11px; color: var(--ta-good); }
+.sfy-names { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+.sfy-name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; background: var(--ta-paper); border: 1px solid var(--ta-line); font-size: 12.5px; font-weight: 600; color: var(--ta-ink-2); }
+@media (max-width: 900px) { .sfy-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) { .sfy-ring__c { flex-wrap: wrap; } .sfy-ring__tel { flex: 1 1 100%; padding-left: 38px; } }
+
+/* ═════ people & posts ═════ */
+.sfy-posts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.sfy-post { display: grid; gap: 12px; align-content: start; } .sfy-post--none { border-style: dashed; border-color: var(--ta-warn-line); }
+.sfy-post__who { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.sfy-post__who > div { flex: 1 1 auto; min-width: 0; display: grid; } .sfy-post__who > div b { font-size: 15px; color: var(--ta-ink); } .sfy-post__who > div span { font-size: 12px; color: var(--ta-muted); line-height: 1.35; }
+.sfy-post__who--none { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); } .sfy-post__who--none b { color: var(--ta-warn-ink); }
+.sfy-post__can { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--ta-ink-2); } .sfy-post__can i { margin-right: 8px; font-size: 10.5px; color: var(--ta-good); }
+.sfy-post__held { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--ta-paper-3); } .sfy-post__held .ta-sec-k { flex: 1 1 100%; } .sfy-post__held .ta-tag i { font-size: 10.5px; }
+@media (max-width: 1100px) { .sfy-posts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .sfy-posts { grid-template-columns: minmax(0, 1fr); } .sfy-post__who .ta-btn { min-height: 40px; } }
+
+/* ═════ the auditor's view ═════ */
+.sfy-evs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.sfy-ev { display: grid; gap: 10px; min-width: 0; align-content: start; } .sfy-ev:nth-child(3), .sfy-ev:nth-child(4), .sfy-ev:nth-child(9) { grid-column: 1 / -1; }
+.sfy-ev .ta-ref { white-space: nowrap; }
+@media (min-width: 769px) { .sfy-ev .ta-table td:last-child { white-space: nowrap; } }
+.sfy-ev .ta-table td small { color: var(--ta-muted); } .sfy-ev .sfy-sq > span { display: none; }
+.sfy-gaps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; font-weight: 600; color: var(--ta-ink); }
+.sfy-gaps li::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--ta-warn); vertical-align: middle; }
+.sfy-audhero .ta-hero__title { font-size: 26px; }
+@media (max-width: 900px) { .sfy-evs, .sfy-gaps { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) { .sfy-ev .ta-table th, .sfy-ev .ta-table td { padding: 8px 9px; } .sfy-ev .ta-table { font-size: 12.5px; } .sfy-ev .ta-table td:nth-child(2) { min-width: 132px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sfy-rise, .sfy-flash > .ta-row__main, .sfy-flashbox { animation: none; }
+  button.sfy-mx__c, .sfy-chev { transition: none; } button.sfy-mx__c:hover { transform: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   SECTION 2 — the app's own rules (Angular hosts, includes, dialogs, the member side's additions)
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+/* hosts and includes take no box: the markup inside is the mockup's */
+.sfy-contents, sfy-matrix, sfy-sq, sfy-who { display: contents; }
+.sfy-page { display: grid; gap: 12px; align-content: start; }
+.sfy-page > .sfy-contents > section, .sfy-page > section { min-width: 0; }
+/* the area tabs on a computer, the "All of Safety" button on a phone (both drawn; one is shown) */
+.sfy-tabs { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 768px) { .sfy-tabs { display: none; } }
+@media (min-width: 769px) { .sfy-mapbtn { display: none; } }
+/* a row's lead avatar (instructors, students) sits in the 34px lead column */
+.sfy-row .ta-row__lead .ta-av { width: 30px; height: 30px; }
+/* a person picker or a date inside the generic form takes the field's width */
+.sfy-form .ta-field > .tadp-field, .sfy-form .ta-field ta-date-picker { display: block; }
+.sfy-form .sfy-nodate { justify-self: start; }
+/* the file chosen for a new document version */
+.sfy-file { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); font-size: 13px; color: var(--ta-ink-2); min-width: 0; }
+.sfy-file > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-file__in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+label.ta-drop { cursor: pointer; }
+/* an error the server gave, said in the dialog */
+.sfy-dlgerr { margin: 0; }
+/* the names in "who has confirmed": a search when the list is long */
+.sfy-names__find { display: flex; gap: 8px; align-items: center; }
+.sfy-names__find .ta-search { flex: 1 1 240px; max-width: 320px; }
+/* the post-holder history (who held a post before) */
+.sfy-hist { display: grid; gap: 0; }
+.sfy-hist .sfy-pm__r b { font-weight: 700; }
+/* the attendance of a meeting: one line per person with two small switches */
+.sfy-att { display: grid; gap: 6px; }
+.sfy-att__r { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--ta-paper-3); font-size: 13px; }
+.sfy-att__r:first-child { border-top: 0; }
+/* the busy dialog's runway sits centred */
+.sfy-busy .ta-dlg__body { padding-block: 18px; }
+/* "Look up a reference" on My Account → Safety (member side) */
+.sfy-look { display: grid; gap: 10px; }
+.sfy-look__row { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.sfy-look__row .ta-input { flex: 1 1 200px; min-width: 0; text-transform: uppercase; }
+.sfy-look__res { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.sfy-look__hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* "Safety: yours to do" on My Account → Safety */
+.sfy-mine .ta-row__sub small { color: var(--ta-muted); }
+@media (max-width: 768px) {
+  .sfy-look__row .ta-btn { flex: 1 1 100%; min-height: 44px; }
+  .sfy-names__find .ta-search { max-width: none; }
+}
+/* "Safety: yours to do": a row's status and its one button sit together on the right */
+.sfy-mine .ta-row__meta { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 769px) { .sfy-mine.ta-list { --ta-row-cols: 34px minmax(0, 1fr) auto 16px; } }

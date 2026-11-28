@@ -1,0 +1,43 @@
+<!-- one flight's record and that time's answers (course-hirers.js hrecDlg), opened from a check's Records and from a hirer's row.
+     Scope: vm (McCrsRecord: vm.rec = { row, check, who, tab, note, loading, missing }). -->
+<div class="ta-dlg-scrim" ng-click="vm.recClose()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="crs-rdlg-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.recClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.rec.check ? 'fa-clipboard-check' : 'fa-graduation-cap'"></i>Flown with an instructor</div>
+      <div class="ta-dlg__title" id="crs-rdlg-t">{{ vm.rec.check ? vm.rec.check.title : (vm.rec.note ? vm.rec.note.what : 'A flight') }}<span ng-if="vm.rec.row || vm.rec.note"> · {{ (vm.rec.row ? vm.rec.row.on : vm.rec.note.on) | mcDate }}</span></div>
+      <div class="ta-dlg__sub">{{ vm.rec.who }}<span ng-if="vm.rec.row"> · with {{ vm.rec.row.instructor.name }}<span ng-if="vm.rec.row.type || vm.rec.row.registration"> in a {{ vm.rec.row.type || vm.rec.row.registration }}</span></span><span ng-if="vm.rec.note"> · with {{ vm.rec.note.instructor }}</span></div></div>
+    <div class="ta-dlg__body crs-recdlg">
+      <mc-skel n="3" ng-if="vm.rec.loading"></mc-skel>
+      <div class="crs-el__empty" ng-if="vm.rec.missing">The record of this flight could not be found among the check’s records.</div>
+      <!-- a lesson on a course (not a check): its record lives with the course -->
+      <div class="crs-el__empty" ng-if="vm.rec.note"><b>{{ vm.rec.note.what }}.</b> A lesson on a course, signed off by {{ vm.rec.note.instructor }} on {{ vm.rec.note.on | mcDate }}. Its grades and remarks are kept with the course, in {{ vm.rec.who }}’s training record. As a flight with one of the club’s instructors it restarted their clock.</div>
+      <div class="crs-contents" ng-if="vm.rec.row">
+        <div class="ta-chips" role="tablist" aria-label="Show" ng-if="vm.rec.row.answers">
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.rec.tab !== 'ans'}" role="tab" aria-selected="{{ vm.rec.tab !== 'ans' ? 'true' : 'false' }}" ng-click="vm.rec.tab = 'rec'" no-busy-guard><i class="fas fa-folder-open"></i>Record</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.rec.tab === 'ans'}" role="tab" aria-selected="{{ vm.rec.tab === 'ans' ? 'true' : 'false' }}" ng-click="vm.rec.tab = 'ans'" no-busy-guard><i class="fas fa-question-circle"></i>Answers<span ng-if="vm.rec.row.answers.of"> {{ vm.rec.row.answers.score }} of {{ vm.rec.row.answers.of }}</span></button></div>
+        <div class="crs-contents" ng-if="vm.rec.tab !== 'ans'">
+          <dl class="ta-facts ta-facts--3">
+            <div class="ta-fact"><dt>Signed off</dt><dd>{{ vm.rec.row.signed_off ? (vm.rec.row.on | mcDate) : 'Not yet' }} <small>· by {{ vm.rec.row.instructor.name }}</small></dd></div>
+            <div class="ta-fact"><dt>Aircraft</dt><dd>{{ vm.rec.row.registration || 'Not kept' }}<small ng-if="vm.rec.row.type"> · {{ vm.rec.row.type }}</small></dd></div>
+            <div class="ta-fact"><dt>Who</dt><dd>{{ vm.rec.row.student.name }}</dd></div>
+          </dl>
+          <div class="ta-field"><span class="ta-label">What was looked at</span>
+            <span class="crs-grades" ng-if="vm.rec.row.grades.length"><span class="crs-grade" ng-repeat="g in vm.rec.row.grades" ng-attr-style="--g:{{ g.colour || '#94a3b8' }}">{{ g.n }} · {{ g.grade }}</span></span>
+            <span class="crs-line" ng-if="!vm.rec.row.grades.length">No grades on this record.</span></div>
+          <div class="ta-field" ng-if="vm.rec.row.remarks"><span class="ta-label">{{ vm.rec.row.instructor.name }}’s remarks</span><div class="crs-remark">{{ vm.rec.row.remarks }}</div></div>
+          <div class="ta-note"><i class="fas fa-redo"></i><div><b>What it changed.</b> Signing it off restarted {{ vm.rec.who }}’s clock. It is kept with every other flight in their training record, and {{ vm.rec.who }} sees it in My Account.</div></div>
+        </div>
+        <div class="crs-contents" ng-if="vm.rec.tab === 'ans' && vm.rec.row.answers">
+          <dl class="ta-facts ta-facts--3">
+            <div class="ta-fact"><dt>Score</dt><dd>{{ vm.rec.row.answers.score != null ? vm.rec.row.answers.score + ' of ' + vm.rec.row.answers.of : 'Not marked yet' }}<small ng-if="vm.recPct(vm.rec.row.answers) != null"> · {{ vm.recPct(vm.rec.row.answers) }}%</small></dd></div>
+            <div class="ta-fact"><dt>Released</dt><dd>{{ vm.rec.row.answers.released ? 'To the hirer' : 'Not yet' }}</dd></div>
+            <div class="ta-fact"><dt>Answered</dt><dd>Before the flight</dd></div>
+          </dl>
+          <span class="ta-hint">Each answer, the right ones and the instructor’s notes are in the review.</span>
+          <div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.recReview(vm.rec.row.answers)" no-busy-guard><i class="fas fa-external-link-alt"></i>Open the answers</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.recClose()" no-busy-guard>Close</button></div>
+  </div>
+</div>

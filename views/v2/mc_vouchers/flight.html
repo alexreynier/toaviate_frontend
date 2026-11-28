@@ -1,0 +1,106 @@
+<!-- Manage Club v2 › Admin › Voucher setup › one voucher flight (dashboard.v2.mc_voucher_flight / _add). Design: mockups/
+     manage-club/voucher-setup.html, page "One flight". McVoucherFlightController (js/v2/mc_vouchers/mc_voucher_setup.js). -->
+<main class="ta-page vch">
+  <mc-bar icon="{{ vm.isNew ? 'fa-plus' : 'fa-plane' }}" area="admin" title="{{ vm.isNew ? 'Add a voucher flight' : (vm.orig.title || 'A voucher flight') }}" sub="{{ vm.isNew ? 'One thing a customer can buy' : vm.orig ? vm.F.plural(vm.orig.sold, 'voucher') + ' sold, ' + vm.orig.open + ' still to fly' : '' }}" back-state="dashboard.v2.mc_voucher_setup" back-label="Voucher flights"></mc-bar>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Voucher flights</button></mc-empty></section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="vm.ff && !vm.err">
+    <div class="ta-stack">
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-align-left"></i><span class="ta-card__step">1</span></span><div class="ta-card__ttl"><h3>What people read</h3><p>On your website, on the voucher and in the email</p></div></div>
+        <div class="ta-form">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.title}"><label class="ta-label" for="vch-t">Name <span class="ta-req">Required</span></label><input class="ta-input" id="vch-t" ng-model="vm.ff.title" ng-change="vm.typed('title')" placeholder="30-minute trial lesson" maxlength="60" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.title">{{ vm.e.title }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.short}"><label class="ta-label" for="vch-s">One line <em>under the name</em></label><input class="ta-input" id="vch-s" ng-model="vm.ff.short" ng-change="vm.typed('short')" placeholder="Take the controls with an instructor beside you." maxlength="120" autocomplete="off">
+            <span class="ta-field__msg" ng-if="vm.e.short">{{ vm.e.short }}</span><span class="ta-hint" ng-if="!vm.e.short">{{ 120 - (vm.ff.short || '').length }} characters left.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.long}"><label class="ta-label" for="vch-l">The full description</label><textarea class="ta-textarea" id="vch-l" ng-model="vm.ff.long" ng-change="vm.typed('long')" placeholder="What happens on the day, who it suits, what to bring." maxlength="5000"></textarea>
+            <span class="ta-field__msg" ng-if="vm.e.long">{{ vm.e.long }}</span><span class="ta-hint" ng-if="!vm.e.long">Plain words. A blank line starts a new paragraph; a line starting with a dash becomes a bullet point.</span></div>
+          <div class="ta-field"><span class="ta-label">Photos <em>(up to 10)</em></span>
+            <div class="vch-photos">
+              <span class="vch-photo" ng-repeat="img in vm.images track by img.id"><vch-pic flight-id="vm.id" photo="vm.photos[img.id]"></vch-pic><span class="vch-photo__tag" ng-if="$first">First</span>
+                <span class="vch-photo__tools"><button type="button" ng-click="vm.movePhoto($index, -1)" ng-if="!$first" aria-label="Earlier" no-busy-guard><i class="fas fa-chevron-left"></i></button><button type="button" ng-click="vm.movePhoto($index, 1)" ng-if="!$last" aria-label="Later" no-busy-guard><i class="fas fa-chevron-right"></i></button>
+                  <button type="button" class="vch-photo__x" ng-class="{'vch-photo__x--sure': img._sure}" ng-click="vm.removePhoto(img)" aria-label="Take it off" no-busy-guard><i class="fas" ng-class="img._sure ? 'fa-trash-alt' : 'fa-times'"></i><span ng-if="img._sure">Sure?</span></button></span></span>
+              <label class="ta-drop ta-drop--sm vch-photo vch-photo--add" ng-if="!vm.isNew && vm.images.length < 10" ng-class="{'vch-photo--busy': vm.uploading}"><span class="ta-spin" ng-if="vm.uploading"></span><i class="fas fa-camera" ng-if="!vm.uploading"></i>Add<input type="file" class="vch-file" accept="image/jpeg,image/png,image/gif" vch-file="vm.addPhoto(file)" ng-disabled="vm.uploading"></label>
+            </div>
+            <span class="ta-hint">{{ vm.isNew ? 'Add photos once the flight is saved.' : 'The first one is the picture on the card. Use the arrows to change the order.' }}</span></div>
+        </div>
+      </section>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane-departure"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>The flying</h3><p>How long, and in what</p></div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.air_minutes}"><span class="ta-label">The flight · brakes off to brakes on</span>
+            <div class="vch-stepline"><span class="ta-stepper" role="group"><button type="button" class="ta-stepper__b" ng-click="vm.step('air', -5, 15, 240)" ng-disabled="vm.ff.air <= 15" aria-label="Fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.ff.air }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('air', 5, 15, 240)" ng-disabled="vm.ff.air >= 240" aria-label="More" no-busy-guard><i class="fas fa-plus"></i></button></span> <span class="vch-unit">minutes</span></div>
+            <span class="ta-field__msg" ng-if="vm.e.air_minutes">{{ vm.e.air_minutes }}</span><span class="ta-hint" ng-if="!vm.e.air_minutes">What the customer is buying: measured from brakes off to brakes on, in 5-minute steps.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.slot_minutes}"><span class="ta-label">At the airfield</span>
+            <div class="vch-stepline"><span class="ta-stepper" role="group"><button type="button" class="ta-stepper__b" ng-click="vm.step('slot', -15, vm.ff.air, 480)" ng-disabled="vm.ff.slot <= vm.ff.air" aria-label="Fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.ff.slot }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('slot', 15, vm.ff.air, 480)" ng-disabled="vm.ff.slot >= 480" aria-label="More" no-busy-guard><i class="fas fa-plus"></i></button></span> <span class="vch-unit">minutes</span></div>
+            <span class="ta-field__msg" ng-if="vm.e.slot_minutes">{{ vm.e.slot_minutes }}</span><span class="ta-hint" ng-if="!vm.e.slot_minutes">The length of the booking: briefing, the flight, a debrief. The free times offered for a voucher use it.</span></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.e.plane_ids}" data-slot="aircraft"><label class="ta-label" for="vch-acq">Aircraft that can fly it <span class="ta-req">Required</span></label>
+          <mc-ac-pick ng-model="vm.ac" list="vm.acList" key="id" multi types later="false" all wide pick-id="vch-acq" placeholder="Type a registration or a type" error="vm.e.plane_ids" on-change="vm.acChanged()"></mc-ac-pick>
+          <span class="ta-field__msg" ng-if="vm.e.plane_ids">{{ vm.e.plane_ids === true ? 'Choose at least one aircraft' : vm.e.plane_ids }}</span><span class="ta-hint" ng-if="!vm.e.plane_ids">A voucher can only be booked on one of these. Type the end of a registration, or tick a whole type.</span></div>
+        <div class="ta-note" ng-if="!vm.isNew"><i class="fas fa-chalkboard-teacher"></i><div><b>Who can fly it with a customer:</b> {{ vm.instructorsLine() }} That is set per instructor. <button type="button" class="ta-link" ng-click="vm.openInstructors()" no-busy-guard>Open Instructors <i class="fas fa-arrow-right"></i></button></div></div>
+      </section>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pound-sign"></i><span class="ta-card__step">3</span></span><div class="ta-card__ttl"><h3>Price, and how long it lasts</h3><p>What the customer pays, VAT included</p></div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.price}"><label class="ta-label" for="vch-p">Price <span class="ta-req">Required</span></label><span class="mc-money"><b>£</b><input class="ta-input" id="vch-p" ng-model="vm.ff.price" ng-change="vm.typed('price')" inputmode="decimal" autocomplete="off"></span>
+            <span class="ta-field__msg" ng-if="vm.e.price">{{ vm.e.price }}</span><span class="ta-hint" ng-if="!vm.e.price">In pounds, to the penny. VAT is included.</span></div>
+          <!-- Q44 (owner, 21 Nov 2026): one billing code per voucher flight (a 40-minute and a 60-minute voucher can differ, or share one) -->
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.accounting_ref}" data-e2e="vch-bill"><label class="ta-label" for="vch-a">Billing code <em>(optional)</em></label>
+            <mc-pick ng-model="vm.ff.acc" list="vm.billOpts" pick-id="vch-a" noun="code" icon="fa-calculator" free="A code of its own" clear wide placeholder="{{ vm.billOpts.length ? 'Choose or type a code' : 'Type a code' }}" error="vm.e.accounting_ref" on-change="vm.typed('accounting_ref')"></mc-pick>
+            <span class="ta-field__msg" ng-if="vm.e.accounting_ref">{{ vm.e.accounting_ref }}</span>
+            <span class="ta-hint" ng-if="!vm.e.accounting_ref && vm.bill.code">Leave it empty to use the club’s voucher code ({{ vm.bill.code }}{{ vm.bill.from === 'rules' ? ', set in Rules' : ', from Accounting' }}). On the sale’s line in the accounting export.</span>
+            <span class="ta-hint" ng-if="!vm.e.accounting_ref && !vm.bill.code">Leave it empty to use the club’s voucher code: none set yet (Rules, or Accounting → Codes). On the sale’s line in the accounting export.</span></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.e.valid_months}"><span class="ta-label">Use it within</span>
+          <div class="ta-seg vch-seg4" role="radiogroup"><button type="button" class="ta-seg__opt" ng-repeat="o in vm.VALID track by o[0]" ng-class="{'ta-seg__opt--on': vm.ff.valid == o[0]}" role="radio" aria-checked="{{ vm.ff.valid == o[0] ? 'true' : 'false' }}" ng-click="vm.ff.valid = o[0]" no-busy-guard>{{ o[1] }}</button></div>
+          <span class="ta-hint">Counted from the day it is bought. You can give one voucher more time later.<span ng-if="[6, 12, 18, 24].indexOf(+vm.ff.valid) < 0"> Now: {{ vm.ff.valid }} months.</span></span></div>
+      </section>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-check"></i><span class="ta-card__step">4</span></span><div class="ta-card__ttl"><h3>Who can fly</h3><p>Shown before they buy, and printed on the voucher</p></div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.min_age}"><span class="ta-label">Youngest</span><div class="vch-stepline"><span class="ta-stepper" role="group"><button type="button" class="ta-stepper__b" ng-click="vm.step('min', -1, 8, 21)" ng-disabled="vm.ff.min <= 8" aria-label="Younger" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.ff.min }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('min', 1, 8, 21)" ng-disabled="vm.ff.min >= 21" aria-label="Older" no-busy-guard><i class="fas fa-plus"></i></button></span> <span class="vch-unit">years</span></div></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.max_weight_kg}"><span class="ta-label">Heaviest</span><div class="vch-stepline"><span class="ta-stepper" role="group"><button type="button" class="ta-stepper__b" ng-click="vm.step('kg', -5, 60, 140)" ng-disabled="vm.ff.kg <= 60" aria-label="Lighter" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.ff.kg }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('kg', 5, 60, 140)" ng-disabled="vm.ff.kg >= 140" aria-label="Heavier" no-busy-guard><i class="fas fa-plus"></i></button></span> <span class="vch-unit">kg</span></div></div>
+        </div>
+        <div class="ta-note"><i class="fas fa-user-friends"></i><div><b>Passengers are not part of a voucher.</b> Whether someone may come along is decided on the day by an admin and the instructor, and nothing about it is promised online or on the voucher.</div></div>
+      </section>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-store"></i><span class="ta-card__step">5</span></span><div class="ta-card__ttl"><h3>Where it is sold</h3><p>Switch it off without losing it</p></div></div>
+        <div class="mc-switches">
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.ff.web"><span class="ta-toggle__txt"><span class="ta-toggle__t">On your website</span><span class="ta-toggle__s">{{ vm.ff.web ? 'In the widget, for anyone to buy.' : 'Not shown in the widget.' }}</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.ff.desk"><span class="ta-toggle__txt"><span class="ta-toggle__t">At the desk</span><span class="ta-toggle__s">{{ vm.ff.desk ? 'In “Sell a voucher”.' : 'Staff can’t sell it.' }}</span></span><span class="ta-switch"></span></label>
+        </div>
+        <div class="ta-field" ng-if="!vm.ff.web && !vm.ff.desk" ng-class="{'ta-field--error': vm.e.off_note}"><label class="ta-label" for="vch-why">A note for the office <em>(optional)</em></label><input class="ta-input" id="vch-why" ng-model="vm.ff.off_note" placeholder="For example: the aircraft is away until spring" maxlength="160" autocomplete="off"><span class="ta-hint">Shown in the list of flights, so nobody wonders why.</span></div>
+      </section>
+
+      <div class="ta-note ta-note--bad" ng-if="vm.saveErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.saveErr }}</div></div>
+      <div class="ta-actionbar"><span class="ta-actionbar__hint ta-desk-only">{{ vm.isNew ? 'It is not on sale until you save.' : 'Vouchers already sold keep what they paid.' }}</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-click="vm.back()" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" ng-disabled="vm.busy" id="vch-fsave"><i class="fas fa-check"></i>{{ vm.isNew ? 'Add the flight' : 'Save' }}</button></div>
+    </div>
+
+    <aside class="ta-rail">
+      <div class="ta-card"><span class="ta-sec-k">On your website</span>
+        <div class="tav vch-tavcard" ng-class="{'tav--dark': vm.W().dark}" ng-attr-style="{{ vm.themeVars() }}"><div class="tav-grid">
+          <div class="tav-card" ng-repeat="f in vm.preview() track by $index" tabindex="-1"><vch-pic ng-if="vm.W().photos !== false" flight-id="f.id" photo="vm.photoOf(f)" cls="tav-card__pic"></vch-pic>
+            <span class="tav-card__body"><span class="tav-card__t">{{ f.title }}</span><span class="tav-card__s" ng-if="vm.W().words !== false && f.short">{{ f.short }}</span>
+              <span class="tav-card__tags"><span><i class="fas fa-clock"></i>{{ vm.M.mins(f.air_minutes) }} flying</span><span><i class="fas fa-calendar-alt"></i>Valid {{ f.valid_months }} months</span></span>
+              <span class="tav-card__ft"><span class="tav-card__p">{{ f.price | mcMoney }}</span><span class="tav-btn">{{ vm.W().button || vm.W().button_default || 'Buy Voucher' }}<i class="fas fa-arrow-right"></i></span></span></span></div>
+        </div></div>
+        <mc-delta ng-if="vm.changedPrice()" rows="vm.delta" mod="stack"></mc-delta>
+      </div>
+      <div class="ta-card mc-danger" ng-if="!vm.isNew">
+        <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--bad"><i class="fas fa-trash-alt"></i></span><div class="ta-card__ttl"><h3>Stop offering it</h3><p>{{ vm.orig.sold ? vm.F.plural(vm.orig.sold, 'voucher') + ' were sold for it' : 'Nobody has bought it' }}</p></div></div>
+        <div class="ta-confirm" ng-if="vm.confirmDel"><span><b ng-if="vm.orig.sold">It can’t be deleted: {{ vm.orig.open }} still to fly.</b><span ng-if="vm.orig.sold"> Taking it off sale hides it from your website and the desk. Vouchers already sold still book and fly.</span><b ng-if="!vm.orig.sold">Delete {{ vm.orig.title }}?</b><span ng-if="!vm.orig.sold"> Nobody bought it, so nothing else changes.</span></span>
+          <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirmDel = false" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.del()" ng-disabled="vm.busy">{{ vm.orig.sold ? 'Take it off sale' : 'Delete' }}</button></div></div>
+        <button type="button" class="ta-btn ta-btn--danger-line" ng-if="!vm.confirmDel" ng-click="vm.confirmDel = true" no-busy-guard>{{ vm.orig.sold ? 'Take it off sale' : 'Delete it' }}</button>
+        <div class="ta-note ta-note--bad" ng-if="vm.delErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.delErr }}</div></div>
+      </div>
+    </aside>
+  </div>
+</main>

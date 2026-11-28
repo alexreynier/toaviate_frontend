@@ -1,0 +1,129 @@
+<!-- Manage Club v2 › Training › Records to file (dashboard.v2.mc_records_to_file). Design: mockups/manage-club/training.html,
+     page "Records to file". McTrnFileController (js/v2/mc_training/mc_training.js). Prefix mct-. -->
+<main class="ta-page mct">
+  <mc-bar icon="fa-chalkboard-teacher" area="admin" title="Training" sub="{{ vm.sub }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><mct-tabs page="file" tabs="vm.tabs"></mct-tabs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="6"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- nothing at all to file -->
+  <section class="ta-card" data-card="nofile" ng-if="!vm.loading && !vm.err && vm.empty">
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-check"></i></span><h4>Nothing to file</h4><p>Every flight that taught someone has its record, and every record is confirmed.</p></div>
+  </section>
+
+  <section class="ta-list mct-list mct-list--file" data-card="file" ng-if="!vm.loading && !vm.err && !vm.empty" ng-class="{'mc-busy': vm.busy}">
+    <div class="ta-list__tools mct-tools">
+      <div class="ta-chips" role="group" aria-label="Show">
+        <button type="button" class="ta-chip" ng-repeat="x in vm.chips track by x[0]" ng-class="{'ta-chip--on': vm.view === x[0], 'ta-chip--attn': x[3] && x[2]}" aria-pressed="{{ vm.view === x[0] ? 'true' : 'false' }}" ng-click="vm.setView(x[0])" no-busy-guard>{{ x[1] }}<span class="ta-chip__n">{{ vm.nf(x[2]) }}</span></button>
+      </div>
+      <label class="ta-search"><i class="fas fa-search"></i><input id="mct-fq" type="search" placeholder="A student, an aircraft, an instructor" ng-model="vm.q" ng-change="vm.typed()" autocomplete="off" aria-label="Search the flights"></label>
+      <div class="mct-tools__row">
+        <mc-pick ng-model="vm.ins" list="vm.insList" on-change="vm.setIns(value)" bar none="Every instructor" placeholder="Every instructor" noun="instructor" icon="fa-user-tie" label="Whose flights"></mc-pick>
+        <div class="ta-chips mct-tools__more" role="group" aria-label="Record and date" ng-if="vm.view !== 'await'">
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.rec === ''}" ng-click="vm.setRec('')" no-busy-guard>Any record</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.rec === 'none'}" ng-click="vm.setRec('none')" no-busy-guard>No record at all</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.rec === 'note'}" ng-click="vm.setRec('note')" no-busy-guard>Import note only</button>
+          <i class="mct-tools__sep"></i>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.age === ''}" ng-click="vm.setAge('')" no-busy-guard>Any date</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.age === 'new'}" ng-click="vm.setAge('new')" no-busy-guard>Last 30 days</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.age === 'old'}" ng-click="vm.setAge('old')" no-busy-guard>Older</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- every record waiting for one instructor: confirm them all (super admins / ToAviate staff) -->
+    <div class="mct-bulk" data-slot="bulk" ng-if="vm.bulkIns">
+      <span ng-if="!(vm.conf && vm.conf.bulk)"><span class="ta-av ta-av--sm" ng-attr-style="--av:{{ vm.bulkIns._i.c }}">{{ vm.bulkIns._i.code }}</span><b>{{ vm.bulkRows.length }} records are waiting for {{ vm.bulkIns._i.name }}</b><span class="ta-pill ta-pill--muted" ng-if="vm.bulkIns._insPill"><i class="fas fa-user-slash"></i>{{ vm.bulkIns._insPill }}</span></span>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="!(vm.conf && vm.conf.bulk)" ng-click="vm.confAll()" no-busy-guard><i class="fas fa-user-check"></i>Confirm all {{ vm.bulkRows.length }} for {{ vm.bulkIns._i.first }}</button>
+      <div class="mct-contents" ng-if="vm.conf && vm.conf.bulk"><div class="mct-contents" ng-include="'views/v2/mc_training/_confirm.html'"></div></div>
+    </div>
+    <div class="mct-listnote" ng-if="vm.view === 'lost' && vm.rows.length"><i class="fas fa-info-circle"></i><span>These flights have no student, so there is nobody to file a record for. Say who flew one here, or match a whole name at once under <button type="button" class="ta-link" ui-sref="dashboard.v2.mc_missing_students" no-busy-guard>Missing students</button>.</span></div>
+
+    <div class="ta-list__cols"><span></span><span>{{ vm.view === 'await' ? 'Student and lesson' : 'Student' }}</span><span>Flown</span><span class="mct-c-ac">Aircraft</span><span>Instructor</span><span></span><span></span><span></span></div>
+
+    <!-- what was just done stays in view as a green row -->
+    <div class="ta-row mct-row mct-row--done" ng-repeat="x in vm.done" data-row="{{ x.key }}"><div class="mct-donerow"><span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span><span><b>{{ x.t }}</b><small>{{ x.s }}</small></span></div></div>
+
+    <div class="ta-row mct-row" ng-repeat="r in vm.rows track by r.key" ng-show="!vm.isDone(r)" ng-class="{'ta-row--open': vm.open === r.key}" data-row="{{ r.key }}" data-kind="{{ r.kind }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(r)" aria-expanded="{{ vm.open === r.key ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead">
+          <span class="ta-ic ta-ic--info" ng-if="r.kind === 'await'"><i class="fas fa-user-clock"></i></span>
+          <span class="ta-ic ta-ic--bad" ng-if="r.kind === 'lost'"><i class="fas fa-user-tag"></i></span>
+          <span class="ta-kind ta-kind--{{ r._kind[0] }}" ng-if="r.kind === 'ready'" title="{{ r._kind[1] }}"><i class="fas {{ r._kind[2] }}"></i></span>
+        </span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ r._title }}</span><span class="ta-row__sub">{{ r._sub }}</span></span>
+        <span class="ta-row__meta">
+          <span class="mct-when">{{ r._when }}<small ng-if="r.kind !== 'await'">{{ r._times }}</small><small ng-if="r.kind === 'await'">{{ r.course_title }}</small></span>
+          <span class="mct-c-ac"><span class="ta-ac" ng-if="r.registration" ng-attr-style="{{ r._ac ? '--ac:' + r._ac : undefined }}">{{ r.registration }}<span ng-if="r.plane_type">{{ r.plane_type }}</span></span></span>
+          <span class="mct-ins"><span class="ta-av ta-av--sm" ng-if="!r._i.none" ng-attr-style="--av:{{ r._i.c }}" title="{{ r._i.name }}">{{ r._i.code }}</span><span class="ta-av ta-av--member ta-av--sm" ng-if="r._i.none"><i class="fas fa-question"></i></span><span>{{ r._i.none ? 'No instructor' : r._i.name }}</span></span>
+          <span class="mct-pills">
+            <span class="ta-pill ta-pill--info" ng-if="r.kind === 'await'"><i class="fas fa-user-clock"></i>{{ +r.edited ? 'Changed for them' : 'Filed for them' }}</span>
+            <span class="ta-pill ta-pill--warn" ng-if="r.kind !== 'await' && +r.needs_book_in"><i class="fas fa-plane-arrival"></i>Not booked in</span>
+            <span class="ta-pill ta-pill--muted" ng-if="r.kind !== 'await' && r.import_note"><i class="fas fa-sticky-note"></i>Import note only</span>
+            <span class="ta-pill ta-pill--bad" ng-if="r.kind === 'lost'"><i class="fas fa-user-tag"></i>Needs a student</span>
+          </span>
+        </span>
+        <span class="ta-row__end"></span><span class="ta-row__acts"><span class="mct-cta">{{ r._cta }}<i class="fas fa-chevron-down"></i></span></span><i class="fas fa-chevron-down ta-row__chev"></i>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === r.key">
+        <!-- a record waiting for its instructor -->
+        <div ng-if="r.kind === 'await'">
+          <dl class="ta-facts ta-facts--3">
+            <div class="ta-fact"><dt>Lesson</dt><dd>{{ r.lesson_title || 'No lesson' }} <small>{{ r.course_title }}</small></dd></div>
+            <div class="ta-fact"><dt>Flown</dt><dd>{{ r.flight_date | mcDate }} <small>{{ r.registration }}</small></dd></div>
+            <div class="ta-fact"><dt>{{ +r.edited ? 'Changed for the instructor by' : 'Filed for the instructor by' }}</dt><dd>{{ vm.nm(r.by) || 'Someone at the club' }} <small>{{ r.created_at | mcDate }}</small></dd></div>
+          </dl>
+          <div class="ta-note ta-note--info"><i class="fas fa-user-clock"></i><div><b>{{ r._i.name }} has not confirmed this record yet.</b>
+            <span ng-if="r._i.state === 'ok'">It is in their Instructor Dashboard, marked as written for them.</span><span ng-if="r._i.state === 'left'">{{ r._i.first }} has left the club, so they can’t.</span><span ng-if="r._i.state === 'not_instructor'">{{ r._i.first }} no longer teaches here, so they can’t.</span>
+            Until it is confirmed it counts for the student, and says who wrote it.</div></div>
+          <div class="mct-contents" ng-if="vm.conf && !vm.conf.bulk && vm.conf.ids[0] === r.record_id"><div class="mct-contents" ng-include="'views/v2/mc_training/_confirm.html'"></div></div>
+          <div class="ta-detail__foot" ng-if="!(vm.conf && !vm.conf.bulk && vm.conf.ids[0] === r.record_id)">
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.confirm_for_instructor" ng-click="vm.confAsk(r)" no-busy-guard><i class="fas fa-user-check"></i>Confirm it for {{ r._i.first }}</button>
+            <button type="button" class="ta-btn" ng-click="vm.openRecord(r)" no-busy-guard><i class="fas fa-book-open"></i>Open the record</button>
+            <span class="ta-sp" ng-if="!vm.can.confirm_for_instructor"></span><span class="ta-muted mct-lock" ng-if="!vm.can.confirm_for_instructor"><i class="fas fa-lock"></i> Only a club super admin or ToAviate staff can confirm for an instructor.</span>
+          </div>
+        </div>
+        <!-- a flight: who, when, what record so far -->
+        <div ng-if="r.kind !== 'await'">
+          <dl class="ta-facts ta-facts--3">
+            <div class="ta-fact"><dt>Flight</dt><dd>{{ r.flight_date | mcDayLong }} <small ng-if="r._times">brakes {{ r._times.replace('→', 'to') }}</small></dd></div>
+            <div class="ta-fact"><dt>Instructor</dt><dd><span ng-if="!r._i.none">{{ r._i.name }} <small ng-if="r._insPill">{{ r._insPill.toLowerCase() }}</small></span><small ng-if="r._i.none">None named on the flight</small></dd></div>
+            <div class="ta-fact"><dt>Record so far</dt><dd><span ng-if="r.import_note">Only the import’s note <small>the record replaces it</small></span><small ng-if="!r.import_note">None</small></dd></div>
+          </dl>
+          <mct-resolver ng-if="r.kind === 'lost' && r._res" opts="r._res" on-done="vm.resolved(r, res)"></mct-resolver>
+          <div ng-if="r.kind === 'ready' && +r.needs_book_in">
+            <div class="ta-note ta-note--warn"><i class="fas fa-plane-arrival"></i><div><b>This flight is not booked in yet.</b> <span ng-if="r.split && +r.split.leg > 1">It is the second half of a flight that was split in two. </span>Book it in, then its record can be filed.</div></div>
+            <div class="ta-detail__foot"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.bookIn(r)" no-busy-guard><i class="fas fa-plane-arrival"></i>Book it in</button></div>
+          </div>
+          <div ng-if="r.kind === 'ready' && !+r.needs_book_in">
+            <span class="mc-rule"><i class="fas fa-info-circle"></i><span ng-if="!r._i.none">You write it for {{ r._i.name }}. It then waits for {{ r._i.first }} to confirm, and says it was written for them by you.</span><span ng-if="r._i.none">No instructor is named on this flight, so the record is yours alone: it is filed as written by you.</span></span>
+            <div class="ta-detail__foot">
+              <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.file" ng-click="vm.fileRecord(r)" no-busy-guard><i class="fas fa-file-signature"></i>File the record</button>
+              <button type="button" class="ta-btn" ng-click="vm.openFlight(r)" no-busy-guard><i class="fas fa-plane"></i>Open the flight</button>
+              <span class="ta-sp" ng-if="!vm.can.file"></span><span class="ta-muted mct-lock" ng-if="!vm.can.file"><i class="fas fa-lock"></i> Filing a record is for instructors, admins and super admins.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ta-empty" ng-if="!vm.rows.length && !vm.done.length">
+      <span class="ta-empty__ic"><i class="fas" ng-class="vm.filtered() ? 'fa-search' : 'fa-check'"></i></span>
+      <h4>{{ vm.filtered() ? 'No flight matches' : vm.view === 'ready' ? 'Nothing ready to file' : vm.view === 'lost' ? 'Every flight has a student' : vm.view === 'await' ? 'No record is waiting for an instructor' : 'Nothing to file' }}</h4>
+      <p>{{ vm.filtered() ? 'Try another word, or show everything.' : (vm.view === 'ready' && vm.counts.lost ? vm.plural(+vm.counts.lost, 'flight') + ' can’t be filed until someone says who the student was.' : 'Nothing to do here.') }}</p>
+      <button type="button" class="ta-btn" ng-if="vm.filtered()" ng-click="vm.reset()" no-busy-guard>Show everything</button>
+      <button type="button" class="ta-btn" ng-if="!vm.filtered() && vm.view === 'ready' && vm.counts.lost" ng-click="vm.setView('lost')" no-busy-guard>Show the ones that need a student</button>
+    </div>
+
+    <div class="mct-pager" ng-if="vm.pages() > 1">
+      <button type="button" class="ta-btn ta-btn--sm" ng-disabled="vm.page <= 1" ng-click="vm.goPage(vm.page - 1)" no-busy-guard><i class="fas fa-chevron-left"></i>Newer</button>
+      <span>{{ vm.range() }}</span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-disabled="vm.page >= vm.pages()" ng-click="vm.goPage(vm.page + 1)" no-busy-guard>Older<i class="fas fa-chevron-right"></i></button>
+    </div>
+  </section>
+</main>

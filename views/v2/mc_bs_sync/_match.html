@@ -1,0 +1,59 @@
+<!-- BookedScheduler › Aircraft and instructors (bs-sync.js vMatch): what each BookedScheduler resource is in ToAviate -->
+<section class="ta-card" data-card="finding" ng-if="vm.found.busy"><div class="bsy-work"><ta-runway text="{{ vm.found.what === 'aircraft' ? 'Reading BookedScheduler’s resources…' : 'Comparing names with your instructors…' }}" steps="['Reading BookedScheduler', vm.found.what === 'aircraft' ? 'Matching registrations' : 'Matching names', 'Done']" step="vm.found.step"></ta-runway></div></section>
+<div class="ta-note ta-note--good" data-slot="found" ng-if="vm.found && !vm.found.busy && !vm.found.err"><i class="fas fa-check-circle"></i><div><b>{{ vm.foundLine() }}</b> {{ vm.found.what === 'aircraft' ? 'A registration is matched with or without its dash.' : 'Names that start like a registration, STANDBY or Operations are set to “neither”.' }} <button type="button" class="ta-link" ng-click="vm.found = null" no-busy-guard>OK</button></div></div>
+<div class="ta-note ta-note--bad" ng-if="vm.found.err"><i class="fas fa-times-circle"></i><div>{{ vm.found.err }} <button type="button" class="ta-link" ng-click="vm.found = null" no-busy-guard>OK</button></div></div>
+
+<div class="ta-note ta-note--warn" data-slot="gaps" ng-if="vm.res.gaps.length"><i class="fas fa-exclamation-triangle"></i><div><b>Some BookedScheduler bookings are not reaching ToAviate.</b>
+  <ul class="bsy-ul"><li ng-repeat="g in vm.res.gaps"><b>{{ g.name }}</b>: {{ +g.gap.miss ? vm.plural(+g.gap.miss, 'booking') + ' not brought in' : '' }}{{ +g.gap.miss && +g.gap.without ? ', ' : '' }}{{ +g.gap.without ? g.gap.without + ' brought in without ' + (g.kind === 'ins' ? 'their instructor' : 'this aircraft') : '' }} <button type="button" class="ta-link" ng-click="vm.rOpenId(g.bs_resource_id)" no-busy-guard>Match it</button></li></ul>
+  Match each one below, then run a sync of everything. An instructor is matched by itself once they are an instructor here under the same name.</div></div>
+<div class="ta-note ta-note--warn" data-slot="blind" ng-if="vm.res.blind.length"><i class="fas fa-eye-slash"></i><div><b>Instructors who can’t see their lessons yet.</b>
+  <ul class="bsy-ul"><li ng-repeat="b in vm.res.blind"><b>{{ b.person.first_name }} {{ b.person.last_name }}</b> ({{ b.upcoming }} coming up):
+    <span ng-if="b.why === 'temp'">a temporary member, so they can’t sign in. <button type="button" class="ta-link" ng-click="vm.toTemps()" no-busy-guard>Invite them in Members</button>; the lessons stay theirs.</span>
+    <span ng-if="b.why !== 'temp'">not an instructor at the club, so schedules don’t list them. <button type="button" class="ta-link" ng-click="vm.toMembers()" no-busy-guard>Make them an instructor in Members</button>.</span></li></ul></div></div>
+
+<section class="ta-list bsy-list bsy-list--res" aria-label="BookedScheduler resources" ng-class="{'mc-busy': vm.rBusy}">
+  <div class="ta-list__tools"><div class="bsy-tools">
+    <div class="ta-chips" role="group" aria-label="Show"><button type="button" class="ta-chip" ng-repeat="c in vm.rChips track by c[0]" ng-class="{'ta-chip--attn': c[0] === 'attn', 'ta-chip--on': vm.rf === c[0]}" ng-click="vm.rFilter(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ vm.res.counts[c[0]] }}</span></button></div>
+    <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="bsy-rq" placeholder="A BookedScheduler name" ng-model="vm.rq" ng-change="vm.rTyped()" aria-label="Search the resources"></label>
+  </div></div>
+  <div class="ta-list__cols"><span></span><span>In BookedScheduler</span><span>In ToAviate</span><span>How</span><span>Status</span><span></span></div>
+  <mc-skel n="5" ng-if="!vm.res && vm.rBusy"></mc-skel>
+  <div class="ta-row" ng-repeat="r in vm.res.rows track by r.bs_resource_id" ng-class="{'ta-row--open': vm.ropen === r.bs_resource_id}" data-row="{{ r.bs_resource_id }}">
+    <button type="button" class="ta-row__main" ng-click="vm.rOpen(r)" aria-expanded="{{ vm.ropen === r.bs_resource_id ? 'true' : 'false' }}" no-busy-guard>
+      <span class="ta-row__lead"><span class="bsy-ic bsy-ic--{{ r.kind }}"><i class="fas {{ r._ic }}"></i></span></span>
+      <span class="ta-row__txt bsy-who"><b>{{ r.name }}</b><span>{{ r._kind }}</span></span>
+      <span class="ta-row__meta">
+        <span class="bsy-who bsy-to" ng-if="r._a"><b>{{ r._a.registration }}</b><span>{{ r._a.plane_type }}</span></span>
+        <span class="bsy-who bsy-to" ng-if="r._p"><b>{{ r._p.first_name }} {{ r._p.last_name }}</b><span>{{ r._p.email || 'No email yet' }}</span></span>
+        <span class="bsy-who bsy-to" ng-if="!r.to && r.kind === 'other'"><b class="bsy-quiet">Nothing</b><span>Its bookings are not brought in</span></span>
+        <span class="bsy-who bsy-to" ng-if="!r.to && r.kind !== 'other'"><b class="bsy-quiet">Nobody yet</b><span>Its bookings can’t be filed</span></span>
+        <span class="bsy-how">{{ r.how_words }}</span>
+        <span class="ta-pill ta-pill--{{ vm.tone(r.status.tone) }}"><i class="fas {{ vm.ST_IC[r.status.k] || 'fa-check' }}"></i>{{ r.status.label }}</span>
+      </span>
+      <span class="ta-row__end"><i class="fas fa-chevron-down ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div class="ta-detail" ng-if="vm.ropen === r.bs_resource_id">
+      <div class="ta-note ta-note--warn" ng-if="r._gap"><i class="fas fa-exclamation-triangle"></i><div><b>{{ +r._gap.miss ? vm.plural(+r._gap.miss, 'booking') + ' not brought in' : '' }}{{ +r._gap.miss && +r._gap.without ? ' · ' : '' }}{{ +r._gap.without ? r._gap.without + ' brought in without ' + (r.kind === 'ins' ? 'their instructor' : 'this aircraft') : '' }}</b> between {{ r._gap.from | mcDate }} and {{ r._gap.to | mcDate }}. Last checked {{ vm.when(r._gap.checked) }}.</div></div>
+      <div class="ta-note ta-note--warn" ng-if="r.status.k === 'temp'"><i class="fas fa-user-tag"></i><div><b>{{ r._p.first_name }} {{ r._p.last_name }} is a temporary member</b>, so they can’t sign in to see these lessons. <button type="button" class="ta-link" ng-click="vm.toTemps()" no-busy-guard>Invite them in Members</button>: the {{ r.upcoming || 0 }} lessons coming up stay theirs.</div></div>
+      <div class="ta-note ta-note--warn" ng-if="r.status.k === 'notins'"><i class="fas fa-user-times"></i><div><b>{{ r._p.first_name }} {{ r._p.last_name }} is not an instructor at the club.</b> {{ r.upcoming || 0 }} lessons coming up are brought in but hidden, because schedules only list instructors. <button type="button" class="ta-link" ng-click="vm.toMembers()" no-busy-guard>Make them an instructor in Members</button>.</div></div>
+      <div class="bsy-res" ng-if="vm.rpick.id === r.bs_resource_id">
+        <div class="bsy-res__hd"><b>What is “{{ r.name }}” in ToAviate?</b><button type="button" class="ta-link" ng-click="vm.rPick(null)" no-busy-guard>Cancel</button></div>
+        <div class="bsy-pick bsy-pick--two" data-slot="picker">
+          <div class="ta-field"><label class="ta-label" for="bsy-acp">Aircraft</label><mc-ac-pick ng-model="vm.rpick.plane" key="id" list="vm.fleet" pick-id="bsy-acp" on-change="vm.rSetPlane(r, value)" wide></mc-ac-pick><span class="ta-hint">An aircraft has to be in your fleet first.</span></div>
+          <div class="ta-field"><label class="ta-label" for="bsy-pq">Instructors and members</label><mc-pick ng-model="vm.rpick.person" on-search="vm.findPeople(q)" pick-id="bsy-pq" on-change="vm.rSetPerson(r, value)" noun="person" icon="fa-user" placeholder="A name or an email" wide more="Type a name or an email to find them"></mc-pick><span class="ta-hint">A person has to be a member first.</span></div>
+        </div>
+        <button type="button" class="ta-link bsy-res__alt" ng-click="vm.rSet(r, {neither: true})" no-busy-guard><i class="fas fa-minus-circle"></i>Neither: don’t bring its bookings in</button>
+      </div>
+      <div class="ta-confirm" ng-if="vm.confirm === 'run' + r.bs_resource_id"><span><b>Remove the match for “{{ r.name }}”?</b> Bookings already brought in stay. New ones on it are not brought in until it is matched again.</span>
+        <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask(null)" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.rSet(r, {remove: true})" ng-disabled="r._busy">Remove the match</button></div></div>
+      <span class="ta-field__msg" ng-if="r._err">{{ r._err }}</span>
+      <div class="ta-detail__foot" ng-if="vm.rpick.id !== r.bs_resource_id && vm.confirm !== 'run' + r.bs_resource_id">
+        <span class="bsy-meta">BookedScheduler resource {{ r.bs_resource_id }}{{ r.how_words ? ' · ' + r.how_words.toLowerCase() : '' }}</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger" ng-if="r.to" ng-click="vm.ask('run' + r.bs_resource_id)" no-busy-guard>Remove the match</button>
+        <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': !r.to}" ng-click="vm.rPick(r)" no-busy-guard><i class="fas fa-link"></i>{{ r.to ? 'Change the match' : r.kind === 'other' ? 'Match it after all' : 'Match it' }}</button>
+      </div>
+    </div>
+  </div>
+  <div class="ta-empty" ng-if="vm.res && !vm.res.rows.length"><span class="ta-empty__ic"><i class="fas fa-search"></i></span><h4>Nothing matches</h4><p>Search looks at the name BookedScheduler uses.</p></div>
+</section>
+<p class="bsy-hint"><i class="fas fa-info-circle"></i>A booking is brought in when its aircraft is matched. Its instructor comes with it when the instructor is matched too. After matching something, run a sync of everything so the bookings it already has are brought in.</p>

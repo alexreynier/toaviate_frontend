@@ -28,7 +28,8 @@
 	  <!-- Club switcher — multi-club admins, on Manage Club pages.
 	       Reuses the same ui-select component as the Manage Club landing;
 	       onClubSelected persists the choice and reloads the current page. -->
-	  <div class="header-club-switch" ng-if="vm.showClubSwitcher()">
+	  <!-- …and on the Manage Club v2 pages ($root.mcV2Page, design.js): McClub.id() follows the selected club -->
+	  <div class="header-club-switch" ng-if="vm.showClubSwitcher() || ($root.mcV2Page && vm.clubs.length > 1)">
 	    <i class="fas fa-building header-club-switch__icon"></i>
 	    <ui-select ng-model="vm.club" on-select="vm.onClubSelected($item)" theme="bootstrap"
 	               title="Switch club" append-to-body="true" id="header_club_select">
@@ -83,9 +84,10 @@
 	      </ui-select>
 	    </li>
 
-	    <li ng-if="vm.user.access.show_manager"><a ui-sref="dashboard.manage_club" ng-click="closeMenu()">Manage Club</a></li>
+	    <!-- v2 switch on: Manage Club role holders (Ops / Accounting / Admin staff — access.show_mc) see it too -->
+	    <li ng-if="vm.user.access.show_manager || ($root.designV2 && vm.user.access.show_mc)"><a ui-sref="dashboard.manage_club" ng-click="closeMenu()">Manage Club</a></li>
 	    <!-- SMS post holders who aren't club admins: straight to Manage Club's SMS screens (admins get there via Manage Club) -->
-	    <li ng-if="vm.user.access.show_sms && !vm.user.access.show_manager"><a ui-sref="dashboard.manage_club.sms" ng-click="closeMenu()">Safety Management</a></li>
+	    <li ng-if="vm.user.access.show_sms && !vm.user.access.show_manager && !($root.designV2 && vm.user.access.show_mc)"><a ui-sref="dashboard.manage_club.sms" ng-click="closeMenu()">Safety Management</a></li>
 	    <li ng-if="vm.user.access.show_instructor"><a ui-sref="dashboard.manage_user" ng-click="closeMenu()">Instructor Dashboard</a></li>
 	    <li><a ui-sref="dashboard.my_account" ng-click="closeMenu()">My Account</a></li>
 	    <li ng-if="vm.hasClub()"><a ui-sref="dashboard.add_booking" ng-click="closeMenu()">Scheduler</a></li>

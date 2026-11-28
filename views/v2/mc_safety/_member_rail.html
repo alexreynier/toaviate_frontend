@@ -1,0 +1,22 @@
+<!-- My Account → Safety (the member side, hot views/v2/safety/home.html), in the rail: "Who to ring in an emergency" (GET
+     sms/v2/emergency_contacts; build list: "the emergency contacts for every member") and "Look up a reference" (GET sms/v2/lookup:
+     what the safety team posted on an ANONYMOUS report, read by whoever holds its reference; or your own). SfyMemberController as sm. -->
+<section class="ta-card" ng-if="sm.contacts && sm.contacts.length" data-e2e="sfy-member-ring">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-phone-alt"></i></span><div class="ta-card__ttl"><h3>Who to ring in an emergency</h3><p>In this order</p></div></div>
+  <div class="sfy-ring"><div class="sfy-ring__c" ng-repeat="c in sm.contacts track by c.id"><span class="sfy-ring__n">{{ $index + 1 }}</span>
+    <div class="sfy-ring__txt"><b>{{ c.name }}</b><span>{{ c.role }}{{ c.role && c.notes ? ' · ' : '' }}{{ c.notes }}</span></div><span class="sfy-ring__tel"><i class="fas fa-phone-alt"></i>{{ c.phone }}</span></div></div>
+</section>
+<section class="ta-card" data-e2e="sfy-member-look">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-secret"></i></span><div class="ta-card__ttl"><h3>Look up a reference</h3><p>Sent a report anonymously? The safety team answers on its reference.</p></div></div>
+  <form class="sfy-look" ng-submit="sm.lookup()" novalidate>
+    <div class="sfy-look__row"><input class="ta-input" id="sfy-look-ref" ng-model="sm.look.ref" placeholder="HAZ-2026-0041-K7QD" aria-label="The reference" autocomplete="off" maxlength="30"><button type="submit" class="ta-btn ta-btn--primary" ng-disabled="sm.look.busy" no-busy-guard><i class="fas" ng-class="sm.look.busy ? 'fa-circle-notch fa-spin' : 'fa-search'"></i>Look it up</button></div>
+    <span class="ta-field__msg" ng-if="sm.look.err" data-e2e="sfy-look-err">{{ sm.look.err }}</span>
+    <div class="sfy-look__res" ng-if="sm.look.res" data-e2e="sfy-look-res">
+      <div class="sfy-look__hd"><span class="ta-ref">{{ sm.look.res.ref }}</span><span class="ta-pill {{ sm.look.res._pill.cls }}"><i class="fas {{ sm.look.res._pill.ic }}"></i>{{ sm.look.res._pill.label }}</span></div>
+      <b>{{ sm.look.res.title }}</b><span class="ta-hint">Sent {{ sm.F.date(sm.look.res.reported_at) }}{{ sm.look.res.club_name ? ' to ' + sm.look.res.club_name : '' }}</span>
+      <div class="sfy-told" ng-repeat="t in sm.look.res.told track by $index"><div class="sfy-told__hd"><b>{{ t.by || 'The safety team' }}</b><span>{{ sm.F.date(t.at) }}</span></div><p>{{ t.text }}</p></div>
+      <span class="ta-hint" ng-if="!sm.look.res.told.length">Nothing has been posted on it yet.</span>
+    </div>
+    <span class="ta-hint" ng-if="!sm.look.res && !sm.look.err">Type all of it, the last four letters and numbers too. Nobody can tell from the reference who sent it.</span>
+  </form>
+</section>

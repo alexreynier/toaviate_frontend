@@ -1,0 +1,119 @@
+<!-- Manage Club v2 › One package, the form (dashboard.v2.mc_package_add / dashboard.v2.mc_package). Design:
+     mockups/manage-club/packages.html, page "One package": what it is called · what is in it · the price with the "flown by the
+     hour" sum · how long it lasts · on sale; beside it what a member sees and the save box. McPackageFormController. -->
+<main class="ta-page pkg" data-e2e="pkg-form">
+  <mc-bar icon="fa-box-open" area="admin" title="{{ vm.isNew ? 'A new package' : (vm.o.name || 'Package') }}"
+          sub="{{ vm.isNew ? 'Hours bought ahead, to be flown within a set time' : (vm.o ? (vm.o.holding === 1 ? '1 member holds' : (vm.o.holding || 0) + ' members hold') + ' one · changes here reach packages sold from now on' : '') }}"
+          back-state="dashboard.v2.mc_packages" back-label="Packages"></mc-bar>
+
+  <section class="ta-card" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Packages</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="pkg-form" ng-if="!vm.loading && !vm.err && vm.F">
+    <div class="pkg-form__main">
+      <!-- 1 · what it is called -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tag"></i><span class="ta-card__step">1</span></span><div class="ta-card__ttl"><h3>What it is called</h3><p>The name members see on their package and when hours come off it</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.er.name}"><label class="ta-label" for="pkg-f-name">Name <span class="ta-req">Required</span></label>
+          <input class="ta-input" id="pkg-f-name" maxlength="50" placeholder="For example: PPL starter" ng-model="vm.F.name" ng-change="vm.clear('name')" autocomplete="off" data-e2e="pkg-f-name">
+          <span class="ta-field__msg" ng-if="vm.er.name">{{ vm.er.name }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.er.desc}"><label class="ta-label" for="pkg-f-desc">One line about it <em>optional</em></label>
+          <input class="ta-input" id="pkg-f-desc" maxlength="140" placeholder="Who it is for, in a few words" ng-model="vm.F.desc" ng-change="vm.clear('desc')" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.er.desc">{{ vm.er.desc }}</span></div>
+        <div class="ta-field"><span class="ta-label">Its picture</span>
+          <div class="pkg-icons"><button type="button" class="ta-chip" ng-repeat="ic in vm.ICONS track by ic" ng-class="{'ta-chip--on': vm.F.icon === ic}" ng-click="vm.icon(ic)" aria-label="{{ ic.replace('fa-', '') }}" aria-pressed="{{ vm.F.icon === ic }}" no-busy-guard><i class="fas {{ ic }}"></i></button></div></div>
+      </section>
+
+      <!-- 2 · what is in it -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-hourglass-start"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>What is in it</h3><p>How many hours, of which kind, on which aircraft</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.er.hours}">
+          <div class="pkg-hours">
+            <div class="pkg-hour" ng-class="{'pkg-hour--on': vm.F.dual}"><span class="pkg-hour__k"><i class="fas fa-user-friends"></i>Instruction</span>
+              <div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.step('dual', -1)" aria-label="One hour fewer" ng-disabled="vm.F.dual <= 0" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n" data-e2e="pkg-f-dual">{{ vm.F.dual }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('dual', 1)" aria-label="One hour more" ng-disabled="vm.F.dual >= 100" no-busy-guard data-e2e="pkg-f-dual-up"><i class="fas fa-plus"></i></button></div>
+              <span class="pkg-hour__s">Lessons, and a solo flight a student makes under an instructor’s authority. The instructor is included.</span></div>
+            <div class="pkg-hour" ng-class="{'pkg-hour--on': vm.F.solo}"><span class="pkg-hour__k"><i class="fas fa-key"></i>Self-fly hire</span>
+              <div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.step('solo', -1)" aria-label="One hour fewer" ng-disabled="vm.F.solo <= 0" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n" data-e2e="pkg-f-solo">{{ vm.F.solo }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('solo', 1)" aria-label="One hour more" ng-disabled="vm.F.solo >= 100" no-busy-guard data-e2e="pkg-f-solo-up"><i class="fas fa-plus"></i></button></div>
+              <span class="pkg-hour__s">A pilot flying on their own licence.</span></div>
+          </div>
+          <span class="ta-field__msg" ng-if="vm.er.hours">{{ vm.er.hours }}</span>
+          <span class="ta-hint" ng-if="!vm.er.hours">The two are kept apart: instruction hours are never used up by a hire flight, or the other way round.</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.er.regs}"><label class="ta-label" for="pkg-f-ac">Flown on <span class="ta-req">Required</span></label>
+          <mc-ac-pick ng-model="vm.F.ac" list="vm.acList" key="id" multi types wide pick-id="pkg-f-ac" placeholder="Add a type or an aircraft" error="!!vm.er.regs" on-change="vm.acChange()"></mc-ac-pick>
+          <span class="ta-hint">A whole type takes in the aircraft you have now and any you add later.</span>
+          <span class="ta-field__msg" ng-if="vm.er.regs">{{ vm.er.regs }}</span>
+          <span class="ta-hint" ng-if="!vm.er.regs">A flight on any other aircraft is charged as usual.</span></div>
+      </section>
+
+      <!-- 3 · the price -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pound-sign"></i><span class="ta-card__step">3</span></span><div class="ta-card__ttl"><h3>The price</h3><p>One price for all of it{{ vm.d.vat_registered ? ', VAT included' : '' }}</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.er.price}"><label class="ta-label" for="pkg-f-price">Price <em ng-if="vm.d.vat_registered">inc. VAT</em> <span class="ta-req">Required</span></label>
+          <span class="mc-money pkg-price"><b>{{ vm.sym() }}</b><input class="ta-input" id="pkg-f-price" inputmode="decimal" ng-model="vm.F.price" ng-change="vm.clear('price')" autocomplete="off" data-e2e="pkg-f-price"></span>
+          <span class="ta-field__msg" ng-if="vm.er.price">{{ vm.er.price }}</span></div>
+        <span class="ta-hint" ng-if="!vm.b || !(vm.D.dual + vm.D.solo)">Choose the hours and the aircraft and the sum appears here.</span>
+        <div class="pkg-sum" ng-if="vm.b && (vm.D.dual + vm.D.solo)" aria-label="Flown by the hour instead" data-e2e="pkg-f-sum">
+          <div class="pkg-sum__row" ng-if="vm.D.dual"><span>{{ vm.P.hrs(vm.D.dual) }} of instruction<small>{{ vm.money(vm.b.rate) }} the aircraft + {{ vm.money(vm.instr) }} the instructor, an hour</small></span><b>{{ vm.money(vm.D.dual * (vm.b.rate + vm.instr)) }}</b></div>
+          <div class="pkg-sum__row" ng-if="vm.D.solo"><span>{{ vm.P.hrs(vm.D.solo) }} of self-fly hire<small>{{ vm.money(vm.b.rate) }} an hour</small></span><b>{{ vm.money(vm.D.solo * vm.b.rate) }}</b></div>
+          <div class="pkg-sum__row pkg-sum__row--tot"><span>Flown by the hour<small ng-if="!vm.b.same">on the cheapest of the aircraft you chose; up to {{ vm.money(vm.b.hi) }} on the dearest</small></span><b>{{ vm.money(vm.b.lo) }}</b></div>
+          <div class="pkg-sum__row pkg-sum__row--tot" ng-if="vm.D.price > 0"><span>This package</span><b>{{ vm.money(vm.D.price) }}</b></div>
+          <div class="pkg-sum__row" ng-if="vm.D.price > 0" ng-class="vm.sv >= 0 ? 'pkg-sum__row--save' : 'pkg-sum__row--more'"><span>{{ vm.sv > 0 ? 'A member saves' : vm.sv < 0 ? 'It costs more than flying by the hour' : 'The same as flying by the hour' }}</span><b>{{ vm.sv ? vm.money(vm.sv > 0 ? vm.sv : -vm.sv) + ' · ' + vm.svPct + '%' : '' }}</b></div>
+        </div>
+        <div class="ta-field" ng-if="vm.D.dual && vm.D.solo && vm.D.price > 0" ng-class="{'ta-field--error': vm.er.diff}"><label class="ta-label" for="pkg-f-diff">An hour of instruction is worth more than an hour of hire by</label>
+          <span class="mc-money pkg-price"><b>{{ vm.sym() }}</b><input class="ta-input" id="pkg-f-diff" inputmode="decimal" ng-model="vm.F.diff" ng-change="vm.clear('diff')" autocomplete="off"></span>
+          <span class="ta-field__msg" ng-if="vm.er.diff">{{ vm.er.diff }}</span>
+          <span class="ta-hint">It starts as your instructor’s hourly price. Inside this package an hour of instruction is worth <b>{{ vm.money(vm.w.dual) }}</b> and an hour of hire <b>{{ vm.money(vm.w.solo) }}</b>: used only when hours are moved from one kind to the other.</span></div>
+      </section>
+
+      <!-- 4 · how long it lasts -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-hourglass-half"></i><span class="ta-card__step">4</span></span><div class="ta-card__ttl"><h3>How long it lasts</h3><p>The clock starts the day it is bought</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.er.months}"><span class="ta-label">To be flown within</span>
+          <div class="ta-seg" style="--seg-n:5" role="radiogroup" aria-label="To be flown within">
+            <button type="button" class="ta-seg__opt" ng-repeat="l in vm.LASTS track by l[0]" ng-class="{'ta-seg__opt--on': vm.F.months === l[0]}" ng-click="vm.months(l[0])" role="radio" aria-checked="{{ vm.F.months === l[0] ? 'true' : 'false' }}" no-busy-guard data-e2e="pkg-f-months-{{ l[0] }}">{{ l[1] }}</button></div>
+          <span class="ta-hint" ng-if="vm.F.months">Sold today, it is to be flown by <b>{{ vm.useBy() }}</b>. That date is kept on the member’s own package and does not move if you change this later.</span>
+          <span class="ta-hint" ng-if="!vm.F.months">It stays on the member’s account until every hour is flown.</span></div>
+        <mc-effects ng-if="vm.lastsFx" items="vm.lastsFx"></mc-effects>
+      </section>
+
+      <!-- 5 · on sale -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-store"></i><span class="ta-card__step">5</span></span><div class="ta-card__ttl"><h3>On sale</h3><p>Sold at the desk</p></div></div>
+        <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.F.on" no-busy-guard data-e2e="pkg-f-on">
+          <span class="ta-toggle__txt"><span class="ta-toggle__t">On sale</span>
+            <span class="ta-toggle__s">{{ vm.F.on ? 'It can be sold at the desk, and members see it under My Account → Packages with “ask at the desk”.' : 'No longer sold. ' + (vm.o && vm.o.holding ? 'The ' + (vm.o.holding === 1 ? '1 member who holds' : vm.o.holding + ' members who hold') + ' one keep flying on it.' : 'Nobody holds one.') }}</span></span><span class="ta-switch"></span></label></div>
+        <div ng-if="vm.o">
+          <div class="ta-confirm" ng-if="vm.confirm === 'del'" role="alertdialog"><span><b>Delete {{ vm.o.name }}?</b> It disappears from this list. This can’t be undone.</span>
+            <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.del()" ng-disabled="vm.saving" data-e2e="pkg-f-del-yes"><i class="fas fa-trash-alt"></i>Delete</button></div></div>
+          <span class="ta-hint" ng-if="vm.confirm !== 'del' && !vm.o.can_delete"><i class="fas fa-lock"></i> It can’t be deleted: it has been sold, so its sales and the hours flown on it stay on record. Turn “On sale” off instead.</span>
+          <button type="button" class="ta-btn ta-btn--danger mc-narrow" ng-if="vm.confirm !== 'del' && vm.o.can_delete" ng-click="vm.askDel()" no-busy-guard data-e2e="pkg-f-del"><i class="fas fa-trash-alt"></i>Delete this package</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- what a member sees, and the save box -->
+    <aside class="pkg-form__side">
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-mobile-alt"></i></span><div class="ta-card__ttl"><h3>What a member sees</h3><p>In My Account → Packages</p></div></div>
+        <pkg-offer offer="vm.D" fleet="vm.fleet" cur="vm.cur()" instr="vm.instr" pill="vm.pill"><span class="ta-hint" ng-if="vm.F.on"><i class="fas fa-cash-register"></i> Ask at the desk</span></pkg-offer>
+      </section>
+      <section class="ta-card pkg-savebox ta-desk-only" data-e2e="pkg-savebox">
+        <mc-delta ng-if="vm.o && vm.ch.length" rows="vm.chShown" title="Not saved yet" mod="stack"></mc-delta>
+        <span class="mc-saved" ng-if="vm.o && !vm.ch.length"><i class="fas fa-check-circle"></i>Everything is saved</span>
+        <mc-effects ng-if="vm.fx.length" items="vm.fx"></mc-effects>
+        <div class="pkg-savebox__btns">
+          <button type="button" class="ta-btn" ng-if="vm.o && vm.ch.length" ng-click="vm.reset()" no-busy-guard><i class="fas fa-undo"></i>Discard</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" ng-disabled="(vm.o && !vm.ch.length) || vm.saving" data-e2e="pkg-f-save"><i class="fas" ng-class="vm.saving ? 'fa-spinner fa-spin' : 'fa-check'"></i>{{ vm.o ? 'Save the changes' : 'Add the package' }}</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+  <div class="ta-actionbar ta-phone-only pkg-phonebar" ng-if="!vm.loading && !vm.err && vm.F">
+    <button type="button" class="ta-btn" ng-if="vm.o && vm.ch.length" ng-click="vm.reset()" aria-label="Discard" no-busy-guard><i class="fas fa-undo"></i></button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" ng-disabled="(vm.o && !vm.ch.length) || vm.saving" data-e2e="pkg-f-save-phone"><i class="fas fa-check"></i>{{ vm.o ? (vm.ch.length ? 'Save ' + (vm.ch.length === 1 ? '1 change' : vm.ch.length + ' changes') : 'Saved') : 'Add the package' }}</button>
+  </div>
+</main>

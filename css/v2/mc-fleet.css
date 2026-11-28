@@ -1,0 +1,480 @@
+/* ═══ Manage Club v2 — Fleet: Aircraft + Maintenance (Ops) (package `fleet`) ═══
+   Prefix flt-. Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Pre-registered by the foundation (19 Nov 2026) in index.html and the Gruntfile concat.css list: fill it in. ═══ */
+
+/* ── from the mockup's css/club-fleet.css (approved 16 Nov 2026), verbatim except the mockup-only .kit-demo line ── */
+/* the one colour this file names: ink on a solid colour (an aircraft's own colour, the brand, green). ta-base writes
+   white for this in each rule and has no token for it; when it gets one, re-point this line. */
+:root {
+  --flt-on: var(--mc-on, #fff);
+}
+.flt-good { color: var(--ta-good-ink); } .flt-warn { color: var(--ta-warn-ink); } .flt-bad { color: var(--ta-bad-ink); }
+.flt-line { font-size: 12.5px; line-height: 1.5; color: var(--ta-muted); }
+.flt-line b { color: var(--ta-ink-2); font-weight: 700; }
+.flt-cardfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+@media (max-width: 768px) { .flt-cardfoot .ta-btn { flex: 1 1 auto; min-height: 44px; } }
+@media (min-width: 769px) { .flt-bartools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); align-items: center; gap: 12px; } }
+.flt-bartools .ta-chips { min-width: 0; }
+.flt-subnav { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+/* ── the aircraft mark: a square in the aircraft's own colour (the same colour as its scheduler row) ── */
+.flt-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--ac, var(--ta-brand-2)); color: var(--flt-on); font-size: 14px; flex: none; }
+.flt-mark--off { background: var(--ta-paper-3); color: var(--ta-faint); }
+
+/* ── fleet list ── */
+.flt-list { --ta-row-cols: 34px minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 1fr) 190px 20px; }
+.flt-id b { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 800; letter-spacing: 0.01em; color: var(--ta-ink); }
+.flt-id b small { font-size: 12px; font-weight: 600; color: var(--ta-faint); letter-spacing: 0; }
+.flt-id > span { display: block; font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt-cell { display: block; min-width: 0; font-size: 13px; color: var(--ta-ink-2); }
+.flt-cell b { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt-cell span { display: block; font-size: 12px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt-cell--none b { font-weight: 600; color: var(--ta-warn-ink); }
+.flt-id > .flt-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; overflow: visible; }
+.flt-row--hidden .flt-id b, .flt-row--hidden .flt-cell b { color: var(--ta-muted); }
+.flt-go { color: var(--ta-faint); font-size: 12px; }
+.flt-move { display: inline-flex; gap: 4px; }
+@media (max-width: 768px) {
+  .flt-list .ta-row__end, .flt-go { display: none; }
+  .flt-cell { display: inline-flex; gap: 6px; align-items: baseline; font-size: 12.5px; color: var(--ta-muted); }
+  .flt-cell b { font-weight: 600; } .flt-cell span { display: none; }
+  .flt-cell--org { display: none; }
+}
+
+/* who maintains them */
+.flt-orgs { display: grid; }
+.flt-org { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--ta-paper-3); }
+.flt-org:last-child { border-bottom: 0; padding-bottom: 0; }
+.flt-org__t { font-weight: 700; font-size: 14px; color: var(--ta-ink); }
+.flt-org__acs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+@media (max-width: 768px) { .flt-org { grid-template-columns: auto minmax(0, 1fr); } .flt-org > .ta-btn { grid-column: 1 / -1; min-height: 44px; } }
+
+/* ── the status band: the member page's five tiles ── */
+.flt-band > .ta-tile { box-shadow: var(--ta-shadow-1); position: relative; min-width: 0; }
+.flt-band > .ta-tile:not(.ta-tile--attn):not(.ta-tile--bad) { background: var(--ta-paper); }
+.flt-band .ta-meter { margin-top: 6px; }
+.flt-band button.ta-tile { text-align: left; color: inherit; cursor: pointer; font: inherit; }
+.flt-band button.ta-tile:hover { border-color: var(--ta-line-2); }
+.flt-band .ta-tile__v small { font-size: 12px; font-weight: 700; color: var(--ta-muted); margin-left: 4px; letter-spacing: 0; }
+.flt-band .ta-tile--attn .ta-tile__v small { color: var(--ta-warn-ink); }
+.flt-band .flt-1line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt-tilechev { position: absolute; right: 12px; top: 12px; font-size: 11px; color: var(--ta-faint); }
+@media (max-width: 768px) { .flt-band > .ta-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 769px) and (max-width: 999px) { .flt-band { grid-template-columns: repeat(6, minmax(0, 1fr)); } .flt-band > .ta-tile { grid-column: span 2; } .flt-band > .ta-tile:nth-child(n+4) { grid-column: span 3; } }
+@media (min-width: 1000px) { .flt-band { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* ── document rows (certificates): icon, name + date, days left, action ──
+   lines inside a card, each with its own buttons (a .ta-list is a card of rows that open) */
+.flt-docs { display: grid; }
+.flt-doc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic txt act" "ic pill act"; gap: 4px 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--ta-paper-3); }
+.flt-doc:last-child { border-bottom: 0; padding-bottom: 0; }
+.flt-doc__ic { grid-area: ic; align-self: start; }
+.flt-doc__txt { grid-area: txt; min-width: 0; }
+.flt-doc__t { display: block; font-weight: 700; font-size: 13.5px; color: var(--ta-ink); }
+.flt-doc__s { display: block; font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-doc__pill { grid-area: pill; justify-self: start; }
+.flt-doc__act { grid-area: act; display: flex; gap: 6px; align-items: center; }
+@media (max-width: 768px) { .flt-doc__act .ta-btn--sm { min-height: 44px; } }   /* View / Update on a row: a full touch target on phones */
+@media (min-width: 769px) { .flt-doc { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "ic txt pill act"; } .flt-doc__ic { align-self: center; } }
+
+/* ── defects: the severity is the left edge and a word (its own card: a .ta-note has no actions or sign-off) ── */
+.flt-defs { display: grid; gap: 8px; }
+.flt-def { display: grid; gap: 8px; padding: 11px 12px; border: 1px solid var(--ta-line); border-left: 4px solid var(--sev, var(--ta-warn)); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.flt-def__t { font-weight: 700; font-size: 14px; color: var(--ta-ink); }
+.flt-def__meta { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--ta-muted); }
+.flt-def__acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.flt-def--done { border-left-color: var(--ta-good); opacity: 0.85; }
+@media (max-width: 768px) { .flt-def__acts .ta-btn { flex: 1 1 auto; min-height: 44px; } }
+
+/* ── view → edit in place: the same card, fields instead of values ── */
+.flt-opts { display: grid; gap: 8px; }
+@media (min-width: 769px) { .flt-opts--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.flt-opts .ta-opt__s b { font-weight: 700; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.flt-money { position: relative; display: block; }
+.flt-money > i, .flt-money > b { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 700; color: var(--ta-muted); pointer-events: none; }
+.flt-money .ta-input { padding-left: 26px; font-variant-numeric: tabular-nums; }
+.flt-unit { position: relative; display: block; }
+.flt-unit .ta-input { padding-right: 62px; font-variant-numeric: tabular-nums; }
+.flt-unit > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 600; color: var(--ta-muted); pointer-events: none; }
+/* a group of small things that WRAPS (.ta-chips is the one-line scroller of filter chips) */
+.flt-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+/* a requirement you can take off again: a token with a ×, not a filter chip (.ta-chip is a button that filters) */
+.flt-req { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 3px 10px; border-radius: var(--ta-r-pill); background: var(--ta-paper-2); border: 1px solid var(--ta-line); font-size: 12.5px; font-weight: 600; color: var(--ta-ink-2); }
+.flt-req i { font-size: 11px; color: var(--ta-faint); }
+.flt-req button { border: 0; background: none; padding: 0 0 0 2px; color: var(--ta-faint); font-size: 14px; line-height: 1; cursor: pointer; }
+.flt-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.flt-swatch { width: 36px; height: 36px; border-radius: 10px; border: 2px solid transparent; background: var(--ac); cursor: pointer; display: grid; place-items: center; color: transparent; font-size: 13px; }
+.flt-swatch--on { border-color: var(--ta-ink); color: var(--flt-on); box-shadow: inset 0 0 0 2px var(--ta-paper); }
+.flt-preview { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); font-size: 12.5px; color: var(--ta-muted); }
+.flt-chipdemo { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 8px; border-radius: var(--ta-r-control); border-left: 4px solid var(--ac); background: color-mix(in srgb, var(--ac) 16%, var(--ta-paper)); font-size: 12.5px; font-weight: 700; color: var(--ta-ink); }
+
+/* engines and propellers: what is fitted, how far through its life */
+.flt-parts { display: grid; gap: 10px; }
+@media (min-width: 769px) { .flt-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* each one is a .ta-panel (white inside "two certificates": .ta-panel--white); flt-part names what goes in it */
+.flt-part__hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.flt-part__t { font-size: 15px; font-weight: 800; color: var(--ta-ink); }
+.flt-part__s { font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-part__acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* the labels are .ta-sec-k; a sub-heading inside a part gets a rule above it */
+.flt-part__sub { padding-top: 6px; border-top: 1px solid var(--ta-line); }
+.flt-part__sub em { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ta-faint); margin-left: 6px; }
+/* two short fields side by side inside a part (stacked on phones, where a date needs the full width) */
+.flt-pair { display: grid; gap: 12px; }
+@media (min-width: 769px) { .flt-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+/* the two overhaul limits: hours since overhaul, and a date. Whichever comes first is marked. */
+.flt-lims { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.flt-lim { display: grid; gap: 3px; align-content: start; padding: 9px 11px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); min-width: 0; }
+.flt-lim--first { border-color: var(--ta-brand-line); box-shadow: inset 3px 0 0 var(--ta-brand-2); }
+.flt-lim__k { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 19px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.flt-lim__k em { font-style: normal; letter-spacing: 0; text-transform: none; font-size: 10.5px; font-weight: 700; color: var(--ta-accent); background: var(--ta-tint-2); border-radius: var(--ta-r-pill); padding: 1px 7px; }
+.flt-lim__v { font-size: 13px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-lim__v b { font-size: 16px; font-weight: 800; color: var(--ta-ink); letter-spacing: -0.01em; }
+.flt-lim__v b.flt-warn { color: var(--ta-warn-ink); } .flt-lim__v b.flt-bad { color: var(--ta-bad-ink); }
+.flt-lim__none { font-size: 13.5px; font-weight: 700; color: var(--ta-faint); }
+.flt-lim__s { font-size: 12px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-lim .ta-meter { margin-top: 4px; }
+/* two certificates side by side (CofA + ARC, or permit + its certificate of validity) */
+.flt-certs { display: grid; gap: 10px; }
+@media (min-width: 769px) { .flt-certs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* who pays a different price for this aircraft: lines inside a panel (a .ta-list is a card of rows you open) */
+.flt-price { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ta-paper-3); }
+.flt-price:last-of-type { border-bottom: 0; }
+.flt-price__t { font-weight: 700; font-size: 13.5px; color: var(--ta-ink); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.flt-price__s { grid-column: 1; font-size: 12.5px; color: var(--ta-muted); }
+.flt-price__v { grid-row: 1 / span 2; grid-column: 2; text-align: right; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ta-ink); }
+.flt-price__v small { display: block; font-size: 11.5px; font-weight: 600; color: var(--ta-muted); }
+/* ── add an aircraft: find it first ── */
+.flt-find { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 28px 18px; }
+.flt-find h3 { font-size: 20px; }
+.flt-find p { max-width: 46ch; color: var(--ta-muted); font-size: 13.5px; }
+.flt-find__row { display: flex; gap: 8px; width: min(420px, 100%); }
+.flt-find__in { flex: 1 1 auto; min-width: 0; height: 52px; padding: 0 16px; border: 1.5px solid var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper); font-size: 24px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; color: var(--ta-ink); font-family: inherit; }
+.flt-find__in:focus { outline: none; border-color: var(--ta-brand-2); box-shadow: var(--ta-focus); }
+.flt-find__row .ta-btn { min-height: 52px; padding-inline: 18px; }
+.flt-found { width: min(560px, 100%); display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--ta-good-line); border-left: 4px solid var(--ac, var(--ta-good)); border-radius: var(--ta-r-card); background: var(--ta-good-wash); text-align: left; }
+.flt-found__hd { display: flex; align-items: center; gap: 12px; }
+.flt-found__reg { font-size: 22px; font-weight: 800; letter-spacing: 0.01em; }
+.flt-found__s { font-size: 12.5px; color: var(--ta-muted); }
+.flt-found .mc-kv dd { font-size: 13px; }
+.flt-prefill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--ta-accent); }
+
+/* ── maintenance planner: one panel per aircraft, most urgent first (why it needs you is a .ta-note) ── */
+.flt-plan { display: grid; gap: 10px; }
+.flt-ac { display: grid; gap: 10px; min-width: 0; padding: 12px 14px; background: var(--ta-paper); border: 1px solid var(--ta-line); border-left: 4px solid var(--ac); border-radius: var(--ta-r-card); box-shadow: var(--ta-shadow-1); }
+.flt-ac--warn { border-color: var(--ta-warn-line); border-left-color: var(--ac); }
+.flt-ac--bad { border-color: var(--ta-bad-line); border-left-color: var(--ac); box-shadow: 0 0 0 3px var(--ta-bad-bg), var(--ta-shadow-1); }
+.flt-ac__hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.flt-ac__id { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.flt-ac__reg { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 20px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.2; color: var(--ta-ink); }
+.flt-ac__reg:hover { color: var(--ta-accent); }
+.flt-ac__model { font-size: 12.5px; color: var(--ta-muted); }
+.flt-ac__end { display: flex; align-items: center; gap: 12px; flex: none; }
+.flt-ac__body { display: grid; gap: 10px; min-width: 0; }
+/* the planner's two figures are .ta-tile, figure first and larger: the panel is read by its numbers */
+.flt-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; align-content: start; }
+.flt-figs .ta-tile { min-width: 0; padding: 10px 12px; }
+.flt-figs .ta-tile__v { order: -1; font-size: 28px; line-height: 1.1; letter-spacing: -0.025em; }
+.flt-figs .ta-tile__k { font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ta-ink-2); }
+.flt-figs .ta-tile--attn .ta-tile__k, .flt-figs .ta-tile--attn .ta-tile__v { color: var(--ta-warn-ink); }
+.flt-figs .ta-tile--bad .ta-tile__k, .flt-figs .ta-tile--bad .ta-tile__v { color: var(--ta-bad-ink); }
+.flt-figs .ta-meter { margin-top: 6px; }
+.flt-quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.flt-quick .ta-btn { flex: 1 1 auto; white-space: nowrap; }
+/* the summary lines of a planner panel: a label column and a sentence (.ta-facts / .mc-kv are label-over-value grids) */
+.flt-sum { display: grid; align-content: start; min-width: 0; }
+.flt-fr { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: baseline; min-height: 36px; padding: 7px 2px; border-bottom: 1px solid var(--ta-paper-3); font-size: 13px; }
+.flt-fr:last-child { border-bottom: 0; }
+.flt-fr__k { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--ta-muted); white-space: nowrap; }
+.flt-fr__k i { width: 14px; text-align: center; font-size: 12px; color: var(--ta-faint); }
+.flt-fr__v { min-width: 0; line-height: 1.4; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.flt-fr__v b { font-weight: 700; color: var(--ta-ink); }
+.flt-fr--warn .flt-fr__k, .flt-fr--warn .flt-fr__k i, .flt-fr--warn .flt-fr__v b { color: var(--ta-warn-ink); }
+.flt-fr--bad .flt-fr__k, .flt-fr--bad .flt-fr__k i, .flt-fr--bad .flt-fr__v b { color: var(--ta-bad-ink); }
+@media (max-width: 768px) { .flt-fr { grid-template-columns: minmax(0, 1fr); gap: 1px; } .flt-ac__model { flex-basis: 100%; } .flt-quick .ta-btn { min-height: 44px; } .flt-figs .ta-tile__v { font-size: 24px; } }
+@media (min-width: 1000px) { .flt-ac__body { grid-template-columns: minmax(0, 10fr) minmax(0, 13fr); gap: 8px 20px; align-items: start; } }
+
+/* next-check card: by hours and by date, side by side */
+.flt-mgrid { display: grid; gap: 10px; }
+@media (min-width: 769px) { .flt-mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.flt-big { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ta-ink); }
+.flt-big small { font-size: 13px; font-weight: 700; color: var(--ta-muted); margin-left: 5px; letter-spacing: 0; }
+/* the extension in force: a .ta-note--info with one button at its end (under the words on phones) */
+.flt-ext { align-items: center; flex-wrap: wrap; }
+.flt-ext > span { flex: 1 1 0; min-width: 0; }
+.flt-ext .ta-btn { flex: none; }
+@media (max-width: 768px) { .flt-ext > span { flex-basis: calc(100% - 40px); } .flt-ext .ta-btn { flex: 1 1 100%; min-height: 44px; } }
+
+/* history timeline */
+.flt-tl { display: grid; margin: 0; padding: 0; list-style: none; }
+.flt-ev { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; width: 100%; padding: 10px 0; border: 0; border-bottom: 1px solid var(--ta-paper-3); background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.flt-tl li:last-child .flt-ev { border-bottom: 0; }
+.flt-ev:hover .flt-ev__t { color: var(--ta-accent); }
+.flt-ev__t { font-weight: 700; font-size: 14px; color: var(--ta-ink); }
+.flt-ev__s { display: block; font-size: 12.5px; color: var(--ta-muted); line-height: 1.45; }
+.flt-ev__d { font-size: 12.5px; font-weight: 600; color: var(--ta-muted); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.flt-ev__tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+
+/* the record-a-check flow. flt-type is a compact choice TILE, three across (six short choices; as .ta-opt rows, with
+   their icon square and dot, they would be a long column): same border, radius and chosen colours as .ta-opt */
+.flt-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 769px) { .flt-types { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.flt-type { display: grid; gap: 2px; padding: 11px 12px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); text-align: left; color: inherit; font: inherit; cursor: pointer; min-height: 62px; }
+.flt-type:hover { border-color: var(--ta-line-2); }
+.flt-type b { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.flt-type b i { font-size: 12px; color: var(--ta-faint); }
+.flt-type span { font-size: 12px; color: var(--ta-muted); }
+.flt-type--on { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
+.flt-type--on b i { color: var(--ta-accent); }
+.flt-suggest { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.45; color: var(--ta-muted); }
+.flt-suggest i { margin-top: 2px; color: var(--ta-accent); }
+.flt-suggest .ta-link { display: inline; font-size: inherit; }   /* a link inside the sentence */
+.flt-fix { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--ta-line); border-left: 4px solid var(--sev, var(--ta-warn)); border-radius: var(--ta-r-tile); background: var(--ta-paper); cursor: pointer; }
+.flt-fix input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--ta-brand-2); }
+.flt-fix b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.flt-fix span { display: block; font-size: 12px; color: var(--ta-muted); }
+/* the bookings a removal cancels */
+.flt-rmlist { display: grid; margin: 0; padding: 0; list-style: none; }
+.flt-rmlist li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--ta-paper-3); font-size: 13px; color: var(--ta-ink-2); }
+.flt-rmlist li:last-child { border-bottom: 0; }
+.flt-rmlist__when, .flt-rmlist__who { display: grid; gap: 1px; min-width: 0; }
+.flt-rmlist__when { font-variant-numeric: tabular-nums; }
+.flt-rmlist__when b, .flt-rmlist__who { color: var(--ta-ink); }
+.flt-rmlist__who { font-weight: 700; }
+.flt-rmlist__who small { font-size: 12px; font-weight: 500; color: var(--ta-muted); }
+.flt-rmlist__ft { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 12.5px; color: var(--ta-muted); }
+
+/* ── a workpack reference you can open, and the workpack chooser (a check, a defect sign-off) ── */
+.flt-wpref { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--ta-line); color: var(--ta-ink-2); font-weight: 700; cursor: pointer; }
+.flt-wpref i { font-size: 10px; color: var(--ta-faint); }
+.flt-wpref:hover, .flt-wpref:focus-visible { border-color: var(--ta-brand-2); color: var(--ta-accent); }
+.flt-covers { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.flt-covers i { margin-top: 2px; color: var(--ta-faint); }
+.flt-covers b { color: var(--ta-ink-2); }
+
+/* a fixed defect: what was done and who signed it off */
+.flt-def__fix { display: grid; gap: 4px; padding: 9px 11px; border-radius: var(--ta-r-sm); background: var(--ta-paper); border: 1px solid var(--ta-line); }
+.flt-def__fixt { font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.flt-def__fixby { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--ta-muted); }
+.flt-def__fixby i { color: var(--ta-good); }
+.flt-def__fixby b { color: var(--ta-ink-2); }
+.flt-def--done { opacity: 1; }
+
+/* ── record a check, step 6: the logbooks as three large choices, and the entry as it will read ──
+   flt-book is a tick-any-of-three tile with a figure (a .ta-opt is choose-one, with a dot) */
+.flt-books { display: grid; gap: 8px; }
+@media (min-width: 769px) { .flt-books { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.flt-book { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 14px 40px 14px 14px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); cursor: pointer; min-height: 84px; transition: border-color 0.15s ease, background 0.15s ease; }
+.flt-book:hover { border-color: var(--ta-line-2); }
+.flt-book input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.flt-book:focus-within { box-shadow: var(--ta-focus); }
+.flt-book__ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--ta-paper-3); color: var(--ta-muted); font-size: 17px; }
+.flt-book__txt { display: grid; gap: 1px; min-width: 0; }
+.flt-book__t { font-size: 14.5px; font-weight: 800; color: var(--ta-ink); }
+.flt-book__s { font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt-book__h { font-size: 12px; font-weight: 700; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.flt-book__tick { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ta-line-2); color: transparent; font-size: 11px; }
+.flt-book--on { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
+.flt-book--on .flt-book__ic { background: var(--ta-grad); color: var(--flt-on); }
+.flt-book--on .flt-book__tick { background: var(--ta-brand-2); border-color: var(--ta-brand-2); color: var(--flt-on); }
+.flt-entry { display: grid; gap: 8px; padding: 14px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.flt-entry__hd { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; font-size: 14px; color: var(--ta-ink); }
+.flt-entry__tt { font-size: 12.5px; font-weight: 700; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-entry__work { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ta-ink-2); white-space: pre-line; }
+.flt-entry__work--empty { color: var(--ta-faint); font-style: italic; }
+.flt-entry__sig { display: flex; gap: 6px 16px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--ta-line); font-size: 12.5px; color: var(--ta-muted); }
+.flt-entry__sig > span { display: inline-flex; align-items: center; gap: 6px; }
+.flt-entry__sig i { color: var(--ta-faint); }
+.flt-entry__sig b { color: var(--ta-ink-2); }
+
+/* ── a logbook ── */
+@media (min-width: 769px) { .flt-band.flt-band--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .flt-band.flt-band--4 > .ta-tile { grid-column: auto; } }
+@media (max-width: 768px) { .flt-band.flt-band--4 > .ta-tile:last-child:nth-child(odd) { grid-column: auto; } }
+.flt-band--4 .ta-tile__v--words { font-size: 16px; padding-right: 16px; }
+.flt-lbtools { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
+.flt-lbtools .ta-search { flex: 1 1 220px; max-width: 320px; }
+@media (max-width: 768px) { .flt-lbtools .ta-tabs { flex: 1 1 100%; flex-wrap: nowrap; } .flt-lbtools .ta-tab { flex: 1 1 0; min-width: 0; min-height: 40px; padding-inline: 6px; justify-content: center; } .flt-lbtools .ta-search { max-width: none; flex-basis: 100%; } }
+.flt-lbcard { gap: 12px; }
+.flt-lbcard .mc-center { border-top: 0; padding: 4px 0 0; }
+.flt-lb td, .flt-lb th { white-space: nowrap; vertical-align: top; }
+.flt-lb td { font-variant-numeric: tabular-nums; }
+.flt-lb__fl { display: inline-flex; align-items: center; gap: 7px; color: var(--ta-muted); }
+.flt-lb__fl i { font-size: 11px; color: var(--ta-faint); }
+.flt-lb .flt-lb__mx td { background: var(--ta-tint-2); }
+.flt-lb .flt-lb__mx td:first-child { box-shadow: inset 3px 0 0 var(--ta-info-ink); font-weight: 700; }
+.flt-lb .flt-lb__mx--good td:first-child { box-shadow: inset 3px 0 0 var(--ta-good); }
+.flt-lb .flt-lb__mx--warn td:first-child { box-shadow: inset 3px 0 0 var(--ta-warn); }
+.flt-lb td.flt-lb__work { white-space: normal; min-width: 260px; max-width: 420px; }
+.flt-lb__workt { display: block; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.flt-lb__work .flt-ev__tags .ta-tag { white-space: normal; background: var(--ta-paper); }
+.flt-lb__by b { display: block; font-weight: 700; color: var(--ta-ink); }
+.flt-lb__by small { display: block; font-size: 11.5px; color: var(--ta-muted); font-family: var(--ta-mono); }
+.flt-tagbtn { border: 0; cursor: pointer; color: var(--ta-accent); }
+.flt-tagbtn:hover { text-decoration: underline; }
+.flt-mxl { display: grid; gap: 10px; }
+.flt-mxl.ta-phone-only { gap: 8px; }
+/* phones: a flying day as one line (the table is for wide screens) */
+.flt-lbd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--ta-paper-3); }
+.flt-lbd__a, .flt-lbd__n { display: grid; gap: 1px; min-width: 0; }
+.flt-lbd__n { text-align: right; flex: none; }
+.flt-lbd b { font-size: 14px; font-weight: 700; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.flt-lbd span { font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-lbd span.flt-warn { color: var(--ta-warn-ink); } .flt-lbd span.flt-bad { color: var(--ta-bad-ink); }
+.flt-mxe { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--ta-line); border-left: 4px solid var(--ta-info-ink); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.flt-mxe--good { border-left-color: var(--ta-good); }
+.flt-mxe--warn { border-left-color: var(--ta-warn); }
+.flt-mxe__hd { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; font-size: 14.5px; color: var(--ta-ink); }
+.flt-mxe__tt { font-size: 12.5px; font-weight: 700; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-mxe__work { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ta-ink-2); }
+.flt-mxe__work--empty { color: var(--ta-faint); font-style: italic; }
+.flt-mxe__kv { padding-top: 10px; border-top: 1px solid var(--ta-line); }
+@media (min-width: 769px) { .flt-mxe__kv .mc-kv { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.flt-mxe .flt-ev__tags .ta-tag { white-space: normal; background: var(--ta-paper); border: 1px solid var(--ta-line); }
+
+/* fixes after the first render */
+.flt-find { grid-template-columns: minmax(0, 1fr); }
+.flt-find > * { min-width: 0; max-width: 100%; }
+@media (max-width: 768px) { .flt-find { padding: 20px 4px; } .flt-find__row { flex-direction: column; } .flt-find__row .ta-btn { width: 100%; } .flt-find__in { flex: none; } }
+
+/* ── replace an engine or a propeller: which one comes OFF and which one goes ON (owner, 14 Nov 2026) ──
+   the swap is drawn first (old on the left: grey, a minus; new on the right: green, a plus), then each group of
+   fields sits in a panel of the same colour with the same sign */
+.flt-swap { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.flt-swap__side { display: grid; gap: 8px; align-content: start; padding: 12px 14px; border-radius: var(--ta-r-tile); border: 1.5px dashed var(--ta-line-2); background: var(--ta-paper-3); min-width: 0; }
+.flt-swap__side--on { border: 1.5px solid var(--ta-good-line); background: var(--ta-good-wash); }
+.flt-swap__k { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.flt-swap__k i { font-size: 14px; }
+.flt-swap__side--on .flt-swap__k { color: var(--ta-good-ink); }
+.flt-swap__what { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.flt-swap__ic { width: 40px; height: 40px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; background: var(--ta-paper); color: var(--ta-faint); border: 1px solid var(--ta-line); }
+.flt-swap__side--on .flt-swap__ic { background: var(--ta-good); color: var(--flt-on); border-color: transparent; }
+.flt-swap__txt { display: grid; gap: 1px; min-width: 0; font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-swap__txt b { font-size: 15px; font-weight: 800; color: var(--ta-ink-2); overflow-wrap: anywhere; }
+.flt-swap__side--on .flt-swap__txt b { color: var(--ta-ink); }
+.flt-swap__side--on .flt-swap__txt { color: var(--ta-ink-2); }
+.flt-swap__txt em { font-style: normal; font-weight: 600; color: var(--ta-faint); }
+.flt-swap__foot { display: inline-flex; align-items: center; gap: 7px; padding-top: 8px; border-top: 1px solid var(--ta-line); font-size: 12px; font-weight: 700; color: var(--ta-muted); }
+.flt-swap__side--on .flt-swap__foot { border-top-color: var(--ta-good-line); color: var(--ta-good-ink); }
+.flt-swap__foot i { font-size: 11px; }
+.flt-swap__arrow { align-self: center; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ta-brand); color: var(--flt-on); font-size: 13px; }
+.flt-swapsec { display: grid; gap: 12px; padding: 12px 14px 14px; border-radius: var(--ta-r-tile); border: 1px solid var(--ta-line); border-left: 4px solid var(--ta-line-2); background: var(--ta-paper-2); min-width: 0; }
+.flt-swapsec--on { border-color: var(--ta-good-line); border-left-color: var(--ta-good); background: var(--ta-paper); }
+.flt-swapsec__k { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.flt-swapsec__k i { font-size: 14px; }
+.flt-swapsec__k em { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 12.5px; color: var(--ta-muted); }
+.flt-swapsec--on .flt-swapsec__k { color: var(--ta-good-ink); }
+@media (max-width: 600px) {
+  .flt-swap { grid-template-columns: minmax(0, 1fr); }
+  .flt-swap__arrow { justify-self: center; transform: rotate(90deg); }
+}
+
+/* ── the journey log beside the three logbooks (owner, 14 Nov 2026): every flight, grouped by day ── */
+.flt-lb__see { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.flt-lb__see i { font-size: 10px; }
+button.flt-lbd--go { width: 100%; border: 0; border-bottom: 1px solid var(--ta-paper-3); background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.flt-lbd--go .flt-lbd__n { margin-left: auto; }
+.flt-lbd__go { flex: none; font-size: 11px; color: var(--ta-faint); }
+.flt-jl td { vertical-align: middle; }
+.flt-jl .flt-jl__day td { background: var(--ta-paper-2); padding-top: 9px; padding-bottom: 9px; font-size: 12.5px; color: var(--ta-muted); }
+.flt-jl .flt-jl__day b { margin-right: 12px; font-size: 13px; font-weight: 800; color: var(--ta-ink); }
+.flt-jl__arr { font-size: 10px; color: var(--ta-faint); margin: 0 2px; }
+.flt-jl__crew { display: grid; gap: 3px; font-size: 13px; color: var(--ta-ink-2); }
+.flt-jl__crew > span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.flt-jl__crew em { width: 30px; flex: none; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: var(--ta-faint); }
+.flt-jl__up { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ta-ink-2); }
+.flt-jl__up i { font-size: 11px; color: var(--ta-faint); }
+.flt-jl__x { margin-left: 8px; font-size: 10px; }
+.flt-jl__dayp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 10px 2px 2px; font-size: 12.5px; color: var(--ta-muted); }
+.flt-jl__dayp b { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.flt-jlc { display: grid; gap: 7px; padding: 11px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.flt-jlc__a { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.flt-jlc__a b { font-size: 15px; font-weight: 800; color: var(--ta-ink); }
+.flt-jlc__f { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.flt-jlc__f .ta-ib { margin-left: auto; }
+@media (max-width: 768px) { .flt-lbtools .ta-tab i { display: none; } }
+
+/* ── Reorder mode: drag an aircraft by its handle (owner, 14 Nov 2026), or use the arrows ── */
+.flt-sortlead { display: inline-flex; align-items: center; gap: 8px; }
+.flt-grip { flex: none; width: 30px; height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--ta-faint); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.flt-grip:hover, .flt-grip:focus-visible { background: var(--ta-paper-3); color: var(--ta-accent); }
+.flt-sortrow { position: relative; background: var(--ta-paper); }
+.flt-dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.flt-dragging .flt-grip { cursor: grabbing; }
+.flt-dragging .flt-sortrow:not(.flt-drag) { transition: transform 0.16s ease; }
+.flt-sortrow.flt-drag { z-index: 3; border-radius: var(--ta-r-tile); border-bottom-color: transparent; box-shadow: var(--ta-shadow-2), 0 0 0 2px var(--ta-brand-2); background: var(--ta-tint-2); }
+.flt-sortrow.flt-drag .flt-grip { color: var(--ta-accent); }
+@media (min-width: 769px) { .flt-list--sort { --ta-row-cols: 72px minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 1fr) 190px 84px; } }
+@media (max-width: 768px) {
+  .flt-grip { width: 36px; height: 44px; font-size: 17px; }
+  .flt-list--sort .ta-row__end.flt-move { display: inline-flex; }
+}
+@media (prefers-reduced-motion: reduce) { .flt-dragging .flt-sortrow:not(.flt-drag) { transition: none; } }
+
+/* ── moving between aircraft (proposed 19 Nov 2026): ‹ the aircraft picker › in a hero's top row, beside Back ──
+   the field is the shared picker (MCAc.pick, compact); the two steps are the hero's own quiet buttons */
+@media (min-width: 769px) { .mc-hero:has(.flt-switch) { overflow: visible; } }   /* the picker's list drops out of the hero (phones: it is full screen) */
+.flt-switch { display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: auto; }
+.flt-switch .mc-acp { flex: none; width: 250px; color: var(--ta-ink); }
+@media (min-width: 769px) { .flt-switch .mc-acp__menu { min-width: 480px; } }   /* room for the status and what is left, on one line */
+.flt-switch__step { flex: none; width: 34px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--ta-r-control); border: 1px solid color-mix(in srgb, var(--flt-on) 18%, transparent); background: color-mix(in srgb, var(--flt-on) 12%, transparent); color: var(--flt-on); font-size: 12px; cursor: pointer; }
+.flt-switch__step:hover:not(:disabled) { background: color-mix(in srgb, var(--flt-on) 22%, transparent); }
+.flt-switch__step:disabled { opacity: 0.35; cursor: default; }
+@media (max-width: 768px) {
+  /* phones: its own row under Back and the zone tag, so neither moves */
+  .mc-hero .ta-hero__top:has(.flt-switch) { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); justify-content: space-between; row-gap: 12px; }
+  .mc-hero .ta-hero__top:has(.flt-switch) > .ta-hero__back { justify-self: start; white-space: nowrap; }
+  .mc-hero .ta-hero__top:has(.flt-switch) > .mc-tag { justify-self: end; }
+  .flt-switch { grid-column: 1 / -1; grid-row: 2; margin-right: 0; }
+  /* the app: the grid item is the directive's own <flt-switch> element, not the .flt-switch inside it (e2e, 22 Nov 2026:
+     on phones it shared the row with Back, the picker was squeezed to "G-ZEA" and its chevron lay over the › button) */
+  .mc-hero .ta-hero__top:has(.flt-switch) > flt-switch { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .flt-switch .mc-acp { flex: 1 1 0; width: auto; }
+  .flt-switch__step { width: 44px; }
+}
+
+/* ── app only (the build of the mockup; 20 Nov 2026) ── */
+/* a hidden file input: the page's own .ta-drop button opens it (FltFiles.choose) */
+.flt-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+/* "More" in the Aircraft tabs: the other Aircraft pages, as a small menu under the tab */
+.flt-more { position: relative; display: inline-flex; }
+.flt-more__menu { left: auto; right: 0; width: min(300px, calc(100vw - 32px)); max-height: none; }
+.flt-more__i { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; color: var(--ta-ink); text-decoration: none; }
+.flt-more__i:hover, .flt-more__i:focus-visible { background: var(--ta-paper-2); color: var(--ta-ink); text-decoration: none; }
+.flt-more__i i { width: 18px; margin-top: 2px; text-align: center; color: var(--ta-faint); }
+.flt-more__i b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.flt-more__i small { display: block; font-size: 12px; color: var(--ta-muted); }
+@media (max-width: 768px) { .flt-more { position: static; } .flt-more__menu { left: 16px; right: 16px; width: auto; } }
+/* the add form's "a twin" tick, a rename in place, a requirement being added */
+.flt-twin { margin-bottom: 4px; }
+.flt-rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.flt-rename .ta-input { flex: 1 1 180px; min-width: 0; }
+.flt-reqadd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding: 10px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); }
+.flt-reqadd > mc-pick { flex: 1 1 200px; min-width: 0; }
+/* a logbook that is not there yet (no engine / propeller entered) */
+.flt-book--off { opacity: 0.55; cursor: default; }
+/* the logbook table's per-entry tbody (a flight day or a maintenance entry) carries no rule of its own */
+.flt-lb tbody + tbody { border-top: 0; }
+/* a page's parts sit straight in .ta-page (its gap) even when one ng-if holds them all */
+.flt-contents { display: contents; }
+/* a logbook's Corrections made: each correction, its date changes, "Change the date" (owner's answer to E12, 22 Nov 2026) */
+.flt-corr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--ta-line); }
+.flt-corr:first-of-type { border-top: 0; }
+.flt-corr .flt-line .ta-pill { margin-left: 6px; vertical-align: 1px; }
+.flt-corr__chg { grid-column: 1; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--ta-muted); }
+.flt-corr__chg i { margin-top: 2px; color: var(--ta-faint); }
+.flt-corr__chg b { color: var(--ta-ink-2); }
+.flt-corr__btn { grid-column: 2; grid-row: 1; }
+@media (max-width: 768px) { .flt-corr { grid-template-columns: minmax(0, 1fr); } .flt-corr__btn { grid-column: 1; grid-row: auto; min-height: 44px; justify-self: stretch; } }
+/* Record a check: "This completes workpack …" under an open workpack (owner's answer to E13, 22 Nov 2026) */
+.flt-wpdone { display: grid; gap: 4px; }
+/* Maintenance › Engine and propeller: "details not recorded: check and correct" (owner, 22 Nov 2026) */
+.flt-part__missing { margin: 4px 0 2px; }
+.flt-part__missing > div { display: grid; gap: 4px; justify-items: start; }
+.flt-part__missing .ta-link { min-height: 32px; }
+@media (max-width: 768px) { .flt-part__missing .ta-link { min-height: 44px; } }
+/* Replace: the day and the time a part came off, side by side (one column on phones, by ta-cols--2) */
+.flt-swaptime { margin-bottom: 4px; }
+/* An aircraft's row says which details it still needs ("Engine and propeller details not recorded": owner, 23 Nov 2026, N41) */
+.ta-tag.flt-tag--warn { color: var(--ta-warn-ink); background: var(--ta-warn-bg); }
+/* An engine / propeller with neither overhaul limit: "No limit set", said quietly, never "In limits" (owner, 23 Nov 2026, N44) */
+.flt-line--none i { color: var(--ta-faint); }

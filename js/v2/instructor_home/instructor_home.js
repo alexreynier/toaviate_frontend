@@ -60,10 +60,13 @@ function InsHomeV2Data(InsCore) {
         signatures: { t: 'Signatures', ic: 'fa-file-signature', to: 'dashboard.manage_user.pending_signatures', plain: 'Logbook lines your students asked you to sign' },
         caa: { t: 'CAA forms', ic: 'fa-file-contract', to: 'dashboard.manage_user.caa_forms', plain: 'Start, sign and countersign CAA forms' },
         hours: { t: 'Hours instructed', ic: 'fa-stopwatch', to: 'dashboard.manage_user.instructed_hours', plain: 'Your dual and supervised solo hours' },
-        availability: { t: 'Availability & holidays', ic: 'fa-calendar-check', to: 'dashboard.manage_user.instructor_availability', plain: 'When students can book you, and your time off' }
+        availability: { t: 'Availability & holidays', ic: 'fa-calendar-check', to: 'dashboard.manage_user.instructor_availability', plain: 'When students can book you, and your time off' },
+        // Manage Club → Ops → Today (booked-out.html): instructors open it read-only + their own flights (its state's
+        // mcOpen ['instructor']), and this is their way in (Manage Club isn't theirs). Manage Club v2 build, 20 Nov.
+        flying: { t: 'Booked out', ic: 'fa-plane-departure', to: 'dashboard.manage_club.flying', plain: 'Who is out at the club, due back when, and who goes next' }
     };
     var GROUPS = [
-        { key: 'lessons', label: 'Lessons', ic: 'fa-plane-departure', tiles: ['schedule', 'briefings', 'debriefs'] },
+        { key: 'lessons', label: 'Lessons', ic: 'fa-plane-departure', tiles: ['schedule', 'briefings', 'debriefs', 'flying'] },
         { key: 'students', label: 'Students', ic: 'fa-user-graduate', tiles: ['students', 'questionnaires'] },
         { key: 'signoffs', label: 'Sign-offs', ic: 'fa-stamp', tiles: ['signatures', 'caa'] },
         { key: 'time', label: 'Your time', ic: 'fa-clock', tiles: ['hours', 'availability'] }

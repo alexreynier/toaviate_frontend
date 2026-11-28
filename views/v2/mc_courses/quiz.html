@@ -1,0 +1,94 @@
+<!-- Manage Club v2 › Courses › A QUESTIONNAIRE (dashboard.v2.mc_questionnaire / mc_questionnaire_attempts). McCrsQuizController as vm
+     (js/v2/mc_courses/mc_courses_lesson.js). Design: course-content.js vQuiz + contentDlg 'prev'. -->
+<main class="ta-page crs-root">
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="fa-clipboard-list" title="{{ vm.err.error === 'NOT_FOUND' ? 'This questionnaire was not found' : 'The questionnaire could not be read' }}" text="{{ vm.K.err(vm.err) }}"><a class="ta-btn" ui-sref="dashboard.v2.mc_courses"><i class="fas fa-arrow-left"></i>Courses</a></mc-empty>
+  </section>
+
+  <div class="crs-contents" ng-if="vm.q">
+    <section class="ta-card crs-lhd" aria-label="{{ vm.q.title }}">
+      <div class="crs-lhd__top"><a class="ta-back" href="" ng-click="vm.back()" aria-label="Back to {{ vm.from.label }}"><i class="fas fa-arrow-left"></i><span class="ta-back__txt">{{ vm.from.label }}</span></a><mc-tag area="admin"></mc-tag><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.preview()" ng-disabled="!vm.qs.length" no-busy-guard><i class="fas fa-user-graduate"></i>See it as a student</button></div>
+      <div class="crs-lhd__main"><span class="ta-card__icon crs-lhd__ic"><i class="fas fa-clipboard-list"></i></span>
+        <div class="crs-lhd__ttl"><h2>{{ vm.q.title }}</h2>
+          <p><span class="ta-pill ta-pill--{{ vm.state()[0] }}"><i class="fas {{ vm.state()[2] }}"></i>{{ vm.state()[1] }}</span><span>{{ vm.K.plural(vm.qs.length, 'question') }}</span><span>{{ vm.points() }} points</span><span>{{ vm.q.time_limit ? 'about ' + vm.q.time_limit + ' min' : 'no time guide' }}</span><span ng-if="vm.q.pass_mark">pass mark {{ vm.q.pass_mark }}%</span></p></div></div>
+    </section>
+
+    <div class="ta-cols ta-cols--rail">
+      <div class="crs-stack">
+        <section class="ta-card" aria-label="Questions" crs-sort="vm.qMove(from, to)">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list-ol"></i></span><div class="ta-card__ttl"><h3>Questions</h3><p>In the order the student gets them</p></div><span class="ta-card__right"><span class="ta-tag">{{ vm.qs.length }}</span></span></div>
+          <div class="crs-contents" ng-repeat="x in vm.qs track by x.id">
+            <!-- a question -->
+            <div class="crs-q crs-sortrow" ng-if="!(vm.qe && vm.qe.i === $index)">
+              <button type="button" class="crs-grip" ng-if="vm.qs.length > 1 && !vm.qe" aria-label="Drag question {{ $index + 1 }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button>
+              <div class="crs-q__n">{{ $index + 1 }}</div>
+              <div class="crs-q__body"><b class="crs-q__p">{{ x.prompt }}</b>
+                <span class="crs-line" ng-if="x.help"><i class="fas fa-lightbulb"></i> {{ x.help }}</span><span class="crs-line" ng-if="x.link"><i class="fas fa-link"></i> {{ x.link }}</span>
+                <ul class="crs-q__opts" ng-if="x.type === 'mc'"><li ng-repeat="o in x.options" ng-class="{ok: o.correct}"><i class="fas" ng-class="o.correct ? 'fa-check-circle' : 'fa-circle'"></i>{{ o.label }}</li></ul>
+                <span class="crs-q__text" ng-if="x.type !== 'mc'"><i class="fas fa-align-left"></i>The student writes an answer; an instructor marks it</span>
+                <div class="crs-q__row"><span class="crs-q__tags"><span class="ta-tag">{{ x.type === 'mc' ? (x.multi ? 'Several right answers' : 'Multiple choice') : 'Written answer' }}</span><span class="ta-tag">{{ vm.K.plural(+x.points || 0, 'point') }}</span><span class="ta-tag" ng-if="!x.required">Optional</span></span><span class="ta-sp"></span>
+                  <span class="crs-q__acts"><button type="button" class="ta-ib" ng-click="vm.qMove($index, $index - 1)" ng-disabled="$first" aria-label="Move question {{ $index + 1 }} up" no-busy-guard><i class="fas fa-arrow-up"></i></button><button type="button" class="ta-ib" ng-click="vm.qMove($index, $index + 1)" ng-disabled="$last" aria-label="Move question {{ $index + 1 }} down" no-busy-guard><i class="fas fa-arrow-down"></i></button>
+                    <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.qDup($index)" aria-label="Copy question {{ $index + 1 }}"><i class="fas fa-copy"></i><span>Copy</span></button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.qEdit($index)" aria-label="Change question {{ $index + 1 }}" no-busy-guard><i class="fas fa-pen"></i><span>Change</span></button><button type="button" class="ta-ib" ng-click="vm.qDel($index)" aria-label="Delete question {{ $index + 1 }}" no-busy-guard><i class="fas fa-trash"></i></button></span></div>
+                <div class="crs-confirm" ng-if="vm.ask === 'q:' + $index"><div class="ta-confirm ta-confirm--inline"><span>Delete question {{ $index + 1 }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.qDel($index)">Delete</button></div>
+                  <span class="crs-line" ng-if="x.answered">{{ vm.K.plural(x.answered, 'student') }} {{ x.answered === 1 ? 'has' : 'have' }} answered it. Their scores stay as they were marked.</span></div>
+              </div>
+            </div>
+            <div class="crs-contents" ng-if="vm.qe && vm.qe.i === $index" ng-include="'views/v2/mc_courses/_q_edit.html'"></div>
+          </div>
+          <div class="crs-el__empty" ng-if="!vm.qs.length && !vm.qe"><b>No questions yet.</b> Add the first one below. It stays a draft, hidden from students, until you publish it.</div>
+          <div class="crs-contents" ng-if="vm.qe && vm.qe.i < 0" ng-include="'views/v2/mc_courses/_q_edit.html'"></div>
+          <div class="crs-qadd" ng-if="!(vm.qe && vm.qe.i < 0)"><span class="crs-line">Add a question</span><button type="button" class="ta-btn" ng-click="vm.qNew('mc')" no-busy-guard><i class="fas fa-list-ul"></i>Multiple choice</button><button type="button" class="ta-btn" ng-click="vm.qNew('text')" no-busy-guard><i class="fas fa-align-left"></i>Written answer</button></div>
+        </section>
+      </div>
+
+      <aside class="ta-rail"><div class="crs-stack">
+        <section class="ta-card" data-card="settings">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sliders-h"></i></span><div class="ta-card__ttl"><h3>How it behaves</h3><p>Each change saves as you make it</p></div></div>
+          <div class="ta-field"><label class="ta-label" for="qs-title">Title</label><input class="ta-input" id="qs-title" ng-model="vm.set.title" ng-blur="vm.saveTitle()" maxlength="255"></div>
+          <div class="ta-field"><label class="ta-label" for="qs-desc">What the student is told before starting</label><textarea class="ta-input ta-textarea" id="qs-desc" ng-model="vm.set.desc" ng-blur="vm.saveDesc()"></textarea></div>
+          <div class="ta-field"><label class="ta-label" for="qs-mins">Suggested time</label><mc-pick ng-model="vm.set.mins" list="vm.minsList" pick-id="qs-mins" noun="time" icon="fa-clock" on-change="vm.saveMins(value)"></mc-pick><span class="ta-hint">A guide the student sees, not a cut-off</span></div>
+          <div class="ta-field" ng-if="vm.passReady"><label class="ta-label" for="qs-pass">Pass mark <em>(optional)</em></label><mc-pick ng-model="vm.set.pass" list="vm.passList" pick-id="qs-pass" noun="pass mark" icon="fa-percent" on-change="vm.savePass(value)"></mc-pick>
+            <span class="ta-hint">{{ vm.q.pass_mark ? 'Once the score is released the student sees Passed or Not passed' : 'Most questionnaires don’t need one' }}</span></div>
+          <div class="mc-switches">
+            <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.q.instant" ng-change="vm.flip('instant')"><span class="ta-toggle__txt"><span class="ta-toggle__t">Score it as soon as it is submitted</span><span class="ta-toggle__s">Multiple-choice answers are marked at once. Written answers still wait for an instructor.</span></span><span class="ta-switch"></span></label>
+            <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.q.show_answers" ng-change="vm.flip('key')"><span class="ta-toggle__txt"><span class="ta-toggle__t">Show the right answers afterwards</span><span class="ta-toggle__s">Once the score is released to the student</span></span><span class="ta-switch"></span></label>
+            <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.q.published" ng-change="vm.flip('pub')" ng-disabled="!vm.qs.length && !vm.q.published"><span class="ta-toggle__txt"><span class="ta-toggle__t">Published</span><span class="ta-toggle__s">{{ vm.q.published ? 'Students can see and take it' : vm.qs.length ? 'A draft: hidden from students' : 'Add a question before publishing' }}</span></span><span class="ta-switch"></span></label>
+          </div>
+        </section>
+        <section class="ta-card" data-card="where">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-map-signs"></i></span><div class="ta-card__ttl"><h3>Where it is used</h3><p>One questionnaire can sit in several places</p></div><span class="ta-card__right"><span class="ta-tag">{{ vm.q.used_in.length }}</span></span></div>
+          <div class="crs-used" ng-if="vm.q.used_in.length"><button type="button" class="crs-used__r" ng-repeat="u in vm.q.used_in" ng-click="vm.goUsed(u)" no-busy-guard><i class="fas" ng-class="u.lesson_id ? 'fa-list-ol' : 'fa-graduation-cap'"></i><span>{{ u.label }}</span><i class="fas fa-chevron-right ta-muted"></i></button></div>
+          <span class="crs-line" ng-if="!vm.q.used_in.length"><b>Not attached anywhere.</b> Students only meet it if an instructor shares it with them.</span>
+          <span class="crs-line">To put it somewhere else, open that course or lesson → Before and after → Add a questionnaire → One you already have.</span>
+          <div class="crs-foot" ng-if="vm.q.can_delete"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-click="vm.qDelQuiz()" ng-if="vm.ask !== 'quiz'" no-busy-guard><i class="fas fa-trash"></i>Delete this questionnaire</button>
+            <div class="crs-confirm" ng-if="vm.ask === 'quiz'"><div class="ta-confirm ta-confirm--inline"><span>Delete {{ vm.q.title }}? It is used nowhere; answers on file are kept.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.qDelQuiz()">Delete</button></div></div></div>
+        </section>
+        <section class="ta-card" data-card="answers">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-inbox"></i></span><div class="ta-card__ttl"><h3>Answers so far</h3><p>{{ vm.q.answers.submitted ? vm.K.plural(vm.q.answers.people, 'student') + (+vm.q.answers.people === 1 ? ' has' : ' have') + ' done it' : 'Nobody has done it yet' }}</p></div>
+            <span class="ta-card__right" ng-if="vm.q.answers.awaiting_review"><span class="ta-pill ta-pill--warn"><i class="fas fa-inbox"></i>{{ vm.q.answers.awaiting_review }} to review</span></span></div>
+          <div class="crs-contents" ng-if="vm.q.answers.attempts"><div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.answers()" no-busy-guard><i class="fas fa-inbox"></i>See the answers</button></div>
+            <span class="crs-line" ng-if="vm.q.pass_mark && vm.q.answers.released">{{ vm.q.answers.passed }} passed · {{ vm.q.answers.not_passed }} not passed, of the scores released.</span>
+            <span class="crs-line">Changing a question after students have answered it does not change the scores they already have.</span></div>
+          <span class="crs-line" ng-if="!vm.q.answers.attempts">Answers arrive here, and in the instructors’ review queue.</span>
+        </section>
+      </div></aside>
+    </div>
+  </div>
+
+  <!-- See it as a student -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'prev'" ng-click="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="crs-dlg-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-graduate"></i>As the student sees it</div><div class="ta-dlg__title" id="crs-dlg-t">{{ vm.q.title }}</div>
+        <div class="ta-dlg__sub">Question {{ vm.x.i + 1 }} of {{ vm.qs.length }}<span ng-if="vm.q.time_limit"> · suggested time {{ vm.q.time_limit }} min</span></div></div>
+      <div class="ta-dlg__body"><div class="crs-prev"><b>{{ vm.prevQ().prompt }}</b><span class="crs-line" ng-if="vm.prevQ().help">{{ vm.prevQ().help }}</span><span class="ta-link" ng-if="vm.prevQ().link"><i class="fas fa-book-open"></i>Reading link</span>
+        <div class="crs-contents" ng-if="vm.prevQ().type === 'mc'"><div class="crs-pick"><span class="ta-opt" ng-repeat="o in vm.prevQ().options" ng-class="{'ta-opt--on': $first}"><span class="ta-opt__dot"></span><span><span class="ta-opt__t">{{ o.label }}</span></span></span></div><span class="crs-line">{{ vm.prevQ().multi ? 'Choose every answer that applies.' : 'Choose one.' }}</span></div>
+        <div class="ta-input ta-textarea crs-prev__box" ng-if="vm.prevQ().type !== 'mc'">The student writes here…</div></div></div>
+      <div class="ta-dlg__ft"><span class="crs-line">{{ vm.K.plural(+vm.prevQ().points || 0, 'point') }}{{ vm.prevQ().required ? '' : ' · optional' }}</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn" ng-click="vm.x.i = vm.x.i - 1" ng-disabled="vm.x.i === 0" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button><button type="button" class="ta-btn" ng-click="vm.x.i = vm.x.i + 1" ng-disabled="vm.x.i >= vm.qs.length - 1" no-busy-guard>Next<i class="fas fa-arrow-right"></i></button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Close</button></div>
+    </div>
+  </div>
+  <div class="crs-contents" ng-if="vm.sl.dlg" ng-include="'views/v2/mc_courses/_slot_dialogs.html'"></div>
+</main>

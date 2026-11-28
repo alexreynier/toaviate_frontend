@@ -405,6 +405,30 @@ function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, Cours
         CourseAssignmentService.MineCount().then(function (d) { hub.todo = (d && typeof d.count === 'number') ? d.count : 0; });
         QxV2Data.signCount(hub);   // the CAA forms tab's badge (one helper, in the exams module)
     };
+
+    /* ── "Start this course" (owner, 22 Nov 2026, E30: "build it"): the courses of a club a member may start themselves, and
+       starting one. GET / POST manage_club/v2/courses/{club}/open_courses · …/courses/{id}/start (CoursesV2Students). Both
+       resolve: the body, or { success: false, error, message, status }. ── */
+    function crsBase(club) { return '/api/v1/manage_club/v2/courses/' + (+club || 0); }
+    function okBody(r) { return (r && angular.isObject(r.data)) ? r.data : { success: false, error: 'REQUEST_FAILED' }; }
+    function badBody(r) {
+        var d = r && r.data;
+        if (angular.isObject(d) && d.success === false) { return d; }
+        return { success: false, status: r ? r.status : 0, error: (d && d.error) || 'NETWORK_ERROR', message: d && typeof d === 'object' ? d.message : null };
+    }
+    D.openCourses = function (club) { return $http.get(crsBase(club) + '/open_courses').then(okBody, badBody); };
+    D.startCourse = function (club, course, seenTotal) { return $http.post(crsBase(club) + '/courses/' + (+course || 0) + '/start', { seen_total: +seenTotal || 0 }).then(okBody, badBody); };
+    var SYM = { GBP: '£', EUR: '€', USD: '$' };
+    D.money = function (n, cur) {
+        var c = String(cur || 'GBP').toUpperCase(), v = (Math.round((+n || 0) * 100) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return SYM[c] ? SYM[c] + v : c + ' ' + v;
+    };
+    /* the server's own words for the fees: "£180.00", or "£200.00 (Ground school £180.00, Course pack £20.00)" */
+    D.feeWords = function (x) {
+        if (!x || !x.fees || !x.fees.length) { return ''; }
+        var t = D.money(x.total, x.currency);
+        return x.fees.length > 1 ? t + ' (' + x.fees.map(function (f) { return f.title + ' ' + D.money(f.amount, x.currency); }).join(', ') + ')' : t;
+    };
     return D;
 }
 
@@ -436,10 +460,45 @@ function trnV2Ack(vm, D, ToastService, onChange) {
 }
 function trnV2Hub(cur, title, hint, icon) { return { cur: cur, title: title, hint: hint, icon: icon || 'fa-graduation-cap', todo: 0, sign: 0 }; }
 
+/* "Start this course" (owner, 22 Nov 2026, E30) — the dialog of the syllabus list and of one course (views/v2/training/_start.html).
+   vm.start = { x: an open_courses row, club: { id, title }, st: 'ask' | 'busy' | 'done' | 'err', msg, blocked, res }.
+   One confirm button; the runway while it saves; a refusal is said in the dialog (and the write guard's toast kept quiet);
+   a fee that changed since the page read it comes back from the server and is shown before asking again.
+   onDone(res, x, club) puts the course under the member's courses at once; onRefused(res, x, club) re-reads the page. */
+function trnV2Start(vm, $scope, $document, D, ToastService, onDone, onRefused) {
+    var FIXABLE = { SAVE_FAILED: 1, NETWORK_ERROR: 1, SERVER_ERROR: 1, REQUEST_FAILED: 1 };
+    vm.start = null;
+    vm.askStart = function (x, club) { vm.start = { x: x, club: club, st: 'ask', msg: '', blocked: false, res: null }; };
+    vm.startClose = function () { if (vm.start && vm.start.st !== 'busy') { vm.start = null; } };
+    vm.startScrim = function (e) { if (e && e.target === e.currentTarget) { vm.startClose(); } };
+    vm.startDo = function () {
+        var s = vm.start;
+        if (!s || s.st === 'busy' || s.blocked) { return; }
+        s.st = 'busy'; s.msg = '';
+        D.startCourse(s.club.id, s.x.id, s.x.total).then(function (res) {
+            if (vm.start !== s) { return; }
+            if (res && res.success) { s.st = 'done'; s.res = res; if (onDone) { onDone(res, s.x, s.club); } return; }
+            ToastService.handledInline();
+            s.st = 'err';
+            if (res && res.error === 'FEE_CHANGED' && res.notice) {
+                s.x.fees = res.notice.fees || []; s.x.total = +res.notice.total || 0; s.x.currency = res.notice.currency || s.x.currency; s.x.fees_when = res.notice.fees_when;
+                s.msg = 'The fee for ' + s.x.short + ' has just changed. Read it again below, then start the course.';
+                return;
+            }
+            s.blocked = !!(res && res.error && !FIXABLE[res.error]);
+            s.msg = D.msg(res) || 'You were not put on the course. Check your connection and try again.';
+            if (s.blocked && onRefused) { onRefused(res, s.x, s.club); }
+        });
+    };
+    function onKey(e) { if ((e.key === 'Escape' || e.keyCode === 27) && vm.start && vm.start.st !== 'busy') { $scope.$apply(function () { vm.start = null; }); } }
+    $document.on('keydown', onKey);
+    $scope.$on('$destroy', function () { $document.off('keydown', onKey); });
+}
+
 /* ═════ PAGE: Syllabus (your courses + the clubs' courses) ═════ */
 app.controller('TrnSyllabusV2Controller', TrnSyllabusV2Controller);
-TrnSyllabusV2Controller.$inject = ['$rootScope', '$q', '$state', 'CourseService', 'BookingService', 'SoloRequirementsService', 'TrnV2Data'];
-function TrnSyllabusV2Controller($rootScope, $q, $state, CourseService, BookingService, SoloRequirementsService, TrnV2Data) {
+TrnSyllabusV2Controller.$inject = ['$rootScope', '$scope', '$document', '$q', '$state', 'CourseService', 'BookingService', 'SoloRequirementsService', 'ToastService', 'TrnV2Data'];
+function TrnSyllabusV2Controller($rootScope, $scope, $document, $q, $state, CourseService, BookingService, SoloRequirementsService, ToastService, TrnV2Data) {
     var vm = this, D = TrnV2Data;
     vm.D = D;
     vm.user = $rootScope.globals.currentUser;
@@ -447,36 +506,69 @@ function TrnSyllabusV2Controller($rootScope, $q, $state, CourseService, BookingS
     vm.hub = trnV2Hub('syllabus', 'Training', 'Your courses, training records, questionnaires and exams');
     vm.loading = true;
     vm.clubs = [];
-    vm.mine = [];          // [{ course, p, next lesson, reqs }]
-    vm.browse = [];        // [{ club, courses: [{ course, n }] }]
+    vm.mine = [];          // [{ course, p, next lesson, reqs, since (started, no records yet) }]
+    vm.browse = [];        // [{ club, courses: [{ course, n, join (open_courses row) }] }]
     vm.noCourseClubs = [];
+    vm.canStartAny = false;
     vm.open = function (c) { $state.go('dashboard.my_account.syllabus_view_course', { course_id: c.id }); };
     D.hubCounts(vm.hub);
+    /* E30 (22 Nov 2026): "Start this course" — the course moves under Your courses as soon as the server says so */
+    trnV2Start(vm, $scope, $document, D, ToastService, function (res, x, club) {
+        vm.browse.forEach(function (g) { g.courses = g.courses.filter(function (y) { return y.join !== x; }); });
+        vm.browse = vm.browse.filter(function (g) { return g.courses.length; });
+        var co = null;
+        club.courses.forEach(function (c) { if (+c.id === +x.id) { co = c; } });
+        if (co) { var m = { course: co, club: club, loading: true, since: D.today(), fresh: true }; vm.mine.push(m); loadMine(m); }
+        vm.canStartAny = anyStartable();
+    }, function () { load(); });
 
-    D.myCourses(vm.me).then(function (clubs) {
-        // the syllabus is for CURRENT members (v1 rule): records-only courses stay on Training records
-        vm.clubs = clubs.filter(function (c) { return c.member; }).map(function (c) {
-            return angular.extend({}, c, { courses: c.courses.filter(function (co) { return Number(co.records_only) !== 1; }) });
-        });
+    load();
+    function load() {
+        D.myCourses(vm.me).then(function (clubs) {
+            // the syllabus is for CURRENT members (v1 rule): records-only courses stay on Training records
+            vm.clubs = clubs.filter(function (c) { return c.member; }).map(function (c) {
+                return angular.extend({}, c, { courses: c.courses.filter(function (co) { return Number(co.records_only) !== 1; }) });
+            });
+            // what each club lets a member start themselves, and their own enrolments (one read per club; a failed or
+            // unmigrated read changes nothing: the page is as before)
+            return $q.all(vm.clubs.map(function (club) {
+                return D.openCourses(club.id).then(function (r) { club.open = (r && r.success !== false && r.ready) ? r : null; });
+            }));
+        }).then(build);
+    }
+    function build() {
         vm.loading = false;
         var mine = [], browse = [], none = [];
         vm.clubs.forEach(function (club) {
-            var others = [];
+            var others = [], on = {}, join = {};
+            ((club.open && club.open.mine) || []).forEach(function (e) { on[+e.course_id] = e; });
+            ((club.open && club.open.courses) || []).forEach(function (x) { join[+x.id] = x; });
             club.courses.forEach(function (co) {
-                if (+co.has_records === 1) { mine.push({ course: co, club: club, loading: true }); }
-                else { others.push({ course: co, n: null }); }
+                var e = on[+co.id];
+                // yours: records on it, or enrolled on it (on the course or finished) from the first day
+                if (+co.has_records === 1 || (e && e.status !== 'left')) { mine.push({ course: co, club: club, loading: true, since: +co.has_records === 1 ? null : e.since }); }
+                else { others.push({ course: co, n: join[+co.id] ? +join[+co.id].lessons : null, join: join[+co.id] || null, left: !!e }); }
             });
             if (others.length) { browse.push({ club: club, courses: others }); }
             if (!club.courses.length) { none.push(club); }
         });
         vm.mine = mine; vm.browse = browse; vm.noCourseClubs = none;
+        vm.canStartAny = anyStartable();
         mine.forEach(loadMine);
         browse.forEach(function (g) {
             g.courses.forEach(function (x) {
+                if (x.n != null) { return; }
                 CourseService.GetLessonsByCourseId(x.course.id).then(function (d) { x.n = (d && d.items) ? d.items.length : 0; });
             });
         });
-    });
+    }
+    function anyStartable() { return vm.browse.some(function (g) { return g.courses.some(function (x) { return x.join && x.join.can_start; }); }); }
+    vm.startOpen = function () { var x = vm.start && vm.start.x; vm.start = null; if (x) { vm.open({ id: x.id }); } };
+    /* the quiet line under a course members may start, when this member can't (not approved yet; left it): the server's words */
+    vm.joinWhy = function (x) {
+        var w = x.join && !x.join.can_start && x.join.why_not;
+        return w && (w.error === 'NOT_APPROVED' || w.error === 'ALREADY_ENROLLED') ? w.message : '';
+    };
 
     function loadMine(m) {
         $q.all([CourseService.GetLessonsByCourseId(m.course.id), CourseService.GetStudentTrainingRecords(vm.me, m.course.id), BookingService.GetNextLesson(vm.me, m.course.id)]).then(function (r) {
@@ -504,8 +596,8 @@ function TrnSyllabusV2Controller($rootScope, $q, $state, CourseService, BookingS
 
 /* ═════ PAGE: one course ═════ */
 app.controller('TrnCourseV2Controller', TrnCourseV2Controller);
-TrnCourseV2Controller.$inject = ['$rootScope', '$q', '$state', '$stateParams', 'CourseService', 'BookingService', 'SoloRequirementsService', 'TrnV2Data'];
-function TrnCourseV2Controller($rootScope, $q, $state, $stateParams, CourseService, BookingService, SoloRequirementsService, TrnV2Data) {
+TrnCourseV2Controller.$inject = ['$rootScope', '$scope', '$document', '$q', '$state', '$stateParams', 'CourseService', 'BookingService', 'SoloRequirementsService', 'ToastService', 'TrnV2Data'];
+function TrnCourseV2Controller($rootScope, $scope, $document, $q, $state, $stateParams, CourseService, BookingService, SoloRequirementsService, ToastService, TrnV2Data) {
     var vm = this, D = TrnV2Data;
     vm.D = D;
     vm.user = $rootScope.globals.currentUser;
@@ -530,6 +622,20 @@ function TrnCourseV2Controller($rootScope, $q, $state, $stateParams, CourseServi
     vm.openTodo = D.openTodo;
     vm.startReq = D.startReq;
     vm.attn = function (k) { return k === 'next'; };
+    /* E30 (22 Nov 2026): "Start this course" when the club lets members start it themselves (vm.join = its open_courses row);
+       vm.joined = their enrolment on it (on the course or finished) before any record exists */
+    vm.join = null; vm.joined = null;
+    trnV2Start(vm, $scope, $document, D, ToastService, function () { vm.joined = { status: 'on', since: D.today() }; vm.join = null; }, function () { readJoin(); });
+    vm.askStartHere = function () { if (vm.join) { vm.askStart(vm.join, { id: +vm.course.club_id, title: vm.clubTitle || '' }); } };
+    function readJoin() {
+        if (!vm.course || !+vm.course.club_id) { return; }
+        D.openCourses(+vm.course.club_id).then(function (r) {
+            vm.join = null; vm.joined = null;
+            if (!r || r.success === false || !r.ready) { return; }
+            (r.courses || []).forEach(function (x) { if (+x.id === vm.courseId) { vm.join = x; } });
+            (r.mine || []).forEach(function (e) { if (+e.course_id === vm.courseId && e.status !== 'left') { vm.joined = e; } });
+        });
+    }
 
     CourseService.GetCourseById(vm.courseId).then(function (data) {
         if (!data || data.success === false || !data.item) {
@@ -539,6 +645,7 @@ function TrnCourseV2Controller($rootScope, $q, $state, $stateParams, CourseServi
         }
         vm.course = data.item;
         vm.course.title = D.trim(vm.course.title);
+        readJoin();
         $q.all([D.myCourses(vm.me), CourseService.GetLessonsByCourseId(vm.courseId), CourseService.GetStudentTrainingRecords(vm.me, vm.courseId),
             BookingService.GetNextLesson(vm.me, vm.courseId), CourseService.GetExamsByCourseId(vm.courseId)]).then(function (r) {
             r[0].forEach(function (club) { if (club.id === +vm.course.club_id) { vm.clubTitle = club.title; } });

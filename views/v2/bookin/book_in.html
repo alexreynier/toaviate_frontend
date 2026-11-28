@@ -28,8 +28,10 @@
     <div class="ta-hero__facts">
       <div class="ta-hero__fact"><div class="ta-hero__fact-k">Booked out</div><div class="ta-hero__fact-v">{{ vm.bk_booked_out_at() }}</div><div class="bki-fact-s">{{ vm.bk_booking_slot() || vm.bk_fday(vm.bookout.flight_date) }}</div></div>
       <div class="ta-hero__fact" ng-class="{'bki-fact--late': vm.bk_return().late}" ng-if="vm.bk_return()"><div class="ta-hero__fact-k">Return by</div><div class="ta-hero__fact-v">{{ vm.bk_return().v }}</div><div class="bki-fact-s">{{ vm.bk_return().s }}</div></div>
-      <div class="ta-hero__fact"><div class="ta-hero__fact-k">Flight time</div><div class="ta-hero__fact-v">{{ vm.bk_window().hm || '—' }}</div><div class="bki-fact-s">{{ vm.bk_window() ? vm.bk_window().label + ' · ' + vm.bk_window().from + '–' + vm.bk_window().to : 'Once the times are in' }}</div></div>
+      <div class="ta-hero__fact" ng-if="!vm.bk_voucher_win()"><div class="ta-hero__fact-k">Flight time</div><div class="ta-hero__fact-v">{{ vm.bk_window().hm || '—' }}</div><div class="bki-fact-s">{{ vm.bk_window() ? vm.bk_window().label + ' · ' + vm.bk_window().from + '–' + vm.bk_window().to : 'Once the times are in' }}</div></div>
+      <div class="ta-hero__fact" ng-if="vm.bk_voucher_win()" data-e2e="vbi-hero-rec"><div class="ta-hero__fact-k">Recorded as</div><div class="ta-hero__fact-v">{{ vm.bk_voucher_win().hm }}</div><div class="bki-fact-s" title="Brakes {{ vm.bk_voucher_win().from }}–{{ vm.bk_voucher_win().to }}">Rounded to the voucher</div></div>
       <div class="ta-hero__fact"><div class="ta-hero__fact-k">Crew</div><div class="ta-hero__fact-v">{{ vm.bk_crew_fact().v }}</div><div class="bki-fact-s">{{ vm.bk_crew_fact().s }}</div></div>
+      <div class="ta-hero__fact" ng-if="vm.ctx.voucher" data-e2e="vbi-hero"><div class="ta-hero__fact-k">Voucher</div><div class="ta-hero__fact-v">{{ vm.ctx.voucher.minutes ? vm.ctx.voucher.minutes + ' minutes' : 'A voucher flight' }}</div><div class="bki-fact-s">{{ vm.ctx.voucher.code_display }}</div></div>
     </div>
   </section>
 
@@ -146,24 +148,25 @@
             <div class="bki-row bki-row--mt"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.cancel_split()"><i class="fas fa-times"></i>Cancel split</button></div></div></div>
         </div>
 
-        <!-- entered by hand: <ta-time> (js/v2/core/timefield.js) — type the time or pick it, 5-minute steps, in timeline
-             order; the gap since the time before sits under each field (owner, 11 Nov 2026: not in the value) -->
+        <!-- entered by hand: <ta-time> (js/v2/core/timefield.js) — type the time or pick it, in timeline order; brakes off / on
+             in 5-minute steps, takeoff / landing keep the minute (step="1"; owner, 22 Nov 2026, E10: "keep the minute
+             airborne, brakes remain at rounded 5"); the gap since the time before sits under each field (owner, 11 Nov 2026: not in the value) -->
         <div ng-if="!vm.bk_claimed()" class="bki-sec">
           <div class="bki-times" ng-class="{'bki-times--4': vm.bk_show_to()}">
             <div class="ta-field" ng-class="{'ta-field--error': vm.bk_time_err('off')}"><label class="ta-label" for="bki-t-off"><i class="fas fa-play"></i>Brakes off</label>
               <ta-time ng-model="vm.bk.t.off" ng-change="vm.bk_time_changed('off')" input-id="bki-t-off" label="Brakes off" near="vm.bk_time_near('off')"></ta-time>
               <span class="ta-field__msg" ng-if="vm.bk_time_err('off')">{{ vm.bk_time_err('off') }}</span></div>
             <div class="ta-field" ng-if="vm.bk_show_to()" ng-class="{'ta-field--error': vm.bk_time_err('to')}"><label class="ta-label" for="bki-t-to"><i class="fas fa-plane-departure"></i>Takeoff<em ng-if="!vm.bk_need_to()"> (optional)</em></label>
-              <ta-time ng-model="vm.bk.t.to" ng-change="vm.bk_time_changed('to')" input-id="bki-t-to" label="Takeoff" near="vm.bk_time_near('to')" min="vm.bk.t.off"></ta-time>
+              <ta-time ng-model="vm.bk.t.to" ng-change="vm.bk_time_changed('to')" input-id="bki-t-to" label="Takeoff" near="vm.bk_time_near('to')" min="vm.bk.t.off" step="1"></ta-time>
               <span class="ta-field__msg" ng-if="vm.bk_time_err('to')">{{ vm.bk_time_err('to') }}</span><span class="ta-hint" ng-if="!vm.bk_time_err('to') && vm.bk_time_gap('to')" data-e2e="bki-gap-to">{{ vm.bk_time_gap('to') }}</span></div>
             <div class="ta-field" ng-if="vm.bk_show_to()" ng-class="{'ta-field--error': vm.bk_time_err('ld')}"><label class="ta-label" for="bki-t-ld"><i class="fas fa-plane-arrival"></i>Landing<em ng-if="!vm.bk_need_to()"> (optional)</em></label>
-              <ta-time ng-model="vm.bk.t.ld" ng-change="vm.bk_time_changed('ld')" input-id="bki-t-ld" label="Landing" near="vm.bk_time_near('ld')" min="vm.bk.t.to || vm.bk.t.off"></ta-time>
+              <ta-time ng-model="vm.bk.t.ld" ng-change="vm.bk_time_changed('ld')" input-id="bki-t-ld" label="Landing" near="vm.bk_time_near('ld')" min="vm.bk.t.to || vm.bk.t.off" step="1"></ta-time>
               <span class="ta-field__msg" ng-if="vm.bk_time_err('ld')">{{ vm.bk_time_err('ld') }}</span><span class="ta-hint" ng-if="!vm.bk_time_err('ld') && vm.bk_time_gap('ld')" data-e2e="bki-gap-ld">{{ vm.bk_time_gap('ld') }}</span></div>
             <div class="ta-field" ng-class="{'ta-field--error': vm.bk_time_err('on')}"><label class="ta-label" for="bki-t-on"><i class="fas fa-stop"></i>Brakes on</label>
               <ta-time ng-model="vm.bk.t.on" ng-change="vm.bk_time_changed('on')" input-id="bki-t-on" label="Brakes on" near="vm.bk_time_near('on')" min="vm.bk.t.ld || vm.bk.t.to || vm.bk.t.off"></ta-time>
               <span class="ta-field__msg" ng-if="vm.bk_time_err('on')">{{ vm.bk_time_err('on') }}</span><span class="ta-hint" ng-if="!vm.bk_time_err('on') && vm.bk_time_gap('on')" data-e2e="bki-gap-on">{{ vm.bk_time_gap('on') }}</span></div>
           </div>
-          <span class="bki-sub"><i class="fas fa-info-circle"></i> Club time, in 5-minute steps — type it (1050 or 10:50) or pick it from the list.{{ vm.bk_need_to() ? ' Takeoff and landing are needed because this aircraft is charged on airborne time.' : (vm.bk_show_to() ? ' Takeoff and landing are optional: the club shows airborne times, the charge uses ' + vm.bk_charge_words() + '.' : '') }}</span>
+          <span class="bki-sub"><i class="fas fa-info-circle"></i> {{ vm.bk_show_to() ? 'Club time. Brakes off and on go in 5-minute steps, takeoff and landing keep the minute' : 'Club time, in 5-minute steps' }}: type it (1050 or 10:50) or pick it from the list.{{ vm.bk_need_to() ? ' Takeoff and landing are needed because this aircraft is charged on airborne time.' : (vm.bk_show_to() ? ' Takeoff and landing are optional: the club shows airborne times, the charge uses ' + vm.bk_charge_words() + '.' : '') }}</span>
         </div>
 
         <div class="ta-tiles">
@@ -175,6 +178,8 @@
             <span class="ta-tile__v" ng-class="{'ta-tile__v--words': vm.bk_meter_charged() && !vm.bk_charged_tile()}">{{ vm.bk_charged_tile() || (vm.bk_meter_charged() ? 'From the meter' : '—') }}</span>
             <span class="ta-tile__s">Charged on {{ vm.bk_charge_expl() + (vm.bk_meter_charged() && !vm.bk_charged_tile() && vm.bk_meter_diff() === null ? ': enter the end reading under Meters' : '') }}</span></div>
         </div>
+        <!-- a voucher flight: its length, round to it within 10 minutes or keep (vouchers_customer, js/v2/voucher_public) -->
+        <vbi-voucher bk="vm"></vbi-voucher>
       </section>
 
       <!-- ═════ METERS (charged on the tacho / hobbs, or the aircraft tracks its tacho) ═════ -->
@@ -245,42 +250,9 @@
       <section class="ta-card bki-card" id="bki-c-fuel" ng-class="{'ta-card--attn bki-flash': vm.bk.flash === 'fuel'}" aria-label="Fuel and oil">
         <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.bk_card_done('fuel')}"><i class="fas" ng-class="vm.bk_card_done('fuel') ? 'fa-check' : 'fa-gas-pump'"></i><span class="ta-card__step">{{ vm.bk_n('fuel') }}</span></span>
           <div class="ta-card__ttl"><h3>Fuel &amp; oil</h3><p>Uplifts on this flight</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--muted">Optional</span></span></div>
-        <div class="bki-items" ng-if="vm.lubricant_receipts.length">
-          <div class="bki-item bki-item--fuel" ng-repeat="r in vm.lubricant_receipts track by r.id">
-            <div class="bki-item__top"><span class="bki-item__ic"><i class="fas" ng-class="r.item === 'Oil' ? 'fa-oil-can' : 'fa-gas-pump'"></i></span>
-              <span class="bki-item__txt"><span class="bki-item__t">{{ r.item === 'Oil' ? 'Oil' : 'Fuel' }} · {{ r.quantity }} {{ r.item === 'Oil' ? 'quarts' : 'litres' }}</span>
-                <span class="bki-item__s">{{ (r.price > 0 ? 'Paid ' + vm.bk_up_paid(r) : 'No price given') + (r.reimbursement == 1 ? ' · claiming ' + vm.bk_money(r.reimbursed_amount) + ' back' + (r.image ? ' · receipt attached' : '') : '') }}</span></span>
-              <button type="button" class="ta-btn ta-btn--sm" ng-if="r.approved == 0" ng-class="vm.bk.delUp === r.id ? 'ta-btn--danger-solid' : 'ta-btn--danger'" ng-click="vm.bk_up_del(r)" ng-disabled="vm.bk.delBusy === r.id" no-busy-guard><i class="fas fa-trash-alt" ng-if="vm.bk.delUp !== r.id"></i>{{ vm.bk.delUp === r.id ? 'Delete it?' : 'Delete' }}</button></div>
-            <div class="bki-item__meta"><span class="ta-pill ta-pill--{{ vm.bk_receipt_state(r).tone }}"><i class="fas {{ vm.bk_receipt_state(r).icon }}" ng-if="vm.bk_receipt_state(r).icon"></i>{{ vm.bk_receipt_state(r).label }}</span></div>
-          </div>
-        </div>
-        <div class="bki-row" ng-if="!vm.bk.up"><button type="button" class="ta-btn" ng-click="vm.bk_up_open()" data-e2e="bki-up-open"><i class="fas fa-plus"></i>Add fuel or oil</button><span class="bki-sub">Anything you put in, so the aircraft's records stay right. Paid for it yourself? Claim it back here.</span></div>
-        <div class="ta-panel" ng-if="vm.bk.up" data-e2e="bki-up">
-          <div class="ta-panel__hd"><i class="fas fa-plus-circle"></i>Add an uplift</div>
-          <div class="ta-seg ta-seg--row bki-seg2">
-            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.receipt.item.title === 'Fuel'}" ng-click="vm.bk_up_item('Fuel')"><i class="fas fa-gas-pump"></i>Fuel</button>
-            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.receipt.item.title === 'Oil'}" ng-click="vm.bk_up_item('Oil')"><i class="fas fa-oil-can"></i>Oil</button></div>
-          <div class="ta-grid-2">
-            <div class="ta-field" ng-class="{'ta-field--error': vm.bk.up.err.qty}"><label class="ta-label" for="bki-u-qty">Quantity</label>
-              <div class="bki-unit"><input class="ta-input" id="bki-u-qty" type="text" inputmode="decimal" autocomplete="off" ng-model="vm.bk.up.qty" ng-change="vm.bk_up_sync()" placeholder="{{ vm.receipt.item.title === 'Oil' ? '1.5' : '40' }}"><span>{{ vm.receipt.item.title === 'Oil' ? 'quarts' : 'litres' }}</span></div>
-              <span class="ta-field__msg" ng-if="vm.bk.up.err.qty">{{ vm.bk.up.err.qty }}</span></div>
-            <div class="ta-field" ng-class="{'ta-field--error': vm.bk.up.err.price}"><label class="ta-label" for="bki-u-price">Price paid</label>
-              <div class="bki-grid-cur"><select class="ta-select" aria-label="Currency" ng-model="vm.receipt.currency" ng-options="c as c.iso_code for c in vm.currencies track by c.iso_code" ng-change="vm.bk_up_check()"></select>
-                <input class="ta-input" id="bki-u-price" type="text" inputmode="decimal" autocomplete="off" ng-model="vm.bk.up.price" ng-change="vm.bk_up_sync()" ng-blur="vm.bk_up_check()" placeholder="0.00"></div>
-              <span class="ta-field__msg" ng-if="vm.bk.up.err.price">{{ vm.bk.up.err.price }}</span></div>
-          </div>
-          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.receipt.reimbursement" ng-change="vm.bk_up_check()" data-e2e="bki-up-claim">
-            <span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-hand-holding-usd"></i>Claim it back</span>
-              <span class="ta-toggle__s" ng-if="!vm.receipt.reimbursement">For fuel you paid for yourself, at another airfield for example.</span>
-              <span class="ta-toggle__s" ng-if="vm.receipt.reimbursement && !(vm.bk_up_foreign() && vm.receipt.reimbursed_amount)">Credited on this invoice once the club approves the receipt.</span>
-              <span class="ta-toggle__s" ng-if="vm.receipt.reimbursement && vm.bk_up_foreign() && vm.receipt.reimbursed_amount">You'll be credited {{ vm.bk_money(vm.receipt.reimbursed_amount) }} ({{ vm.receipt.currency.iso_code }} {{ vm.receipt.price | number:2 }} at the Wise rate, 1 {{ vm.receipt.currency.iso_code }} = {{ vm.receipt.reimbursed_rate }} {{ vm.receipt.reimbursed_currency }}<span ng-if="vm.receipt.reimbursed_datetime">, {{ vm.receipt.reimbursed_datetime | asDate | date:'d MMM HH:mm' }}</span>), once the club approves the receipt.</span></span><span class="ta-switch"></span></label>
-          <div class="ta-field" ng-if="vm.receipt.reimbursement" ng-class="{'ta-field--error': vm.bk.up.err.receipt}"><span class="ta-label"><i class="fas fa-receipt"></i>Receipt</span>
-            <div flow-init="{target: '/upload.php'}" flow-files-submitted="$flow.upload()" flow-file-success="$file.file_return = $message" flow-complete="vm.bk_receipt_uploaded($flow)" flow-file-added="!!{png:1,gif:1,jpg:1,jpeg:1,heic:1,heif:1,webp:1,bmp:1}[$file.getExtension()]">
-              <div class="ta-drop ta-drop--sm" role="button" tabindex="0" flow-btn flow-drop ng-class="{'ta-drop--done': vm.receipt.image}" data-e2e="bki-up-receipt"><i class="fas" ng-class="vm.receipt.image ? 'fa-check-circle' : 'fa-camera'"></i>{{ vm.receipt.image ? 'Receipt attached · tap to replace' : 'Take a photo or drop your receipt here' }}</div>
-            </div>
-            <span class="ta-field__msg" ng-if="vm.bk.up.err.receipt">{{ vm.bk.up.err.receipt }}</span><span class="ta-hint" ng-if="!vm.bk.up.err.receipt">Needed to claim it back (PNG or JPG).</span></div>
-          <div class="bki-row bki-row--end"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.bk_up_cancel()">Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.bk_up_add()" ng-disabled="vm.bk.up.busy" no-busy-guard data-e2e="bki-up-add"><span class="ta-spin" ng-if="vm.bk.up.busy"></span><i class="fas fa-plus" ng-if="!vm.bk.up.busy"></i>Add {{ vm.receipt.item.title === 'Oil' ? 'oil' : 'fuel' }}</button></div>
-        </div>
+        <!-- the uplifts and the form: <bkr-fuel-card> (Manage Club v2 fuel package, js/v2/mc_fuel — "Bought on", the club's limit as
+             you type, "Who paid for it?", the receipt shown once attached; filed with lubricant_receipts/v2/file) -->
+        <bkr-fuel-card bk="vm"></bkr-fuel-card>
       </section>
 
       <!-- ═════ DEFECTS — "Any new defects?" is a required choice ═════ -->
@@ -340,8 +312,12 @@
           <div class="ta-pickf" bki-pick-field="instr"></div>
           <span class="ta-field__msg" ng-if="vm.bk_crew_err('instr')">{{ vm.bk_crew_err('instr') }}</span></div>
         <div class="ta-grid-2" ng-if="vm.bk_show_course()">
-          <div class="ta-field"><span class="ta-label"><i class="fas fa-book"></i>Course</span>
-            <div class="ta-pickf" bki-pick-field="course"></div></div>
+          <!-- a lesson is always on a course (owner, 23 Nov 2026): required for a lesson or a supervised solo at a club with
+               courses; chosen by itself where the flight, the enrolment or the last lesson says which (one quiet line) -->
+          <div class="ta-field" id="bki-course" ng-class="{'ta-field--error': vm.bk_crew_err('course')}" data-e2e="bki-course"><span class="ta-label"><i class="fas fa-book"></i>Course <span class="ta-req" ng-if="vm.bk_course_required()">Required</span></span>
+            <div class="ta-pickf" bki-pick-field="course"></div>
+            <span class="ta-field__msg" ng-if="vm.bk_crew_err('course')" data-e2e="bki-course-msg">{{ vm.bk_course_ask() }}</span>
+            <span class="ta-hint bki-course__why" ng-if="!vm.bk_crew_err('course') && vm.bk_course_why()" data-e2e="bki-course-why">{{ vm.bk_course_why() }}</span></div>
           <div class="ta-field" ng-class="{'ta-field--error': vm.bk_crew_err('tuition')}"><span class="ta-label"><i class="fas fa-chalkboard"></i>Tuition received</span>
             <div class="ta-pickf" bki-pick-field="tuition"></div>
             <span class="ta-field__msg" ng-if="vm.bk_crew_err('tuition')">{{ vm.bk_crew_err('tuition') }}</span></div>
@@ -362,6 +338,8 @@
         <div class="ta-note ta-note--bad" ng-if="vm.quote.error && vm.quote.error !== 'VALIDATION_ERROR' && vm.quote.error !== 'METER_CHECK'" data-e2e="bki-quote-err"><i class="fas fa-times-circle"></i><div><b>The charges couldn't be worked out.</b> {{ vm.quote.message || 'Check the flight, then try again.' }}
           <div class="bki-row bki-row--mt"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.bk_requote()" ng-disabled="vm.bk.quoteState === 'updating'" no-busy-guard data-e2e="bki-requote"><i class="fas" ng-class="vm.bk.quoteState === 'updating' ? 'fa-spinner fa-spin' : 'fa-redo'"></i>Try again</button></div></div></div>
         <div class="ta-note ta-note--warn" ng-if="vm.quote.warnings.length"><i class="fas fa-exclamation-triangle"></i><div><span ng-repeat="w in vm.quote.warnings">{{ w }} </span></div></div>
+        <!-- vouchers Q41 (owner, 21 Nov 2026): a voucher pays only with an instructor on the flight; else charged as normal -->
+        <div class="ta-note ta-note--warn" ng-if="vm.ctx.voucher_unused" data-e2e="vbi-unused"><i class="fas fa-gift"></i><div>{{ vm.ctx.voucher_unused.message }}</div></div>
         <div class="ta-note" ng-if="(!vm.quote || !vm.quote.complete) && !(vm.quote.error && vm.quote.error !== 'VALIDATION_ERROR' && vm.quote.error !== 'METER_CHECK')"><i class="fas fa-calculator"></i><div>{{ vm.bk_charges_wait() }}</div></div>
         <div class="ta-panel" ng-repeat="l in (vm.quote.complete ? vm.bk_prev_legs() : []) track by l.n">
           <div class="bki-leg__hd"><span class="ta-kind ta-kind--sm ta-kind--{{ l.kind }}" title="{{ vm.bk_kind_label(l.kind) }}"><i class="fas {{ vm.bk_kind_icon(l.kind) }}"></i></span><b>Leg {{ l.n }}</b><span class="ta-route"><b class="ta-icao" ng-if="l.from.code">{{ l.from.code }}</b><span>{{ l.from.name }}</span><i class="fas fa-long-arrow-alt-right" ng-if="l.away"></i><b class="ta-icao" ng-if="l.away && l.to.code">{{ l.to.code }}</b><span ng-if="l.away">{{ l.to.name }}</span></span><span class="ta-sp"></span><span class="ta-ac" style="--ac: {{ vm.bk_ac_colour() }}" title="{{ vm.bk_reg() }}">{{ vm.bk_reg() }}<span>{{ vm.bk_type() }}</span></span></div>
@@ -373,13 +351,24 @@
           <span class="bki-sub">{{ vm.bk_fday(vm.bookout.flight_date) + (vm.bk_window() ? ' · ' + (vm.bk_window().word === 'block' ? 'Block' : 'Airborne') + ' ' + vm.bk_window().from + '–' + vm.bk_window().to + ' · ' + vm.bk_window().hm + (vm.bk_window().rounded ? ' (to 5 min)' : '') : '') + (vm.split_flight_confirmation == 1 ? ' · part 1 of a split' : '') }}</span>
           <span class="bki-sub" ng-if="vm.bk_leg_crew()"><i class="fas fa-user-friends"></i> {{ vm.bk_leg_crew() }}</span>
           <div class="bki-lines"><div class="bki-line" ng-repeat="l in vm.quote.lines" ng-class="{'bki-line--muted': l.kind === 'included' || l.kind === 'no_charge', 'bki-line--credit': l.kind === 'credit'}" data-e2e="bki-line-{{ l.key }}"><span class="bki-line__t">{{ l.title }}</span><span class="bki-line__a" ng-class="{'ta-money--credit': l.kind === 'credit'}">{{ vm.bk_line_amount(l) }}</span><span class="bki-line__s">{{ l.detail }}</span></div><div class="bki-line bki-line--total"><span class="bki-line__t">{{ vm.invoices.length ? 'Leg ' + (vm.invoices.length + 1) + ' total' : 'Flight total' }}</span><span class="bki-line__a" data-e2e="bki-flight-total">{{ vm.bk_money(vm.quote.flight_total) }}</span></div></div>
+          <!-- Rental items counted back (owner, 23 Nov 2026): optional, for an instructor of the club or the Ops area; the server
+               says what may be pressed and anyone else gets nothing. "Took fewer" changes the charge: the quote is asked again
+               at once (vm.bk_rental_counted). js/v2/core/rentalcount.js -->
+          <ta-rental-count ng-if="(vm.ctx.rental || vm.bk.rentalSeen) && vm.ctx.booking.id > 0" club-id="vm.ctx.club.id" booking-id="vm.ctx.booking.id" look="bki" long="1" on-changed="vm.bk_rental_counted(kind)"></ta-rental-count>
         </div>
         <div class="bki-total" ng-if="vm.quote && vm.quote.complete">
           <div class="bki-total__row"><span class="bki-total__k">{{ vm.invoices.length ? 'Booking total' : 'Total' }}</span><span class="bki-total__v" data-e2e="bki-booking-total">{{ vm.bk_money(vm.quote.booking_total) }}</span></div>
-          <div class="bki-total__s"><span ng-if="vm.quote.booking_total === 0">Nothing to pay</span><span ng-if="vm.quote.booking_total !== 0 && vm.quote.vat.rate">Includes VAT at {{ vm.quote.vat.rate }}%</span><span class="ta-num" ng-if="vm.quote.booking_total !== 0 && vm.quote.vat.rate">{{ vm.bk_money(vm.bk_booking_vat()) }}</span><span ng-if="vm.quote.booking_total !== 0 && !vm.quote.vat.rate && vm.club">No VAT{{ vm.club.title ? ': ' + vm.club.title + ' isn\'t VAT registered' : '' }}</span></div>
+          <div class="bki-total__s"><span ng-if="vm.quote.booking_total === 0">Nothing to pay</span><span ng-if="vm.quote.booking_total !== 0 && vm.quote.vat.rate" data-e2e="bki-vat-label">{{ vm.bk_vat_mixed() ? 'Includes VAT' : 'Includes VAT at ' + vm.quote.vat.rate + '%' }}</span><span class="ta-num" ng-if="vm.quote.booking_total !== 0 && vm.quote.vat.rate">{{ vm.bk_money(vm.bk_booking_vat()) }}</span><span ng-if="vm.quote.booking_total !== 0 && !vm.quote.vat.rate && vm.club">No VAT{{ vm.club.title ? ': ' + vm.club.title + ' isn\'t VAT registered' : '' }}</span></div>
           <span class="bki-sub" ng-if="vm.invoices.length">{{ vm.invoices.length === 1 ? 'Leg 1 is' : 'The earlier legs are' }} already invoiced and still to pay; paying now settles {{ vm.invoices.length === 1 ? 'both legs' : 'the whole booking' }}.</span>
           <span class="bki-sub" ng-if="vm.free_flight"><i class="fas fa-wrench"></i> A maintenance booking: the flight is free.</span>
+          <!-- Rental items (23 Nov 2026): each one the booking took is a line above ("Headset hire × 2", quote line key `rental`);
+               when they are NOT charged the server says why (quote.rental_not_charged) and the page says it, never silently -->
+          <span class="bki-sub" ng-if="vm.quote.rental_not_charged" data-e2e="bki-rental-note"><i class="fas fa-headset"></i> {{ vm.bk_rental_note(vm.quote.rental_not_charged) }}</span>
         </div>
+        <!-- fuel / oil the person booking in paid for: paid back on their own account (quote.claims_to_filer; js/v2/mc_fuel) -->
+        <bkr-filer-note bk="vm"></bkr-filer-note>
+        <!-- packages: the use-by date of each one this flight uses, and the payer's that can't pay (on hold, failed, ran out) — js/v2/mc_packages -->
+        <pkg-bookin-note bk="vm" ng-if="vm.quote && vm.quote.complete"></pkg-bookin-note>
         <!-- a free (non-revenue) flight: a club admin's call (owner, 17 Nov 2026). The server offers it and prices it. -->
         <div class="bki-free" ng-if="vm.bk_free_can() && !vm.bk.free" data-e2e="bki-free-offer">
           <span class="bki-free__ic"><i class="fas fa-user-shield"></i></span>
@@ -397,11 +386,13 @@
         <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.bk.ready.all}"><i class="fas" ng-class="vm.bk.ready.all ? 'fa-check' : 'fa-flag-checkered'"></i><span class="ta-card__step">{{ vm.bk_n('final') }}</span></span>
           <div class="ta-card__ttl"><h3>{{ vm.bk_final_title() }}</h3><p>{{ vm.bk_final_sub() }}</p></div></div>
         <div class="ta-sum" data-e2e="bki-sum">
-          <div class="ta-sum__row"><i class="fas fa-stopwatch"></i><span class="ta-sum__k">Flight time</span><span class="ta-sum__v" ng-if="vm.bk_window()">{{ vm.bk_window().hm }} {{ vm.bk_window().word }} · {{ vm.bk_window().from }}–{{ vm.bk_window().to }}{{ vm.bk_window().rounded ? ' (to 5 min)' : '' }}</span><span class="ta-sum__v" ng-if="!vm.bk_window()"><em>Not entered yet</em></span></div>
+          <div class="ta-sum__row" ng-if="vm.bk_voucher_win()" data-e2e="vbi-sum-rec"><i class="fas fa-stopwatch"></i><span class="ta-sum__k">Brakes to brakes</span><span class="ta-sum__v">{{ vm.bk_voucher_win().hm }} · {{ vm.bk_voucher_win().from }}–{{ vm.bk_voucher_win().to }} · rounded to the {{ vm.bk_voucher_win().mins }}-minute voucher{{ vm.bk_voucher_win().flown ? ' (flown ' + vm.bk_voucher_win().flown + ')' : '' }}</span></div>
+          <div class="ta-sum__row" ng-if="!vm.bk_voucher_win()"><i class="fas fa-stopwatch"></i><span class="ta-sum__k">Flight time</span><span class="ta-sum__v" ng-if="vm.bk_window()">{{ vm.bk_window().hm }} {{ vm.bk_window().word }} · {{ vm.bk_window().from }}–{{ vm.bk_window().to }}{{ vm.bk_window().rounded ? ' (to 5 min)' : '' }}</span><span class="ta-sum__v" ng-if="!vm.bk_window()"><em>Not entered yet</em></span></div>
           <div class="ta-sum__row" ng-if="vm.bk_meters_shown()"><i class="fas fa-tachometer-alt"></i><span class="ta-sum__k">Meter</span><span class="ta-sum__v" ng-if="vm.bk_meter_diff() !== null">{{ vm.bk_dec1(vm.bookout.start_tacho) }} → {{ vm.bk_dec1(vm.bookout.end_tacho) }} · {{ vm.bk_dec1(vm.bk_meter_diff()) }} h</span><span class="ta-sum__v" ng-if="vm.bk_meter_diff() === null"><em>{{ vm.bk_meter_err('end') || vm.bk_meter_err('start') ? 'Check the readings' : 'End reading missing' }}</em></span></div>
           <div class="ta-sum__row"><i class="fas fa-map-marked-alt"></i><span class="ta-sum__k">Route</span><span class="ta-sum__v" ng-if="vm.bk_route_line() && (vm.bk_land_total() || vm.bk.noLand)">{{ vm.bk_route_line() }} · {{ vm.bk_land_total() ? vm.bk_plural(vm.bk_land_total(), 'landing') + vm.bk_land_split(true) : 'no landing (flagged)' }}</span><span class="ta-sum__v" ng-if="vm.bk_route_line() && !vm.bk_land_total() && !vm.bk.noLand">{{ vm.bk_route_line() }} · <em>no landings yet</em></span><span class="ta-sum__v" ng-if="!vm.bk_route_line()"><em>Flight type missing</em></span></div>
           <div class="ta-sum__row"><i class="fas fa-user-friends"></i><span class="ta-sum__k">Crew</span><span class="ta-sum__v" ng-if="vm.bk_crew_line()">{{ vm.bk_crew_line() }}</span><span class="ta-sum__v" ng-if="!vm.bk_crew_line()"><em>Pilot in command missing</em></span></div>
           <div class="ta-sum__row"><i class="fas fa-gas-pump"></i><span class="ta-sum__k">Fuel &amp; oil</span><span class="ta-sum__v" ng-if="vm.bk_fuel_line()">{{ vm.bk_fuel_line() }}</span><span class="ta-sum__v" ng-if="!vm.bk_fuel_line()"><em>None added</em></span></div>
+          <div class="ta-sum__row" ng-if="vm.quote.voucher" data-e2e="vbi-sum"><i class="fas fa-gift"></i><span class="ta-sum__k">Voucher</span><span class="ta-sum__v">{{ vm.quote.voucher.code_display }}<span ng-if="vm.quote.voucher.price"> · worth {{ vm.bk_money(vm.quote.voucher.price) }}</span> · nothing to pay · becomes flown</span></div>
           <div class="ta-sum__row"><i class="fas fa-tools"></i><span class="ta-sum__k">Defects</span><span class="ta-sum__v" ng-if="vm.bk_mine_count() || vm.bk.defMode === 'none'">{{ vm.bk_mine_count() ? vm.bk_plural(vm.bk_mine_count(), 'new report') : 'Nothing new' }}</span><span class="ta-sum__v" ng-if="!vm.bk_mine_count() && vm.bk.defMode !== 'none'"><em>Not answered yet</em></span></div>
           <div class="ta-sum__row" ng-if="vm.quote.complete"><i class="fas fa-receipt"></i><span class="ta-sum__k">{{ vm.bk_mode() === 'pay' || vm.bk_mode() === 'free' || vm.bk_mode() === 'credit' ? 'To pay' : 'Invoiced' }}</span><span class="ta-sum__v">{{ vm.quote.booking_total > 0 ? vm.bk_money(vm.quote.booking_total) + (vm.bk_mode() === 'invoice' ? ' to ' + vm.bk_name(vm.bookout.payer_id) : '') : (vm.quote.booking_total < 0 ? vm.bk_money(-vm.quote.booking_total) + ' credit' : 'Nothing') }}</span></div>
         </div>
@@ -439,6 +430,8 @@
         </div>
         <div class="ta-ready__remind"><i class="fas fa-info-circle"></i><span>The finish button is at the end of the page, under a summary of the flight.</span></div>
       </div>
+      <!-- "How a claim goes" (book-in-fuel-oil.html, the rail): computer only, and only with a fuel or oil claim on the flight (Q78 b) — js/v2/mc_fuel -->
+      <bkr-how bk="vm"></bkr-how>
     </aside>
   </div>
 
@@ -472,6 +465,25 @@
       </div>
       <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.bk_free_no()" data-e2e="bki-free-no">{{ vm.bk.fr.edit ? 'Cancel' : 'No, charge it' }}</button><span class="ta-sp"></span>
         <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="!vm.bk_free_ok()" title="{{ vm.bk_free_ok() ? '' : 'Say why it is free first' }}" data-e2e="bki-free-yes"><i class="fas fa-check"></i>{{ vm.bk.fr.edit ? 'Save the reason' : 'Yes, it was free' }}</button></div></form>
+  </div>
+
+  <!-- after the finish: the instructor who flew it signs off a new member's check flight (owner, 21 Nov 2026, Q17;
+       js/v2/bookin/bookin_check_flight.js, styles .mbr-cfo* in css/v2/mc-members.css) -->
+  <div class="ta-dlg-scrim" ng-if="vm.cfo && vm.cfo.stage !== 'asking'" ng-click="$event.target === $event.currentTarget && vm.cfoSkip()">
+    <form class="ta-dlg mbr-cfo" role="alertdialog" aria-modal="true" aria-labelledby="bki-cf-t" ng-submit="vm.cfoSign()" novalidate no-busy-guard data-e2e="bki-cf-dlg"><div class="ta-dlg__hd ta-dlg__hd--alert"><span class="ta-dlg__ic"><i class="fas fa-user-check"></i></span>
+      <div><div class="ta-dlg__title" id="bki-cf-t">Sign off {{ vm.cfo.first }}’s check flight?</div><div class="ta-dlg__sub">{{ vm.cfo.d.name }} is new to the club and can’t book on their own yet</div></div><button type="button" class="ta-dlg__x" ng-click="vm.cfoSkip()" aria-label="Not now">×</button></div>
+      <div class="ta-dlg__body">
+        <p class="mbr-cfo__lead">You flew this flight with {{ vm.cfo.first }}. Sign it off as their dual check flight and the club knows them: they are approved to book as soon as everything else is in place. Only the instructor who flew it can do this.</p>
+        <div class="mbr-cfo__facts"><span>Flown on</span><b>{{ vm.cfo.day }}</b></div>
+        <div class="mbr-cfo__left" ng-if="vm.cfo.missing.length"><span class="ta-label">Still needed before {{ vm.cfo.first }} can book</span>
+          <ul><li ng-repeat="w in vm.cfo.missing track by $index"><i class="fas fa-hourglass-half"></i>{{ w }}</li></ul></div>
+        <div class="ta-field"><label class="ta-label" for="bki-cf-note">A note (optional)</label>
+          <input type="text" class="ta-input" id="bki-cf-note" ng-model="vm.cfo.note" maxlength="255" autocomplete="off" placeholder="e.g. Circuits and a practice forced landing" data-e2e="bki-cf-note">
+          <span class="ta-hint">Kept with the sign-off, with your name and the time.</span></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.cfo.err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.cfo.err }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.cfoSkip()" ng-disabled="vm.cfo.stage === 'busy'" data-e2e="bki-cf-no">Not now</button><span class="ta-sp"></span>
+        <button type="submit" class="ta-btn ta-btn--primary" id="bki-cf-sign" ng-disabled="vm.cfo.stage === 'busy'" data-e2e="bki-cf-yes"><i class="fas" ng-class="vm.cfo.stage === 'busy' ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>Sign off the check flight</button></div></form>
   </div>
 
   <!-- report a defect -->

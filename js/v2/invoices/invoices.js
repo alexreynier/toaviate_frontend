@@ -65,7 +65,33 @@ function InvoicesV2Data($http, $location, $q, UserService, MemberService) {
     service.last = null;                                              // { userId, r } — shown at once on the other tab
     service.load = load;
     service.GetPdf = GetPdf;
+    service.CreditPlan = CreditPlan;
+    service.PayFromCredit = PayFromCredit;
+    service.CreditCheck = CreditCheck;
+    service.SettleRenewals = SettleRenewals;
     return service;
+
+    /* "Renew now" (owner, 23 Nov 2026, N45): a membership renewal waiting on this invoice (a card the bank declined, a direct debit
+       that failed) is renewed the moment its invoice is paid here, from the old end date. Asking for the member's renewal offers
+       does it on the server (Members::settle_renewals_for_user); nothing to show, never an error to say */
+    function SettleRenewals() {
+        return $http.get('/api/v1/my_account/v2/renewal').then(function () { return true; }, function () { return false; });
+    }
+
+    /* round 2 (owner, 21 Nov 2026: "dont we wait for confirmation from the backend?"): asked right before a card the credit
+       made smaller is confirmed — { go: true }, or CREDIT_CHANGED + the new plan (that card payment is cancelled: Pay again) */
+    function CreditCheck(paymentIntentId) {
+        return $http.post('/api/v1/invoices/v2/credit_check', { payment_intent_id: paymentIntentId }).then(function (res) { return res.data; }, handleError2);
+    }
+
+    /* account credit first (owner, 21 Nov 2026, Q26 — money package): the SERVER's split for these invoices ("£25.00 from
+       your credit, £75.00 to pay"), shown before paying; and paying from credit alone when it covers them */
+    function CreditPlan(ids) {
+        return $http.get('/api/v1/invoices/v2/credit_plan?invoice_ids=' + encodeURIComponent((ids || []).join(','))).then(function (res) { return res.data; }, handleError2);
+    }
+    function PayFromCredit(ids) {
+        return $http.post('/api/v1/invoices/v2/pay_from_credit', { invoice_ids: ids || [] }).then(function (res) { return res.data; }, handleError2);
+    }
 
     function load(userId) {
         return $q.all({
@@ -129,9 +155,11 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
         dd_held: { l: 'Being checked by the club', t: 'warn', ic: 'fa-search' },
         failed: { l: 'Failed', t: 'bad', ic: 'fa-times-circle' }, customer_approval_denied: { l: 'Failed', t: 'bad', ic: 'fa-times-circle' },
         charged_back: { l: 'Charged back', t: 'bad', ic: 'fa-undo' },
-        late_failure_settled: { l: 'Settled', t: 'muted', ic: 'fa-check' },
+        /* 21 Nov 2026: an invoice reads 'cancelled' / 'late_failure_settled' only when its direct debit was not collected / was taken
+           back: it is still to pay (they read "Cancelled" / "Settled" in grey before, as if nothing was owed) */
+        late_failure_settled: { l: 'Failed', t: 'bad', ic: 'fa-times-circle' },
         free: { l: 'No charge', t: 'muted', ic: 'fa-gift' }, voided: { l: 'Voided', t: 'muted', ic: 'fa-ban' },
-        cancelled: { l: 'Cancelled', t: 'muted', ic: 'fa-ban' }, refunded: { l: 'Refunded', t: 'muted', ic: 'fa-undo' },
+        cancelled: { l: 'Not collected', t: 'bad', ic: 'fa-times-circle' }, refunded: { l: 'Refunded', t: 'muted', ic: 'fa-undo' },
         custom: { l: 'Being prepared', t: 'muted', ic: 'fa-pen' }
     };
     var PAY_ST = {
@@ -142,6 +170,7 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
         failed: { l: 'Failed', t: 'bad', ic: 'fa-times-circle', step: -1 }, payment_failed: { l: 'Failed', t: 'bad', ic: 'fa-times-circle', step: -1 },
         customer_approval_denied: { l: 'Failed', t: 'bad', ic: 'fa-times-circle', step: -1 },
         charged_back: { l: 'Charged back', t: 'bad', ic: 'fa-undo', step: -1 },
+        late_failure_settled: { l: 'Taken back by the bank', t: 'bad', ic: 'fa-undo', step: -1 },
         requires_action: { l: 'Waiting for your bank', t: 'pend', ic: 'fa-hourglass-half' }, awaiting_confirm: { l: 'Being confirmed', t: 'pend', ic: 'fa-hourglass-half' },
         refunded: { l: 'Refunded', t: 'muted', ic: 'fa-undo' }, voided: { l: 'Voided', t: 'muted', ic: 'fa-ban' }, cancelled: { l: 'Cancelled', t: 'muted', ic: 'fa-ban' },
         created: { l: 'Created', t: 'muted' }, issued: { l: 'Created', t: 'muted' }
@@ -255,7 +284,9 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
 
     function packageVm(p) {
         var exp = null;
-        if (num(p.validity) > 0 && pd(p.created_at)) { var d = pd(p.created_at); d.setDate(d.getDate() + num(p.validity)); exp = d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
+        // Packages v2 (memberships_packages, 20 Nov 2026): the use-by date kept on the package itself when the server sends it
+        if (p.use_by !== undefined) { var u = pd(p.use_by); exp = u ? u.getDate() + ' ' + MON[u.getMonth()] + ' ' + u.getFullYear() : null; }
+        else if (num(p.validity) > 0 && pd(p.created_at)) { var d = pd(p.created_at); d.setDate(d.getDate() + num(p.validity)); exp = d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
         return {
             title: trim(p.title) || 'Package', dual: hm(p.remaining_hours_dual), solo: hm(p.remaining_hours_solo),
             bought: fDate(p.created_at), expires: exp,
@@ -275,13 +306,18 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
         if (fd.holder_capacity === 'PICUS' || num(fd.authorised_solo) > 0) { return 'solo'; }
         return 'hire';
     }
+    // 23 Nov 2026 (owner on N47: "make them all equal"): a line and a leg show `penny_total`, the server's figure for
+    // them (the one the PDF and the accounting export print), so the lines add up to the invoice's total. Each line used
+    // to be rounded here on its own (£99.17 + £46.67 under a total of £145.83). An older server sends no penny_total:
+    // the stored figure is shown, as before.
+    function shown(x) { return (x && x.penny_total !== undefined && x.penny_total !== null) ? num(x.penny_total) : num(x && x.total); }
     function itemVm(x) {
         var vat = num(x.vat_rate), pkg = num(x.member_package_id) > 0;
         return {
             t: trim(x.title), u: num(x.unit).toFixed(2), pkg: pkg,
             unitTxt: pkg ? '—' : money(r2(vat > 0 ? num(x.unit_price) * (1 + vat / 100) : num(x.unit_price))),
             vatTip: vat > 0 ? 'Includes VAT at ' + vat + '%' : 'No VAT charged on this item',
-            totalTxt: pkg ? '—' : money(num(x.total)), vat: vat
+            totalTxt: pkg ? '—' : money(shown(x)), vat: vat
         };
     }
 
@@ -335,7 +371,7 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
                     n: n + 1, from: trim(f.from || fd.from_airfield) || '—', to: trim(f.to || fd.to_airfield) || '—', date: fDayLong(fd.flight_date), fd: fd,
                     fromIcao: fd.from_icao || null, toIcao: fd.to_icao || null, charged: chargedOf(fd),
                     crew: crewOf(fd).filter(function (x) { return x.v; }),
-                    items: (f.items || []).filter(function (x) { return !x.ui_hidden; }).map(itemVm), totalTxt: money(r2(num(f.total)), cur)
+                    items: (f.items || []).filter(function (x) { return !x.ui_hidden; }).map(itemVm), totalTxt: money(r2(shown(f)), cur)
                 };
             });
             kind = legKind(legs[0].fd);
@@ -354,7 +390,7 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
         }
         var st = total < 0 ? { l: 'Credit note', t: 'good', ic: 'fa-plus-circle' } : (INV_ST[status] || { l: 'Other', t: 'muted', ic: 'fa-circle' });
         var payable = (status === 'issued' || status === 'created') && total > 0;
-        var failed = status === 'failed' || status === 'charged_back' || status === 'customer_approval_denied';
+        var failed = status === 'failed' || status === 'charged_back' || status === 'customer_approval_denied' || status === 'cancelled' || status === 'late_failure_settled';
         var subParts = [raw.invoice_number];
         if (legs) { subParts.push(legs.length > 1 ? legs.length + ' legs' : legs[0].charged ? legs[0].charged.h + ' charged' : 'flown ' + fDay(legs[0].fd.flight_date)); }
         else if (allItems.length > 1) { subParts.push(allItems.length + ' items'); }
@@ -377,6 +413,8 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
         var c = i.club, when = c.collection ? ' on ' + fDay(c.collection) : '';
         switch (i.status) {
             case 'failed': case 'customer_approval_denied': return { t: 'bad', ic: 'fa-times-circle', b: 'Your bank refused this direct debit.', s: 'Contact ' + c.title + ' to settle it.' };
+            case 'cancelled': return { t: 'bad', ic: 'fa-times-circle', b: 'This direct debit was cancelled before it was collected.', s: 'Nothing was taken. Contact ' + c.title + ' to settle it.' };
+            case 'late_failure_settled': return { t: 'bad', ic: 'fa-undo', b: 'Your bank took this direct debit back after it was collected.', s: 'Contact ' + c.title + ' to settle it.' };
             case 'charged_back': return { t: 'bad', ic: 'fa-undo', b: 'This payment was charged back at your bank.', s: 'Contact ' + c.title + ' to settle it.' };
             case 'pending_submission': return { t: 'info', ic: 'fa-university', s: 'Being collected by direct debit' + when + ' — nothing to do.' };
             case 'submitted': return { t: 'info', ic: 'fa-university', s: 'Requested from your bank. ' + c.title + ' receives it in a few working days — nothing to do.' };
@@ -616,7 +654,12 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
         var c = i.club;
         teardownCard();
         vm.pay = { inv: i, stage: 'loading', edge: 'var(--ta-warn)', method: null, opts: [], saveCard: false, err: '' };
-        MemberService.GetMandate(vm.user.id, c.id).then(function (data) {
+        // account credit first (Q26, 21 Nov 2026): the server's split is read BEFORE the ways to pay are offered, so a card
+        // form never opens for an amount the credit already covers
+        InvoicesV2Data.CreditPlan(i.bundle ? i.ids : [i.id]).then(function (cp) {
+          if (!vm.pay || vm.pay.inv !== i) { return; }
+          vm.pay.credit = (cp && cp.success !== false && cp.card) ? cp : null;
+          MemberService.GetMandate(vm.user.id, c.id).then(function (data) {
             var P = vm.pay;
             if (!P || P.inv !== i) { return; }
             if (!data || !data.success) {
@@ -638,7 +681,7 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
             }
             var opts = [];
             // direct debit first and selected whenever there is a mandate (it costs the club far less than a card)
-            if (hasDD) { opts.push({ id: 'dd', ic: 'fas fa-university', t: 'Direct debit', s: 'Added to your collection' + (c.collection ? ' on ' + fDay(c.collection) : ''), tag: { t: 'good', l: 'Recommended' } }); }
+            if (hasDD) { opts.push({ id: 'dd', ic: 'fas fa-university', t: 'Direct debit', s: 'Added to your collection' + (c.collection ? ' on ' + fDay(c.collection) : '') + (P.credit && P.credit.dd_words ? '. ' + P.credit.dd_words : ''), tag: { t: 'good', l: 'Recommended' } }); }
             cards.forEach(function (k) {
                 opts.push({ id: 'saved:' + k.stripe_id, card: k, ic: brandIcon(k.brand), t: brandName(k.brand) + ' •••• ' + k.last4,
                     s: 'Saved card' + (k.exp_month && k.exp_year ? ' · expires ' + ('0' + k.exp_month).slice(-2) + '/' + String(k.exp_year).slice(-2) : '') });
@@ -646,11 +689,15 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
             opts.push({ id: 'new', ic: 'fas fa-plus', t: 'New card', s: 'Debit or credit card' });
             // the card machine takes one invoice at a time (not offered for "Pay all")
             if (machineMine && !i.bundle) { opts.push({ id: 'machine', ic: 'fas fa-cash-register', t: 'Card machine', s: 'At the club desk — the reader shows the amount' }); }
+            // the credit covers it all: it is paid from credit, no card asked (the card routes would refuse CREDIT_COVERS)
+            if (P.credit && P.credit.can_pay_from_credit) { opts = [{ id: 'credit', ic: 'fas fa-wallet', t: 'Account credit', s: P.credit.card.words + '. Nothing is charged to a card.', tag: { t: 'good', l: 'Covers it' } }]; }
             P.opts = opts;
             P.info = info;
-            P.send = i.bundle ? { club_id: c.id, user_id: vm.user.id, invoice_ids: i.ids } : { club_id: c.id, user_id: vm.user.id, invoice_id: i.id };
+            // use_credit: the card / reader is asked for what is left after the account credit (the server holds the credit until it is paid)
+            P.send = i.bundle ? { club_id: c.id, user_id: vm.user.id, invoice_ids: i.ids, use_credit: 1 } : { club_id: c.id, user_id: vm.user.id, invoice_id: i.id, use_credit: 1 };
             P.stage = 'choose';
             vm.pickPay(opts[0].id);
+          });
         });
         focusSoon('[data-e2e=bil-pay-dlg] .ta-dlg__x');
     };
@@ -665,12 +712,14 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
     vm.payPrimary = function () {
         var P = vm.pay;
         if (!P || !P.method) { return ''; }
-        var amt = P.inv.totalTxt;
+        // what the card / reader is asked for: the server's figure after the account credit (Q26)
+        var amt = (P.credit && P.credit.card && +P.credit.card.from_credit > 0) ? money(P.credit.card.to_pay, P.inv.club.cur) : P.inv.totalTxt;
+        if (P.method === 'credit') { return 'Pay ' + P.inv.totalTxt + ' from credit'; }
         return P.method === 'dd' ? (P.inv.bundle ? 'Add all ' + P.inv.n + ' to direct debit' : 'Add to direct debit') : P.method === 'machine' ? 'Send ' + amt + ' to the reader' : 'Pay ' + amt;
     };
     vm.payPrimaryIc = function () {
         var m = vm.pay && vm.pay.method;
-        return m === 'dd' ? 'fas fa-university' : m === 'machine' ? 'fas fa-cash-register' : 'fas fa-lock';
+        return m === 'credit' ? 'fas fa-wallet' : m === 'dd' ? 'fas fa-university' : m === 'machine' ? 'fas fa-cash-register' : 'fas fa-lock';
     };
     vm.payBlocked = function () {
         var P = vm.pay;
@@ -721,11 +770,35 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
         var P = vm.pay;
         if (vm.payBlocked()) { return; }
         P.err = '';
+        if (P.method === 'credit') { payFromCredit(P); return; }
         if (P.method === 'dd') { record(P, 'direct-debit', ''); return; }
         if (P.method === 'machine') { startMachine(P); return; }
         if (P.method === 'new') { payNewCard(P); return; }
         if (P.method.indexOf('saved:') === 0) { paySaved(P, P.method.slice(6)); }
     };
+
+    // Q26: the account credit covers it — paid from credit alone (POST invoices/v2/pay_from_credit), no card
+    function payFromCredit(P) {
+        var i = P.inv;
+        P.stage = 'busy';
+        InvoicesV2Data.PayFromCredit(i.bundle ? i.ids : [i.id]).then(function (d) {
+            if (vm.pay !== P) { return; }
+            if (!d || d.success === false) {
+                P.stage = 'choose';
+                P.err = bilWhy(d) || 'Your account credit couldn\'t pay this — nothing was taken. Try again, or choose another way to pay.';
+                if (ToastService.handledInline) { ToastService.handledInline(); }
+                return;
+            }
+            teardownCard();
+            P.stage = 'done'; P.edge = 'var(--ta-good)'; P.done = 'credit';
+            P.doneTitle = 'Paid';
+            P.doneText = money(d.amount, i.club.cur) + ' paid from your account credit. ' + money(Math.max(0, +d.credit_after || 0), i.club.cur) + ' of credit is left.';
+            ToastService.success('Paid from your credit', (i.bundle ? i.n + ' invoices' : 'Invoice ' + i.num) + ' · ' + i.totalTxt);
+            InvoicesV2Data.SettleRenewals();   // N45: a renewal waiting on this invoice is renewed now
+            reload(true);
+            focusSoon('[data-e2e=bil-pay-dlg] .ta-dlg__ft .ta-btn--primary');
+        });
+    }
 
     function payNewCard(P) {
         var S = stripePay;
@@ -745,10 +818,47 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
                 });
             });
         };
+        // the server says the account credit it was made smaller by is still there first (round 2), then
         // "Save this card": flag the intent before confirming; a failure here still lets the payment go ahead
-        if (P.saveCard && S.intentId) {
-            PaymentService.SetSaveCardOnIntent({ payment_intent_id: S.intentId, club_id: P.inv.club.id, user_id: vm.user.id }).then(go);
-        } else { go(); }
+        creditCheck(P, S.intentId, function () {
+            if (P.saveCard && S.intentId) {
+                PaymentService.SetSaveCardOnIntent({ payment_intent_id: S.intentId, club_id: P.inv.club.id, user_id: vm.user.id }).then(go);
+            } else { go(); }
+        });
+    }
+
+    /* round 2: a card the account credit made smaller is confirmed only once the server says that credit is still there.
+       No credit in it → straight on. CREDIT_CHANGED → that card payment was cancelled by the server: the new split is read
+       and said, and the member presses Pay again (a fresh card form / saved-card charge for the new amount). */
+    function creditCheck(P, intentId, go) {
+        if (!(P.credit && P.credit.card && +P.credit.card.from_credit > 0) || !intentId) { go(); return; }
+        InvoicesV2Data.CreditCheck(intentId).then(function (d) {
+            if (vm.pay !== P) { return; }
+            if (d && d.success !== false && d.go !== false) { go(); return; }
+            if (ToastService.handledInline) { ToastService.handledInline(); }
+            if (d && d.error === 'CREDIT_CHANGED') { creditChanged(P, d); return; }
+            P.stage = 'choose';
+            P.err = bilWhy(d) || 'The payment could not be checked. Nothing was charged: try again in a moment.';
+            if (d && d.error === 'ALREADY_PAID') { reload(true); }
+        });
+    }
+    function creditChanged(P, d) {
+        var i = P.inv, keep = P.method, msg = bilWhy(d) || 'Your account credit has changed. Nothing was charged: check the amount and press Pay again.';
+        teardownCard();
+        P.stage = 'busy';
+        InvoicesV2Data.CreditPlan(i.bundle ? i.ids : [i.id]).then(function (cp) {
+            if (vm.pay !== P) { return; }
+            P.credit = (cp && cp.success !== false && cp.card) ? cp : null;
+            // the credit now covers it all: the only way is the account credit
+            if (P.credit && P.credit.can_pay_from_credit) {
+                P.opts = [{ id: 'credit', ic: 'fas fa-wallet', t: 'Account credit', s: P.credit.card.words + '. Nothing is charged to a card.', tag: { t: 'good', l: 'Covers it' } }];
+                keep = 'credit';
+            }
+            if (!P.opts.some(function (o) { return o.id === keep; })) { keep = P.opts[0].id; }
+            P.stage = 'choose';
+            vm.pickPay(keep);          // "New card": a fresh card form for the new amount
+            P.err = msg;
+        });
     }
 
     function paySaved(P, cardId) {
@@ -764,7 +874,8 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
                 ToastService.error('Payment not taken', P.err);
                 return;
             }
-            // the bank wants to check it's you (3-D Secure)
+            // the bank wants to check it's you (3-D Secure) — once the server says the credit beside it is still there (round 2)
+            creditCheck(P, data.paymentID, function () {
             PaymentService.GetClubStripeKey(P.inv.club.id).then(function (key) {
                 Stripe(key).confirmCardPayment(data.client_secret, { payment_method: data.payment_method, return_url: data.card_url && data.card_url.return_url }).then(function (res) {
                     $scope.$applyAsync(function () {
@@ -792,6 +903,7 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
                         ? 'We couldn\'t load the secure card check. Your network or a browser extension may be blocking js.stripe.com.'
                         : 'Card payments aren\'t set up for this club yet. Contact the club or choose another way to pay.';
                 });
+            });
             });
         });
     }
@@ -840,6 +952,8 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
             P.retrying = false;
             if (data && data.success) { poll(P); return; }
             if (data && data.message === 'The payment has already been successfully made.') { record(P, 'card-machine', data.paymentIntent); return; }
+            // round 2: the account credit it was made smaller by is gone — the server cancelled it before the reader saw it again
+            if (data && data.error === 'CREDIT_CHANGED') { P.polling = false; if (ToastService.handledInline) { ToastService.handledInline(); } creditChanged(P, data); return; }
             P.machineMsg = bilWhy(data) || 'The card machine didn\'t answer — try again.';
             if (ToastService.handledInline) { ToastService.handledInline(); }   // said in the dialog: no generic "Not saved" toast
         });
@@ -878,8 +992,11 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
                         var k = (P.opts.filter(function (o) { return o.id === P.method; })[0] || {});
                         P.doneTitle = 'Paid';
                         P.doneText = (methodLabel === 'card-machine' ? 'Paid at the club\'s card machine.' : 'Paid with ' + (k.card ? k.t : 'your card') + '.') + ' The receipt is in Payments.';
+                        // Q26: what the account credit paid beside the card (the server took it when the card succeeded)
+                        if (P.credit && P.credit.card && +P.credit.card.from_credit > 0) { P.doneText += ' ' + money(P.credit.card.from_credit, i.club.cur) + ' came from your account credit.'; }
                     }
                     ToastService.success(methodLabel === 'direct-debit' ? 'Added to your direct debit' : 'Payment received', (i.bundle ? i.n + ' invoices' : 'Invoice ' + i.num) + ' · ' + i.totalTxt);
+                    InvoicesV2Data.SettleRenewals();   // N45: a renewal waiting on this invoice is renewed now
                     reload(true);
                     focusSoon('[data-e2e=bil-pay-dlg] .ta-dlg__ft .ta-btn--primary');
                 } else {

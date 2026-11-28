@@ -1,0 +1,181 @@
+<!-- The Packages pages' dialogs (packages.html overlay()): Sell a package · Give one · Give more time · Move hours · Refund /
+     Convert what is left · How packages work; and the shared card machine for a card-machine sale. ta-base .ta-dlg-scrim > .ta-dlg
+     (a sheet on phones). Esc / × / a click outside close (not while a payment or a save is in flight). McPackagesController. -->
+
+<!-- ═══ sell a package at the desk ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'sell'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="pkg-dlg-t" data-e2e="pkg-sell-dlg">
+    <div class="ta-dlg__hd pkg-edge--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" ng-disabled="vm.sl.stage === 'busy'" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-cash-register"></i>Sell a package</div>
+      <div class="ta-dlg__title" id="pkg-dlg-t">{{ vm.sl.stage === 'busy' ? vm.offerOf(vm.sl.pid).name : (vm.nameOf(vm.sl.who) || 'Who is buying?') }}</div>
+      <div class="ta-dlg__sub">{{ vm.sl.stage === 'busy' ? vm.nameOf(vm.sl.who) + ' · ' + vm.money(vm.offerOf(vm.sl.pid).price) : 'At the desk' }}</div></div>
+    <div class="ta-dlg__body" ng-if="vm.sl.stage === 'busy'"><ta-runway steps="vm.slSteps()" step="vm.sl.step" compact="true"></ta-runway></div>
+    <div class="ta-dlg__body pkg-sell" ng-if="vm.sl.stage !== 'busy'">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.sl.err === 'who'}"><label class="ta-label" for="pkg-sl-q">The member</label>
+        <mc-pick ng-model="vm.sl.who" list="vm.memList" on-search="vm.findMember(q)" pick-id="pkg-sl-q" noun="member" icon="fa-user" placeholder="Type a name" wide
+                 more="{{ vm.memMore }}" error="vm.sl.err === 'who'" on-change="vm.sl.err = vm.sl.err === 'who' ? null : vm.sl.err; vm.sl.whoMsg = ''"></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.sl.err === 'who'">{{ vm.sl.whoMsg || 'Choose who it is for' }}</span>
+        <span class="ta-hint" ng-if="vm.sl.err !== 'who' && !vm.sl.who">Two letters are enough.</span></div>
+      <div class="ta-field"><label class="ta-label" for="pkg-sl-pkg">Which package</label>
+        <mc-pick ng-model="vm.sl.pid" list="vm.pkgList" pick-id="pkg-sl-pkg" noun="package" icon="fa-box-open" wide on-change="vm.slPkg()"></mc-pick></div>
+      <div class="pkg-sum" ng-if="vm.offerOf(vm.sl.pid)" data-e2e="pkg-sell-sum">
+        <div class="pkg-sum__row" ng-if="vm.offerOf(vm.sl.pid).dual"><span>Instruction</span><b>{{ vm.P.hrs(vm.offerOf(vm.sl.pid).dual) }}</b></div>
+        <div class="pkg-sum__row" ng-if="vm.offerOf(vm.sl.pid).solo"><span>Self-fly hire</span><b>{{ vm.P.hrs(vm.offerOf(vm.sl.pid).solo) }}</b></div>
+        <div class="pkg-sum__row"><span>Flown on</span><b class="pkg-sum__wrap">{{ vm.acWords(vm.offerOf(vm.sl.pid)) }}</b></div>
+        <div class="pkg-sum__row"><span>To be flown by</span><b>{{ vm.byDate(vm.offerOf(vm.sl.pid)) ? (vm.byDate(vm.offerOf(vm.sl.pid)) | mcDayLong) : 'No date' }}</b></div>
+        <div class="pkg-sum__row pkg-sum__row--tot"><span>To pay<small>inc. VAT</small></span><b>{{ vm.money(vm.offerOf(vm.sl.pid).price) }}</b></div></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.sl.err === 'how'}"><span class="ta-label">Paid by</span>
+        <div class="pkg-ends" role="radiogroup" aria-label="Paid by">
+          <button type="button" class="ta-opt" ng-if="vm.sl.machine.checking || vm.sl.machine.has" ng-class="{'ta-opt--on': vm.sl.how === 'machine', 'pkg-opt--off': !vm.sl.machine.checking && !vm.sl.machine.online}"
+                  ng-click="vm.slHow('machine')" ng-disabled="vm.sl.machine.checking || !vm.sl.machine.online" role="radio" aria-checked="{{ vm.sl.how === 'machine' ? 'true' : 'false' }}" no-busy-guard data-e2e="pkg-how-machine">
+            <span class="ta-opt__ic"><i class="fas fa-calculator"></i></span><span><span class="ta-opt__t">Card machine</span>
+              <span class="ta-opt__s">{{ vm.sl.machine.checking ? 'Checking the card machine…' : vm.sl.machine.online ? 'Paid now. The hours can be flown straight away.' : 'Offline' + (vm.sl.machine.msg ? ': ' + vm.sl.machine.msg : '. Wake it up, or take the money another way.') }}</span></span><span class="ta-opt__dot"></span></button>
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.sl.how === 'dd'}" ng-click="vm.slHow('dd')" role="radio" aria-checked="{{ vm.sl.how === 'dd' ? 'true' : 'false' }}" no-busy-guard data-e2e="pkg-how-dd">
+            <span class="ta-opt__ic"><i class="fas fa-university"></i></span><span><span class="ta-opt__t">Direct debit</span>
+              <span class="ta-opt__s">It goes to the bank with the next collection. <b>The hours can’t be flown until it has been collected, a few working days later.</b></span></span><span class="ta-opt__dot"></span></button>
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.sl.how === 'cash'}" ng-click="vm.slHow('cash')" role="radio" aria-checked="{{ vm.sl.how === 'cash' ? 'true' : 'false' }}" no-busy-guard data-e2e="pkg-how-cash">
+            <span class="ta-opt__ic"><i class="fas fa-coins"></i></span><span><span class="ta-opt__t">Cash or bank transfer</span>
+              <span class="ta-opt__s">You have the money already. The hours can be flown straight away.</span></span><span class="ta-opt__dot"></span></button>
+        </div>
+        <span class="ta-field__msg" ng-if="vm.sl.err === 'how'">{{ vm.sl.msg || 'Choose how it is paid' }}</span></div>
+      <div class="pkg-hold" ng-if="vm.sl.how === 'dd'"><i class="fas fa-lock"></i><span><b>{{ vm.nameOf(vm.sl.who) ? vm.P.firstOf(vm.nameOf(vm.sl.who)) : 'They' }} can’t fly on it until the direct debit has been collected.</b> The hours unlock the moment the bank confirms it was collected in full. To fly on it today, take a card instead.</span></div>
+      <label class="ta-toggle ta-toggle--confirm" ng-if="vm.byDate(vm.offerOf(vm.sl.pid))" ng-class="{'ta-toggle--warn': vm.sl.err === 'ok'}" data-e2e="pkg-told">
+        <input type="checkbox" class="ta-toggle__input" ng-model="vm.sl.ok" ng-change="vm.sl.err = vm.sl.err === 'ok' ? null : vm.sl.err" no-busy-guard>
+        <span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-hourglass-half"></i>{{ vm.nameOf(vm.sl.who) ? vm.P.firstOf(vm.nameOf(vm.sl.who)) : 'The member' }} knows it must be flown by {{ vm.byDate(vm.offerOf(vm.sl.pid)) | mcDate }}</span>
+          <span class="ta-toggle__s">{{ vm.sl.err === 'ok' ? 'Tick this once you have told them: hours not flown by then are lost.' : 'Hours not flown by then are lost, unless the club gives more time or converts them.' }}</span></span><span class="ta-switch"></span></label>
+      <div class="ta-note ta-note--bad" ng-if="vm.sl.msg && vm.sl.err !== 'how'" data-e2e="pkg-sell-msg"><i class="fas fa-times-circle"></i><div>{{ vm.sl.msg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.sl.stage !== 'busy'"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary ta-cta" ng-click="vm.slGo()" ng-disabled="!vm.sl.how" no-busy-guard data-e2e="pkg-sell-go"><span class="ta-cta__main"><i class="fas fa-lock"></i>{{ vm.slBtn() }}</span></button></div>
+  </div>
+</div>
+
+<!-- the card machine for a card-machine sale (the shared McPay reader) -->
+<mc-card-machine ng-if="vm.reader" run="vm.reader" on-paid="vm.readerPaid()" on-close="vm.readerClosed(how, err)"></mc-card-machine>
+
+<!-- ═══ give a package (no sale) ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'gift'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="pkg-dlg-t" data-e2e="pkg-gift-dlg">
+    <div class="ta-dlg__hd pkg-edge--zone"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-gift"></i>Give a package</div><div class="ta-dlg__title" id="pkg-dlg-t">{{ vm.nameOf(vm.gf.who) || 'Who is it for?' }}</div><div class="ta-dlg__sub">Nothing is charged</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.gf.err === 'who'}"><label class="ta-label" for="pkg-gf-q">The member</label>
+        <mc-pick ng-model="vm.gf.who" list="vm.memList" on-search="vm.findMember(q)" pick-id="pkg-gf-q" noun="member" icon="fa-user" placeholder="Type a name" wide
+                 more="{{ vm.memMore }}" error="vm.gf.err === 'who'" on-change="vm.gf.err = vm.gf.err === 'who' ? null : vm.gf.err; vm.gf.whoMsg = ''"></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.gf.err === 'who'">{{ vm.gf.whoMsg || 'Choose who it is for' }}</span>
+        <span class="ta-hint" ng-if="vm.gf.err !== 'who' && !vm.gf.who">Two letters are enough.</span></div>
+      <div class="ta-field"><label class="ta-label" for="pkg-gf-pkg">Which package</label>
+        <mc-pick ng-model="vm.gf.pid" list="vm.pkgList" pick-id="pkg-gf-pkg" noun="package" icon="fa-box-open" wide on-change="vm.gf.ok = false"></mc-pick></div>
+      <span class="ta-hint" ng-if="vm.offerOf(vm.gf.pid)">{{ vm.P.inside(vm.offerOf(vm.gf.pid)) }}, worth {{ vm.money(vm.offerOf(vm.gf.pid).price) }}<span ng-if="vm.byDate(vm.offerOf(vm.gf.pid))">, to fly by {{ vm.byDate(vm.offerOf(vm.gf.pid)) | mcDate }}</span>.</span>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.gf.err === 'why'}"><label class="ta-label" for="pkg-gf-why">Why <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="pkg-gf-why" maxlength="140" placeholder="For example: first prize in the spot-landing competition" ng-model="vm.gf.why" ng-change="vm.gf.err = vm.gf.err === 'why' ? null : vm.gf.err" autocomplete="off" data-e2e="pkg-gf-why">
+        <span class="ta-field__msg" ng-if="vm.gf.err === 'why'">Say why it is free: the accounts will ask</span></div>
+      <label class="ta-toggle ta-toggle--confirm" ng-if="vm.byDate(vm.offerOf(vm.gf.pid))" ng-class="{'ta-toggle--warn': vm.gf.err === 'ok'}">
+        <input type="checkbox" class="ta-toggle__input" ng-model="vm.gf.ok" ng-change="vm.gf.err = vm.gf.err === 'ok' ? null : vm.gf.err" no-busy-guard>
+        <span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-hourglass-half"></i>{{ vm.nameOf(vm.gf.who) ? vm.P.firstOf(vm.nameOf(vm.gf.who)) : 'The member' }} knows it must be flown by {{ vm.byDate(vm.offerOf(vm.gf.pid)) | mcDate }}</span>
+          <span class="ta-toggle__s">{{ vm.gf.err === 'ok' ? 'Tick this once you have told them: hours not flown by then are lost.' : 'Hours not flown by then are lost, unless the club gives more time or converts them.' }}</span></span><span class="ta-switch"></span></label>
+      <mc-effects items="[['fa-gift', 'ok', '<b>The hours go on the member’s account straight away</b>, marked “Given by the club”.'], ['fa-receipt', 'quiet', 'No invoice is raised and nothing is charged.'], ['fa-envelope', 'quiet', 'The member is told, with the use-by date.']]"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.gf.msg"><i class="fas fa-times-circle"></i><div>{{ vm.gf.msg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.gfGo()" ng-disabled="vm.acting" data-e2e="pkg-gift-go"><i class="fas fa-gift"></i>Give it</button></div>
+  </div>
+</div>
+
+<!-- ═══ give more time ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'time'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="pkg-dlg-t" data-e2e="pkg-time-dlg">
+    <div class="ta-dlg__hd pkg-edge--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-calendar-plus"></i>Give more time</div><div class="ta-dlg__title" id="pkg-dlg-t">{{ vm.tm.h.member.name }}</div><div class="ta-dlg__sub">{{ vm.tm.h.name }} · {{ vm.tm.h.left.all | pkgHm }} still to fly</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field"><span class="ta-label">How much longer</span>
+        <div class="pkg-icons"><button type="button" class="ta-chip" ng-repeat="x in [[1, 'A month'], [2, '2 months'], [3, '3 months'], [6, '6 months']] track by x[0]" ng-class="{'ta-chip--on': vm.tm.add === x[0]}" ng-click="vm.tm.add = x[0]" no-busy-guard>{{ x[1] }}</button></div>
+        <span class="ta-hint" ng-if="vm.tmRan()">It ran out on {{ vm.tm.h.use_by | mcDate }}, so the extra time is counted from today, and its {{ vm.tm.h.left.all | pkgHm }} can be flown again.</span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.tm.err}"><label class="ta-label" for="pkg-tm-why">Why <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="pkg-tm-why" maxlength="140" placeholder="For example: the aircraft was away for its annual" ng-model="vm.tm.why" ng-change="vm.tm.err = false" autocomplete="off" data-e2e="pkg-tm-why">
+        <span class="ta-field__msg" ng-if="vm.tm.err">Say why: it is kept on the package</span>
+        <span class="ta-hint" ng-if="!vm.tm.err">Kept on the package with your name. {{ vm.P.firstOf(vm.tm.h.member.name) }} doesn’t see it.</span></div>
+      <mc-delta rows="vm.tmRows" title="false"></mc-delta>
+      <mc-effects items="vm.tmFx"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.tm.msg"><i class="fas fa-times-circle"></i><div>{{ vm.tm.msg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.tmGo()" ng-disabled="vm.acting" data-e2e="pkg-time-go"><i class="fas fa-check"></i>Give {{ vm.P.firstOf(vm.tm.h.member.name) }} until {{ vm.tmTo() | mcDate }}</button></div>
+  </div>
+</div>
+
+<!-- ═══ move hours between the two kinds ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'move'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="pkg-dlg-t" data-e2e="pkg-move-dlg">
+    <div class="ta-dlg__hd pkg-edge--zone"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-exchange-alt"></i>Move hours</div><div class="ta-dlg__title" id="pkg-dlg-t">{{ vm.mv.h.member.name }}</div><div class="ta-dlg__sub">{{ vm.mv.h.name }} · the value stays the same</div></div>
+    <div class="ta-dlg__body">
+      <div class="pkg-move">
+        <div class="pkg-move__pot"><span><i class="fas fa-user-friends"></i> Instruction</span><b>{{ vm.mvCalc().dual | pkgHm }}</b><small>{{ vm.mv.d ? (vm.mv.d > 0 ? '+' : '−') + vm.P.hm(vm.mv.d > 0 ? vm.mv.d : -vm.mv.d) : '' }}</small></div>
+        <div class="pkg-move__btns">
+          <button type="button" class="ta-ib" ng-click="vm.mvStep(1)" aria-label="Half an hour more of instruction" ng-disabled="!vm.mvCalc().canUp" no-busy-guard data-e2e="pkg-mv-up"><i class="fas fa-arrow-left"></i></button>
+          <button type="button" class="ta-ib" ng-click="vm.mvStep(-1)" aria-label="Half an hour less of instruction" ng-disabled="!vm.mvCalc().canDown" no-busy-guard data-e2e="pkg-mv-down"><i class="fas fa-arrow-right"></i></button></div>
+        <div class="pkg-move__pot"><span><i class="fas fa-key"></i> Self-fly hire</span><b>{{ vm.mvCalc().solo | pkgHm }}</b><small>{{ vm.mv.d ? (vm.mv.d > 0 ? '−' : '+') + vm.P.hm((vm.mv.d > 0 ? vm.mv.d : -vm.mv.d) * vm.mvCalc().ratio) : '' }}</small></div>
+      </div>
+      <span class="ta-hint">Inside this package an hour of instruction is worth {{ vm.money(vm.mvCalc().w.dual) }} and an hour of hire {{ vm.money(vm.mvCalc().w.solo) }}, so half an hour of instruction is {{ vm.mvCalc().half }} of hire. Nothing is charged or refunded.</span>
+      <mc-delta ng-if="vm.mv.d" rows="vm.mvRows" title="false"></mc-delta>
+      <mc-effects ng-if="vm.mv.d" items="vm.mvFx"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.mv.msg"><i class="fas fa-times-circle"></i><div>{{ vm.mv.msg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mvGo()" ng-disabled="!vm.mv.d || vm.acting" data-e2e="pkg-move-go"><i class="fas fa-check"></i>Move the hours</button></div>
+  </div>
+</div>
+
+<!-- ═══ refund a package, or convert what is left of one that ran out ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'refund'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="pkg-dlg-t" data-e2e="pkg-refund-dlg">
+    <div class="ta-dlg__hd" ng-class="vm.rf.ran ? 'pkg-edge--warn' : 'pkg-edge--bad'"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-undo"></i>{{ vm.rf.ran ? 'Convert what is left' : 'Refund the package' }}</div><div class="ta-dlg__title" id="pkg-dlg-t">{{ vm.rf.h.member.name }}</div>
+      <div class="ta-dlg__sub">{{ vm.rf.h.name }} · {{ vm.rf.h.left.all | pkgHm }} not flown<span ng-if="vm.rf.ran"> · ran out {{ vm.rf.h.use_by | mcDate }}</span></div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note" ng-if="vm.rf.gift"><i class="fas fa-gift"></i><div><b>It was given by the club, so there is nothing to give back.</b> The package closes and its hours go.</div></div>
+      <div class="pkg-sum" ng-if="!vm.rf.gift" aria-label="How the amount is worked out" data-e2e="pkg-rf-sum">
+        <div class="pkg-sum__row"><span>Paid for the package<small>{{ vm.rf.h.bought | mcDate }}</small></span><b>{{ vm.money(vm.rf.h.price) }}</b></div>
+        <div class="pkg-sum__row" ng-if="vm.rf.h.flown.dual.h"><span>{{ vm.rf.h.flown.dual.h | pkgHm }} of instruction flown<small>at your full price: the aircraft and the instructor</small></span><b>−{{ vm.money(vm.rf.h.flown.dual.cost) }}</b></div>
+        <div class="pkg-sum__row" ng-if="vm.rf.h.flown.solo.h"><span>{{ vm.rf.h.flown.solo.h | pkgHm }} of self-fly hire flown<small>at your full price for the aircraft</small></span><b>−{{ vm.money(vm.rf.h.flown.solo.cost) }}</b></div>
+        <div class="pkg-sum__row" ng-if="!vm.rf.h.flown.dual.h && !vm.rf.h.flown.solo.h"><span>Nothing has been flown on it</span><b>−{{ vm.money(0) }}</b></div>
+        <div class="pkg-sum__row pkg-sum__row--tot"><span>Left of what was paid<small>the flying already done is charged as if there had been no package</small></span><b>{{ vm.money(vm.rf.h.refund_due) }}</b></div></div>
+      <div class="ta-field" ng-if="!vm.rf.gift" ng-class="{'ta-field--error': vm.rf.err === 'amount'}"><label class="ta-label" for="pkg-rf-amt">Give back <em>change it to what you have agreed</em></label>
+        <span class="mc-money pkg-price"><b>{{ vm.money(0).charAt(0) }}</b><input class="ta-input" id="pkg-rf-amt" inputmode="decimal" ng-model="vm.rf.amount" ng-change="vm.rf.err = null" autocomplete="off" data-e2e="pkg-rf-amt"></span>
+        <span class="ta-field__msg" ng-if="vm.rf.err === 'amount'">Between {{ vm.money(0) }} and the {{ vm.money(vm.rf.h.price) }} that was paid</span>
+        <!-- the way back stays outside the error / hint switch (the mockup's note) -->
+        <span class="ta-hint"><span ng-if="!vm.rfChanged()">It starts as the sum above.</span><span ng-if="vm.rfChanged()">{{ vm.rfOk() ? 'You changed it from ' + vm.money(vm.rf.h.refund_due) + '. ' : 'The sum above comes to ' + vm.money(vm.rf.h.refund_due) + '. ' }}<button type="button" class="ta-link" ng-click="vm.rfReset()" no-busy-guard data-e2e="pkg-rf-reset">Put it back</button></span></span></div>
+      <!-- E1 (owner, 22 Nov 2026): account credit only, no "money back" choice -->
+      <div class="ta-field" ng-if="!vm.rf.gift" data-e2e="pkg-rf-credit"><span class="ta-label">Given back as</span>
+        <span class="mc-rule"><i class="fas fa-coins"></i><span><b>Account credit.</b> On {{ vm.P.firstOf(vm.rf.h.member.name) }}’s account: it comes off their next invoices. Packages are never paid back as money through ToAviate.</span></span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.rf.err === 'why'}"><label class="ta-label" for="pkg-rf-why">Why <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="pkg-rf-why" maxlength="140" placeholder="For example: moving away" ng-model="vm.rf.why" ng-change="vm.rf.err = vm.rf.err === 'why' ? null : vm.rf.err" autocomplete="off" data-e2e="pkg-rf-why">
+        <span class="ta-field__msg" ng-if="vm.rf.err === 'why'">Say why: it is kept on the package</span></div>
+      <mc-effects items="vm.rfFx"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.rf.msg"><i class="fas fa-times-circle"></i><div>{{ vm.rf.msg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.rfGo()" ng-disabled="vm.acting" data-e2e="pkg-refund-go"><i class="fas fa-undo"></i>{{ vm.rf.gift || !(vm.rfAmt() > 0) ? 'Close the package' : 'Close it and add ' + vm.money(vm.rfOk() ? vm.rfAmt() : 0) + ' to the credit' }}</button></div>
+  </div>
+</div>
+
+<!-- ═══ how packages work (+ the reminders switch) ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'rules'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="pkg-dlg-t" data-e2e="pkg-rules-dlg">
+    <div class="ta-dlg__hd pkg-edge--zone"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-list-ul"></i>How packages work</div><div class="ta-dlg__title" id="pkg-dlg-t">At {{ vm.d.club }}</div><div class="ta-dlg__sub">The same for every package</div></div>
+    <div class="ta-dlg__body">
+      <mc-effects items="vm.RULES"></mc-effects>
+      <div class="mc-switches">
+        <label class="ta-toggle" ng-class="{'pkg-toggle--ro': !vm.can.rules}"><input type="checkbox" class="ta-toggle__input" ng-model="vm.rl.remind" ng-disabled="!vm.can.rules" no-busy-guard data-e2e="pkg-remind">
+          <span class="ta-toggle__txt"><span class="ta-toggle__t">Remind members before a package runs out</span>
+            <span class="ta-toggle__s">{{ vm.rl.remind ? '30 days and 7 days before, by email and on their My Account page, while hours are left.' : 'Off: members only see the date on their Packages page.' }}</span></span><span class="ta-switch"></span></label>
+        <span class="mc-rule" ng-if="!vm.can.rules"><i class="fas fa-lock"></i>Admins and super admins change this.</span>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.rl.msg"><i class="fas fa-times-circle"></i><div>{{ vm.rl.msg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.rlGo()" ng-disabled="vm.acting" data-e2e="pkg-rules-go"><i class="fas fa-check"></i>Done</button></div>
+  </div>
+</div>

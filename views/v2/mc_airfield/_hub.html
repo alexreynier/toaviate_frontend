@@ -1,0 +1,53 @@
+<!-- Airfield › AirfieldHub: one switch, four steps to being connected, where it works. Environment and rollout stages are
+     ToAviate staff's (never on the club's page); following each PPR from the office is a later stage (the note at the end). -->
+<section class="ta-card" id="arf-hubhero">
+  <div class="arf-hub">
+    <div>
+      <div class="arf-hub__t">One booking, both ends.</div>
+      <div class="arf-hub__s">When a pilot books out to an airfield on AirfieldHub, {{ vm.homeName() }} gets the departure and the destination gets the PPR. Their answer goes to the pilot: PPR stays the captain’s job, and the office is not asked to follow it. Where the airfield is not on AirfieldHub, the captain arranges it as always.</div>
+      <div class="arf-hub__sw">
+        <label class="ta-toggle" ng-class="{'arf-toggle--off': !vm.p.hub.connected}"><input class="ta-toggle__input" type="checkbox" id="arf-hub-sw" ng-model="vm.hubOn" ng-change="vm.hubFlip()" ng-disabled="!vm.p.hub.connected" data-e2e="arf-hub-sw">
+          <span class="ta-toggle__txt"><span class="ta-toggle__t">AirfieldHub is {{ vm.hubOn ? 'on' : 'off' }} <span class="mc-saved arf-saved" ng-if="vm.saved === 'hub'"><i class="fas fa-check"></i>Saved</span></span>
+            <span class="ta-toggle__s">{{ vm.hubOn ? 'PPR is filed for your pilots wherever the destination is on AirfieldHub.' : vm.p.hub.connected ? 'Nothing is sent. Pilots are told to arrange PPR with the airfield.' : 'ToAviate has not connected ' + vm.clubTitle() + ' yet.' }}</span></span><span class="ta-switch"></span></label>
+      </div>
+    </div>
+    <div class="arf-hub__pic">
+      <span arf-route from="vm.p.home" to="vm.hubTo" home="{{ vm.hubOn ? 'good' : 'muted' }}" away="{{ vm.hubOn ? 'good' : 'muted' }}" fly="vm.hubOn"></span>
+      <div class="arf-hub__cap"><span><b>Booked out at {{ vm.homeName() }}</b>the tower sees it leave</span><span><b>PPR filed at {{ vm.hubTo ? vm.hubTo.name : 'the destination' }}</b>approved, refused or a question back</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="arf-cols">
+  <div>
+    <section class="ta-card" id="arf-steps">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plug"></i></span><div class="ta-card__ttl"><h3>Getting connected</h3><p>{{ vm.steps.sub }}</p></div></div>
+      <ol class="arf-steps">
+        <li class="arf-step" ng-repeat="x in vm.steps track by x.k" ng-class="[x.cls, (vm.tick && x.done) ? 'arf-step--tick' : '']" data-e2e="arf-step-{{ x.k }}">
+          <span class="arf-step__n"><i class="fas fa-check" ng-if="x.done"></i><span ng-if="!x.done">{{ x.n }}</span></span>
+          <span><span class="arf-step__t">{{ x.t }}</span><span class="arf-step__s">{{ x.s }}</span></span>
+          <button type="button" class="ta-btn ta-btn--primary ta-btn--sm" id="arf-ask" ng-if="x.ask" ng-click="vm.ask()" data-e2e="arf-ask"><i class="fas fa-envelope"></i>Ask ToAviate</button>
+          <button type="button" class="ta-btn ta-btn--sm" id="arf-share" ng-if="x.share && vm.p.hub.on" ng-click="vm.share()" data-e2e="arf-share"><i class="fas fa-sync-alt"></i>Share again</button>
+        </li>
+      </ol>
+    </section>
+  </div>
+  <div>
+    <section class="ta-card" id="arf-where">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-map-marked-alt"></i></span><div class="ta-card__ttl"><h3>Where it works</h3><p>The airfields your pilots flew to in the last {{ vm.p.where.days || 90 }} days.</p></div></div>
+      <label class="ta-search"><i class="fas fa-search"></i><input id="arf-q" placeholder="Is an airfield on AirfieldHub? Type a name or a code" autocomplete="off" ng-model="vm.where.q" ng-model-options="{ debounce: 250 }" ng-change="vm.whereQ()" aria-label="Find an airfield"></label>
+      <div class="ta-note ta-note--info" ng-if="!vm.p.where.directory_ready"><i class="fas fa-info-circle"></i><span>AirfieldHub’s list of airfields has not been read for your club yet, so this page cannot say which of them are on it. It can once ToAviate has connected you.</span></div>
+      <div class="arf-where" ng-if="vm.whereList.length">
+        <div class="arf-af" ng-repeat="a in vm.whereList track by a.id" ng-class="{'arf-af--no': a.hub !== true}" data-e2e="arf-af">
+          <span class="ta-ic ta-ic--sm arf-af__ic" ng-class="{'ta-ic--good': a.hub === true}"><i class="fas" ng-class="a.hub === true ? 'fa-check' : a.hub === false ? 'fa-phone' : 'fa-question'"></i></span>
+          <b>{{ a.name }} <span>{{ a.code }}</span></b><span>{{ vm.hubWord(a) }}<span ng-if="a.flights"> · {{ vm.W.plural(a.flights, 'flight') }}</span></span>
+        </div>
+      </div>
+      <div class="arf-none" ng-if="!vm.whereList.length && !vm.where.busy">{{ vm.where.q ? 'No airfield called that. A pilot picking it at book-out is told to arrange PPR with the airfield.' : 'Your pilots have not booked out to another airfield in the last ' + (vm.p.where.days || 90) + ' days.' }}</div>
+    </section>
+  </div>
+</div>
+
+<section class="ta-card" id="arf-later" ng-if="vm.p.hub.on">
+  <div class="ta-note ta-note--info"><i class="fas fa-hourglass-half"></i><span><b>Not in this stage: a list of every PPR for the office.</b> Asking the destination stays the captain’s job, and the answer goes to the captain. Following each one from here (waiting, approved, refused) is kept for later, when enough airfields are on AirfieldHub to make it worth watching.</span></div>
+</section>

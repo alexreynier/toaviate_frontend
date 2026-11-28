@@ -1,0 +1,239 @@
+<!-- The public claim page: /voucher (type the code), /voucher/:code (the printed voucher's QR square) and /voucher_desk/:token
+     (the office's one-time desk code). Design mockups/manage-club/voucher-customer.html, page "Claiming it" (vClaim).
+     VcuClaimController as vm (js/v2/voucher_public/voucher_public.js). No app menu: ToAviate's slim header and one narrow column. -->
+<div class="v2-host vcu-host">
+<main class="ta-page vcu-page" ng-class="{'vcu-page--bar': vm.step === 'when' || vm.step === 'call' || vm.step === 'you'}">
+  <div class="vcu-col" ng-class="{'vcu-col--wide': vm.step === 'cert'}">
+    <div class="vcu-top"><span class="vcu-top__logo"><img src="images/main_logo.png" alt="ToAviate"></span><span>{{ vm.club.title || 'toaviate.com/voucher' }}</span></div>
+    <div class="vcu-dots" aria-hidden="true" ng-if="vm.step !== 'loading' && vm.step !== 'cert' && vm.step !== 'down'"><i ng-repeat="s in vm.ORDER track by $index" ng-class="{'vcu-dots--on': vm.dot($index)}"></i></div>
+
+    <!-- ═════ opening ═════ -->
+    <section class="ta-card vcu-skel" ng-if="vm.step === 'loading'" aria-busy="true" aria-label="Opening your voucher">
+      <div class="ta-skel vcu-skel__pic"></div><div class="ta-skel"></div><div class="ta-skel vcu-skel__short"></div><div class="ta-skel"></div>
+    </section>
+
+    <!-- ═════ could not be opened ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'down'" id="vcu-down">
+      <div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-plug"></i></span><h3>This page could not be opened</h3><p>{{ vm.down || 'ToAviate did not answer.' }} Nothing was lost: try again in a moment.</p></div>
+      <div class="mc-center mc-plain"><button type="button" class="ta-btn" onclick="window.location.reload()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div>
+    </section>
+
+    <!-- ═════ a desk code that no longer opens anything ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'deskold'" id="vcu-deskold">
+      <div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas" ng-class="vm.dead.code === 'DESK_CODE_EXPIRED' ? 'fa-hourglass-end' : 'fa-qrcode'"></i></span>
+        <h3>{{ vm.dead.code === 'DESK_CODE_EXPIRED' ? 'This code has run out' : vm.dead.code === 'DESK_CODE_REPLACED' ? 'This code has been replaced' : (vm.dead.code === 'DESK_CODE_USED' || vm.dead.code === 'DESK_WRONG_DEVICE') ? 'This code has been used' : 'This code does not open anything' }}</h3>
+        <p ng-if="vm.dead.code === 'DESK_CODE_EXPIRED'">A code from the desk works once, for 15 minutes. <b>Ask the desk for a new one</b>: it takes them a second.</p>
+        <p ng-if="vm.dead.code === 'DESK_CODE_REPLACED'">The desk has made a newer one. <b>Scan the new square</b>, or ask the desk for it.</p>
+        <p ng-if="vm.dead.code === 'DESK_CODE_USED' || vm.dead.code === 'DESK_WRONG_DEVICE'">It was opened on another phone or tablet, and works only there. <b>Ask the desk for a new one</b>: it takes them a second.</p>
+        <p ng-if="vm.dead.code !== 'DESK_CODE_EXPIRED' && vm.dead.code !== 'DESK_CODE_REPLACED' && vm.dead.code !== 'DESK_CODE_USED' && vm.dead.code !== 'DESK_WRONG_DEVICE'">Check the whole square was scanned. <b>Ask the desk for a new one</b>: it takes them a second.</p></div>
+    </section>
+
+    <!-- ═════ type the code (someone who typed the address, or a scanned code that is used / run out / unknown) ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'code'">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-gift"></i></span><div class="ta-card__ttl"><h3>Got a flight voucher?</h3><p>Type the code on it to choose your date</p></div></div>
+      <form class="vcu-formc" ng-submit="vm.find()" novalidate>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.e.code}"><label class="ta-label" for="vcu-code">Your voucher code</label>
+          <input class="ta-input vcu-codein" id="vcu-code" ng-model="vm.K.code" ng-change="vm.codeTyped()" placeholder="XXXX XXXX" maxlength="9" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+          <span class="ta-field__msg" ng-if="vm.e.code">{{ vm.e.code }}</span><span class="ta-hint" ng-if="!vm.e.code">Eight letters and numbers, under the square on your voucher. Capitals or not, with or without the space.</span></div>
+        <div class="ta-note" ng-class="vm.bad.tone === 'warn' ? 'ta-note--warn' : 'ta-note--bad'" ng-if="vm.bad" id="vcu-bad" role="alert"><i class="fas" ng-class="vm.bad.tone === 'warn' ? 'fa-hourglass-half' : 'fa-times-circle'"></i>
+          <div><span ng-bind-html="vm.badHtml()"></span>
+            <span ng-if="vm.wait > 0"> Try again in <b>{{ vm.waitWords() }}</b>.</span>
+            <span ng-if="vm.contact() && vm.bad.tone !== 'warn'"> {{ vm.contact().t }}: <b>{{ vm.contact().v }}</b>.</span>
+            <div class="vcu-badacts" ng-if="vm.bad.cert"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.seeCert()" ng-disabled="vm.certBusy" id="vcu-seecert" no-busy-guard><i class="fas" ng-class="vm.certBusy ? 'fa-spinner fa-spin' : 'fa-award'"></i>See your certificate</button></div>
+            <div class="vcu-badacts" ng-if="vm.bad.certMsg">{{ vm.bad.certMsg }}</div></div></div>
+        <button type="submit" class="ta-btn ta-btn--primary ta-btn--block" id="vcu-find" ng-disabled="vm.finding || vm.wait > 0"><span class="ta-spin" ng-if="vm.finding"></span><i class="fas fa-search" ng-if="!vm.finding"></i>Find my voucher</button>
+      </form>
+      <div class="ta-note"><i class="fas fa-qrcode"></i><div>Have the voucher with you? Point your phone’s camera at the square on it instead: it opens your voucher straight away, with nothing to type.</div></div>
+    </section>
+
+    <!-- ═════ "Emma, you are going flying" ═════ -->
+    <section class="ta-card vcu-gift vcu-in" ng-if="vm.step === 'yours'">
+      <vch-pic flight-id="vm.v.flight.id" cls="vcu-gift__pic"></vch-pic>
+      <div class="vcu-gift__body">
+        <span class="vcu-gift__k">{{ vm.from() ? 'A gift from ' + vm.from() : 'Your voucher' }}</span>
+        <h2>{{ vm.first() }}, you are going flying</h2>
+        <p class="vcu-gift__msg" ng-if="vm.v.voucher.message">“{{ vm.v.voucher.message }}”</p>
+        <dl class="ta-facts">
+          <div class="ta-fact"><dt>Your flight</dt><dd>{{ vm.v.flight.title }}</dd></div>
+          <div class="ta-fact"><dt>Where</dt><dd>{{ vm.club.title }} <small ng-if="vm.club.place">{{ vm.club.place }}</small></dd></div>
+          <div class="ta-fact" ng-if="vm.v.flight.air_minutes"><dt>How long</dt><dd>{{ vm.M.mins(vm.v.flight.air_minutes) }} in the aircraft <small ng-if="vm.v.flight.slot_minutes">allow {{ vm.M.mins(vm.v.flight.slot_minutes) }}</small></dd></div>
+          <div class="ta-fact"><dt>Use it by</dt><dd>{{ vm.F.date(vm.v.voucher.expiry) }}</dd></div>
+        </dl>
+        <span class="ta-hint">{{ vm.v.flight.long || vm.v.flight.short }}<span ng-if="vm.v.flight.min_age || vm.v.flight.max_weight_kg"> For ages {{ vm.v.flight.min_age || 0 }} and over<span ng-if="vm.v.flight.max_weight_kg">, up to {{ vm.v.flight.max_weight_kg }} kg</span>.</span></span>
+
+        <!-- booked, or a date asked for -->
+        <div class="ta-note ta-note--info" ng-if="vm.booked() && !vm.v.booking.past" id="vcu-booked"><i class="fas" ng-class="vm.asked() ? 'fa-hourglass-half' : 'fa-calendar-check'"></i>
+          <div ng-if="!vm.asked()"><b>You are booked for {{ vm.slotWords(vm.v.booking.start) }}.</b> {{ vm.v.booking.can_move ? 'You can move it online until ' + vm.notice() + ' hours before.' : 'It is less than ' + vm.notice() + ' hours away, so it can’t be moved online: call the club.' }}</div>
+          <div ng-if="vm.asked()"><b>You have asked for {{ vm.slotWords(vm.v.booking.start) }}.</b> {{ vm.club.title }} confirms by email, usually within a day.{{ vm.v.booking.can_move ? '' : ' It can’t be moved online any more: call the club.' }}</div></div>
+        <div class="ta-note" ng-if="vm.booked() && vm.v.booking.past"><i class="fas fa-calendar-day"></i><div><b>Your flight was booked for {{ vm.slotWords(vm.v.booking.start) }}.</b> If it didn’t go ahead, the club will be in touch, or call them.</div></div>
+        <div class="vcu-left2" ng-if="vm.leftToDo()" id="vcu-lefttodo"><i class="fas fa-file-signature"></i><span><b>One thing left before you fly:</b> a few details, and three things to read, agree and sign. Two minutes.</span><button type="button" class="ta-btn ta-btn--primary ta-btn--sm" ng-click="vm.details()" id="vcu-do-it" no-busy-guard>Do it now</button></div>
+        <button type="button" class="ta-btn ta-btn--block" ng-class="{'ta-btn--primary': !vm.leftToDo()}" ng-if="vm.booked() && vm.v.booking.can_move && !vm.v.booking.past" ng-click="vm.choose()" id="vcu-move" no-busy-guard><i class="fas fa-arrows-alt"></i>Move my flight</button>
+
+        <!-- not booked: choose a date, or a link for later -->
+        <div class="ta-note ta-note--good" ng-if="vm.v.call_asked && !vm.booked()"><i class="fas fa-phone-alt"></i><div><b>{{ vm.club.title }} will ring you</b> to find a time that suits. You can still choose a date here.</div></div>
+        <button type="button" class="ta-btn ta-btn--primary ta-btn--block" ng-if="!vm.booked()" ng-click="vm.choose()" id="vcu-choose" no-busy-guard><i class="fas fa-calendar-alt"></i>Choose my date</button>
+        <div class="ta-note ta-note--good" ng-if="!vm.booked() && vm.K.later === 'sent'" id="vcu-later-sent"><i class="fas fa-check-circle"></i><div><b>Sent to {{ vm.laterSent.to }}.</b> The link works until {{ vm.F.date(vm.laterSent.until) }}.</div></div>
+        <form class="ta-field vcu-formf" ng-class="{'ta-field--error': vm.e.later}" ng-if="!vm.booked() && vm.K.later === 'ask'" ng-submit="vm.laterGo()" novalidate><label class="ta-label" for="vcu-le">Where shall we send the link?</label>
+          <div class="vch-inrow"><input class="ta-input" id="vcu-le" ng-model="vm.K.lemail" ng-change="vm.typed('later')" placeholder="name@example.com" inputmode="email" autocomplete="email"><button type="submit" class="ta-btn" id="vcu-later-go" ng-disabled="vm.laterBusy">Send it</button></div>
+          <span class="ta-field__msg" ng-if="vm.e.later">{{ vm.e.later }}</span></form>
+        <button type="button" class="ta-btn ta-btn--quiet ta-btn--block" ng-if="!vm.booked() && !vm.K.later" ng-click="vm.laterAsk()" id="vcu-later" no-busy-guard>Not yet: email me a link for later</button>
+      </div>
+    </section>
+
+    <!-- ═════ when would you like to fly? ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'when'">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-alt"></i></span><div class="ta-card__ttl"><h3>{{ vm.moving ? 'When would you like to fly instead?' : 'When would you like to fly?' }}</h3><p>{{ vm.v.flight.title }}<span ng-if="vm.v.flight.slot_minutes"> · allow {{ vm.M.mins(vm.v.flight.slot_minutes) }}</span></p></div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.whenNote" role="alert"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.whenNote }}</div></div>
+      <div class="vch-days vcu-slots" ng-if="vm.sl.busy" aria-busy="true"><div ng-repeat="n in [1, 2] track by $index"><span class="ta-skel vcu-skel__day"></span><div class="vch-slots"><span class="ta-skel vcu-skel__slot"></span><span class="ta-skel vcu-skel__slot"></span><span class="ta-skel vcu-skel__slot"></span></div></div></div>
+      <div class="vch-days vcu-slots" ng-if="!vm.sl.busy && vm.sl.days.length" id="vcu-slots">
+        <div ng-repeat="d in vm.sl.days track by d.date"><span class="vch-day__k">{{ vm.F.day(d.date) }}</span>
+          <div class="vch-slots"><button type="button" class="vch-slot" ng-repeat="t in d.times track by t.start" ng-class="{'vch-slot--on': vm.picked(t)}" aria-pressed="{{ vm.picked(t) ? 'true' : 'false' }}" ng-click="vm.pick(t)" no-busy-guard><b>{{ t.time }}</b><span ng-if="t.label">{{ t.label }}</span></button></div></div>
+      </div>
+      <!-- N39 (24 Nov 2026): nothing sooner than the club's notice (at least 24 hours) is offered; the server's one line, with the club's number -->
+      <p class="ta-hint vcu-soon" id="vcu-soon" ng-if="!vm.sl.busy && vm.sl.soon"><i class="fas fa-phone-alt" aria-hidden="true"></i><span>{{ vm.sl.soon }}</span></p>
+      <div class="ta-note" ng-if="!vm.sl.busy && vm.sl.none" id="vcu-noslots"><i class="fas fa-calendar-times"></i><div><b>No times are free online {{ vm.prevFrom.length ? 'in these two weeks' : 'at the moment' }}.</b> {{ vm.sl.msg || '' }} Try later dates, or ask the club to call you.</div></div>
+      <div class="ta-note ta-note--warn" ng-if="!vm.sl.busy && vm.sl.late"><i class="fas fa-phone-alt"></i><div>{{ vm.sl.late }}</div></div>
+      <div class="ta-note ta-note--warn" ng-if="!vm.sl.busy && vm.sl.long" id="vcu-toolong"><i class="fas fa-phone-alt"></i><div>{{ vm.sl.long }}</div></div>
+      <div class="ta-note ta-note--bad" ng-if="!vm.sl.busy && vm.sl.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sl.err }} <button type="button" class="ta-link" ng-click="vm.loadSlots(vm.sl.from)" no-busy-guard>Try again</button></div></div>
+      <div class="vcu-more" ng-if="!vm.sl.busy && (vm.prevFrom.length || vm.sl.next)">
+        <button type="button" class="ta-link" ng-if="vm.prevFrom.length" ng-click="vm.earlier()" no-busy-guard><i class="fas fa-arrow-left"></i> Earlier dates</button>
+        <span class="ta-sp"></span>
+        <button type="button" class="ta-link" ng-if="vm.sl.next" ng-click="vm.later()" id="vcu-laterdates" no-busy-guard>Later dates <i class="fas fa-arrow-right"></i></button></div>
+      <div class="ta-note"><i class="fas fa-cloud-sun"></i><div>Flying depends on the weather. If yours can’t go, the club rebooks it free and your voucher is not used.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.sendErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sendErr }}</div></div>
+      <div class="ta-actionbar"><button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-click="vm.go('yours')" no-busy-guard>Back</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.whenGo()" ng-disabled="!vm.K.slot || vm.busy" id="vcu-when-go"><span class="ta-spin" ng-if="vm.busy"></span>{{ vm.K.slot ? (vm.moving && vm.v.agreed ? 'Move it to ' : 'Continue with ') + vm.F.day(vm.K.slot.start) + ', ' + vm.K.slot.time : 'Choose a time' }}</button></div>
+    </section>
+    <button type="button" class="ta-link vcu-call" ng-if="vm.step === 'when'" ng-click="vm.go('call')" id="vcu-call" no-busy-guard>None of these work? Ask the club to call me</button>
+
+    <!-- ═════ ask the club to call me ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'call'">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-phone-alt"></i></span><div class="ta-card__ttl"><h3>Ask the club to call you</h3><p>{{ vm.club.title }} will ring to find a time that suits</p></div></div>
+      <div class="ta-form">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.e.phone}"><label class="ta-label" for="vcu-cp">Your mobile</label><input class="ta-input" id="vcu-cp" ng-model="vm.K.cphone" ng-change="vm.typed('phone')" placeholder="07…" inputmode="tel" autocomplete="tel"><span class="ta-field__msg" ng-if="vm.e.phone">{{ vm.e.phone }}</span></div>
+        <div class="ta-field"><span class="ta-label">When is best?</span><div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="b in vm.BEST track by b" ng-class="{'ta-chip--on': vm.K.best === b}" aria-pressed="{{ vm.K.best === b ? 'true' : 'false' }}" ng-click="vm.K.best = b" no-busy-guard>{{ b }}</button></div></div>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.sendErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sendErr }}</div></div>
+      <div class="ta-actionbar"><button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-click="vm.go('when')" no-busy-guard>Back</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.callGo()" ng-disabled="vm.callBusy" id="vcu-call-go"><span class="ta-spin" ng-if="vm.callBusy"></span><i class="fas fa-phone-alt" ng-if="!vm.callBusy"></i>Ask them to call me</button></div>
+    </section>
+    <section class="ta-card vcu-in" ng-if="vm.step === 'called'" id="vcu-called">
+      <div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>{{ vm.club.title }} will ring you</h3><p>On <b>{{ vm.called.phone }}</b>, {{ vm.called.best | lowercase }}, usually within two working days. Your voucher is safe: it runs until {{ vm.F.date(vm.called.expiry) }}.</p></div>
+      <div class="mc-center mc-plain"><button type="button" class="ta-btn" ng-click="vm.go('yours')" no-busy-guard>Back to my voucher</button></div>
+    </section>
+
+    <!-- ═════ a few details for the flight (and the desk code's form) ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'you'">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user"></i></span><div class="ta-card__ttl"><h3>A few details for the flight</h3><p>{{ vm.youSub() }}</p></div></div>
+      <div class="ta-form">
+        <div class="ta-note ta-note--info" ng-if="vm.desk" id="vcu-desk-note"><i class="fas fa-calendar-check"></i><div><b>{{ vm.deskWhen() ? 'You are booked for ' + vm.deskWhen() + '.' : 'Your flight is booked.' }}</b> One thing left before you fly: a few details, and three things to read, agree and sign. Two minutes.</div></div>
+        <div class="ta-note ta-note--info" ng-if="!vm.desk && vm.own"><i class="fas fa-file-signature"></i><div><b>One thing left before you fly.</b> Your details, someone to call in an emergency, and three things to read, agree and sign.</div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.name}"><label class="ta-label" for="vcu-n">{{ vm.own || vm.desk ? 'Your name' : 'Name of the person flying' }}</label><input class="ta-input" id="vcu-n" ng-model="vm.K.name" ng-change="vm.typed('name')" autocomplete="name"><span class="ta-field__msg" ng-if="vm.e.name">{{ vm.e.name }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.email}"><label class="ta-label" for="vcu-e">Email</label><input class="ta-input" id="vcu-e" ng-model="vm.K.email" ng-change="vm.typed('email')" placeholder="name@example.com" inputmode="email" autocomplete="email"><span class="ta-field__msg" ng-if="vm.e.email">{{ vm.e.email }}</span><span class="ta-hint" ng-if="!vm.e.email">For the confirmation.</span></div>
+        </div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.phone}"><label class="ta-label" for="vcu-p">Mobile</label><input class="ta-input" id="vcu-p" ng-model="vm.K.phone" ng-change="vm.typed('phone')" placeholder="07…" inputmode="tel" autocomplete="tel"><span class="ta-field__msg" ng-if="vm.e.phone">{{ vm.e.phone }}</span><span class="ta-hint" ng-if="!vm.e.phone">So the club can ring if the weather turns.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.dob}"><label class="ta-label" for="vcu-b">Date of birth</label><input class="ta-input" id="vcu-b" ng-model="vm.K.dob" ng-change="vm.typed('dob')" placeholder="DD / MM / YYYY" inputmode="numeric" maxlength="14" autocomplete="bday">
+            <span class="ta-field__msg" ng-if="vm.e.dob">{{ vm.e.dob }}</span><span class="ta-hint" ng-if="!vm.e.dob">{{ vm.age() != null && !vm.young() ? vm.first() + ' is ' + vm.age() + '.' : (vm.flight().min_age ? 'This flight is for ages ' + vm.flight().min_age + ' and over.' : 'Day, month, year.') }}</span></div>
+        </div>
+
+        <!-- under the flight's youngest age: no date online -->
+        <div id="vcu-young" ng-if="vm.young()"><div class="ta-note ta-note--bad"><i class="fas fa-ban"></i><div><b>This flight is for people aged {{ vm.flight().min_age }} or over, and {{ vm.first() }} is {{ vm.age() }}.</b>
+          <span ng-if="vm.desk"> Please hand this back to the desk: they will help.</span>
+          <span ng-if="!vm.desk"> A date can’t be booked online. <span ng-if="vm.contact()">{{ vm.contact().how === 'call' ? 'Ring' : 'Email' }} {{ vm.club.title }} {{ vm.contact().how === 'call' ? 'on' : 'at' }} <b>{{ vm.contact().v }}</b>: </span>they may have a flight that suits, or can keep the voucher until {{ vm.first() }} is {{ vm.flight().min_age }}.</span></div></div></div>
+
+        <!-- under 18, at the desk: the parent who is there fills in the rest and signs -->
+        <div class="vcu-guard" id="vcu-guard-here" ng-if="!vm.young() && vm.u18() && vm.desk">
+          <span class="ta-sec-k"><i class="fas fa-user-shield"></i> A parent or guardian, here with {{ vm.first() }}</span>
+          <div class="ta-note ta-note--info"><i class="fas fa-child"></i><div><b>{{ vm.first() }} is {{ vm.age() }}, so a parent or guardian fills in the rest</b> and signs. Not here today? Tell the desk: they can email them a link instead.</div></div>
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.gname}"><label class="ta-label" for="vcu-gn">Parent or guardian’s name</label><input class="ta-input" id="vcu-gn" ng-model="vm.K.gname" ng-change="vm.typed('gname')" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.gname">{{ vm.e.gname }}</span></div>
+            <div class="ta-field"><span class="ta-label">You are {{ vm.first() }}’s</span><div class="ta-seg vcu-seg2" role="radiogroup"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.K.grel === 'parent'}" role="radio" aria-checked="{{ vm.K.grel === 'parent' ? 'true' : 'false' }}" ng-click="vm.rel('parent')" no-busy-guard>Parent</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.K.grel === 'guardian'}" role="radio" aria-checked="{{ vm.K.grel === 'guardian' ? 'true' : 'false' }}" ng-click="vm.rel('guardian')" no-busy-guard>Legal guardian</button></div></div>
+          </div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.gphone}"><label class="ta-label" for="vcu-gp">Your mobile</label><input class="ta-input" id="vcu-gp" ng-model="vm.K.gphone" ng-change="vm.typed('gphone')" placeholder="07…" inputmode="tel" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.gphone">{{ vm.e.gphone }}</span><span class="ta-hint" ng-if="!vm.e.gphone">The club calls this number in an emergency.</span></div>
+        </div>
+
+        <!-- under 18, online: the parent confirms from their own email -->
+        <div class="vcu-guard" id="vcu-guard" ng-if="!vm.young() && vm.u18() && !vm.desk">
+          <span class="ta-sec-k"><i class="fas fa-user-shield"></i> A parent or guardian</span>
+          <div class="ta-note ta-note--info"><i class="fas fa-child"></i><div><b>{{ vm.first() }} is {{ vm.age() }}, so a parent or guardian has to agree.</b> We email them a link: they read the terms and confirm from their own email. They are also who the club calls in an emergency.</div></div>
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.gname}"><label class="ta-label" for="vcu-gn">Their name</label><input class="ta-input" id="vcu-gn" ng-model="vm.K.gname" ng-change="vm.typed('gname')" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.gname">{{ vm.e.gname }}</span></div>
+            <div class="ta-field"><span class="ta-label">They are {{ vm.first() }}’s</span><div class="ta-seg vcu-seg2" role="radiogroup"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.K.grel === 'parent'}" role="radio" aria-checked="{{ vm.K.grel === 'parent' ? 'true' : 'false' }}" ng-click="vm.rel('parent')" no-busy-guard>Parent</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.K.grel === 'guardian'}" role="radio" aria-checked="{{ vm.K.grel === 'guardian' ? 'true' : 'false' }}" ng-click="vm.rel('guardian')" no-busy-guard>Legal guardian</button></div></div>
+          </div>
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.gemail}"><label class="ta-label" for="vcu-ge">Their email</label><input class="ta-input" id="vcu-ge" ng-model="vm.K.gemail" ng-change="vm.typed('gemail')" placeholder="name@example.com" inputmode="email" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.gemail">{{ vm.e.gemail }}</span><span class="ta-hint" ng-if="!vm.e.gemail">It has to be their own: the link goes here.</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.gphone}"><label class="ta-label" for="vcu-gp">Their mobile</label><input class="ta-input" id="vcu-gp" ng-model="vm.K.gphone" ng-change="vm.typed('gphone')" placeholder="07…" inputmode="tel" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.gphone">{{ vm.e.gphone }}</span></div>
+          </div>
+        </div>
+        <ul class="tav-next vcu-next" ng-if="!vm.young() && vm.u18() && !vm.desk">
+          <li><i class="fas fa-envelope"></i><span><b>Nothing is booked until they confirm.</b> The date is asked for the moment they do.</span></li>
+          <li ng-if="vm.K.slot"><i class="fas fa-hourglass-half"></i><span><b>{{ vm.slotWords(vm.K.slot.start) }} is held for {{ vm.first() }} for 24 hours</b> while they do.</span></li></ul>
+
+        <!-- an adult: someone to call, then read, agree and sign -->
+        <div class="ta-grid-2 ta-cols--2" ng-if="!vm.young() && !vm.u18()">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.kin}"><label class="ta-label" for="vcu-k">Someone to call in an emergency</label><input class="ta-input" id="vcu-k" ng-model="vm.K.kin" ng-change="vm.typed('kin')" placeholder="Their name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.kin">{{ vm.e.kin }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.kinp}"><label class="ta-label" for="vcu-kp">Their phone</label><input class="ta-input" id="vcu-kp" ng-model="vm.K.kinp" ng-change="vm.typed('kinp')" placeholder="07…" inputmode="tel" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.kinp">{{ vm.e.kinp }}</span></div>
+        </div>
+        <div ng-if="!vm.young() && (!vm.u18() || vm.desk)" class="ta-form">
+          <span class="ta-sec-k"><i class="fas fa-file-signature"></i> {{ vm.u18() ? 'Before ' + vm.first() + ' flies' : 'Before you fly' }}</span>
+          <vch-agree m="vm.K" flight="vm.v.flight" voucher="vm.v.voucher" wordings="vm.v.wordings" for-who="{{ vm.forWho() }}" err="vm.e" notice="vm.notice()"></vch-agree>
+          <span class="ta-sec-k"><i class="fas fa-signature"></i> {{ vm.u18() ? 'Sign, as ' + vm.first() + '’s ' + (vm.K.grel === 'guardian' ? 'legal guardian' : 'parent') : 'Sign' }}</span>
+          <vch-sign m="vm.K" err="vm.e"></vch-sign>
+        </div>
+
+        <div class="ta-note ta-note--warn" ng-if="vm.waitingParent" role="alert"><i class="fas fa-hourglass-half"></i><div>{{ vm.waitingParent.msg || 'A parent or guardian is being asked already.' }} <button type="button" class="ta-link" ng-click="vm.startAgain()" no-busy-guard>Start again with this time</button></div></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.sendErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sendErr }}</div></div>
+      </div>
+      <div class="ta-actionbar"><button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-if="!vm.own && !vm.desk" ng-click="vm.go('when')" no-busy-guard>Back</button><button type="button" class="ta-btn ta-btn--quiet ta-desk-only" ng-if="vm.own && !vm.desk" ng-click="vm.go('yours')" no-busy-guard>Back</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.youGo()" ng-disabled="vm.young() || vm.busy" id="vcu-go"><span class="ta-spin" ng-if="vm.busy"></span><i class="fas" ng-class="vm.u18() && !vm.desk ? 'fa-paper-plane' : 'fa-check'" ng-if="!vm.busy"></i>{{ vm.goLabel() }}</button></div>
+    </section>
+
+    <!-- ═════ over to the parent ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'waiting'" id="vcu-waiting">
+      <div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-hourglass-half"></i></span><h3>Over to {{ vm.pw.first }}</h3>
+        <p>We have emailed <b>{{ vm.pw.to }}</b>. As soon as {{ vm.pw.first }} confirms, we ask {{ vm.club.title }} for <b>{{ vm.slotWords(vm.pw.start) }}</b>.</p></div>
+      <ul class="tav-next vcu-next">
+        <li><i class="fas fa-hourglass-half"></i><span><b>The time is held for {{ vm.first() }} for 24 hours</b><span ng-if="vm.pwHeld()">, until {{ vm.pwHeld() }}</span>. After that it is free for others again, and {{ vm.first() }} can choose another.</span></li>
+        <li><i class="fas fa-file-signature"></i><span><b>{{ vm.pw.first }} reads and agrees to</b> the voucher’s terms, the flight’s terms and informed consent, for {{ vm.first() }}.</span></li>
+        <li><i class="fas fa-envelope-open-text"></i><span><b>{{ vm.first() }} gets an email</b> the moment {{ vm.pw.first }} confirms, and again when the club does.</span></li></ul>
+      <div class="ta-note ta-note--bad" ng-if="vm.e.pw" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.e.pw }}</div></div>
+      <form class="ta-field vcu-formf" ng-class="{'ta-field--error': vm.e.newg}" ng-if="vm.pwChange" ng-submit="vm.pwAgain(true)" novalidate><label class="ta-label" for="vcu-newg">{{ vm.pw.first }}’s email</label>
+        <div class="vch-inrow"><input class="ta-input" id="vcu-newg" ng-model="vm.K.newg" ng-change="vm.typed('newg')" placeholder="name@example.com" inputmode="email" autocomplete="off"><button type="submit" class="ta-btn ta-btn--primary" ng-disabled="vm.pwBusy">Send it</button></div>
+        <span class="ta-field__msg" ng-if="vm.e.newg">{{ vm.e.newg }}</span><span class="ta-hint" ng-if="!vm.e.newg">It has to be their own, not {{ vm.first() }}’s.</span></form>
+      <div class="mc-center mc-plain"><button type="button" class="ta-btn" ng-click="vm.pwAgain(false)" ng-disabled="vm.pwBusy" id="vcu-pw-again">Send it again</button><button type="button" class="ta-btn" ng-if="!vm.pwChange" ng-click="vm.pwChange = true" no-busy-guard id="vcu-pw-change">Change their address</button></div>
+    </section>
+
+    <!-- ═════ done ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'done'" id="vcu-done">
+      <div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>{{ vm.slotWords(vm.done.booking.start) || 'All done' }}</h3>
+        <p ng-if="vm.done.kind === 'desk'">All done: the desk has seen that you finished. <b>If this is the club’s iPad, please hand it back.</b></p>
+        <p ng-if="vm.done.kind === 'details'">All done: you are booked, and {{ vm.club.title }} has your details. See you then.</p>
+        <p ng-if="vm.done.kind === 'asked'">We have asked {{ vm.club.title }} for this time. They confirm by email, usually within a day. Nothing more to do.</p>
+        <p ng-if="vm.done.kind === 'moved'">We have asked {{ vm.club.title }} for the new time. They confirm by email, usually within a day.</p></div>
+      <ul class="tav-next vcu-next">
+        <li><i class="fas fa-map-marker-alt"></i><span><b>Where:</b> {{ vm.club.title }}{{ vm.club.place ? ', ' + vm.club.place : '' }}. Arrive {{ (vm.done.calendar && vm.done.calendar.arrive) || 15 }} minutes early.</span></li>
+        <li><i class="fas fa-id-card"></i><span><b>Bring:</b> photo ID, flat shoes, and sunglasses if it is bright.</span></li>
+        <li ng-if="vm.done.kind !== 'desk'"><i class="fas fa-redo"></i><span><b>Change of plan?</b> Move the flight from the email, free until {{ vm.notice() }} hours before.</span></li>
+        <li ng-if="vm.done.signed || vm.done.kind === 'desk'"><i class="fas fa-file-signature"></i><span><b>You agreed to and signed</b> the voucher’s terms, the flight’s terms and informed consent. A copy is in your email.</span></li>
+        <li ng-if="vm.done.kind !== 'desk' && vm.done.email"><i class="fas fa-key"></i><span><b>It is on your ToAviate login</b> with {{ vm.done.email }}. The email tells you how to sign in and manage the flight online.</span></li></ul>
+      <div class="mc-center mc-plain"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.done.calendar" ng-click="vm.calendar()" id="vcu-cal" no-busy-guard><i class="fas fa-calendar-plus"></i>Add to my calendar</button><button type="button" class="ta-btn" ng-if="!vm.desk && !vm.own" ng-click="vm.backToVoucher()" no-busy-guard>Back to my voucher</button></div>
+    </section>
+
+    <!-- ═════ a flown voucher's certificate ═════ -->
+    <section class="ta-card vcu-in vcu-certview" ng-if="vm.step === 'cert'" id="vcu-certpub">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-award"></i></span><div class="ta-card__ttl"><h3>Your flight certificate</h3><p>{{ vm.cert.title }}<span ng-if="vm.cert.facts.date"> · {{ vm.F.dayLong(vm.cert.facts.date) }}</span></p></div></div>
+      <div class="vcf-stage"><vch-cert c="vm.certC" look="vm.cert.look" club="vm.cert.club"></vch-cert></div>
+      <div class="mc-center mc-plain"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.certPrint()" no-busy-guard><i class="fas fa-print"></i>Print</button></div>
+      <span class="ta-hint vcu-call">Sign in to ToAviate with the email you gave to download it, share it, or see the flight on a map.</span>
+    </section>
+    <section class="ta-card" ng-if="vm.step === 'cert' && vm.certLog">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book"></i></span><div class="ta-card__ttl"><h3>For your logbook</h3><p>The details of your flight</p></div></div>
+      <dl class="ta-facts"><div class="ta-fact" ng-repeat="r in vm.certLog track by $index"><dt>{{ r[0] }}</dt><dd>{{ r[1] }} <small ng-if="r[2]">{{ r[2] }}</small></dd></div></dl>
+    </section>
+
+    <span class="ta-hint vcu-call" ng-if="vm.contact() && (vm.step === 'code' || vm.step === 'yours' || vm.step === 'called' || (vm.step === 'you' && vm.young()))"><i class="fas" ng-class="vm.contact().how === 'call' ? 'fa-phone-alt' : 'fa-envelope'"></i> Stuck? {{ vm.contact().how === 'call' ? 'Call' : 'Email' }} {{ vm.contact().t }} {{ vm.contact().how === 'call' ? 'on' : 'at' }} <b>{{ vm.contact().v }}</b>.</span>
+  </div>
+</main>
+</div>

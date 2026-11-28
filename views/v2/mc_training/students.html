@@ -1,0 +1,78 @@
+<!-- Manage Club v2 › Training › Missing students (dashboard.v2.mc_missing_students). Design: mockups/manage-club/training.html,
+     page "Missing students". McTrnStudentsController (js/v2/mc_training/mc_training.js). Prefix mct-. -->
+<main class="ta-page mct">
+  <mc-bar icon="fa-chalkboard-teacher" area="admin" title="Training" sub="{{ vm.sub }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><mct-tabs page="students" tabs="vm.tabs"></mct-tabs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- "No record needed": Undo for ten seconds -->
+  <div class="mct-undo" role="status" data-slot="undo" ng-if="vm.undo">
+    <span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span>
+    <span><b>No record will be asked for {{ vm.plural(vm.undo.n, 'flight') }}</b>{{ vm.undo.label }}</span>
+    <span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.undoGo()" ng-disabled="vm.undo.busy"><i class="fas fa-undo"></i>Undo</button>
+    <button type="button" class="ta-btn ta-btn--quiet ta-btn--sm" ng-click="vm.undoX()" aria-label="Dismiss" no-busy-guard><i class="fas fa-times"></i></button>
+    <span class="mct-undo__bar"></span>
+  </div>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="6"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <section class="ta-card" data-card="nostudents" ng-if="!vm.loading && !vm.err && !vm.d.total_names && !vm.done.length && !vm.q">
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-user-check"></i></span><h4>Every flight has a student</h4><p>Nothing to match. A flight lands here when it was flown with an instructor and nobody knows who the student was.</p></div>
+  </section>
+
+  <section class="ta-list mct-list mct-list--names" data-card="students" ng-if="!vm.loading && !vm.err && (vm.d.total_names || vm.done.length || vm.q)">
+    <div class="ta-list__tools mct-tools mct-tools--one">
+      <span class="mct-sum"><b>{{ vm.plural(+vm.d.total_names, 'name') }}</b> to match, on <b>{{ vm.plural(+vm.d.total_flights, 'flight') }}</b>. Most came in with an import, where the student was only a name in a column.</span>
+      <label class="ta-search"><i class="fas fa-search"></i><input id="mct-gq" type="search" placeholder="A name, an instructor, an aircraft" ng-model="vm.q" ng-change="vm.typed()" autocomplete="off" aria-label="Search the names"></label>
+    </div>
+    <div class="ta-list__cols"><span></span><span>The name on the sheet</span><span>Flights</span><span>Flown with</span><span>Best guess</span><span></span><span></span></div>
+
+    <div class="ta-row mct-row mct-row--done" ng-repeat="x in vm.done" data-row="done{{ $index }}"><div class="mct-donerow"><span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span><span><b>{{ x.t }}</b><small>{{ x.s }}</small></span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.fileTheirs(x)" no-busy-guard><i class="fas fa-file-signature"></i>File their records</button></div></div>
+
+    <div class="ta-row mct-row" ng-repeat="g in vm.groups track by g._key" ng-class="{'ta-row--open': vm.open === g._key}" data-row="{{ g._key }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(g)" aria-expanded="{{ vm.open === g._key ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic" ng-class="{'ta-ic--warn': g.name_key}"><i class="fas" ng-class="g.name_key ? 'fa-user-tag' : 'fa-question'"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ g._name }}</span><span class="ta-row__sub">{{ g.name_key ? 'Sheet says ' + g._says : 'The sheet’s name is empty or garbled' }}</span></span>
+        <span class="ta-row__meta">
+          <span class="mct-when">{{ vm.plural(+g.flight_count, 'flight') }}<small>{{ g._range }}</small></span>
+          <span class="mct-insset"><span class="ta-av ta-av--sm" ng-repeat="i in g._ins | limitTo:4" ng-attr-style="--av:{{ i.c }}" title="{{ i.name }}">{{ i.code }}</span><span>{{ g._insWords }}</span></span>
+          <span class="mct-pills"><span class="ta-pill ta-pill--{{ g._best.tone }}"><i class="fas {{ g._best.ic }}"></i>{{ g._best.t }}</span></span>
+        </span>
+        <span class="ta-row__end"></span><span class="ta-row__acts"><span class="mct-cta">Match<i class="fas fa-chevron-down"></i></span></span><i class="fas fa-chevron-down ta-row__chev"></i>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === g._key">
+        <div class="mct-match">
+          <div class="mct-fl" data-slot="flights">
+            <div class="mct-fl__hd"><span class="ta-sec-k">{{ +g.flight_count === 1 ? 'The flight' : 'The ' + vm.nf(g.flight_count) + ' flights' }}</span>
+              <button type="button" class="ta-link" ng-if="vm.picked(g)" ng-click="vm.clearTicks(g)" no-busy-guard>Clear the {{ vm.picked(g) }} ticked</button>
+              <span class="ta-hint" ng-if="!vm.picked(g) && g.flights.length > 1">Tick some to act on those only</span></div>
+            <label class="mct-fl__row" ng-repeat="f in g.flights track by f.plane_log_sheet_id" ng-class="{'mct-fl__row--on': g._sel[f.plane_log_sheet_id]}">
+              <input type="checkbox" ng-if="g.flights.length > 1" ng-model="g._sel[f.plane_log_sheet_id]" ng-change="vm.tick(g)" no-busy-guard>
+              <span class="mct-fl__d">{{ f._when }}</span><span class="mct-fl__t">{{ f._times }}</span>
+              <span class="ta-ac" ng-if="f.registration" ng-attr-style="{{ f._ac ? '--ac:' + f._ac : undefined }}">{{ f.registration }}</span>
+              <span class="mct-fl__i">{{ f._i.none ? 'No instructor' : f._i.name }}</span>
+            </label>
+            <span class="ta-hint mct-fl__more" ng-if="+g.flights_more">and {{ vm.plural(+g.flights_more, 'older flight') }}: matching the whole name takes them too</span>
+          </div>
+          <div class="mct-match__side"><mct-resolver opts="g._res" on-done="vm.resolved(g, res)"></mct-resolver></div>
+        </div>
+        <div class="ta-confirm ta-confirm--inline" data-slot="dropsure" ng-if="vm.drop === g._key">
+          <span>No training record will ever be asked for {{ vm.picked(g) ? 'the ' + vm.picked(g) + ' ticked ' + (vm.picked(g) === 1 ? 'flight' : 'flights') : (+g.flight_count === 1 ? 'this flight' : 'these ' + vm.nf(g.flight_count) + ' flights') }}. The flights themselves stay.</span>
+          <button type="button" class="ta-btn ta-btn--danger-solid ta-btn--sm" ng-click="vm.dropGo(g)" ng-disabled="vm.dropBusy">No record needed</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.dropAsk(null)" no-busy-guard>Keep asking</button>
+          <span class="ta-field__msg" ng-if="vm.dropErr">{{ vm.dropErr }}</span>
+        </div>
+        <div class="mct-drop" ng-if="vm.drop !== g._key"><span class="ta-muted">Not a student at all? A trial flight written up wrongly, a company booking, a junk row.</span>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-line" ng-click="vm.dropAsk(g)" no-busy-guard><i class="fas fa-ban"></i>No record needed</button></div>
+      </div>
+    </div>
+
+    <div class="ta-empty" ng-if="!vm.groups.length && vm.q"><span class="ta-empty__ic"><i class="fas fa-search"></i></span><h4>No name matches</h4><p>Try another word.</p><button type="button" class="ta-btn" ng-click="vm.reset()" no-busy-guard>Show every name</button></div>
+  </section>
+  <p class="mct-hint" ng-if="!vm.loading && !vm.err && vm.groups.length"><i class="fas fa-info-circle"></i>Matching a name gives its flights to that member: they go into the member’s logbook, and into Records to file, ready for their record.</p>
+</main>

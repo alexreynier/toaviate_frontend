@@ -695,7 +695,7 @@ function AirfieldAdminController(AirfieldAdminService, ToastService, $rootScope,
         vm.form = {
             title: '', code: '', wgs_n: null, wgs_e: null,
             country: '', country_code: '', elevation: null,
-            af_type: 'small_airport', iata_code: '', municipality: '', active: 1
+            af_type: 'small_airport', iata_code: '', municipality: '', phone: '', active: 1
         };
         vm.delete_blocked = null;
         scrollToForm();
@@ -715,6 +715,7 @@ function AirfieldAdminController(AirfieldAdminService, ToastService, $rootScope,
             af_type:      af.af_type || '',
             iata_code:    af.iata_code || '',
             municipality: af.municipality || '',
+            phone:        af.phone || '',   // 21 Nov 2026 (Q53): the airfield's number for pilots
             active:       isActive(af) ? 1 : 0,
             source:       af.source,
             to_be_verified: af.to_be_verified,
@@ -764,6 +765,7 @@ function AirfieldAdminController(AirfieldAdminService, ToastService, $rootScope,
             af_type:      vm.form.af_type,
             iata_code:    vm.form.iata_code,
             municipality: vm.form.municipality,
+            phone:        (vm.form.phone || '').trim(),
             active:       vm.form.active ? 1 : 0
         };
 

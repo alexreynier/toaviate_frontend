@@ -1,0 +1,48 @@
+<!-- ═══ Manage Club v2 › Safety › To acknowledge (dashboard.v2.mc_safety_acks ?open, McSafetyAcksController) ═══
+     Design: safety.html page "To acknowledge" (safety-assurance.js SA.vAcks): bulletins, safety documents and club documents in ONE list,
+     each with Confirmed · Opened, not confirmed · Not opened (names and the day only), Remind the N who haven't, Change the date. -->
+<main class="ta-page sfy-page" data-e2e="sfy-acks">
+  <mc-bar icon="fa-signature" area="safety" title="To acknowledge" sub="Who has confirmed what" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.askAck()" no-busy-guard><i class="fas fa-plus"></i>Ask members to confirm something</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.rows && vm.st.loading && !vm.st.locked"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.rows && !vm.rows.length">
+    <mc-empty icon="fa-signature" title="Nothing has been sent for confirming" text="Ask members to confirm they have read a bulletin, a safety document or a club document. Each person gets it under “To acknowledge”, and you see here who has and who has not.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.askAck()" no-busy-guard><i class="fas fa-plus"></i>Ask members to confirm something</button></mc-empty>
+  </section>
+  <section class="ta-list sfy-ackl" aria-label="To acknowledge" ng-if="vm.rows && vm.rows.length && !vm.st.locked" data-e2e="sfy-acklist">
+    <div class="ta-list__tools"><div class="sfy-tools">
+      <div class="ta-chips" role="group" aria-label="Which"><button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-class="{'ta-chip--on': vm.kf === c[0], 'ta-chip--attn': c[0] === 'late' && c[2]}" ng-click="vm.setKf(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button></div>
+      <span class="ta-hint">Bulletins, safety documents and club documents, in one list: the same list each member sees as “To acknowledge”.</span></div></div>
+    <div class="ta-list__cols"><span></span><span>What they were asked to read</span><span>Confirmed</span><span>By</span><span>Status</span><span></span></div>
+    <div class="ta-row sfy-row" ng-repeat="a in vm.list track by a.key" ng-class="{'ta-row--open': vm.open === a.key, 'sfy-flash': vm.flash === a.key}" data-e2e="sfy-ack">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(a)" aria-expanded="{{ vm.open === a.key ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic" ng-class="a.st.tone === 'bad' ? 'ta-ic--bad' : a.st.tone === 'good' ? 'ta-ic--good' : a.st.tone === 'warn' ? 'ta-ic--warn' : 'ta-ic--info'"><i class="fas {{ vm.KIND[a.kind][0] }}"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ a.title }}</span><span class="ta-row__sub">{{ vm.KIND[a.kind][1] }} · asked {{ vm.date(a.asked) }}{{ a.reminded ? ' · reminded ' + vm.date(a.reminded) : '' }}</span></span>
+        <span class="ta-row__meta"><span class="sfy-prog"><span class="ta-meter {{ vm.meterCls(a) }}"><span class="ta-meter__bar" ng-attr-style="{{ '--v:' + vm.pct(a) + '%' }}"></span></span><span><b>{{ a.done }}</b> of {{ a.of }}</span></span><span class="ta-row__date">{{ a.due ? 'By ' + vm.date(a.due) : 'No date' }}</span><span class="ta-pill {{ vm.pill(a.st).cls }}"><i class="fas {{ vm.pill(a.st).ic }}"></i>{{ vm.pill(a.st).label }}</span></span>
+        <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === a.key">
+        <mc-tiles items="vm.tiles(a)" cls="mc-tiles--3" on-act="vm.setTab(item.av)"></mc-tiles>
+        <div class="sfy-names__find" ng-if="vm.namesN(a) > 8"><label class="ta-search"><i class="fas fa-search"></i><input type="search" ng-model="vm.find" placeholder="Find a name" aria-label="Find a name" autocomplete="off"></label></div>
+        <div class="sfy-names" data-e2e="sfy-names"><span class="sfy-name" ng-repeat="x in vm.names(a) track by x.user_id"><span class="ta-av ta-av--member ta-av--sm"><i class="fas fa-user"></i></span>{{ x.name }}<small ng-if="x.at" class="ta-muted"> · {{ vm.day(x.at) }}</small></span>
+          <button type="button" class="ta-link" ng-if="!vm.all && !vm.find && vm.namesN(a) > 8" ng-click="vm.all = true" no-busy-guard>and {{ vm.namesN(a) - 8 }} more</button>
+          <span class="ta-hint" ng-if="vm.ppl[a.key] && !vm.names(a).length">Nobody.</span>
+          <span class="ta-hint" ng-if="!vm.ppl[a.key]">Loading the names…</span></div>
+        <p class="ta-hint"><i class="fas fa-user-lock"></i> You see names and the day each person confirmed. What they typed as their signature is kept for an auditor.{{ a.kind === 'cdoc' ? ' This is a club document: it is looked after under Manage Club → Club documents, and counted here.' : '' }}</p>
+        <div class="ta-detail__foot" ng-if="vm.can.manage"><button type="button" class="ta-btn" ng-click="vm.openThing(a)" no-busy-guard><i class="fas {{ vm.KIND[a.kind][0] }}"></i>Open the {{ vm.KIND[a.kind][1].toLowerCase() }}</button>
+          <button type="button" class="ta-btn" ng-if="vm.left(a)" ng-click="vm.dateForm(a)" no-busy-guard><i class="fas fa-calendar-alt"></i>Change the date</button><span class="ta-sp"></span>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.left(a)" ng-click="vm.remind(a)" no-busy-guard data-e2e="sfy-remind"><i class="fas fa-bell"></i>Remind the {{ vm.left(a) }} who haven’t</button></div>
+      </div>
+    </div>
+    <mc-empty ng-if="!vm.list.length" icon="fa-check-circle" title="Nothing here" text="Nothing fits."><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setKf('all')" no-busy-guard>Show them all</button></mc-empty>
+  </section>
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.askAck()" no-busy-guard><i class="fas fa-plus"></i>Ask members to confirm something</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

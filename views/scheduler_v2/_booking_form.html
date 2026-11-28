@@ -200,7 +200,7 @@
     <div class="bkf-grid">
       <!-- Instructor: the club's current instructors for the slot, each row annotated (available / booked / holiday / not working) -->
       <div class="bkf-field" ng-class="{'bkf-field--span': vm.booking_self || !vm.show_self_option}" ng-if="!vm.bkf_auto_instructor()" id="field-instructor">
-        <label><i class="fa fa-chalkboard-teacher"></i> Instructor <span class="bkf-field__hint" ng-if="vm.booking_self">(optional)</span><span class="bkf-field__hint bkf-field__hint--right" ng-if="vm.bkf_ins_loading"><i class="fa fa-circle-notch fa-spin"></i> loading</span></label>
+        <label><i class="fa fa-chalkboard-teacher"></i> Instructor <span class="bkf-field__hint" ng-if="vm.booking_self && !(vm.is_v2 && vm.new_booking.voucher_id > 0)">(optional)</span><span class="bkf-field__hint bkf-field__hint--right" ng-if="vm.bkf_ins_loading"><i class="fa fa-circle-notch fa-spin"></i> loading</span></label>
         <ui-select class="bkf-us bkf-us--ins" ng-model="vm.new_booking.instructor" theme="bootstrap" on-select="select_plane($selected)" ng-disabled="disabled" title="Select Available Instructor" append-to-body="true">
           <ui-select-match placeholder="{{ vm.booking_self ? 'No instructor — select one if needed' : 'Select an instructor' }}" allow-clear="true">
             <span class="bkf-us-match"><span class="bkf-opt__av bkf-opt__av--sm">{{ vm.bkf_initials(vm.new_booking.instructor) }}</span><span class="bkf-us-match__txt">{{ vm.new_booking.instructor.first_name }} {{ vm.new_booking.instructor.last_name }}</span></span>
@@ -221,6 +221,8 @@
             <span>{{ vm.bkf_ins_loading ? 'Loading the instructors…' : "The instructor you're looking for doesn't seem to be available!" }}</span>
           </ui-select-no-choice>
         </ui-select>
+        <!-- vouchers Q41 (owner, 21 Nov 2026): a voucher flight is a dual flight; the server refuses it otherwise (VOUCHER_NEEDS_INSTRUCTOR) -->
+        <p class="bkf-field__hint bkf-field__hint--note" ng-if="vm.is_v2 && vm.new_booking.voucher_id > 0 && !(vm.new_booking.instructor.id > 0 && vm.new_booking.instructor.id != vm.new_booking.user_id)" data-e2e="bkf-voucher-ins"><i class="fa fa-gift"></i> A voucher flight is flown with an instructor{{ vm.new_booking.instructor.id > 0 ? ' who is not the person flying' : '' }}. Choose {{ vm.new_booking.instructor.id > 0 ? 'another' : 'an' }} instructor for this booking.</p>
         <p class="bkf-field__hint bkf-field__hint--note" ng-if="vm.bkf_from_instructor_row && vm.new_booking.instructor.id > 0"><i class="fa fa-info-circle"></i> {{ (vm.bkf_wrq || vm.bkf_wrq_loading) ? "The instructor the member asked for on the waiting list." : 'Pre-selected from the scheduler row.' }}</p>
       </div>
       <!-- an instructor (not a manager) booking for a member is the instructor on it (make_booking) -->
@@ -308,10 +310,13 @@
             </div>
           </ui-select-choices>
           <ui-select-no-choice>
-            <span>It doesn't look like this instructor can teach what you're looking for.</span>
+            <span ng-if="!vm.bkf_enrolled_only">It doesn't look like this instructor can teach what you're looking for.</span>
+            <span ng-if="vm.bkf_enrolled_only">You are not enrolled on a course here yet. Ask the club to enrol you.</span>
           </ui-select-no-choice>
         </ui-select>
         <p class="bkf-field__hint bkf-field__hint--off" ng-if="vm.new_booking.tuition_required && vm.bkf_course_off(vm.new_booking.tuition_required)" id="note-course-off"><i class="fa fa-minus-circle"></i> Not on {{ vm.bkf_ins_name() }}'s list — kept as you chose it.</p>
+        <!-- Q64 (21 Nov 2026): the club lets members book only courses they are enrolled on (courses/club ?for_booking answers enrolled_only) -->
+        <p class="bkf-field__hint" ng-if="vm.bkf_enrolled_only" id="note-course-enrolled" data-e2e="bkf-enrolled-only"><i class="fa fa-graduation-cap"></i> Only the courses you are enrolled on are listed. For another course, ask the club to enrol you.</p>
       </div>
     </div>
 
@@ -334,6 +339,10 @@
       <p class="bkf-field__hint bkf-field__hint--suggest" ng-show="vm.bkf_lesson_is_suggested()"><i class="fa fa-lightbulb"></i> Suggested next lesson from the training record</p>
     </div>
 
+    <!-- Enrolling on the course (a NEW booking, the student not on it, the course has an enrolment fee): said before saving
+         (bookings/next_lesson ?enrolment=1; owner's answer to Q3, 21 Nov 2026) -->
+    <p class="bkf-note bkf-note--info bkf-mt" id="note-course-fee" ng-if="vm.bkf_enrol_note()"><i class="fa fa-graduation-cap"></i> <span>{{ vm.bkf_enrol_note() }}</span></p>
+
     <!-- Potential solo (v2 panel, club staff only): bookings.solo — prefilled from the lesson's solo flag,
          switchable either way. Solo colour on the scheduler; the book-out pre-sets the student-solo intent. -->
     <div class="bkf-field bkf-field--solo bkf-mt" ng-if="vm.bkf_solo_visible()" id="field-solo">
@@ -350,8 +359,9 @@
       </div>
     </div>
 
-    <!-- currency self-certification -->
-    <div class="bkf-note bkf-note--warn" ng-if="(vm.new_booking.instructor.id < 1 || !vm.is_current) && vm.new_booking.plane">
+    <!-- currency self-certification: only when it is needed (owner, 22 Nov 2026) — the pilot books solo for themselves and
+         the server's currency read says they are not current for this aircraft (vm.bkf_cur_tick_needed) -->
+    <div class="bkf-note bkf-note--warn" ng-if="vm.bkf_cur_tick_needed()" id="bkf-selfcert">
       <input type="checkbox" id="override" ng-model="vm.new_booking.override" />
       <label for="override" ng-if="vm.currency_type && vm.currency_days">I confirm that I am (or will be) within the currency requirements of the club for this plane. I have flown the same <b>{{ vm.currency_type }}</b> of aeroplane within the last <b>{{ vm.currency_days }} days</b>.</label>
       <label for="override" ng-if="!(vm.currency_type && vm.currency_days)">I confirm that I am (or will be) within the club's currency requirements for this aircraft.</label>
@@ -368,38 +378,38 @@
       </div>
     </div>
 
-    <!-- rental items -->
-    <div ng-if="vm.rental_items.length > 0 || vm.new_booking.rental_items.length > 0">
-      <div class="bkf-sub"><h4>Rental items</h4><span class="bkf-sub__n" ng-show="vm.new_booking.rental_items.length">{{ vm.new_booking.rental_items.length }}</span></div>
-      <div class="bkf-add-row">
-        <div class="bkf-field">
-          <ui-select class="bkf-us" ng-model="vm.rental_item" theme="bootstrap" ng-disabled="disabled" title="Select Available Rental Item" append-to-body="true">
-            <ui-select-match placeholder="Select a rental item">
-              {{ vm.rental_item.title }}
-            </ui-select-match>
-            <ui-select-choices repeat="rental_item in vm.rental_items | propsFilterA: {title: $select.search, description: $select.search, id: $select.search}">
-              <span ng-bind-html="rental_item.title | highlight: $select.search"></span>
-            </ui-select-choices>
-            <ui-select-no-choice>
-              <span>The item you're looking for doesn't seem to be available!</span>
-            </ui-select-no-choice>
-          </ui-select>
-        </div>
-        <button type="button" ng-click="add_rental_item()" class="bkf-btn bkf-btn--quiet"><i class="fa fa-plus"></i> Add</button>
-      </div>
-      <div class="bkf-list" ng-if="vm.new_booking.rental_items.length > 0">
-        <div class="bkf-row" ng-repeat="item in vm.new_booking.rental_items">
-          <span class="bkf-row__av"><i class="fa fa-box"></i></span>
-          <div class="bkf-row__body">
-            <div class="bkf-row__nm">{{ item.title }}</div>
-            <div class="bkf-row__sub">Number of items</div>
-          </div>
-          <div class="bkf-row__act">
-            <select class="bkf-select" ng-model="vm.new_booking.rental_items[$index].number_to_book" ng-init="vm.new_booking.rental_items[$index].number_to_book = 1" ng-options="n for n in [] | range:1:(item.number_available - item.bookings)"></select>
-            <button type="button" class="bkf-iconbtn bkf-iconbtn--danger" ng-click="rental_item_remove(item.id)" uib-tooltip="Remove this item"><i class="fa fa-times"></i></button>
-          </div>
+    <!-- rental items (23 Nov 2026; the approved mockup's "What a member sees"): every offered item with its picture, its price in
+         words and "N left then"; one with none left is shown greyed, never hidden; a stepper each; the total, charged with the
+         flight when it is booked in. Rows + sums: vm.bkf_rent (bookings2Controller, behind vm.is_v2). -->
+    <div ng-if="vm.bkf_rent.rows.length > 0 || vm.bkf_rent.gone" id="bkf-rent" class="bkf-rent">
+      <div class="bkf-sub"><h4>Rental items</h4><span class="bkf-sub__n" ng-show="vm.bkf_rent.taken">{{ vm.bkf_rent.taken }}</span></div>
+      <p class="bkf-note bkf-note--danger bkf-rent__refused" role="alert" ng-if="vm.bkf_rent.refused"><i class="fa fa-exclamation-circle"></i><span><b>Nothing was booked.</b> {{ vm.bkf_rent.refused }} Change the rental items and book again.</span></p>
+      <!-- something chosen that the club stopped offering (or removed) while the panel was open: it has left the list, and that is said -->
+      <p class="bkf-note bkf-note--warn bkf-rent__refused bkf-rent__gone" role="status" ng-if="vm.bkf_rent.gone && !vm.bkf_rent.refused"><i class="fa fa-info-circle"></i><span><b>{{ vm.bkf_rent.gone.join(', ') }}</b> {{ vm.bkf_rent.gone.length === 1 ? 'is no longer offered, so it is' : 'are no longer offered, so they are' }} off this booking.</span></p>
+      <div class="bkf-rent__list" ng-if="vm.bkf_rent.rows.length > 0">
+        <div class="bkf-rent__row" ng-repeat="r in vm.bkf_rent.rows track by r.id" ng-class="{'bkf-rent__row--none': !r.left && !r.q, 'bkf-rent__row--on': r.q > 0, 'bkf-rent__row--over': r.over}" data-rent="{{ r.id }}">
+          <span class="bkf-rent__pic" aria-hidden="true"><img ng-if="r.photo" ng-src="{{ r.photo }}" alt=""><i ng-if="!r.photo" class="fas {{ r.icon || 'fa-box' }}"></i></span>
+          <span class="bkf-rent__t">
+            <b>{{ r.title }}</b>
+            <small ng-if="r.description">{{ r.description }}</small>
+            <small>{{ r.price_words }}<span ng-if="!r.offered"> · no longer offered</span></small>
+            <small ng-class="{'bkf-rent__left--none': !r.left}">{{ r.left ? r.left + ' left then' : 'None left then' }}</small>
+            <small class="bkf-rent__over" ng-if="r.over && !r.clash">You asked for {{ r.q }}: {{ r.left ? 'only ' + r.left + (r.left === 1 ? ' is' : ' are') + ' left then' : 'none are left then' }}. Take fewer, or pick another time.</small>
+            <!-- nothing was changed: the booking already held it, and the club now has fewer than are booked for this time -->
+            <small class="bkf-rent__over" ng-if="r.over && r.clash">More of these are booked for this time than the club has. Please check with the club.</small>
+            <small class="bkf-rent__amt" ng-if="r.q && !r.over && r.amount > 0">{{ r.q }} taken: {{ vm.bkf_rent_money(r.amount) }}</small>
+            <small class="bkf-rent__amt" ng-if="r.held && r.q && r.held.price_words != r.price_words && !r.over">{{ r.held.quantity }} already on this booking at {{ r.held.price_words }}</small>
+          </span>
+          <span class="bkf-rent__step" ng-if="r.left || r.q" role="group" aria-label="How many {{ r.title }}">
+            <button type="button" ng-click="vm.bkf_rent_step(r, -1)" ng-disabled="!r.q" aria-label="One fewer {{ r.title }}" no-busy-guard><i class="fa fa-minus"></i></button>
+            <span class="bkf-rent__n" aria-live="polite">{{ r.q }}</span>
+            <button type="button" ng-click="vm.bkf_rent_step(r, 1)" ng-disabled="r.q >= r.left || !r.offered && r.q >= (r.held ? r.held.quantity : 0)" aria-label="One more {{ r.title }}" no-busy-guard><i class="fa fa-plus"></i></button>
+          </span>
+          <span class="bkf-rent__none" ng-if="!r.left && !r.q">Booked up</span>
         </div>
       </div>
+      <div class="bkf-rent__total" ng-if="vm.bkf_rent.rows.length > 0"><span>Rental items</span><b data-rent-total>{{ vm.bkf_rent_money(vm.bkf_rent.total) }}</b></div>
+      <p class="bkf-rent__note" ng-if="vm.bkf_rent.rows.length > 0">Charged with the flight when it is booked in.</p>
     </div>
 
     <!-- passengers -->
@@ -553,11 +563,11 @@
     </div>
     <p class="bkf-popup__msg">{{ error.message }}</p>
     <p ng-if="error.api && error.type !== 'rental_items' && !error.is_hard_block" class="bkf-popup__api">{{ error.api }}</p>
+    <!-- the server's own sentence per item ("GoPro camera: none left then."), as the scheduler's conflict dialog says it -->
     <div ng-if="error.type == 'rental_items'" class="bkf-popup__api">
-      <span ng-repeat="rental in error.api">
-        {{ rental.rental_item_title }} : you requested <b>{{ rental.required_number }}</b> but there is only <b>{{ rental.number_available }}</b> available.
-      </span>
+      <span class="bkf-popup__rental" ng-repeat="rental in error.api"><span ng-if="rental.message">{{ rental.message }}</span><span ng-if="!rental.message">{{ rental.rental_item_title }} : you requested <b>{{ rental.required_number }}</b> but there is only <b>{{ rental.number_available }}</b> available.</span></span>
     </div>
+    <p ng-if="error.note && !error.is_hard_block" class="bkf-popup__api"><i class="fa fa-user-shield"></i> {{ error.note }}</p>
     <p ng-if="error.is_hard_block && error.can_force" class="hardblock-warn">
       <i class="fa fa-exclamation-triangle"></i>
       Forcing this booking accepts responsibility for flying against this restriction. Only do this if you are certain it is safe and lawful.
@@ -609,3 +619,7 @@
     </div>
   </div>
 </div>
+
+<!-- ═══ Out of currency (E18, owner 22 Nov 2026): the club only warns, so nothing is booked until the pilot ticks to say
+     they know (staff press "Book it anyway": their override). The shared dialog (v2 Find a slot uses it too). ═══ -->
+<currency-ack-dialog id="bkf-currency" ask="vm.bkf_cur" on-go="vm.bkf_cur_go()" on-cancel="vm.bkf_cur_cancel()"></currency-ack-dialog>

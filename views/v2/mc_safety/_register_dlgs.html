@@ -1,0 +1,15 @@
+<!-- Safety › the risk register's own dialog (safety-register.js SG.overlay): score a risk — before anything was done, or as it is now -->
+<div class="sfy-contents" ng-if="vm.dlg === 'score' && vm.ks">
+  <div class="ta-dlg__hd" ng-attr-style="{{ '--edge:' + (vm.ksScore() && (vm.ksScore().band === 'high' || vm.ksScore().band === 'extreme') ? 'var(--ta-warn)' : 'var(--ta-brand-2)') }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+    <div class="ta-dlg__eyebrow"><i class="fas fa-th"></i>{{ vm.ks.which === 'now' ? 'As it is now' : 'Before anything was done' }}</div>
+    <div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.ks.title }}</div><div class="ta-dlg__sub">{{ vm.ks.sub }}</div></div>
+  <div class="ta-dlg__body" data-e2e="sfy-score">
+    <sfy-matrix pick="vm.ks.pick" was="vm.ks.was" on-pick="vm.ksPick(l, s)"></sfy-matrix>
+    <div class="sfy-pickwords sfy-pickwords--{{ vm.ksScore().band }}" ng-if="vm.ksScore()"><span class="sfy-pickwords__n">{{ vm.ksScore().score }}</span><div><b>{{ vm.M.BANDS[vm.ksScore().band][0] }}: {{ vm.M.BANDS[vm.ksScore().band][1].toLowerCase() }}.</b><span>{{ vm.M.LIKE[vm.ks.pick.l] }} ({{ vm.M.LIKE_S[vm.ks.pick.l].toLowerCase() }}) · {{ vm.M.SEV[vm.ks.pick.s] }} ({{ vm.M.SEV_S[vm.ks.pick.s].toLowerCase() }})</span></div></div>
+    <p class="ta-hint sfy-center" ng-if="!vm.ksScore()">Rows are how likely; columns are how bad.</p>
+    <mc-delta rows="vm.ks.delta" ng-if="vm.ks.delta.length"></mc-delta>
+    <div class="ta-note ta-note--bad sfy-dlgerr" ng-if="vm.ks.error"><i class="fas fa-exclamation-circle"></i><div>{{ vm.ks.error }}</div></div>
+  </div>
+  <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ksGo()" ng-disabled="!vm.ksScore() || vm.ks.busy" data-e2e="sfy-score-go"><i class="fas" ng-class="vm.ks.busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>{{ vm.ksScore() ? 'Save: ' + vm.ksScore().score + ', ' + vm.ksScore().word.toLowerCase() : 'Tap a square first' }}</button></div>
+</div>

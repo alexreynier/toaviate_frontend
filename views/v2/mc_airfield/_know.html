@@ -1,0 +1,36 @@
+<!-- <apr-know> — "When you book out": what each airfield will be told (AprKnowController as kn, js/v2/mc_airfield/mc_airfield_pilot.js).
+     The briefing tick is REQUIRED before a PPR is sent to an airfield that has one (the server refuses the book-out without it). -->
+<div class="apr-know" ng-class="{'apr-know--in': kn.fresh}" id="apr-know" ng-if="kn.show()" data-e2e="apr-know">
+  <span class="apr-know__k">When you book out</span>
+  <div class="apr-line" ng-class="kn.home.cls" id="apr-line-home">
+    <span class="apr-line__ic"><i class="fas" ng-class="kn.home.ic"></i></span>
+    <div><span class="apr-line__t">{{ kn.home.t }}</span><span class="apr-line__s">{{ kn.home.s }}</span>
+      <span class="apr-line__s apr-line__tel" ng-if="kn.home.tel">{{ kn.home.name }}: <b>{{ kn.home.tel }}</b> <a class="ta-ib" ng-href="{{ kn.telLink(kn.home.tel) }}" aria-label="Ring {{ kn.home.name }}"><i class="fas fa-phone"></i></a></span></div>
+  </div>
+  <div class="apr-line" ng-if="kn.away" ng-class="kn.away.cls" id="apr-line-away" data-e2e="apr-line-away">
+    <span class="apr-line__ic"><i class="fas" ng-class="kn.away.ic"></i></span>
+    <div><span class="apr-line__t">{{ kn.away.t }}</span><span class="apr-line__s">{{ kn.away.s }}</span>
+      <!-- the airfield's number, when ToAviate staff have set one (owner, 21 Nov 2026, Q53): as text, a tel: link beside it -->
+      <span class="apr-line__s apr-line__tel" ng-if="kn.away.tel && !kn.away.hub" data-e2e="apr-tel">{{ kn.away.name }}: <b>{{ kn.away.tel }}</b> <a class="ta-ib" ng-href="{{ kn.telLink(kn.away.tel) }}" aria-label="Ring {{ kn.away.name }}"><i class="fas fa-phone"></i></a></span></div>
+    <div class="apr-line__more" ng-if="kn.away.hub">
+      <div class="apr-eta">
+        <span>Arriving about</span>
+        <span class="ta-stepper ta-stepper--joined" role="group" aria-label="Arriving about">
+          <button type="button" class="ta-stepper__b" ng-click="kn.step(-5)" ng-disabled="kn.eta <= kn.minEta()" aria-label="5 minutes earlier" no-busy-guard><i class="fas fa-minus"></i></button>
+          <span class="ta-stepper__n" id="apr-eta" data-e2e="apr-eta">{{ kn.etaText() }}</span>
+          <button type="button" class="ta-stepper__b" ng-click="kn.step(5)" aria-label="5 minutes later" no-busy-guard><i class="fas fa-plus"></i></button>
+        </span>
+        <span class="ta-hint" ng-if="kn.away.nm !== null">Worked out from {{ kn.away.nm }} nm at {{ kn.away.kt }} kt. Change it if you know better.</span>
+      </div>
+      <div class="ta-field" ng-if="kn.away.asks.length">
+        <span class="ta-label">{{ kn.away.name }} can also arrange <em>if you like</em></span>
+        <label class="apr-tick" ng-repeat="a in kn.away.asks track by a.key"><input type="checkbox" ng-model="kn.ticks[a.key]" ng-change="kn.tick()"><span>{{ a.label }}</span></label>
+      </div>
+      <label class="apr-tick" ng-if="kn.away.brief" ng-class="{'apr-tick--bad': kn.afh.err}" id="apr-brief" data-e2e="apr-brief">
+        <input type="checkbox" ng-model="kn.afh.briefing_accepted" ng-change="kn.briefTicked()">
+        <span>I have read <a class="ta-link" ng-href="{{ kn.away.brief.url }}" target="_blank" rel="noopener">{{ kn.away.name }}’s pilot briefing</a>.
+          <b class="apr-tick__err" ng-if="kn.afh.err">Tick this to send the PPR: {{ kn.away.name }} asks every visitor to read it.</b></span>
+      </label>
+    </div>
+  </div>
+</div>

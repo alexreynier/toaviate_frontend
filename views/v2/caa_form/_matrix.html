@@ -1,0 +1,21 @@
+<!-- A skill test's sections and items (form_data.sections: {item: pass | fail | na}). SRG2128 / SRG2130: sections 1–6 × a–h;
+     SRG1157 / SRG1176: the printed item ids. On a draft a tap goes round pass, fail, not applicable, blank (vm.cell). -->
+<section class="ta-card cff-sec" ng-if="vm.mx" id="cff-sec-mx">
+  <div class="ta-card__hd">
+    <span class="ta-card__icon"><i class="fas fa-th"></i></span>
+    <div class="ta-card__ttl"><h3>Sections and items of the test</h3><p>{{ vm.edit ? 'Tap an item to go round pass, fail, not applicable, blank. The last column is the result of the whole section.' : 'As the examiner marked them, numbered as on the printed form.' }}</p></div>
+    <span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.allPassed()"><i class="fas fa-check"></i>All six sections passed</span></span>
+  </div>
+  <div class="cff-mx" ng-class="{'cff-mx--grid': vm.mx.kind === 'grid'}">
+    <div class="cff-mx__r" ng-repeat="r in vm.mx.rows track by r.key">
+      <b title="{{ r.sub || '' }}">{{ r.label }}</b>
+      <div class="cff-mx__cs">
+        <button type="button" class="cff-mx__c cff-mx__c--{{ vm.cellOf(c.id) }}" ng-repeat="c in r.cells track by c.id" ng-show="vm.edit" ng-click="vm.cell(c.id)" aria-label="Item {{ c.id }}: {{ vm.cellWords(c.id) }}" no-busy-guard>{{ c.l }}</button>
+        <span class="cff-mx__c cff-mx__c--{{ vm.cellOf(c.id) }}" ng-repeat="c in r.cells track by c.id" ng-show="!vm.edit" title="Item {{ c.id }}: {{ vm.cellWords(c.id) }}">{{ c.l }}</span>
+      </div>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="vm.edit" ng-click="vm.cell(r.key)" aria-label="Result of {{ r.label }}" no-busy-guard><span class="ta-pill ta-pill--{{ vm.resOf(r.key).tone }}"><i class="fas" ng-class="vm.resOf(r.key).ic" ng-if="vm.resOf(r.key).ic"></i>{{ vm.resOf(r.key).t }}</span></button>
+      <span class="ta-pill ta-pill--{{ vm.resOf(r.key).tone }}" ng-if="!vm.edit"><i class="fas" ng-class="vm.resOf(r.key).ic" ng-if="vm.resOf(r.key).ic"></i>{{ vm.resOf(r.key).t }}</span>
+    </div>
+  </div>
+  <div class="cff-mx__key"><span><span class="cff-mx__c cff-mx__c--pass">a</span>Pass</span><span><span class="cff-mx__c cff-mx__c--fail">a</span>Fail</span><span><span class="cff-mx__c cff-mx__c--na">a</span>Not applicable</span><span><span class="cff-mx__c">a</span>Blank: not on this form, prints empty</span></div>
+</section>

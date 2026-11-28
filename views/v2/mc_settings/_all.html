@@ -1,0 +1,53 @@
+<!-- Settings › All settings: the set-up card (a new club), the search, the seven groups, one row per setting (settings-ui.js vSettings) -->
+<div class="cst-inc" ng-if="vm.loading">
+  <div class="cst-wrap" aria-busy="true"><div class="cst-nav"><span class="ta-skel cst-skel__n" ng-repeat="g in vm.C.GROUPS"></span></div>
+    <section class="ta-list"><mc-skel n="6"></mc-skel></section></div>
+</div>
+
+<div class="cst-inc" ng-if="vm.read">
+  <!-- the first-time set-up (a brand-new club) -->
+  <section class="ta-card cst-setup" ng-if="vm.setup" ng-class="{'cst-setup--done': vm.setup.all}" aria-label="Setting up the club">
+    <div class="cst-setup__hd">
+      <span class="ta-ring" ng-class="{'ta-ring--done': vm.setup.all}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle class="ta-ring__bg" cx="29" cy="29" r="23"></circle><circle class="ta-ring__fg" cx="29" cy="29" r="23" ng-attr-stroke-dasharray="{{ vm.setup.dash }}" ng-attr-stroke-dashoffset="{{ vm.setup.offset }}"></circle></svg><b>{{ vm.setup.done }}/{{ vm.setup.total }}</b></span>
+      <div class="cst-setup__ttl"><h3>{{ vm.setup.all ? 'The club is ready to take bookings' : 'Setting up ' + vm.setup.title }}</h3>
+        <p>{{ vm.setup.all ? 'Everything a club needs has an answer. The rest of the settings start on sensible defaults: change them when you want to.' : 'Six answers and the club can take bookings and be paid. Everything else starts on a sensible default.' }}</p></div>
+      <button type="button" class="ta-btn ta-btn--primary cst-setup__next" ng-if="vm.setup.next" ng-click="vm.jump(vm.setup.next.id)" no-busy-guard><span>Next: {{ vm.setup.nextLabel }}</span><i class="fas fa-arrow-right"></i></button>
+    </div>
+    <ul class="ta-cks cst-setup__list">
+      <li ng-repeat="s in vm.setup.steps track by s.id"><button type="button" class="ta-ck" ng-class="{'ta-ck--done': s.done, 'ta-ck--opt': s.opt}" ng-click="vm.jump(s.id)" no-busy-guard><span class="ta-ck__ic"><i class="fas fa-check"></i></span><span class="ta-ck__t">{{ s.label }}<small>{{ s.sub }}</small></span><span class="ta-ck__go"><i class="fas fa-chevron-right"></i></span></button></li>
+    </ul>
+  </section>
+
+  <!-- finding a setting -->
+  <section class="cst-find" role="search">
+    <label class="ta-search cst-find__box"><i class="fas fa-search"></i><input type="search" id="cst-q" placeholder="Find a setting: try “no-show”, “VAT” or “who can”" ng-model="vm.q" ng-change="vm.search()" ng-model-options="{debounce: 120}" aria-label="Find a setting" autocomplete="off"></label>
+    <div class="cst-find__try"><span>People look for</span><button type="button" class="ta-chip" ng-repeat="w in vm.TRY" ng-class="{'ta-chip--on': (vm.q || '').toLowerCase() === w.toLowerCase()}" ng-click="vm.qSet(w)" no-busy-guard>{{ w }}</button></div>
+  </section>
+
+  <!-- the search's answers: the closest first, each with its group -->
+  <div class="cst-res" ng-if="vm.q">
+    <div class="ta-sh"><div><h3>{{ vm.view.resHead }}</h3><p>{{ vm.view.res.length ? 'The closest first. Open one to change it, or follow it to the page where it lives.' : 'Try one plain word, like “fees”, “hours”, “logo” or “booking”.' }}</p></div>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.qSet('')" no-busy-guard><i class="fas fa-times"></i>Clear the search</button></div>
+    <section class="ta-list cst-list" ng-if="vm.view.res.length">
+      <div class="cst-res__in" ng-repeat="R in vm.view.res track by R.id"><span class="cst-res__g"><i class="fas {{ vm.C.group(R.g).ic }}"></i>{{ vm.C.group(R.g).t }}</span>
+        <div class="ta-row cst-set" ng-class="vm.rowCls(R)" id="set-{{ R.id }}" ng-include="'views/v2/mc_settings/_row.html'"></div></div>
+    </section>
+    <section class="ta-list" ng-if="!vm.view.res.length"><mc-empty icon="fa-search" title="No setting matches" text="If the club should be able to choose this and can’t, tell ToAviate."></mc-empty></section>
+  </div>
+
+  <!-- the groups, and the chosen group's settings -->
+  <div class="cst-wrap" ng-if="!vm.q">
+    <nav class="cst-nav" aria-label="Groups of settings">
+      <button type="button" class="cst-nav__b" ng-repeat="x in vm.view.groups track by x.id" ng-class="{'cst-nav__b--on': x.id === vm.g}" aria-current="{{ x.id === vm.g ? 'true' : 'false' }}" ng-click="vm.setGroup(x.id)" no-busy-guard><span class="ta-ic ta-ic--sm" ng-class="{'ta-ic--brand': x.id === vm.g}"><i class="fas {{ x.ic }}"></i></span><span class="cst-nav__t">{{ x.t }}</span><span class="cst-nav__dot" ng-if="x.flag" title="Something here needs you"></span><span class="cst-nav__n">{{ x.n }}</span></button>
+    </nav>
+    <div class="cst-main">
+      <div class="ta-sh"><div><h3>{{ vm.view.group.t }}</h3><p>{{ vm.view.group.s }}</p></div><span class="ta-muted cst-count">{{ vm.view.count }}</span></div>
+      <section class="ta-list cst-list">
+        <div class="ta-row cst-set" ng-repeat="R in vm.view.own track by R.id" ng-class="vm.rowCls(R)" id="set-{{ R.id }}" ng-include="'views/v2/mc_settings/_row.html'"></div>
+        <div class="ta-group cst-elsewhere" ng-if="vm.view.links.length"><span><i class="fas fa-map-signs"></i>Set on their own page</span><span>Settings shows where</span></div>
+        <div class="ta-row cst-set" ng-repeat="R in vm.view.links track by R.id" ng-class="vm.rowCls(R)" id="set-{{ R.id }}" ng-include="'views/v2/mc_settings/_row.html'"></div>
+      </section>
+      <div class="mc-rule cst-legend"><i class="fas fa-info-circle"></i><span>A switch that only tidies a screen saves as you flip it. Anything that changes money, who can do something, or what members see shows you <b>before → after</b> first.</span></div>
+    </div>
+  </div>
+</div>

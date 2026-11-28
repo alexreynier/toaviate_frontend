@@ -1,0 +1,347 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   Manage Club v2 › Members › one member › DOCUMENTS (member-docs.js, rounds 2–3, owner 14 Nov 2026).
+   The queue (yours to check · asked to fix it · checked · still owed) beside ONE document: its scans (one at a time with
+   arrows and thumbnails, or side by side; a click opens the app's full-screen viewer, TaDocFull), what the member typed
+   (with the club's corrections on the line), and one decision: "It matches: mark it checked" or "Something's different".
+   The club may Correct the details, Add or replace the images, and Add a document the member never uploaded (members-be.md
+   "Documents tab"). On a phone the queue is the page and a document opens as a sheet.
+   A child of McMemberController (views/v2/mc_members/_docs.html: ng-controller="McMemberDocsController as dv"); the
+   workspace read is the parent's vm.docsD (vm.reloadDocs). The scans are the members' ENCRYPTED copies: shown in the
+   page, never downloaded; the API asks for the password again after a while (fail: 'templogin').
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+app.controller('McMemberDocsController', McMemberDocsController);
+McMemberDocsController.$inject = ['$scope', '$q', '$timeout', 'McMbrData', 'McMbrModel', 'McFmt', 'TaDocFull', 'PoidService', 'LicenceService', 'MedicalService',
+    'DifferencesService', 'AuthenticationService', 'ProfileV2Util', 'ToastService'];
+function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McFmt, TaDocFull, PoidService, LicenceService, MedicalService,
+    DifferencesService, AuthenticationService, ProfileV2Util, ToastService) {
+    var dv = this, vm = $scope.vm, M = McMbrModel, U = ProfileV2Util;
+    var ST = { check: ['warn', 'To check', 'fa-eye'], verified: ['good', 'Checked', 'fa-check'], asked: ['pend', 'Asked to fix it', 'fa-reply'], none: ['muted', 'Not uploaded', 'fa-hourglass-half'] };
+    var KIND_WORDS = { poid: 'documents', medical: 'medical certificates', licence: 'licences', differences: 'sign-offs' };
+    dv.U = U;
+    dv.cur = vm.docFocus || null;
+    dv.mode = null;           // 'edit' | 'ask' | 'up' | 'add'
+    dv.page = 0;
+    dv.all = false;
+    dv.imgs = {};             // 'kind:id' → { st: 'loading' | 'ok' | 'pw' | 'fail', list: [data uri] }
+    dv.sheet = false;
+    dv.pw = { v: '', err: null, busy: false };
+    dv.refs = null;
+    dv.first = vm.first;
+    /* HELD BACK (20 Nov 2026, members-fe.md "Needs a backend fix"): the club's writes on a MEDICAL lose its scans —
+       MembersV2Docs::write hands Medicals::edit / add the images as arrays and Medicals::save_images reads $image->id /
+       ->temp_path (objects), so an image added, a correction or a whole medical added saves with no scan at all.
+       Licence, proof of ID and differences are fine. Flip to true once the backend reads both shapes. */
+    var MEDICAL_WRITES = false;
+    dv.writes = function (k) { return !!dv.can.write && (k !== 'medical' || MEDICAL_WRITES); };
+
+    function nice(d) { return d && d !== '0000-00-00' && !/^0000/.test(d) ? McFmt.date(d) : ''; }
+    function ymdOk(d) { return d && d !== '0000-00-00' && !/^0000/.test(d) ? String(d).slice(0, 10) : ''; }
+
+    /* ── the read → the queue and the chosen document ── */
+    function docOf(kind, id) {
+        var list = (vm.docsD && vm.docsD.documents && vm.docsD.documents[kind]) || [];
+        return list.filter(function (x) { return +x.id === +id; })[0] || list[0] || null;
+    }
+    function kindWord(kind, doc) {
+        if (!doc) { return ''; }
+        var f = doc.fields || {};
+        return kind === 'poid' ? f.title : kind === 'licence' ? f.licence_type : kind === 'medical' ? ((doc.components || [])[0] || {}).title || 'Medical' : f.title;
+    }
+    function expOf(kind, doc) {
+        if (!doc) { return ''; }
+        var f = doc.fields || {};
+        if (kind === 'poid') { return nice(f.expiry_date); }
+        if (kind === 'licence') { var r = (doc.ratings || []).filter(function (x) { return ymdOk(x.expiry_date); })[0]; return r ? nice(r.expiry_date) : nice(f.licence_expiry_date); }
+        if (kind === 'medical') { var c = (doc.components || []).filter(function (x) { return ymdOk(x.expiry_date); })[0]; return c ? nice(c.expiry_date) : ''; }
+        return '';
+    }
+    function lineOf(q, doc) {
+        if (!doc) { return ''; }
+        var exp = expOf(q.kind, doc), changed = (doc.club_changes || []).length;
+        var lead = exp ? (q.kind === 'licence' ? 'Rating expires ' : 'Expires ') + exp : '';
+        if (changed && (doc.club_changes[0].action === 'club_added')) { return 'Added by the club · ' + nice(String(doc.club_changes[0].at).slice(0, 10)); }
+        return lead + (changed ? (lead ? ' · ' : '') + 'corrected by the club' : (q.state === 'check' ? (lead ? ' · ' : '') + 'uploaded ' + McFmt.day(doc.updated_at) : ''));
+    }
+    function build() {
+        var d = vm.docsD;
+        if (!d) { dv.queue = []; return; }
+        var f = vm.first;
+        dv.can = d.can || {};
+        dv.ro = !dv.can.check && !dv.can.write;
+        dv.queue = (d.queue || []).map(function (q) {
+            var doc = q.id ? docOf(q.kind, q.id) : null, st = ST[q.state] || ST.none, opt = q.kind === 'differences' && q.state === 'none';
+            var sub = q.state === 'check' ? lineOf(q, doc) : q.state === 'verified' ? 'Checked' + (doc && doc.checked && doc.checked.by && doc.checked.by.name ? ' by ' + doc.checked.by.name : '') + (doc && doc.checked && doc.checked.at ? ' on ' + nice(String(doc.checked.at).slice(0, 10)) : '')
+                : q.state === 'asked' ? 'You asked on ' + (doc && doc.asked ? McFmt.day(doc.asked.at) : '') + (doc && doc.asked ? ' · ' + M.lc(reasonWord(doc.asked.reason)) : '')
+                : opt ? 'None recorded · not needed to book' : vm.temp ? 'Not added yet · yours to add' : 'Waiting for ' + f + ' to add it';
+            return { k: q.kind, id: q.id, state: q.state, n: +q.images || 0, has: q.state !== 'none', name: M.docName(q.kind), ic: M.docIc(q.kind), st: st, opt: opt, sub: sub,
+                em: q.state !== 'none' ? String(kindWord(q.kind, doc) || '').split(' · ')[0] : '' };
+        });
+        var c = d.counts || {}, up = dv.queue.filter(function (x) { return x.has; }).length, done = dv.queue.filter(function (x) { return x.state === 'verified'; }).length;
+        dv.qh = { todo: +c.to_check || 0, up: up, done: done, bar: '--v:' + (up ? Math.round(done / up * 100) : 0) + '%', good: up && done === up };
+        if (!dv.cur || !dv.queue.some(function (x) { return x.k === dv.cur; })) {
+            var pick = dv.queue.filter(function (x) { return x.state === 'check'; })[0] || dv.queue.filter(function (x) { return x.has; })[0] || dv.queue[0];
+            dv.cur = pick ? pick.k : null;
+        }
+        stage();
+        then();
+    }
+    function reasonWord(k) { var r = ((vm.docsD && vm.docsD.reasons) || []).filter(function (x) { return x.k === k; })[0]; return r ? r.t : k || ''; }
+    dv.reasonWord = reasonWord;
+
+    /* the chosen document: its rows (what was typed, with the club's corrections) */
+    function stage() {
+        var q = dv.queue.filter(function (x) { return x.k === dv.cur; })[0] || null;
+        dv.q = q;
+        dv.doc = q && q.id ? docOf(q.k, q.id) : null;
+        dv.rows = rowsOf(q, dv.doc);
+        dv.exp = q ? expOf(q.k, dv.doc) : '';
+        dv.line = q && dv.doc ? lineOf(q, dv.doc) : '';
+        dv.clubN = dv.doc ? (dv.doc.club_changes || []).length : 0;
+        var hasList = dv.queue.filter(function (x) { return x.has; }), at = q ? hasList.map(function (x) { return x.k; }).indexOf(q.k) : -1;
+        dv.nav = hasList.length > 1 && at > -1 ? { at: at + 1, n: hasList.length, prev: hasList[(at + hasList.length - 1) % hasList.length].k, next: hasList[(at + 1) % hasList.length].k } : null;
+        var nx = dv.queue.filter(function (x) { return x.state === 'check' && (!q || x.k !== q.k); })[0];
+        dv.nextName = nx ? M.lc(nx.name) : null;
+        dv.page = 0;
+        if (q && dv.doc) { loadImgs(q.k, dv.doc); }
+    }
+    function rowsOf(q, doc) {
+        if (!q || !doc) { return []; }
+        var f = doc.fields || {}, rows = [], k = q.k;
+        if (k === 'poid') { rows.push(['Document', f.title, 'title'], ['Expires', nice(f.expiry_date) || 'Does not say', 'expiry_date']); }
+        if (k === 'licence') {
+            rows.push(['Licence', [f.licence_type, f.authority].filter(Boolean).join(' · '), 'licence_id'], ['Number', f.licence_number || '—', 'licence_number'],
+                ['Issued', nice(f.licence_issue_date) || '—', 'licence_issue_date'], ['Licence expires', nice(f.licence_expiry_date) || 'Does not expire', 'licence_expiry_date']);
+            (doc.ratings || []).forEach(function (r) { rows.push([(r.abbreviation || r.title) + ' valid until', nice(r.expiry_date) || 'Does not expire', 'rating:' + r.rating_id]); });
+        }
+        if (k === 'medical') {
+            rows.push(['Authority', f.authority || '—', 'authority_id']);
+            (doc.components || []).forEach(function (c) { rows.push([(c.title || 'Medical') + ' valid until', nice(c.expiry_date) || '—', 'component:' + c.component_id]); });
+            rows.push(['Certificate number', f.certificate_number || '—', 'certificate_number'], ['Examined on', nice(f.examination_date) || '—', 'examination_date'], ['Limitations', f.limitations || 'None', 'limitations']);
+        }
+        if (k === 'differences') {
+            var cond = [+f.day ? 'Day' : '', +f.night ? 'Night' : '', +f.vfr ? 'VFR' : '', +f.ifr ? 'IFR' : ''].filter(Boolean).join(', ');
+            rows.push(['Differences', f.title || '—', 'differences_id'], ['Signed off on', nice(f.sign_off_date) || '—', 'sign_off_date'], ['Conditions', cond || '—', 'conditions']);
+        }
+        /* the club's corrections of THIS version: "Corrected by Jo Marsh · Priya entered ~~9 Sep 2028~~" */
+        var was = {};
+        (doc.club_changes || []).forEach(function (ch) {
+            (ch.fields || []).forEach(function (x) {
+                var key = x.field === 'expiry_date' && k === 'licence' ? 'licence_expiry_date' : x.field;
+                if (!was[key]) { was[key] = { v: /date/.test(key) ? (nice(x.before) || x.before) : x.before, by: ch.by && ch.by.name }; }
+            });
+        });
+        return rows.map(function (r) { var w = was[r[2]]; return { t: r[0], v: r[1] || '—', key: r[2], was: w && w.v != null && w.v !== '' ? w.v : null, by: w ? w.by : null }; });
+    }
+    /* what comes after the checking (member-docs.js docThen) */
+    function then() {
+        var left = vm.left || [], theirs = left.filter(function (i) { return !i.mine; });
+        if (vm.ro || vm.temp) { dv.then = null; return; }
+        if (vm.ok) { dv.then = { k: 'done' }; return; }
+        if (dv.qh.todo) { dv.then = { k: 'todo', n: dv.qh.todo }; return; }
+        if (theirs.length) { dv.then = { k: 'wait', words: theirs.map(function (i) { return M.lc(i.t); }).join(', '), left: left.map(function (i) { return M.lc(i.t); }).join(', ') }; return; }
+        dv.then = { k: 'go' };
+    }
+    $scope.$on('mbr:docs', function () { build(); });
+    $scope.$watch(function () { return vm.ok + '|' + (vm.left || []).length; }, function () { if (dv.qh) { then(); } });
+
+    dv.open = function (k) {
+        dv.cur = k; dv.mode = null; dv.all = false; vm.confirm = null;
+        stage();
+        if (vm.phone) { dv.sheet = true; }
+    };
+    dv.closeSheet = function () { if (dv.busy) { return; } dv.sheet = false; dv.mode = null; };
+
+    /* ── the scans (encrypted): fetched decrypted for this page, the password asked again when the API wants it ── */
+    function key(k, doc) { return k + ':' + (doc && doc.id); }
+    function fetchImgs(k, doc) {
+        if (k === 'poid') { return PoidService.GetById(doc.id, 0, 1).then(function (d) { return d && d.success ? { list: (d.poid && d.poid.images) || [] } : d; }); }
+        if (k === 'licence') { return LicenceService.GetById(doc.id, 0, 1).then(function (d) { return d && d.success ? { list: (d.licence && d.licence.images) || [] } : d; }); }
+        if (k === 'medical') { return McMbrData.medicalScan(vm.club, doc.id).then(function (d) { return d && d.success ? { list: (d.medical && d.medical.images) || [] } : d; }); }
+        return DifferencesService.GetByUserIdClub(vm.docsD.user_id, vm.club).then(function (d) { return d && d.success && d.differences ? { list: d.differences.images || [] } : d; });
+    }
+    function loadImgs(k, doc, force) {
+        var kk = key(k, doc);
+        if (dv.imgs[kk] && !force && dv.imgs[kk].st !== 'fail') { return; }
+        if (!(doc.images || []).length && k !== 'differences') { dv.imgs[kk] = { st: 'ok', list: [], club: {} }; return; }
+        dv.imgs[kk] = { st: 'loading', list: [] };
+        fetchImgs(k, doc).then(function (d) {
+            if (d && d.list) {
+                var club = {};
+                (doc.club_changes || []).forEach(function (ch) { if (angular.isArray(ch.images)) { ch.images.forEach(function (id) { club[id] = true; }); } });
+                dv.imgs[kk] = { st: 'ok', list: d.list.filter(function (im) { return im && /^data:/.test(im.data_uri || ''); }).map(function (im) { return { id: im.id, url: im.data_uri, club: !!club[im.id] }; }), club: club };
+                return;
+            }
+            if (d && d.fail === 'templogin') { dv.imgs[kk] = { st: 'pw' }; return; }
+            ToastService.handledInline();
+            var locked = d && d.error === 'FORBIDDEN';
+            dv.imgs[kk] = { st: 'fail', locked: locked,
+                why: locked ? 'You can’t open the scans of ' + vm.first + '’s ' + M.lc(M.docName(k)) + ', so it can’t be checked from here. Admins and super admins can.'
+                    : (d && typeof d.message === 'string' && d.message) || 'The scans could not be opened just now.' };
+        });
+    }
+    dv.im = function () { return dv.q && dv.doc ? dv.imgs[key(dv.q.k, dv.doc)] : null; };
+    /* the decision (It matches · Something's different · Undo) is offered only once the scans are on the screen */
+    dv.seen = function () { var im = dv.im(); return !!(im && im.st === 'ok'); };
+    dv.retry = function () { if (dv.q && dv.doc) { loadImgs(dv.q.k, dv.doc, true); } };
+    dv.unlock = function () {
+        if (!dv.pw.v) { dv.pw.err = 'Enter your password'; return; }
+        dv.pw.busy = true;
+        AuthenticationService.Login3(dv.pw.v, U.sample(120), function (res) {
+            $timeout(function () {
+                dv.pw.busy = false;
+                if (res && res.success) { dv.pw = { v: '', err: null, busy: false }; dv.imgs = {}; if (dv.q && dv.doc) { loadImgs(dv.q.k, dv.doc, true); } return; }
+                dv.pw.err = 'That isn’t your password. Try again.'; dv.pw.v = '';
+            });
+        });
+    };
+    dv.step = function (n) { var im = dv.im(), max = im && im.list ? im.list.length - 1 : 0; dv.page = Math.max(0, Math.min(max, dv.page + n)); };
+    var full = null;
+    dv.full = function (i) {
+        var im = dv.im();
+        if (!im || !im.list || !im.list.length) { return; }
+        if (i !== undefined) { dv.page = i; }
+        var q = dv.q;
+        full = TaDocFull.open({
+            index: dv.page, actions: false,
+            count: function () { var x = dv.im(); return x && x.list ? x.list.length : 0; },
+            at: function (n) { var x = dv.im(), it = x && x.list ? x.list[n] : null; return { url: it ? it.url : null, kind: 'image', title: q.name + ' · ' + vm.m._name, sub: dv.line || '' }; },
+            onIndex: function (n) { dv.page = n; },
+            onClose: function () { full = null; }
+        });
+    };
+    $scope.$on('$destroy', function () { if (full) { full.close(); } });
+
+    /* ── the decision: it matches / undo / something's different ── */
+    dv.check = function (on) {
+        var q = dv.q; if (!q || !dv.doc) { return; }
+        dv.busy = true;
+        McMbrData.docCheck(vm.club, vm.mid, { kind: q.k, doc_id: dv.doc.id, checked: on ? 1 : 0 }).then(function (d) {
+            dv.busy = false;
+            if (!d || d.success === false) { ToastService.handledInline(); ToastService.error('Not saved', (d && d.message) || 'Try again.'); return; }
+            var next = on ? dv.queue.filter(function (x) { return x.state === 'check' && x.k !== q.k; })[0] : null;
+            ToastService.success(on ? q.name + ' checked' : q.name + ' is back to “to check”', on ? (next ? 'Next: ' + M.lc(next.name) : 'Nothing left to check.') : '');
+            if (d.approved_now) { ToastService.success(vm.first + ' can book now', 'The five are in place and the check flight was signed off.'); }
+            dv.mode = null;
+            if (next) { dv.cur = next.k; } else if (dv.sheet && on) { dv.sheet = false; }
+            refresh();
+        });
+    };
+    dv.askOn = function () { dv.mode = 'ask'; dv.reason = ((vm.docsD.reasons || [])[0] || {}).k || 'unreadable'; dv.note = ''; };
+    dv.ask = function () {
+        var q = dv.q; if (!q || !dv.doc) { return; }
+        if ((dv.note || '').length > 1000) { ToastService.warning('Too long', '1,000 characters at most.'); return; }
+        dv.busy = true;
+        McMbrData.docQuery(vm.club, vm.mid, { kind: q.k, doc_id: dv.doc.id, reason: dv.reason, note: (dv.note || '').trim() || undefined }).then(function (d) {
+            dv.busy = false;
+            if (!d || d.success === false) {
+                ToastService.handledInline();
+                ToastService.error(d && d.error === 'NO_EMAIL' ? 'No email to write to' : 'Not sent', (d && d.message) || 'Try again.');
+                return;
+            }
+            ToastService.success('Email to ' + vm.first, M.lc(q.name) + ': ' + M.lc(reasonWord(dv.reason)));
+            dv.mode = null;
+            var next = dv.queue.filter(function (x) { return x.state === 'check' && x.k !== q.k; })[0];
+            if (next) { dv.cur = next.k; } else if (dv.sheet) { dv.sheet = false; }
+            refresh();
+        });
+    };
+    function refresh() { return vm.reloadDocs().then(function () { vm.afterDocs(); }); }
+
+    /* ── Correct the details · Add a document: the draft and its fields ── */
+    function refs() {
+        if (!dv.refs) {
+            dv.refs = { loading: true };
+            $q.all([LicenceService.GetLicenceTypes(), LicenceService.GetAuthority(), DifferencesService.GetDifferences(), LicenceService.GetRatings(), MedicalService.GetComponents()]).then(function (r) {
+                function arr(x) { return angular.isArray(x) ? x : (x && angular.isArray(x.items) ? x.items : []); }
+                dv.refs = {
+                    types: arr(r[0]).map(function (t) { return { v: +t.id, t: t.abbreviation || t.title, s: t.abbreviation ? t.title : '' }; }),
+                    auth: arr(r[1]).map(function (a) { return { v: +a.id, t: a.country || a.title || a.abbreviation, s: a.abbreviation || '' }; }),
+                    diffs: arr(r[2]).map(function (x) { return { v: +x.id, t: x.title }; }),
+                    ratings: arr(r[3]).map(function (x) { return { v: +x.id, t: x.abbreviation || x.title, s: x.abbreviation ? x.title : '' }; }),
+                    comps: arr(r[4]).map(function (x) { return { v: +x.id, t: x.title }; })
+                };
+            });
+        }
+    }
+    function draftOf(k, doc) {
+        var f = (doc && doc.fields) || {};
+        if (k === 'poid') { return { title: f.title || 'Passport', expiry_date: ymdOk(f.expiry_date) }; }
+        if (k === 'licence') {
+            return { licence_id: +f.licence_id || 0, authority_id: +f.authority_id || 0, licence_number: f.licence_number || '', licence_issue_date: ymdOk(f.licence_issue_date), licence_expiry_date: ymdOk(f.licence_expiry_date),
+                ratings: ((doc && doc.ratings) || []).map(function (r) { return { id: +r.rating_id, title: r.abbreviation || r.title, test_date: ymdOk(r.test_date), expiry_date: ymdOk(r.expiry_date) }; }) };
+        }
+        if (k === 'medical') {
+            return { authority_id: +f.authority_id || 0, certificate_number: f.certificate_number || '', examination_date: ymdOk(f.examination_date), limitations: f.limitations || '',
+                components: ((doc && doc.components) || []).map(function (c) { return { id: +c.component_id, title: c.title, expiry_date: ymdOk(c.expiry_date) }; }) };
+        }
+        return { differences_id: +f.differences_id || 0, sign_off_date: ymdOk(f.sign_off_date), day: !!+f.day, night: !!+f.night, vfr: !!+f.vfr, ifr: !!+f.ifr };
+    }
+    dv.editOn = function () { refs(); dv.mode = 'edit'; dv.f = draftOf(dv.q.k, dv.doc); dv.f0 = angular.copy(dv.f); dv.err = null; };
+    dv.cancel = function () { dv.mode = null; dv.f = null; dv.err = null; dv.addImgs = null; };
+    function diff(k, f, f0, all) {
+        var out = {};
+        Object.keys(f).forEach(function (x) {
+            if (x === 'ratings' || x === 'components') {
+                var a = f[x].map(function (r) { return x === 'ratings' ? { id: r.id, test_date: r.test_date || null, expiry_date: r.expiry_date || null } : { id: r.id, expiry_date: r.expiry_date || null }; });
+                if (all ? a.length : JSON.stringify(a) !== JSON.stringify(f0[x].map(function (r) { return x === 'ratings' ? { id: r.id, test_date: r.test_date || null, expiry_date: r.expiry_date || null } : { id: r.id, expiry_date: r.expiry_date || null }; }))) { out[x] = a; }
+                return;
+            }
+            var v = f[x], v0 = f0[x];
+            if (typeof v === 'boolean') { v = v ? 1 : 0; v0 = v0 ? 1 : 0; }
+            if (all ? (v !== '' && v !== null && v !== 0) : String(v == null ? '' : v) !== String(v0 == null ? '' : v0)) { out[x] = v === '' ? null : v; }
+        });
+        return out;
+    }
+    dv.save = function () {
+        var q = dv.q, fields = diff(q.k, dv.f, dv.f0, false);
+        if (!Object.keys(fields).length) { dv.cancel(); ToastService.success('Nothing changed', ''); return; }
+        dv.busy = true; dv.err = null;
+        McMbrData.docWrite(vm.club, vm.mid, { kind: q.k, doc_id: dv.doc.id, mode: 'correct', fields: fields }).then(function (d) {
+            dv.busy = false;
+            if (!d || d.success === false) { ToastService.handledInline(); dv.err = (d && d.message) || 'Not saved. Try again.'; return; }
+            var n = (d.changes || []).length || Object.keys(fields).length;
+            ToastService.success(McFmt.plural(n, 'detail') + ' corrected', d.emailed ? vm.first + ' is told by email.' : '');
+            dv.cancel(); refresh();
+        });
+    };
+    /* ── add an image or replace them (the club's side) ── */
+    dv.upOn = function () { dv.mode = dv.mode === 'up' ? null : 'up'; dv.upMode = 'add'; dv.err = null; };
+    dv.upDone = function ($flow) {
+        var bad = ($flow.files || []).filter(function (f) { return U.upState(f) === 'bad'; });
+        if (bad.length) { dv.err = U.upWhy(bad[0]) || 'A file didn’t upload. Try it again.'; $flow.cancel(); return; }
+        var imgs = U.stagedImages($flow.files);
+        $flow.cancel();
+        if (!imgs.length) { return; }
+        if (dv.mode === 'add') { dv.addImgs = (dv.addImgs || []).concat(imgs); return; }
+        var q = dv.q;
+        dv.busy = true; dv.err = null;
+        McMbrData.docWrite(vm.club, vm.mid, { kind: q.k, doc_id: dv.doc.id, mode: 'images', images: imgs.map(function (x) { return { temp_path: x.temp_path }; }), replace: dv.upMode === 'repl' }).then(function (d) {
+            dv.busy = false;
+            if (!d || d.success === false) { ToastService.handledInline(); dv.err = (d && d.message) || 'Not saved. Try again.'; return; }
+            ToastService.success(dv.upMode === 'repl' ? 'Replaced with your image' + (imgs.length > 1 ? 's' : '') : McFmt.plural(imgs.length, 'image') + ' added', dv.upMode === 'repl' ? vm.first + '’s are kept in the history.' : vm.first + ' is told by email.');
+            dv.mode = null; dv.imgs = {}; refresh();
+        });
+    };
+    /* ── add a document the member never uploaded ── */
+    dv.addOn = function () { refs(); dv.mode = 'add'; dv.f = draftOf(dv.q.k, null); dv.f0 = angular.copy(dv.f); dv.addImgs = null; dv.err = null; };
+    dv.addRating = function (id) { var r = (dv.refs.ratings || []).filter(function (x) { return x.v === +id; })[0]; if (r && !dv.f.ratings.some(function (x) { return x.id === r.v; })) { dv.f.ratings.push({ id: r.v, title: r.t, test_date: '', expiry_date: '' }); } dv.newRating = null; };
+    dv.addComp = function (id) { var c = (dv.refs.comps || []).filter(function (x) { return x.v === +id; })[0]; if (c && !dv.f.components.some(function (x) { return x.id === c.v; })) { dv.f.components.push({ id: c.v, title: c.t, expiry_date: '' }); } dv.newComp = null; };
+    dv.addSave = function (checked) {
+        var q = dv.q;
+        if (q.k !== 'differences' && !(dv.addImgs || []).length) { dv.err = 'Add the image of the document first.'; return; }
+        if (q.k === 'differences' && !dv.f.differences_id) { dv.err = 'Choose which differences training.'; return; }
+        var fields = diff(q.k, dv.f, dv.f0, true);
+        dv.busy = true; dv.err = null;
+        McMbrData.docWrite(vm.club, vm.mid, { kind: q.k, mode: 'add', fields: fields, images: (dv.addImgs || []).map(function (x) { return { temp_path: x.temp_path }; }), save_as_checked: checked ? 1 : 0 }).then(function (d) {
+            dv.busy = false;
+            if (!d || d.success === false) { ToastService.handledInline(); dv.err = (d && d.message) || 'Not saved. Try again.'; return; }
+            ToastService.success(q.name + ' added for ' + vm.first + (checked ? ' and checked' : ''), checked ? '' : 'It is yours to check.');
+            dv.cancel(); refresh();
+        });
+    };
+    dv.addNames = function () { return (dv.addImgs || []).map(function (x) { return x.name; }).join(', '); };
+    dv.kindWord = function (k) { return KIND_WORDS[k] || 'documents'; };
+    dv.what = function (k) { return k === 'poid' ? 'a proof of ID' : k === 'differences' ? 'differences training' : 'a ' + M.lc(M.docName(k)); };
+
+    build();
+}

@@ -117,9 +117,12 @@ function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, 
     }
     function loadClub() {
         vm.courses = [];
+        vm.coursesEnrolledOnly = false;
         var club = vm.S.club;
-        CourseService.GetCoursesByClubId(club).then(function (data) {
+        // the booking's list (Q64, 21 Nov 2026): a member of a club that books only courses they are enrolled on gets those
+        CourseService.GetCoursesByClubId(club, true).then(function (data) {
             if (club !== vm.S.club) { return; }
+            vm.coursesEnrolledOnly = !!(data && data.enrolled_only);
             var items = (data && data.items) ? data.items : (angular.isArray(data) ? data : []);
             vm.courses = (CourseService.sortByDisplayOrder ? CourseService.sortByDisplayOrder(items) : items)
                 .filter(function (c) { return c && !(+c.deleted); })
@@ -379,8 +382,9 @@ function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, 
         });
         var groups = [];
         if (!ql) { groups.push({ rows: [{ key: '', lead: 'fa-plane', t: 'Any course — just flying', s: 'Hire, a check flight or any lesson', on: !S.course, noHl: true }] }); }
-        groups.push({ label: ql ? 'Matches' : 'Courses at the club', right: String(hits.length), rows: rows });
-        return { groups: groups, empty: { t: 'No course matches “' + String(q || '').trim() + '”', s: 'Try PPL, night or IR.' } };
+        // Q64: a club that books only courses its members are enrolled on lists those ("ask the club" for another)
+        groups.push({ label: ql ? 'Matches' : (vm.coursesEnrolledOnly ? 'Courses you are enrolled on' : 'Courses at the club'), right: String(hits.length), rows: rows });
+        return { groups: groups, empty: { t: 'No course matches “' + String(q || '').trim() + '”', s: vm.coursesEnrolledOnly ? 'Only the courses you are enrolled on are listed. Ask the club to enrol you on another.' : 'Try PPL, night or IR.' } };
     };
     vm.crsPick = function (key) {
         var S = vm.S;
@@ -468,7 +472,17 @@ function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, 
         var w = dayWord(x.date);
         d.whenWord = (w === 'Today' || w === 'Tomorrow') ? w.toLowerCase() : F.fDay(x.date);
         d.course = vm.S.course && courseOf(vm.S.course) ? courseOf(vm.S.course).title : '';
+        d.fee = courseFeeNote(vm.S.course);
         d.dbl = vm.S.dbl;
+    }
+    /* booking on a course the member is not on enrols them; with an enrolment fee it is said in the sheet before they book
+       (the read's me.course_fees, Manage Club v2 › Courses — owner's answer to Q3, 21 Nov 2026) */
+    function courseFeeNote(courseId) {
+        var all = vm.me && vm.me.course_fees, e = courseId && all ? all[String(courseId)] : null;
+        if (!e || !e.will_enrol || !e.fees || !e.fees.length) { return null; }
+        var money = function (n) { var sym = { GBP: '£', EUR: '€', USD: '$' }[String(e.currency || 'GBP').toUpperCase()]; return (sym || (String(e.currency) + ' ')) + (parseFloat(n) || 0).toFixed(2); };
+        return { course: e.course && e.course.short ? e.course.short : (courseOf(courseId) ? courseOf(courseId).title : 'the course'),
+            amount: money(e.total) + (e.fees.length > 1 ? ' (' + e.fees.map(function (f) { return f.title + ' ' + money(f.amount); }).join(', ') + ')' : '') };
     }
     vm.book = function () {
         var d = vm.dlg; if (!d || d.busy || d.booked || !d.ready) { return; }
@@ -477,13 +491,17 @@ function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, 
         if (!planeId) { d.err = 'Pick an aircraft type first.'; return; }
         d.busy = true; d.err = null;
         var booking = { club_id: vm.S.club, user_id: vm.user.id, plane_id: planeId, instructor_id: sel.ins || 0, start: cell.slot_start, end: cell.slot_end,
-            booked_by: vm.user.id, override: 0, course_id: vm.S.course || 0 };
+            booked_by: vm.user.id, override: 0, course_id: vm.S.course || 0,
+            currency_ack: curAcked ? 1 : 0 };   // E18 (owner, 22 Nov 2026): asked like the booking panel (one-shot, set by the dialog)
+        curAcked = false;
         BookingService.Create(vm.user.id, booking).then(function (data) {
             d.busy = false;
+            if (data && data.error === 'CURRENCY_ACK_REQUIRED') { ToastService.handledInline(); vm.curAsk = data; return; }
             if (data && data.success) {
                 var pending = !!(data.requires_approval || data.booking_status === 'pending_admin' || data.booking_status === 'pending_instructor') || d.approval;
                 d.booked = true;
-                d.done = { pending: pending, byClub: data.booking_status === 'pending_admin' || (!data.booking_status && d.byClub),
+                if (d.fee && vm.me && vm.me.course_fees) { delete vm.me.course_fees[String(vm.S.course)]; }   // enrolled now: no note next time
+                d.done = { pending: pending, byClub: data.booking_status === 'pending_admin' || (!data.booking_status && d.byClub), fee: d.fee,
                     reg: d.pickMode && P[planeId] ? P[planeId].registration : null, type: P[planeId] ? P[planeId].plane_type : sel.type, colour: P[planeId] ? P[planeId].colour : null,
                     ins: sel.ins ? I[sel.ins] : null };
                 ToastService.success(pending ? 'Request sent' : 'Booked', pending ? 'It holds the slot until it’s confirmed.' : 'It’s on the scheduler and in My bookings.', { confetti: false });
@@ -506,6 +524,13 @@ function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, 
             d.err = (data && typeof data.message === 'string' && data.message) ? data.message : 'The booking didn’t go through — nothing was booked. Try again, or pick another slot.';
         });
     };
+    /* E18 (owner, 22 Nov 2026: "yes" to Find a slot asking): out of currency when the club only warns — the shared
+       <currency-ack-dialog> (js/directives/currencyAckDialog.js, the booking panel's own); the pilot ticks "I know that …
+       I will sort it out before I fly", then the same booking goes again with currency_ack: 1 (stored as "agreed"). */
+    var curAcked = false;
+    vm.curAsk = null;
+    vm.curGo = function () { if (!vm.curAsk) { return; } vm.curAsk = null; curAcked = true; vm.book(); };
+    vm.curCancel = function () { vm.curAsk = null; };
 
     /* ═════════ elsewhere ═════════ */
     vm.openScheduler = function () { $state.go('dashboard.scheduler_v2', { date: vm.S.from }); };

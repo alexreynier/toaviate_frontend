@@ -1,0 +1,24 @@
+<!-- <vch-agree> — the weight line and the three agreements (voucher-world.js VW.agreeBlock + VW.readDlg), shared by the desk's
+     handed-over screen and the customer's pages. The ticks live on `m` (ok, t1, t2, t3). -->
+<label class="ta-check" ng-class="{'vch-check--bad': err.ok}"><input type="checkbox" ng-model="m.ok" ng-change="tick('ok')"><span><span ng-if="kg()">{{ forWho ? forWho + ' weighs' : 'I weigh' }} under {{ kg() }} kg.</span><span ng-if="!kg()">{{ forWho ? forWho + ' is' : 'I am' }} within the flight’s weight limit.</span></span></label>
+<div class="vch-agrees" ng-class="{'vch-agrees--bad': err.agree}" id="vch-agrees">
+  <div class="vch-agree" ng-repeat="a in list track by a.k" ng-class="{'vch-agree--on': m[a.k]}">
+    <label><input type="checkbox" ng-model="m[a.k]" ng-change="tick(a.k)"><span><b>{{ a.t }}</b><span>{{ a.s }}</span></span></label>
+    <button type="button" class="ta-link" ng-click="open(a.k)" no-busy-guard>Read it</button>
+  </div>
+</div>
+<span class="ta-field__msg" id="vch-agree-msg" ng-if="err.ok || err.agree">{{ err.ok && err.agree ? 'Please tick the weight and all three to carry on' : err.ok ? 'Please tick the weight to carry on' : 'Please tick all three to carry on' }}</span>
+
+<div class="ta-dlg-scrim" ng-if="read" ng-click="$event.target === $event.currentTarget && close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-read-t">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-file-alt"></i>What you agree to</div>
+      <div class="ta-dlg__title" id="vch-read-t">{{ read.t }}</div></div>
+    <div class="ta-dlg__body vch-read">
+      <div ng-repeat="p in read.p track by $index"><h4 ng-if="p[0]">{{ p[0] }}</h4><p>{{ p[1] }}</p></div>
+      <p ng-if="!read.p.length">The wording could not be loaded. Ask the desk for the paper copy.</p>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="close()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="!m[read.k]" ng-click="agree()" id="vch-read-ok" no-busy-guard><i class="fas fa-check"></i>I agree</button></div>
+  </div>
+</div>

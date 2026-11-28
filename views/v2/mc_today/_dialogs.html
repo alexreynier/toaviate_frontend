@@ -1,0 +1,118 @@
+<!-- The page's dialogs (the mockup's overlay): an aircraft · ring or message · change the due-back time · book in for the crew ·
+     cancel the book-out. ta-base .ta-dlg-scrim > .ta-dlg (a sheet on phones). Esc / × / a click outside close (not while busy). -->
+
+<!-- ═══ an aircraft that is not out ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'ac'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="bko-dlg-t">
+    <div class="ta-dlg__hd" ng-attr-style="{{ vm.G.p._edge }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow">Aircraft</div><div class="ta-dlg__title" id="bko-dlg-t">{{ vm.G.p.reg }}</div><div class="ta-dlg__sub">{{ vm.G.p.model || vm.G.p.type }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note {{ vm.G.noteCls }}"><i class="fas {{ vm.G.p.status.icon }}"></i><div><b>{{ vm.G.p.status.label }}.</b> {{ vm.G.p.status.why }}</div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.G.nofly"><i class="fas fa-ban"></i><div><b>Also reported as a no-fly item:</b> “{{ vm.G.nofly.defect }}” ({{ vm.G.nofly.by.name }}, {{ vm.G.noflyDay }}). A no-fly report does not stop a booking by itself: at book-out the pilot is shown it first and must reject the aircraft or tick that they accept it.</div></div>
+      <span class="ta-sec-k">Booked on it for the rest of today</span>
+      <div class="ta-panel" ng-if="vm.G.nx.length"><div class="mc-rowline" ng-repeat="b in vm.G.nx track by b.id"><b>{{ b._start }}</b><span>{{ b.crew_line }}</span><span class="ta-sp"></span><span class="ta-pill {{ b._pillCls }}"><i class="fas {{ b.state.ic }}"></i>{{ b.state.w }}</span></div></div>
+      <span class="ta-hint" ng-if="!vm.G.nx.length">Nothing.</span>
+      <div class="ta-note" ng-if="vm.G.stuck && vm.G.nx.length && vm.d.can.move_bookings"><i class="fas fa-info-circle"></i><div>{{ vm.G.nx.length === 1 ? 'This booking is' : 'These bookings are' }} still in the diary. Move {{ vm.G.nx.length === 1 ? 'it' : 'them' }} to another aircraft, or tell the pilot before they walk out to it.</div></div>
+      <!-- someone the scheduler would not let move it (an older backend without the Q11 rule, 21 Nov 2026) -->
+      <div class="ta-note" ng-if="vm.G.stuck && vm.G.nx.length && !vm.d.can.move_bookings" data-e2e="bko-ac-nomove"><i class="fas fa-info-circle"></i><div>{{ vm.G.nx.length === 1 ? 'This booking is' : 'These bookings are' }} still in the diary. Tell the pilot before they walk out to it. Only the club’s admins, super admins and Ops staff can move {{ vm.G.nx.length === 1 ? 'it' : 'them' }} to another aircraft.</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.close()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-if="vm.G.stuck && vm.G.nx.length && vm.d.can.move_bookings" ng-click="vm.close(); vm.go('scheduler')" no-busy-guard><i class="fas fa-calendar-alt"></i>Move {{ vm.G.nx.length === 1 ? 'it' : 'them' }} on the scheduler</button>
+      <button type="button" class="ta-btn" ng-if="vm.G.stuck && vm.G.nx.length && !vm.d.can.move_bookings" ng-click="vm.close(); vm.go('scheduler')" no-busy-guard data-e2e="bko-ac-opensched"><i class="fas fa-calendar-alt"></i>Open the scheduler</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.d.can.office" ng-click="vm.go('aircraft', vm.G.p.plane_id)" no-busy-guard><i class="fas fa-plane"></i>Open {{ vm.G.p.reg }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ring or message the crew ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'msg'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="bko-dlg-t">
+    <div class="ta-dlg__hd" ng-attr-style="{{ vm.G.f._edge }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow">{{ vm.G.f.plane.reg }} · {{ vm.G.f.state.w }}</div><div class="ta-dlg__title" id="bko-dlg-t">{{ vm.G.f._canMsg ? 'Ring or message the crew' : 'Ring the crew' }}</div><div class="ta-dlg__sub">{{ vm.G.f.crew_line }} · {{ vm.G.f.pob }} on board</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-panel">
+        <div class="bko-tel" ng-repeat="a in vm.G.f._ab track by $index"><span class="bko-tel__who">{{ a.name }} <small>{{ a.roleLc }}</small></span><span class="bko-tel__n" ng-if="a.phone">{{ a.phone }}</span><a class="ta-ib" ng-if="a.phone" ng-href="{{ vm.tel(a.phone) }}" aria-label="Ring {{ a.name }}"><i class="fas fa-phone"></i></a><span class="bko-tel__n bko-tel__n--none" ng-if="!a.phone">No number on file</span></div>
+      </div>
+      <div class="ta-field" ng-if="vm.G.f._canMsg" ng-class="{'ta-field--error': vm.G.err}">
+        <label class="ta-label" for="bko-msg">Or send {{ vm.G.f._cap.first }} a message</label>
+        <div class="ta-chips bko-chips"><button type="button" class="ta-chip" ng-repeat="k in vm.TPL_ORDER" ng-class="{'ta-chip--on': vm.tplOn(k)}" ng-click="vm.pickTpl(k)" no-busy-guard>{{ vm.TPL_LABEL[k] }}</button></div>
+        <textarea class="ta-textarea bko-msg" id="bko-msg" ng-model="vm.G.text" ng-change="vm.clearErr(1, 'text')" maxlength="600"></textarea>
+        <span class="ta-field__msg" ng-if="vm.G.err">{{ vm.G.err }}</span>
+      </div>
+      <span class="ta-hint" ng-if="vm.G.f._canMsg"><i class="fas fa-mobile-alt"></i> Goes to {{ vm.G.f._cap.name }} as a text message, from “To Aviate”. It is kept on the flight with your name.</span>
+      <div class="ta-note ta-note--warn" ng-if="vm.G.note"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.G.note }}</div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.lost && vm.G.f._canMsg"><i class="fas fa-wifi"></i><div>A message can’t be sent while this screen has no connection. Ringing still works.</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.close()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.G.f._canMsg" ng-click="vm.sendMsg()" ng-disabled="vm.lost"><i class="fas fa-paper-plane"></i>Send to {{ vm.G.f._cap.first }}</button></div>
+  </div>
+</div>
+
+<!-- ═══ change the due-back time (drawn from the server's preview) ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'due'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="bko-dlg-t">
+    <div class="ta-dlg__hd" ng-attr-style="{{ vm.G.f._edge }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow">{{ vm.G.f.plane.reg }} · {{ vm.G.f.crew_line }}</div><div class="ta-dlg__title" id="bko-dlg-t">Change the due-back time</div><div class="ta-dlg__sub">After the crew has rung or messaged.{{ vm.G.overdue ? ' The flight stops counting as overdue until the new time.' : '' }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="bko-newtime"><s>{{ vm.G.was }}</s><b id="bko-newt">{{ vm.G.nu }}</b><span>{{ vm.G.from }}</span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.G.atErr}"><span class="ta-label">Due back at</span>
+        <div class="mc-rowline"><div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.dueStep(-15)" ng-disabled="vm.dueMinusOff()" aria-label="15 minutes earlier" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.G.nu }}</span><button type="button" class="ta-stepper__b" ng-click="vm.dueStep(15)" aria-label="15 minutes later" no-busy-guard><i class="fas fa-plus"></i></button></div>
+          <div class="ta-chips bko-chips"><button type="button" class="ta-chip" ng-repeat="c in vm.G.chips track by c.m" ng-class="{'ta-chip--on': c.on}" ng-click="vm.dueAdd(c.m)" no-busy-guard>{{ c.t }}</button></div></div>
+        <span class="ta-field__msg" ng-if="vm.G.atErr">{{ vm.G.atErr }}</span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.G.err}"><label class="ta-label" for="bko-due-why">What did they say? <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="bko-due-why" ng-model="vm.G.why" ng-change="vm.clearErr(3, 'why')" placeholder="{{ vm.G.placeholder }}" maxlength="250" autocomplete="off">
+        <span class="ta-field__msg" ng-if="vm.G.err">{{ vm.G.err }}</span></div>
+      <div id="bko-due-what" class="bko-duewhat" ng-class="{'bko-busy': vm.G.loading && vm.G.p}">
+        <span class="ta-hint" ng-if="!vm.G.p && vm.G.loading">Working out what this changes…</span>
+        <mc-delta ng-if="vm.G.p" rows="vm.G.delta" title="{{ vm.G.title }}"></mc-delta>
+        <div class="bko-clash" ng-if="vm.G.p && vm.G.clashes.length">
+          <div class="bko-clash__one" ng-repeat="x in vm.G.clashes track by $index">
+            <span class="bko-clash__t"><i class="fas fa-exclamation-triangle"></i><span><b>{{ x.t }}</b> {{ x.s }}</span></span>
+            <div class="bko-tel" ng-if="x.pilot"><span class="bko-tel__who">{{ x.pilot.name }} <small>{{ x.role }}</small></span><span class="bko-tel__n">{{ x.pilot.phone }}</span><a class="ta-ib" ng-href="{{ vm.tel(x.pilot.phone) }}" aria-label="Ring {{ x.pilot.name }}"><i class="fas fa-phone"></i></a></div>
+            <div class="bko-tel" ng-if="x.nameOnly"><span class="bko-tel__who">{{ x.nameOnly.name }} <small>{{ x.role }}</small></span><span class="bko-tel__n bko-tel__n--none">No number on file</span></div>
+          </div>
+        </div>
+        <mc-effects ng-if="vm.G.p" items="vm.G.effects"></mc-effects>
+      </div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.close()" no-busy-guard>Keep {{ vm.G.was }}</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.saveDue()" ng-disabled="!vm.G.p || vm.G.loading || vm.lost"><i class="fas fa-clock"></i>{{ vm.G.btn || 'Move due back to ' + vm.G.nu }}</button></div>
+  </div>
+</div>
+
+<!-- ═══ book in for the crew ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'bookin'" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="bko-dlg-t">
+    <div class="ta-dlg__hd" ng-attr-style="{{ vm.G.f._edge }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow">{{ vm.G.eyebrow }}</div><div class="ta-dlg__title" id="bko-dlg-t">Book in for {{ vm.G.f._cap.name }}</div><div class="ta-dlg__sub">You do what {{ vm.G.f._cap.first }} would have done, on the same form.</div></div>
+    <div class="ta-dlg__body">
+      <mc-effects items="vm.G.effects"></mc-effects>
+      <div class="ta-note ta-note--warn" ng-if="vm.G.note"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.G.note }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.close()" no-busy-guard>Not now</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.goBookin()" ng-disabled="vm.lost || vm.G.busy"><i class="fas fa-arrow-right"></i>Open the book-in form</button></div>
+  </div>
+</div>
+
+<!-- ═══ cancel a book-out that never flew ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'cancel' && vm.G.busy">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-label="Cancelling the book-out"><div class="bko-working"><ta-runway steps="vm.G.steps" step="vm.G.step"></ta-runway></div></div>
+</div>
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'cancel' && !vm.G.busy" ng-click="$event.target === $event.currentTarget && vm.close()" no-busy-guard>
+  <div class="ta-dlg" role="alertdialog" aria-modal="true" aria-labelledby="bko-dlg-t">
+    <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button><span class="ta-dlg__ic"><i class="fas fa-times-circle"></i></span>
+      <div><div class="ta-dlg__title" id="bko-dlg-t">Cancel {{ vm.G.f.plane.reg }}’s book-out?</div><div class="ta-dlg__sub">Only for a flight that never left the ground. A flight that flew is booked in.</div></div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note ta-note--warn"><i class="fas fa-keyboard"></i><div><b>Nothing can confirm that {{ vm.G.f.plane.reg }} stayed on the ground.</b> {{ vm.G.f.plane.tracked ? 'Its tracker has sent no record, which fits an aircraft that never started, but a tracker only reports when a flight ends.' : 'It has no tracker.' }} Cancel only if you know it did not fly: a cancelled book-out leaves no flight, no hours and no charge.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.G.note"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.G.note }} <button type="button" class="ta-link" ng-if="vm.G.flew && vm.G.f.can.book_in" ng-click="vm.bookInInstead()" no-busy-guard>Book it in instead <i class="fas fa-arrow-right"></i></button></div></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.G.err}"><span class="ta-label">Why it is not flying <span class="ta-req">Required</span></span>
+        <div class="ta-chips bko-chips"><button type="button" class="ta-chip" ng-repeat="w in (vm.d.why || vm.WHY) track by $index" ng-class="{'ta-chip--on': vm.G.why === w}" ng-click="vm.cancelWhy(w)" no-busy-guard>{{ w }}</button></div>
+        <input class="ta-input mc-gap-t" id="bko-can-text" ng-model="vm.G.text" ng-change="vm.clearErr(1, 'text')" placeholder="{{ vm.G.why === 'Something else' ? 'Say what happened' : 'Anything to add (optional)' }}" aria-label="More about why" maxlength="250" autocomplete="off">
+        <span class="ta-field__msg" ng-if="vm.G.err">{{ vm.G.err }}</span></div>
+      <mc-delta rows="vm.G.delta"></mc-delta>
+      <mc-effects items="vm.G.effects"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.close()" no-busy-guard>Keep it booked out</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.goCancel()" ng-disabled="vm.lost || vm.G.flew"><i class="fas fa-times-circle"></i>Cancel {{ vm.G.f.plane.reg }}’s book-out</button></div>
+  </div>
+</div>

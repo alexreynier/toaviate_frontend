@@ -1,0 +1,143 @@
+<!-- Manage Club v2 › Training › Exam results (dashboard.v2.mc_exam_results). Design: mockups/manage-club/training-exams.js
+     (examsPage, xRow, xDetail, pricesView). McTrnExamsController (js/v2/mc_training/mc_training_exams.js). Prefix mct-. -->
+<main class="ta-page mct">
+  <mc-bar icon="fa-chalkboard-teacher" area="admin" title="Training" sub="{{ vm.sub }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><mct-tabs page="exams" tabs="vm.tabs"></mct-tabs>
+      <span class="mc-baracts"><button type="button" class="ta-btn" ng-click="vm.sell()" no-busy-guard><i class="fas fa-store"></i><span>Sell an exam</span></button></span></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <section class="ta-list mct-list" data-card="exams" ng-if="!vm.loading && !vm.err" ng-class="{'mct-list--exams': vm.view === 'todo' || vm.view === 'all', 'mct-list--bare': vm.view === 'prices', 'mc-busy': vm.busy}">
+    <div class="ta-list__tools mct-tools" ng-class="{'mct-tools--bare': vm.view === 'log' || vm.view === 'prices'}">
+      <div class="ta-chips" role="group" aria-label="Show">
+        <button type="button" class="ta-chip" ng-repeat="x in vm.views track by x[0]" ng-class="{'ta-chip--on': vm.view === x[0], 'ta-chip--attn': x[3] && x[2]}" aria-pressed="{{ vm.view === x[0] ? 'true' : 'false' }}" ng-click="vm.setView(x[0])" no-busy-guard>{{ x[1] }}<span class="ta-chip__n" ng-if="x[2]">{{ vm.nf(x[2]) }}</span></button>
+      </div>
+      <label class="ta-search" ng-if="vm.view === 'todo' || vm.view === 'all'"><i class="fas fa-search"></i><input id="mct-xq" type="search" placeholder="A student, an exam, an invoice" ng-model="vm.q" ng-change="vm.typed()" autocomplete="off" aria-label="Search the exams"></label>
+      <div class="mct-tools__row" ng-if="vm.view === 'all'"><div class="ta-chips" role="group" aria-label="Which">
+        <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.status === ''}" ng-click="vm.setStatus('')" no-busy-guard>All</button>
+        <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.status === 'awaiting'}" ng-click="vm.setStatus('awaiting')" no-busy-guard>No result yet</button>
+        <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.status === 'done'}" ng-click="vm.setStatus('done')" no-busy-guard>With a result</button>
+        <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.status === 'cancelled'}" ng-click="vm.setStatus('cancelled')" no-busy-guard>Cancelled</button>
+      </div></div>
+      <div class="mct-tools__row" ng-if="vm.view === 'log'"><div class="ta-chips" role="group" aria-label="What happened">
+        <button type="button" class="ta-chip" ng-class="{'ta-chip--on': !vm.action}" ng-click="vm.setAction('')" no-busy-guard>Everything</button>
+        <button type="button" class="ta-chip" ng-repeat="k in ['purchased', 'purchase_cancelled', 'result_entered', 'updated', 'deleted', 'file_uploaded', 'file_deleted']" ng-class="{'ta-chip--on': vm.action === k}" ng-click="vm.setAction(k)" no-busy-guard>{{ vm.actions[k] }}</button>
+      </div></div>
+    </div>
+
+    <!-- To enter · Every exam sold -->
+    <div class="ta-list__cols" ng-if="vm.view === 'todo' || vm.view === 'all'"><span></span><span>Student and exam</span><span>{{ vm.view === 'todo' ? 'Waiting' : 'When' }}</span><span></span><span class="ta-r">Price</span><span></span></div>
+    <!-- what was just done stays in view as a row of its own (the exam itself has moved on) -->
+    <div class="ta-row mct-row mct-row--done" ng-repeat="d in vm.doneList track by d.id" ng-show="vm.view === 'todo' || vm.view === 'all'" data-row="x{{ d.id }}">
+      <div class="mct-donerow"><span class="ta-ic ta-ic--{{ d.tone }}"><i class="fas {{ d.ic }}"></i></span><span><b>{{ d.t }}</b><small>{{ d.s }}</small></span></div></div>
+    <div class="ta-row mct-row" ng-repeat="x in vm.rows track by x.id" ng-show="(vm.view === 'todo' || vm.view === 'all') && !vm.done[x.id]" ng-class="{'ta-row--open': vm.open === x.id, 'mct-row--off': x.status === 'cancelled'}" data-row="x{{ x.id }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(x)" aria-expanded="{{ vm.open === x.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead">
+          <span class="ta-ic" ng-if="x.status === 'awaiting'" ng-class="{'ta-ic--warn': x._late}"><i class="fas fa-hourglass-half"></i></span>
+          <span class="ta-ic" ng-if="x.status === 'cancelled'"><i class="fas fa-ban"></i></span>
+          <span class="ta-ic" ng-if="x.status === 'done'" ng-class="x.result.pass ? 'ta-ic--good' : 'ta-ic--bad'"><i class="fas" ng-class="x.result.pass ? 'fa-check' : 'fa-times'"></i></span>
+        </span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ x._name }}</span><span class="ta-row__sub">{{ x.exam.title }} · {{ x.course.title }}</span></span>
+        <span class="ta-row__meta">
+          <span class="mct-when" ng-class="{'mct-when--late': x._late}">{{ x._wait.t }}<small>{{ x._wait.s }}</small></span>
+          <span class="mct-pills">
+            <span class="ta-pill ta-pill--{{ x._res.tone }}" ng-if="vm.view !== 'todo'"><i class="fas {{ x._res.ic }}"></i>{{ x._res.t }}</span>
+            <span class="ta-pill ta-pill--{{ x._pay[0] }}" ng-if="x.status !== 'cancelled' && (vm.view === 'todo' || x.pay !== 'paid')"><i class="fas {{ x._pay[2] }}"></i>{{ x._pay[1] }}</span>
+          </span>
+        </span>
+        <span class="ta-row__end"><span class="ta-money">{{ vm.money(x.price) }}</span></span><span class="ta-row__acts"><span class="mct-cta">{{ x.status === 'awaiting' ? 'Enter the result' : 'Open' }}<i class="fas fa-chevron-down"></i></span></span><i class="fas fa-chevron-down ta-row__chev"></i>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === x.id">
+        <dl class="ta-facts ta-facts--3">
+          <div class="ta-fact"><dt>Sold</dt><dd>{{ x.sold_at | mcDate }} <small ng-if="x.sold_by">by {{ x.sold_by }}</small></dd></div>
+          <div class="ta-fact"><dt>Invoice</dt><dd><span class="ta-ref" ng-if="x.invoice">{{ x.invoice.number }}</span><span ng-if="!x.invoice">None</span> <small>{{ vm.money(x.price) }} · {{ x._pay[1].toLowerCase() }}</small></dd></div>
+          <div class="ta-fact" ng-if="x.result"><dt>Sat</dt><dd>{{ x.result.date | mcDate }} <small>sitting {{ x.result.sitting || 1 }}<span ng-if="x.result.set_no">, set {{ x.result.set_no }}</span></small></dd></div>
+          <div class="ta-fact" ng-if="x.result"><dt>Result</dt><dd>{{ x.result.pass ? 'Passed' : 'Not passed' }} <small ng-if="x.result.score != null">{{ x.result.score }}%, pass mark {{ x.exam.pass_mark }}%</small><small ng-if="x.result.score == null">no percentage given</small></dd></div>
+          <div class="ta-fact" ng-if="x.result"><dt>Examiner</dt><dd><span ng-if="x.result.examiner">{{ x.result.examiner }}</span><small ng-if="!x.result.examiner">Not said</small></dd></div>
+          <div class="ta-fact" ng-if="x.result"><dt>Certificate</dt><dd><button type="button" class="ta-link" ng-if="+x.result.files" ng-click="vm.viewCert(x)" no-busy-guard><i class="fas fa-file-pdf"></i>View it</button><small ng-if="!+x.result.files">None added</small></dd></div>
+          <div class="ta-fact" ng-if="!x.result"><dt>Result</dt><dd><small>{{ x.status === 'cancelled' ? 'The sale was cancelled' : 'Not entered yet' }}</small></dd></div>
+        </dl>
+        <div class="mct-hist" data-slot="history" ng-if="vm.hist.id === x.id"><span class="ta-sec-k">Everything that happened to it</span>
+          <span class="ta-muted" ng-if="vm.hist.busy">Reading the history…</span>
+          <div class="mct-contents" ng-repeat="e in vm.hist.events"><div class="mct-contents" ng-include="'views/v2/mc_training/_event.html'"></div></div>
+          <span class="ta-muted" ng-if="!vm.hist.busy && !vm.hist.events.length">Nothing recorded.</span>
+        </div>
+        <div class="ta-confirm" data-slot="xsure" ng-if="vm.act.id === x.id">
+          <span><b>{{ vm.act.kind === 'delete' ? 'Delete this result?' : 'Cancel this sale?' }}</b>
+            <span ng-if="vm.act.kind === 'delete'">{{ x.exam.title }} goes back to “To enter” for {{ x.student.first_name }}, as sold and not yet marked. A pass it gave on a course requirement is taken off.</span>
+            <span ng-if="vm.act.kind !== 'delete'">{{ x.student.first_name }} is no longer down to sit {{ x.exam.title }}. The invoice is not touched: a refund goes through the invoice as usual.</span></span>
+          <div class="ta-field"><label class="ta-label" for="mct-x-why">{{ vm.act.kind === 'delete' ? 'What was wrong with it?' : 'Why?' }} <em>optional, kept in the history</em></label><input class="ta-input" id="mct-x-why" ng-model="vm.act.why" maxlength="255" autocomplete="off"></div>
+          <span class="ta-field__msg" ng-if="vm.act.err">{{ vm.act.err }}</span>
+          <span class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--danger-solid" id="mct-x-go" ng-click="vm.actGo(x)" ng-disabled="vm.act.busy"><i class="fas" ng-class="vm.act.kind === 'delete' ? 'fa-trash-alt' : 'fa-ban'"></i>{{ vm.act.kind === 'delete' ? 'Delete the result' : 'Cancel the sale' }}</button><button type="button" class="ta-btn" ng-click="vm.ask(null)" no-busy-guard>Keep it</button></span>
+        </div>
+        <div class="ta-detail__foot" ng-if="vm.act.id !== x.id">
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="x.status !== 'cancelled'" ng-click="vm.enter(x)" no-busy-guard><i class="fas fa-pen"></i>{{ x.status === 'done' ? 'Change the result' : 'Enter the result' }}</button>
+          <button type="button" class="ta-btn" ng-if="x.status === 'awaiting' && x.pay === 'unpaid' && x.invoice" ng-click="vm.takePay(x)" no-busy-guard><i class="fas fa-hand-holding-usd"></i>Take payment · {{ vm.money(x.price) }}</button>
+          <button type="button" class="ta-btn" ng-if="x.status !== 'awaiting'" ng-click="vm.history(x)" no-busy-guard><i class="fas fa-history"></i>{{ vm.hist.id === x.id ? 'Hide the history' : 'History' }}</button>
+          <span class="ta-sp"></span>
+          <button type="button" class="ta-btn ta-btn--danger-line" ng-if="x.status === 'awaiting'" ng-click="vm.ask(x, 'cancel')" no-busy-guard><i class="fas fa-ban"></i>Cancel the sale</button>
+          <button type="button" class="ta-btn ta-btn--danger-line" ng-if="x.status === 'done'" ng-click="vm.ask(x, 'delete')" no-busy-guard><i class="fas fa-trash-alt"></i>Delete the result</button>
+        </div>
+      </div>
+    </div>
+    <div class="ta-empty" ng-if="(vm.view === 'todo' || vm.view === 'all') && !vm.rows.length && !vm.doneList.length">
+      <span class="ta-empty__ic"><i class="fas" ng-class="vm.q || vm.status ? 'fa-search' : vm.view === 'todo' ? 'fa-check' : 'fa-graduation-cap'"></i></span>
+      <h4>{{ vm.q || (vm.view === 'all' && vm.status) ? 'No exam matches' : vm.view === 'todo' ? 'No result is waiting' : 'No exam has been sold yet' }}</h4>
+      <p>{{ vm.q || (vm.view === 'all' && vm.status) ? 'Try another word, or show them all.' : vm.view === 'todo' ? 'Every exam that was sold has its result.' : 'Exams are sold on the Shop’s till, to a member. They are followed up here.' }}</p>
+      <button type="button" class="ta-btn" ng-if="vm.q || (vm.view === 'all' && vm.status)" ng-click="vm.reset()" no-busy-guard>Show them all</button>
+    </div>
+
+    <!-- What was changed -->
+    <div class="mct-evs" data-slot="log" ng-if="vm.view === 'log' && vm.events.length">
+      <div class="mct-contents" ng-repeat="e in vm.events track by e.id"><div class="mct-contents" ng-include="'views/v2/mc_training/_event.html'"></div></div>
+    </div>
+    <div class="ta-empty" ng-if="vm.view === 'log' && !vm.events.length">
+      <span class="ta-empty__ic"><i class="fas fa-history"></i></span><h4>{{ vm.action ? 'Nothing of that kind' : 'Nothing has happened yet' }}</h4>
+      <p>{{ vm.action ? 'No “' + (vm.actions[vm.action] || '').toLowerCase() + '” in the history.' : 'Every sale, result and change is listed here with who did it.' }}</p>
+      <button type="button" class="ta-btn" ng-if="vm.action" ng-click="vm.setAction('')" no-busy-guard>Show everything</button>
+    </div>
+    <div class="mct-pager" ng-if="vm.view !== 'prices' && vm.pages() > 1">
+      <button type="button" class="ta-btn ta-btn--sm" ng-disabled="vm.page <= 1" ng-click="vm.goPage(vm.page - 1)" no-busy-guard><i class="fas fa-chevron-left"></i>Newer</button>
+      <span>{{ vm.range() }}</span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-disabled="vm.page >= vm.pages()" ng-click="vm.goPage(vm.page + 1)" no-busy-guard>Older<i class="fas fa-chevron-right"></i></button>
+    </div>
+  </section>
+
+  <!-- Prices -->
+  <div class="ta-empty" ng-if="!vm.loading && !vm.err && vm.view === 'prices' && !vm.courses.length"><span class="ta-empty__ic"><i class="fas fa-tags"></i></span><h4>No course has an exam yet</h4><p>Exams are added to a course under Courses. Their prices are set here.</p></div>
+  <div class="mct-prices" ng-if="!vm.loading && !vm.err && vm.view === 'prices' && vm.courses.length">
+    <section class="ta-card mct-pr" ng-repeat="c in vm.courses track by c.course_id" data-course="{{ c.course_id }}">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span><div class="ta-card__ttl"><h3>{{ c.title }}</h3>
+        <p>{{ vm.plural(c.exams.length, 'exam') }} · {{ vm.defOf(c) != null ? vm.money(vm.defOf(c)) + ' each unless one says otherwise' : 'no price set' }}</p></div></div>
+      <div class="mct-pr__top">
+        <div class="ta-field" ng-class="{'ta-field--error': c._err.k === 'def'}"><label class="ta-label" for="mct-pd-{{ c.course_id }}">Price of an exam on this course</label>
+          <span class="mc-money"><b>£</b><input class="ta-input" id="mct-pd-{{ c.course_id }}" ng-model="c._def" ng-change="vm.dirty(c)" inputmode="decimal" placeholder="None" autocomplete="off"></span>
+          <span class="ta-field__msg" ng-if="c._err.k === 'def'">{{ c._err.msg }}</span><span class="ta-hint" ng-if="c._err.k !== 'def'">What the student pays, VAT included</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': c._err.k === 'vat'}"><label class="ta-label" for="mct-pv-{{ c.course_id }}">VAT in that price</label>
+          <span class="mct-pct"><input class="ta-input" id="mct-pv-{{ c.course_id }}" ng-model="c._vat" ng-change="vm.dirty(c)" inputmode="decimal" placeholder="0" autocomplete="off"><b>%</b></span>
+          <span class="ta-field__msg" ng-if="c._err.k === 'vat'">{{ c._err.msg }}</span><span class="ta-hint" ng-if="c._err.k !== 'vat'">0 for an exam with no VAT</span></div>
+      </div>
+      <div class="mct-pr__list">
+        <div class="mct-pr__row" ng-repeat="e in c.exams track by e.id" ng-class="{'mct-pr__row--none': vm.priceOf(c, e) == null}" data-exam="{{ e.id }}">
+          <span class="mct-pr__t"><b>{{ e.title }}</b><small>Pass mark {{ e.pass_mark }}%</small></span>
+          <label class="mct-pr__own"><input type="checkbox" ng-model="e._on" ng-change="vm.own(c, e)" no-busy-guard><span>Its own price</span></label>
+          <span class="mc-money mct-pr__in" ng-if="e._on" ng-class="{'mct-pr__in--bad': c._err.k === e.id}"><b>£</b><input class="ta-input" id="mct-p-{{ e.id }}" ng-model="e._own" ng-change="vm.dirty(c)" inputmode="decimal" placeholder="0.00" aria-label="{{ e.title }}, its own price" autocomplete="off"></span>
+          <span class="mct-pr__in mct-pr__in--def" ng-if="!e._on">{{ vm.defOf(c) != null ? 'the course’s price' : '' }}</span>
+          <span class="mct-pr__v"><span class="mct-pr__no" ng-if="vm.priceOf(c, e) == null"><i class="fas fa-exclamation-circle"></i>Can’t be sold</span><b class="ta-money" ng-if="vm.priceOf(c, e) != null">{{ vm.money(vm.priceOf(c, e)) }}</b></span>
+        </div>
+      </div>
+      <div class="mct-work" ng-if="c._saving"><ta-runway text="Saving the prices for {{ c.title }}…" compact="true"></ta-runway></div>
+      <div class="mct-pr__ft" ng-if="!c._saving">
+        <span class="ta-muted"><span ng-if="c._err && c._err.k !== 'def' && c._err.k !== 'vat'" class="mct-pr__err">{{ c._err.msg }} </span>{{ c._dirty ? 'Not saved yet. ' : '' }}An exam already sold keeps the price it was sold at.</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.savePrices(c)" ng-disabled="!c._dirty"><i class="fas fa-check"></i>Save these prices</button>
+      </div>
+    </section>
+  </div>
+  <p class="mct-hint" ng-if="!vm.loading && !vm.err && vm.view === 'prices'"><i class="fas fa-info-circle"></i>An exam’s pass mark belongs to its course: it is set under Courses. The price list is what the Shop’s till offers.</p>
+  <p class="mct-hint" ng-if="!vm.loading && !vm.err && vm.view === 'todo' && vm.rows.length"><i class="fas fa-info-circle"></i>Oldest first. A pass is ticked on the student’s course requirements the moment it is saved.</p>
+</main>

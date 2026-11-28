@@ -1,0 +1,72 @@
+<!-- Manage Club v2 › Accounting → Invoices (dashboard.v2.mc_invoices) and Ops → Take payment (dashboard.v2.mc_take_payment).
+     Design: mockups/manage-club/invoices-payments.html vInvoices / invRow / invOpen / holdBlock. McMoneyInvoicesController
+     (js/v2/mc_money). Prefix acc-. Ops → Take payment: the same page, opens on To pay, no figures, no tabs. -->
+<main class="ta-page acc" data-e2e="acc-invoices" data-variant="{{ vm.ops ? 'take' : 'invoices' }}">
+  <ng-include src="'views/v2/mc_money/_bar.html'"></ng-include>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- loading · could not load -->
+  <section class="ta-card acc-skel" ng-if="vm.loading && !vm.ops" aria-busy="true" aria-label="Loading the figures"><span class="ta-skel"></span></section>
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the invoices"><mc-skel n="6"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err" data-e2e="acc-err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- a new club: nothing invoiced yet -->
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && vm.fresh" data-e2e="acc-fresh">
+    <mc-empty icon="fa-file-invoice-dollar" title="No invoices yet" text="Flights, memberships, fees and shop sales appear here as they are invoiced. Nothing is ever charged without an invoice."></mc-empty>
+  </section>
+  <div class="ta-note ta-note--warn" ng-if="!vm.loading && !vm.err && vm.fresh && vm.next && !vm.next.connected"><i class="fas fa-university"></i><div><b>Direct debit is not connected yet.</b> Until it is, members pay by card. Connect it in Admin → Settings → Payments.</div></div>
+
+  <!-- ═══ where the money is (not for Ops) ═══ -->
+  <section class="ta-card acc-sum" aria-label="Where the money is" ng-if="!vm.loading && !vm.err && !vm.fresh && !vm.ops && vm.fig" ng-class="{'acc-sum--busy': vm.busy}" data-e2e="acc-sum">
+    <div class="acc-sum__top">
+      <div class="acc-sum__fig"><span class="acc-sum__k"><i class="fas fa-file-invoice-dollar"></i>Invoiced · {{ vm.perWords()[1] }}</span><span class="acc-sum__v" data-e2e="acc-invoiced">{{ vm.money(vm.fig.invoiced) }}</span><span class="acc-sum__s"><b>{{ vm.plural(vm.fig.count, 'invoice') }}</b>, counted on the day each was raised. The bar shows where that money is today.</span></div>
+      <div class="ta-pickf acc-periodf" ng-include="'views/v2/mc_money/_period.html'"></div>
+    </div>
+    <div class="acc-bar" ng-class="{'acc-bar--none': !vm.segs.length}" role="group" aria-label="Where the invoiced money is">
+      <button type="button" class="acc-seg acc-k--{{ s.k }}" ng-repeat="s in vm.segs track by s.f" ng-attr-style="{{ s.w }}" ng-click="vm.setFilter(s.f)" title="{{ s.label }}" aria-label="{{ s.label }}" no-busy-guard data-e2e="acc-seg" data-f="{{ s.f }}"></button>
+    </div>
+    <div class="acc-legend">
+      <button type="button" class="acc-leg acc-k--{{ s.k }}" ng-repeat="s in vm.legend track by s.f" ng-class="{'acc-leg--zero': !s.n, 'acc-leg--on': vm.filter === s.f}" ng-click="vm.setFilter(s.f)" aria-pressed="{{ vm.filter === s.f ? 'true' : 'false' }}" no-busy-guard data-e2e="acc-leg" data-f="{{ s.f }}">
+        <span class="acc-leg__k"><span class="acc-leg__sw"></span>{{ s.t }}</span><span class="acc-leg__v">{{ vm.money(s.v) }}</span><span class="acc-leg__s">{{ s.n ? vm.plural(s.n, 'invoice') + ' · ' + vm.lc(s.s) : 'None' }}</span>
+      </button>
+    </div>
+    <span class="acc-out" ng-if="vm.fig.out.count || (vm.fig.reversals && vm.fig.reversals.count)"><i class="fas fa-ban"></i><span>Not counted: <span ng-if="vm.fig.out.count">{{ vm.plural(vm.fig.out.count, 'invoice') }} voided or refunded ({{ vm.money(vm.fig.out.amount) }})</span><span ng-if="vm.fig.out.count && vm.fig.reversals && vm.fig.reversals.count">, and </span><span ng-if="vm.fig.reversals && vm.fig.reversals.count" data-e2e="acc-reversals">{{ vm.plural(vm.fig.reversals.count, 'credit') }} for a void in a closed month ({{ vm.money(vm.fig.reversals.amount) }}, in the books)</span>. <button type="button" class="ta-link" ng-click="vm.setFilter('out')" no-busy-guard>Show them</button></span></span>
+  </section>
+
+  <!-- ═══ the list ═══ -->
+  <section class="ta-list acc-list acc-inv" aria-label="Invoices" ng-if="!vm.loading && !vm.err && !vm.fresh" ng-class="{'acc-list--busy': vm.busy}" data-e2e="acc-list">
+    <div class="ta-list__tools"><div class="acc-tools">
+      <div class="acc-tools__top">
+        <div class="ta-chips">
+          <button type="button" class="ta-chip" ng-repeat="c in vm.chips() track by c[0]" ng-class="{'ta-chip--attn': c[0] === 'attn', 'ta-chip--on': vm.filter === c[0]}" ng-click="vm.setFilter(c[0])" aria-pressed="{{ vm.filter === c[0] ? 'true' : 'false' }}" no-busy-guard data-e2e="acc-chip" data-f="{{ c[0] }}">{{ c[1] }}<span class="ta-chip__n">{{ vm.counts[c[0]] || 0 }}</span></button>
+        </div>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="acc-q" placeholder="Member, number or aircraft" ng-model="vm.q" ng-change="vm.search()" aria-label="Search invoices" autocomplete="off" data-e2e="acc-q"></label>
+      </div>
+      <div class="acc-tools__row"><span ng-bind-html="vm.countLine()"></span><span class="acc-tools__end" ng-if="vm.ops"><div class="ta-pickf acc-periodf" ng-include="'views/v2/mc_money/_period.html'"></div></span></div>
+    </div></div>
+    <div class="ta-list__cols"><span></span><span>Who and what</span><span>Aircraft</span><span>Raised</span><span>Status</span><span class="ta-r">Amount</span><span></span></div>
+
+    <div class="ta-group ta-group--attn" ng-repeat-start="i in vm.rows track by i.id" ng-show="i._head === 'attn'"><span><i class="fas fa-exclamation-circle"></i>Needs you</span><span>{{ vm.attnN }}</span></div>
+    <div class="ta-group" ng-if="i._head === 'rest'"><span>Everything else, newest first</span><span>{{ vm.restN }}</span></div>
+    <div class="ta-row" ng-repeat-end ng-class="{'ta-row--open': vm.openId === i.id, 'acc-row--out': i._out}" id="acc-i-{{ i.id }}" data-e2e="acc-row" data-row="{{ i.id }}" data-st="{{ i.st }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(i)" aria-expanded="{{ vm.openId === i.id ? 'true' : 'false' }}" aria-label="{{ i.number }}, {{ i.member.name }}, {{ i._w.t }}, {{ vm.money(i.amount) }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-kind ta-kind--{{ i._k.cls }}" title="{{ i._k.t }}"><i class="fas {{ i._k.ic }}"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ i.member.name || 'Someone who is not a member' }}<span class="ta-tag acc-guest" ng-if="i.member.guest">Not a member</span></span><span class="ta-row__sub">{{ i.number }} · {{ i.what }}</span></span>
+        <span class="ta-row__meta"><span class="ta-ac" ng-if="i._ac" ng-attr-style="{{ i._ac.c ? '--ac:' + i._ac.c : '' }}" title="{{ i._ac.reg }}{{ i._ac.model ? ' · ' + i._ac.model : '' }}">{{ i._ac.reg }}<span ng-if="i._ac.type">{{ i._ac.type }}</span></span><span class="ta-muted ta-desk-only" ng-if="!i._ac">—</span><span class="ta-row__date">{{ i.raised | mcDate }}</span><span class="ta-pill ta-pill--{{ i._w.tone }}"><i class="fas {{ i._w.ic }}"></i>{{ i._w.t }}</span></span>
+        <span class="ta-row__end ta-money">{{ vm.money(i.amount) }}</span>
+        <span class="ta-row__acts"><span class="ta-btn ta-btn--sm ta-btn--primary" ng-if="i._take && vm.can.take" role="button" tabindex="0" ng-click="vm.take(i, $event)" ng-keydown="vm.keyAct($event, 'take', i)" data-e2e="acc-take">Take payment</span><span class="ta-btn ta-btn--sm" ng-if="i._decide && vm.openId !== i.id">Decide</span><i class="fas fa-chevron-down acc-chev" aria-hidden="true"></i></span>
+        <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.openId === i.id" data-e2e="acc-detail"><ng-include src="'views/v2/mc_money/_inv_open.html'" ng-init="X = vm.det[i.id]"></ng-include></div>
+    </div>
+
+    <mc-empty ng-if="!vm.rows.length && (vm.q || vm.filter !== 'all')" icon="{{ vm.q ? 'fa-search' : 'fa-check' }}" title="{{ vm.q ? 'Nothing matches' : vm.filter === 'due' ? 'Nothing to pay' : 'Nothing here' }}"
+              text="{{ vm.q ? 'Search looks at the member’s name, the invoice number, the aircraft and what the invoice is for, across this period.' : vm.filter === 'due' ? 'Every invoice in this period is paid or being collected.' : 'No invoice in this period matches.' }}">
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.showAll()" no-busy-guard>Show all invoices</button>
+    </mc-empty>
+    <mc-empty ng-if="!vm.rows.length && !vm.q && vm.filter === 'all'" icon="fa-calendar-alt" title="Nothing invoiced in this period" text="Choose another period with the button above."></mc-empty>
+    <div class="acc-more" ng-if="vm.more"><span>{{ vm.rows.length }} of {{ vm.total }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.loadMore()" ng-disabled="vm.moreBusy" no-busy-guard data-e2e="acc-more"><span class="ta-spin ta-spin--dark" ng-if="vm.moreBusy"></span>Show {{ vm.total - vm.rows.length > 50 ? 50 : vm.total - vm.rows.length }} more</button></div>
+  </section>
+</main>

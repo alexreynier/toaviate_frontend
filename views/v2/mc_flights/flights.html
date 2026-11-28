@@ -1,0 +1,93 @@
+<!-- Manage Club v2 › Ops › Flights (dashboard.v2.mc_flights · mc_flights_review · mc_flight_changes). Design: mockups/manage-club/flights.html.
+     McFlightsController (js/v2/mc_flights). Prefix fl-. Partials: _range.html (dates), _row.html (a flight), _queue.html (Needs a look),
+     _changes.html (Changes made), _dialogs.html (the phone's sheet, Add a flight, Cancel the claim). -->
+<main class="ta-page fl-page">
+  <mc-bar icon="fa-plane" area="ops" title="Flights" sub="{{ vm.err && vm.err.mine ? 'For the club’s admins and Ops staff' :'Every flight your aircraft made: check them, put them right, book them in' }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="!vm.err || !vm.err.mine">
+      <div class="ta-tabs" role="tablist" aria-label="Flights">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'flights'}" role="tab" aria-selected="{{ vm.page === 'flights' }}" ng-click="vm.go('flights')" no-busy-guard><i class="fas fa-plane"></i>Flights<span class="ta-tab__n" ng-if="vm.page === 'flights' && vm.waiting.length">{{ vm.waiting.length }}</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'changes'}" role="tab" aria-selected="{{ vm.page === 'changes' }}" ng-click="vm.go('changes')" no-busy-guard><i class="fas fa-history"></i>Changes made</button>
+      </div>
+      <span class="mc-baracts"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addOpen()" ng-disabled="vm.loading" no-busy-guard id="fl-add"><i class="fas fa-plus"></i>Add a flight</button></span>
+    </div>
+    <mc-needs ng-if="vm.page === 'flights' && !vm.err && !vm.loading" items="vm.needs" ok-text="{{ vm.okText }}" on-go="vm.needGo(item)"></mc-needs>
+  </mc-bar>
+
+  <!-- not one of their pages / could not load -->
+  <section class="ta-card" data-card="managers" ng-if="vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-if="vm.err.mine" ui-sref="dashboard.my_account">Go to My Account</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.reload()" no-busy-guard><i class="fas fa-sync-alt"></i>Try again</button>
+    </mc-empty>
+  </section>
+
+  <mc-who rows="vm.who" ng-if="!vm.err"></mc-who>
+
+  <!-- the undo strip, ten seconds after a flight is added -->
+  <div class="fl-undo" role="status" ng-if="vm.added">
+    <span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span>
+    <span><b>Flight added: {{ vm.added.reg }}, {{ vm.added.date | mcDay }}</b>It is in the list as not booked in, waiting for its people and its payment.</span>
+    <span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.addUndo()" id="fl-add-undo"><i class="fas fa-undo"></i>Undo</button>
+    <button type="button" class="ta-btn ta-btn--quiet ta-btn--sm" ng-click="vm.addKeep()" aria-label="Dismiss" no-busy-guard><i class="fas fa-times"></i></button>
+    <span class="fl-undo__bar"></span>
+  </div>
+
+  <!-- ═══ FLIGHTS ═══ -->
+  <section class="ta-list fl-list" aria-label="Flights" ng-if="!vm.err && vm.page === 'flights'">
+    <div class="fl-tools">
+      <div class="fl-tools__row">
+        <div class="ta-chips" role="group" aria-label="Show">
+          <button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-class="{'ta-chip--on': vm.f === c[0], 'ta-chip--attn': c[3] && c[2]}" aria-pressed="{{ vm.f === c[0] }}" ng-click="vm.filter(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button>
+        </div>
+      </div>
+      <div class="fl-tools__row">
+        <label class="ta-search"><i class="fas fa-search"></i><input id="fl-q" placeholder="A name, a registration, an airfield, an invoice" ng-model="vm.q" ng-change="vm.search()" ng-model-options="{debounce: 150}" autocomplete="off" aria-label="Search the flights"></label>
+        <div class="fl-acf"><mc-ac-pick ng-model="vm.ac" key="id" club-id="{{ vm.club }}" none="All aircraft" placeholder="All aircraft" bar pick-id="fl-ac" label="Aircraft" on-change="vm.acChanged(value)"></mc-ac-pick></div>
+        <div class="fl-ctl"><div ng-include="'views/v2/mc_flights/_range.html'"></div></div>
+        <div class="fl-ctl" ng-class="{'fl-ctl--open': vm.menu === 'td', 'fl-ctl--set': vm.viewMode}">
+          <button type="button" class="fl-ctl__btn" ng-click="vm.setMenu('td')" aria-haspopup="listbox" aria-expanded="{{ vm.menu === 'td' }}" no-busy-guard><i class="fas fa-stopwatch"></i>Times: <b>{{ vm.M().short }}</b><i class="fas fa-chevron-down"></i></button>
+          <div class="ta-pickmenu-scrim" ng-if="vm.menu === 'td'" ng-click="vm.setMenu(null)"></div>
+          <div class="ta-pickmenu" role="dialog" aria-label="How times are shown" ng-if="vm.menu === 'td'">
+            <div class="ta-pickmenu__grab"></div>
+            <div class="ta-pickmenu__hd"><b>How times are shown</b><button type="button" class="ta-btn ta-btn--quiet ta-btn--sm" ng-click="vm.setMenu(null)" no-busy-guard>Done</button></div>
+            <ul class="ta-pickmenu__list" role="listbox">
+              <li class="ta-pickmenu__opt" ng-class="{'ta-pickmenu__opt--hi': !vm.viewMode}" role="option" aria-selected="{{ !vm.viewMode }}" ng-click="vm.setMode('')"><span class="ta-ic"><i class="fas fa-building"></i></span><span class="ta-pickmenu__txt"><span class="ta-pickmenu__t">The club’s way</span><span class="ta-pickmenu__s">{{ vm.W.MODES[vm.clubMode].title }} · {{ vm.W.MODES[vm.clubMode].sub | lowercase }}</span></span><i class="fas fa-check ta-pickmenu__chk" ng-if="!vm.viewMode"></i></li>
+              <li class="ta-pickmenu__grp">Look at them another way</li>
+              <li class="ta-pickmenu__opt" ng-repeat="k in vm.MODE_KEYS track by k" ng-class="{'ta-pickmenu__opt--hi': vm.viewMode === k}" role="option" aria-selected="{{ vm.viewMode === k }}" ng-click="vm.setMode(k)"><span class="ta-pickmenu__txt"><span class="ta-pickmenu__t">{{ vm.W.MODES[k].title }}</span><span class="ta-pickmenu__s">{{ vm.W.MODES[k].sub }}</span></span><i class="fas fa-check ta-pickmenu__chk" ng-if="vm.viewMode === k"></i></li>
+            </ul>
+            <div class="ta-pickmenu__hint"><i class="fas fa-info-circle"></i>Only you see this, on this device. The club’s own way is set in Club settings.</div>
+          </div>
+        </div>
+        <button type="button" class="ta-btn fl-filterbtn" ng-click="vm.sheet()" aria-label="Aircraft, dates and times" no-busy-guard><i class="fas fa-sliders-h"></i><span class="fl-filterbtn__n" ng-if="vm.setCount()">{{ vm.setCount() }}</span></button>
+      </div>
+    </div>
+    <div class="fl-times-note"><i class="fas fa-stopwatch"></i><span>Times are shown <b>{{ vm.M().title | lowercase }}</b>, {{ vm.M().sub | lowercase }}{{ vm.viewMode ? ', for you only.' : ', the club’s way.' }}<span ng-if="vm.range === 'custom'"> {{ vm.rangeWords() }}.</span> Open a flight for every recorded time.</span><button type="button" class="ta-link" ng-if="vm.viewMode" ng-click="vm.setMode('')" no-busy-guard>Back to the club’s way</button></div>
+    <div class="ta-list__cols"><span></span><span>Who flew</span><span>Aircraft</span><span>Route</span><span></span><span class="ta-r">{{ vm.L()[3] }}</span><span></span></div>
+
+    <div aria-busy="true" aria-label="Loading the flights" ng-if="vm.loading"><mc-skel n="6"></mc-skel></div>
+
+    <div ng-if="!vm.loading">
+      <!-- Needs a look, pinned first -->
+      <div ng-if="vm.showQueue">
+        <div class="ta-group ta-group--attn" data-group="attn"><span><i class="fas fa-exclamation-circle"></i>Needs a look<span class="fl-cap" ng-if="vm.kept">with the ones we kept</span></span><span>{{ vm.waiting.length }}</span></div>
+        <div ng-include="'views/v2/mc_flights/_queue.html'" ng-repeat="it in vm.queue track by it.key"></div>
+      </div>
+      <!-- every flight, a day at a time -->
+      <div ng-repeat="d in vm.days track by d.date">
+        <div class="ta-group" data-group="{{ d.date }}"><span>{{ d.label }}</span><span>{{ d.n }} flight{{ d.n === 1 ? '' : 's' }} · {{ d.tot }}</span></div>
+        <div ng-include="'views/v2/mc_flights/_row.html'" ng-repeat="f in d.rows track by f.id"></div>
+      </div>
+      <mc-empty ng-if="vm.empty === 'check'" icon="fa-check" title="Nothing needs a look" text="Splits the recording disagrees with, times that can’t be right and flights recorded twice appear here as ToAviate finds them."></mc-empty>
+      <mc-empty ng-if="vm.empty === 'none'" icon="fa-plane" title="No flights yet" text="A flight appears here when an aircraft with a tracker flies, or when someone books out. If the tracker missed one, add it by hand."><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addOpen()" no-busy-guard><i class="fas fa-plus"></i>Add a flight</button></mc-empty>
+      <mc-empty ng-if="vm.empty === 'nomatch'" icon="fa-search" title="No flight matches" text="Nothing in these dates fits what you asked for."><button type="button" class="ta-btn" ng-click="vm.reset()" no-busy-guard><i class="fas fa-undo"></i>Show every flight</button></mc-empty>
+      <div class="fl-pager" ng-if="vm.more"><span>Showing the first {{ vm.rows.length }} flights in these dates. Choose fewer days, or an aircraft, to see the rest.</span></div>
+    </div>
+    <div class="fl-pager" ng-if="!vm.loading && (vm.keptN || vm.kept)"><button type="button" class="ta-link" ng-click="vm.toggleKept()" no-busy-guard>{{ vm.kept ? 'Hide the splits we kept' : 'Show the ' + (vm.keptN === 1 ? 'split' : vm.keptN + ' splits') + ' we kept as two' }}</button></div>
+  </section>
+
+  <!-- ═══ CHANGES MADE ═══ -->
+  <div ng-include="'views/v2/mc_flights/_changes.html'" ng-if="!vm.err && vm.page === 'changes'"></div>
+
+  <div ng-include="'views/v2/mc_flights/_dialogs.html'"></div>
+</main>

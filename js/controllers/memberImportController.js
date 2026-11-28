@@ -318,11 +318,17 @@ function MemberImportController($rootScope, $scope, $q, $timeout, $state, Member
         if (!vm.colOf('full_name') && !(vm.colOf('first_name') && vm.colOf('last_name'))) {
             out.push('Choose the first name and last name columns (or one “Full name” column).');
         }
-        if (!vm.defaultTier && vm.tiers.length) {
+        if (!vm.defaultTier && vm.tiers.length && someRowNamesNoTier()) {
             out.push(vm.colOf('tier') ? 'Choose the membership for anyone whose row doesn’t name one of yours.' : 'Choose the membership these people are on.');
         }
         return out;
     };
+    // the default membership is needed only when a row's membership cell is empty or names none of the club's (E2E 22 Nov 2026)
+    function someRowNamesNoTier() {
+        var col = vm.colOf('tier');
+        if (!col) { return true; }
+        return vm.people().some(function (r) { return !tierByName(String(r[col.i] || '')); });
+    }
     // the order a 03/04/2024 is read in: month first only when the file proves it and nothing says otherwise
     function detectOrder() {
         var dmy = false, mdy = false, people = vm.people();

@@ -1,0 +1,283 @@
+/* ═══ Manage Club v2 — Flights (with the split review) (package `flights_shop`), built 20 Nov 2026 ═══
+   Prefix fl-. The mockup's css/club-flights.css (mockups/manage-club/flights.html) verbatim, minus its mockup-only (.kit-*) rules, plus the
+   app rules at the end. Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here). ═══ */
+
+/* ink on a filled bar (the brand gradient, a green "one flight" bar, a count badge): white in both themes, as on ta-base's own
+   filled buttons. ta-base has no token for it, so it is named once here */
+:root {
+  --fl-on: var(--mc-on, #fff);
+}
+
+/* ── the list's toolbar: chips, then search, the aircraft picker and the two quiet controls ── */
+.fl-tools { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--ta-line); }
+.fl-tools__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fl-tools .ta-chips { flex: 1 1 auto; }
+.fl-tools .ta-search { flex: 1 1 220px; }
+.fl-acf { flex: 0 1 250px; min-width: 190px; }   /* room in the row for the aircraft picker (MCAc.pick, bar: true) */
+.fl-acf .ta-combo__box { min-height: 44px; } .fl-acf .ta-combo__in { height: 42px; }   /* this row's controls are 44px high */
+/* .fl-ctl is the page's own: a quiet toolbar button that opens a .ta-pickmenu (dates, how times are shown); smaller than the field-sized .ta-pick */
+.fl-ctl { position: relative; flex: none; }
+.fl-ctl__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); color: var(--ta-ink-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.fl-ctl__btn:hover { border-color: var(--ta-line-2); }
+.fl-ctl__btn > i:first-child { color: var(--ta-faint); font-size: 12.5px; }
+.fl-ctl__btn b { font-weight: 800; color: var(--ta-ink); }
+.fl-ctl__btn .fa-chevron-down { font-size: 9.5px; color: var(--ta-faint); transition: transform 0.15s ease; }
+.fl-ctl--open .fl-ctl__btn { border-color: var(--ta-brand-2); box-shadow: var(--ta-focus); }
+.fl-ctl--open .fl-ctl__btn .fa-chevron-down { transform: rotate(180deg); }
+.fl-ctl--set .fl-ctl__btn { border-color: var(--ta-brand-line); background: var(--ta-tint-2); }
+.fl-ctl .ta-pickmenu { left: auto; right: 0; width: 320px; max-width: calc(100vw - 32px); }
+.fl-filterbtn { display: none; }
+.fl-times-note { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--ta-line); background: var(--ta-paper-2); font-size: 12.5px; color: var(--ta-muted); }
+.fl-times-note b { color: var(--ta-ink-2); }
+.fl-times-note .ta-link { font-size: 12.5px; }
+
+/* ── rows ── */
+.fl-list { --ta-row-cols: 34px minmax(0, 1.3fr) 118px 124px minmax(0, 1fr) 136px 108px; }
+.fl-list--log { --ta-row-cols: 34px minmax(0, 1fr) 118px minmax(0, 1.6fr) 150px 22px; }
+.fl-row { position: relative; }
+.fl-row .ta-row__main { transition: background 0.15s ease; }
+.fl-row__when { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fl-row__when small { display: block; font-size: 12px; font-weight: 600; color: var(--ta-muted); }
+.fl-row__when--bad { color: var(--ta-bad-ink); }
+.fl-row__pills { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.fl-row__go { color: var(--ta-faint); font-size: 12px; transition: transform 0.15s ease; }
+.fl-row.ta-row--open .fl-row__go { transform: rotate(180deg); }
+.fl-row__cta { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: var(--ta-r-control); border: 1px solid var(--ta-warn-line); background: var(--ta-paper); color: var(--ta-warn-ink); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.fl-row--attn > .ta-row__main { background: var(--ta-warn-wash); }
+.fl-row--attn > button.ta-row__main:hover { background: var(--ta-warn-bg); }
+.fl-row--attn.ta-row--open > .ta-row__main { background: var(--ta-warn-wash); }
+.fl-row--attn > .ta-detail { background: var(--ta-paper); border-top: 1px dashed var(--ta-warn-line); }
+.fl-row--done > .ta-row__main, .fl-row--done.ta-row--open > .ta-row__main { background: var(--ta-good-wash); }
+.fl-row--done > .ta-detail { background: var(--ta-paper); border-top: 1px dashed var(--ta-good-line); }
+.fl-row--kept > .ta-row__main { background: var(--ta-paper-2); }
+.fl-row--new { animation: fl-flash 1.6s ease-out backwards; }
+@keyframes fl-flash { from { background: var(--ta-tint); box-shadow: inset 3px 0 0 var(--ta-brand-2); } }
+/* the two halves of a split sit together: a bracket joins their squares */
+.fl-row--leg1 .ta-row__lead::after, .fl-row--leg2 .ta-row__lead::before { content: ""; position: absolute; left: 30px; width: 2px; background: var(--ta-brand-line); }
+.fl-row--leg1 .ta-row__lead::after { top: 50%; bottom: -1px; margin-top: 19px; }
+.fl-row--leg2 .ta-row__lead::before { top: -1px; bottom: 50%; margin-bottom: 19px; }
+.fl-row--leg1 { border-bottom-color: transparent; }
+.fl-leg { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--ta-group); color: var(--ta-accent); font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+/* the icon squares are ta-base's .ta-ic; this is the one tone it lacks */
+.fl-ic--quiet { color: var(--ta-faint); }
+.fl-cap { text-transform: none; letter-spacing: 0; font-weight: 600; margin-left: 8px; }
+
+/* ── a flight drawn as a strip: on the ground, in the air, on the ground ── */
+.fl-strip { display: grid; gap: 6px; }
+.fl-strip__bar { position: relative; display: flex; height: 26px; border-radius: var(--ta-r-control); overflow: hidden; background: var(--ta-paper-3); }
+.fl-strip__seg { position: relative; flex: 0 0 var(--w, 10%); min-width: 3px; }
+.fl-strip__seg--taxi { background: repeating-linear-gradient(135deg, var(--ta-line) 0 5px, var(--ta-paper-3) 5px 10px); }
+.fl-strip__seg--air { background: var(--ta-grad); transform-origin: left center; animation: fl-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s backwards; }
+.fl-strip__seg--air > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--fl-on); font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.fl-strip__seg--bad { background: repeating-linear-gradient(135deg, var(--ta-bad-bg) 0 6px, var(--ta-bad-wash) 6px 12px); flex: 1 1 auto; }
+@keyframes fl-grow { from { transform: scaleX(0); opacity: 0.4; } }
+.fl-strip__marks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fl-mark { min-width: 0; padding: 7px 9px; border-radius: 9px; background: var(--ta-paper); border: 1px solid var(--ta-line); }
+.fl-mark__k { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-mark__v { display: block; font-size: 14.5px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.fl-mark__v small { font-size: 11.5px; font-weight: 600; color: var(--ta-faint); }
+.fl-mark--bad { border-color: var(--ta-bad-line); background: var(--ta-bad-wash); }
+.fl-mark--bad .fl-mark__k, .fl-mark--bad .fl-mark__v { color: var(--ta-bad-ink); }
+.fl-mark--on { border-color: var(--ta-brand-line); background: var(--ta-tint-2); }
+
+.fl-two { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fl-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fl-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.fl-say { font-size: 14px; line-height: 1.5; color: var(--ta-ink-2); }
+.fl-say b { color: var(--ta-ink); }
+
+/* ── a split, as booked in and as the track shows it ── */
+.fl-cmp { display: grid; gap: 10px; padding: 14px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.fl-cmp__lane { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: center; }
+.fl-cmp__k { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); line-height: 1.3; }
+.fl-cmp__k small { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ta-faint); }
+.fl-cmp__track { position: relative; display: flex; gap: 6px; height: 40px; }
+.fl-cmp__bar { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; padding: 0 8px; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; color: var(--fl-on); background: var(--ta-grad); animation: ta-pop 0.35s ease-out backwards; }
+.fl-cmp__bar small { font-weight: 600; opacity: 0.85; font-size: 11.5px; }
+.fl-cmp__bar--a { flex: 0 0 calc(var(--w, 50%) - 3px); }
+.fl-cmp__bar--b { animation-delay: 0.12s; }
+.fl-cmp__bar--l { justify-content: flex-start; padding-left: 14px; }
+.fl-cmp__bar--r { justify-content: flex-end; padding-right: 14px; }
+.fl-cmp__bar--one { background: var(--ta-good); animation: fl-wipe 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s backwards; }
+.fl-cmp__bar--ground { background: repeating-linear-gradient(135deg, var(--ta-line-2) 0 6px, var(--ta-paper-3) 6px 12px); color: var(--ta-ink-2); animation-delay: 0.4s; }
+.fl-cmp__bar--ghost { flex: 1 1 auto; background: transparent; border: 2px dashed var(--ta-line-2); color: var(--ta-muted); }
+@keyframes fl-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.fl-cmp__pin { position: absolute; top: -7px; bottom: -7px; left: var(--at, 50%); width: 0; border-left: 2px dashed var(--ta-warn); animation: ta-pop 0.3s ease-out 0.7s backwards; }
+.fl-cmp__pin::after { content: ""; position: absolute; left: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--ta-warn); outline: 3px solid var(--ta-paper-2); }
+.fl-cmp__cut { position: absolute; left: var(--at, 50%); top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: var(--ta-warn-bg); color: var(--ta-warn-ink); outline: 3px solid var(--ta-paper-2); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; z-index: 1; animation: ta-pop 0.3s ease-out 0.3s backwards; }
+.fl-cmp__say { grid-column: 2; display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--ta-warn-ink); background: var(--ta-warn-wash); border: 1px solid var(--ta-warn-line); border-radius: 9px; padding: 8px 10px; }
+.fl-cmp__say i { margin-top: 2px; }
+.fl-cmp__say b { font-variant-numeric: tabular-nums; }
+/* the two halves closing into one, once the split is undone */
+.fl-join { position: relative; display: flex; height: 44px; border-radius: 10px; }
+.fl-join__half { flex: 0 0 var(--w, 50%); background: var(--ta-good); }   /* one flat colour: the seam disappears when the halves meet */
+.fl-join__half--a { border-radius: 10px 0 0 10px; animation: fl-join-a 0.7s cubic-bezier(0.3, 0.9, 0.3, 1) backwards; }
+.fl-join__half--b { flex: 1 1 auto; border-radius: 0 10px 10px 0; animation: fl-join-b 0.7s cubic-bezier(0.3, 0.9, 0.3, 1) backwards; }
+.fl-join__label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--fl-on); font-size: 13px; font-weight: 800; animation: ta-pop 0.3s ease-out 0.75s backwards; }
+@keyframes fl-join-a { from { transform: translateX(-14px); border-radius: 10px; opacity: 0.75; } }
+@keyframes fl-join-b { from { transform: translateX(14px); border-radius: 10px; opacity: 0.75; } }
+
+/* ── what a change does: before → after, as a table headed Now / After (the page's own, approved so: the shared .mc-delta has no
+   columns to compare down). The same grid sets two records of one flight side by side. What will happen is the shared .mc-effects ── */
+.fl-delta { display: grid; gap: 0; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); overflow: hidden; }
+.fl-delta__row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 18px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--ta-paper-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fl-delta__row:last-child { border-bottom: 0; }
+.fl-delta__row--hd { background: var(--ta-paper-2); font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.fl-delta__row > span:first-child { color: var(--ta-muted); font-weight: 600; }
+.fl-delta__row s { color: var(--ta-faint); text-decoration-thickness: 1px; }
+.fl-delta__row b { color: var(--ta-ink); }
+.fl-delta__row i { color: var(--ta-faint); font-size: 10px; }
+.fl-delta__row--same b, .fl-delta__row--same s { color: var(--ta-muted); font-weight: 600; text-decoration: none; }
+.fl-blockers { display: grid; gap: 4px; margin: 0; padding: 0 0 0 18px; font-size: 13px; color: var(--ta-ink-2); }
+.fl-step { display: grid; gap: 12px; padding: 14px; border: 1.5px solid var(--ta-brand-line); border-radius: var(--ta-r-tile); background: var(--ta-tint-2); animation: ta-open 0.18s ease-out backwards; }
+.fl-step__hd { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 800; color: var(--ta-ink); }
+.fl-step__hd i { color: var(--ta-accent); }
+.fl-busy { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--ta-ink-2); }
+
+/* ── two records of one flight, side by side ── */
+.fl-vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fl-vs__card { position: relative; display: grid; gap: 4px; padding: 12px; text-align: left; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); color: inherit; transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease; }
+.fl-vs__card:hover { border-color: var(--ta-line-2); }
+.fl-vs__card--on { border-color: var(--ta-brand-2); background: var(--ta-tint-2); box-shadow: var(--ta-focus); }
+.fl-vs__k { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); }
+.fl-vs__t { font-size: 15px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.fl-vs__s { font-size: 12.5px; color: var(--ta-muted); }
+.fl-vs__dot { position: absolute; top: 12px; right: 12px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ta-line-2); display: inline-flex; align-items: center; justify-content: center; }
+.fl-vs__card--on .fl-vs__dot { border-color: var(--ta-brand-2); }
+.fl-vs__card--on .fl-vs__dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ta-brand-2); }
+
+/* ── the audit log ── */
+.fl-log__what { font-size: 13px; color: var(--ta-ink-2); min-width: 0; }
+.fl-log__what b { color: var(--ta-ink); }
+.fl-log__why { display: block; font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-pager { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px; border-top: 1px solid var(--ta-line); font-size: 12.5px; color: var(--ta-muted); }
+
+/* ── the undo strip after adding a flight ── */
+.fl-undo { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--ta-r-tile); background: var(--ta-good-wash); border: 1px solid var(--ta-good-line); color: var(--ta-good-ink); font-size: 13.5px; overflow: hidden; animation: ta-open 0.2s ease-out backwards; }
+.fl-undo b { display: block; color: var(--ta-ink); }
+.fl-undo__bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--ta-good); transform-origin: left center; animation: fl-drain 10s linear forwards; }
+@keyframes fl-drain { to { transform: scaleX(0); } }
+
+/* ── dialogs on this page ── */
+.fl-dlg .ta-dlg__body { gap: 14px; }
+.fl-dlg__steps { padding: 12px 20px 0; }
+.fl-form { display: grid; gap: 12px; }
+.fl-form__sec { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ta-paper-3); }
+.fl-form__sec:first-child { padding-top: 0; border-top: 0; }
+.fl-form__k { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.fl-form__k small { font-size: 12px; font-weight: 500; color: var(--ta-muted); }
+.fl-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fl-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fl-rail { display: grid; gap: 12px; align-content: start; }
+.fl-rail > .ta-card { display: grid; gap: 12px; }
+.fl-rail .fl-delta__row { grid-template-columns: minmax(0, 1fr) auto 14px auto; }
+.fl-payopts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Q14 (21 Nov 2026): a way of paying this person may not choose (free / out of free: admins only) is drawn locked */
+.fl-payopts .ta-opt[disabled] { opacity: 0.55; cursor: default; }
+.fl-payopts .ta-opt[disabled]:hover { border-color: var(--ta-line); }
+.fl-vblock { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ta-brand-line); border-radius: var(--ta-r-tile); background: var(--ta-tint-2); animation: ta-open 0.18s ease-out backwards; }
+.fl-vblock .ta-label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 700; color: var(--ta-ink-2); }
+.fl-grid-4 .ta-time__menu { min-width: 132px; }
+@media (max-width: 768px) { .fl-payopts { grid-template-columns: minmax(0, 1fr); } }
+.fl-or { display: flex; align-items: center; gap: 12px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ta-faint); }
+.fl-or::before, .fl-or::after { content: ""; flex: 1; height: 1px; background: var(--ta-line); }
+.fl-money { display: grid; gap: 0; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); overflow: hidden; background: var(--ta-paper); }
+.fl-money__row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border-bottom: 1px solid var(--ta-paper-3); font-size: 13px; }
+.fl-money__row:last-child { border-bottom: 0; }
+.fl-money__row b { font-variant-numeric: tabular-nums; color: var(--ta-ink); }
+.fl-money__row--sum { background: var(--ta-paper-2); font-weight: 800; }
+.fl-money__row small { display: block; color: var(--ta-muted); font-size: 12px; font-weight: 500; }
+
+@media (max-width: 768px) {
+  .fl-tools { padding: 10px 12px; }
+  .fl-tools .fl-ctl, .fl-tools .fl-acf { display: none; }   /* on a phone they are in the one sheet behind the filter button */
+  .fl-filterbtn { display: inline-flex; flex: none; position: relative; }
+  .fl-filterbtn__n { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ta-brand-2); color: var(--fl-on); font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+  .fl-times-note { padding: 8px 12px; align-items: flex-start; }
+  .fl-times-note > i { margin-top: 3px; }
+  .fl-times-note .ta-link { flex: none; }
+  .fl-row--attn .ta-row__end, .fl-row--done .ta-row__end, .fl-row--kept .ta-row__end { display: none; }   /* the title gets the width; the times are in its second line */
+  .fl-row .ta-row__end .fl-row__when { text-align: right; }
+  .fl-row__cta { display: none; }
+  .fl-row--leg1 .ta-row__lead::after, .fl-row--leg2 .ta-row__lead::before { left: 28px; }
+  .fl-strip__marks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fl-two, .fl-vs { grid-template-columns: minmax(0, 1fr); }
+  .fl-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fl-cmp { padding: 12px; }
+  .fl-cmp__lane { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .fl-cmp__say { grid-column: 1; }
+  .fl-cmp__bar { font-size: 11.5px; padding: 0 5px; }
+  .fl-cmp__bar small { display: none; }
+  .fl-delta__row, .fl-rail .fl-delta__row { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); gap: 2px 8px; padding: 9px 10px; }
+  .fl-delta__row > span:first-child { grid-column: 1 / -1; }   /* the label takes a line of its own */
+  .fl-delta__row > s, .fl-delta__row > b { overflow-wrap: anywhere; }
+  .fl-delta__row > b:last-child, .fl-delta__row > s:last-child { text-align: right; }
+  .fl-delta__row--hd > span:first-child:empty { display: none; }
+  .fl-delta__row--hd > span:last-child { text-align: right; }
+  .fl-grid-4, .fl-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fl-grid-4 > .ta-field:has(.fa-calendar-alt) { grid-column: 1 / -1; }   /* a date needs the full row */
+  .fl-savehint { flex: 0 1 auto; min-width: 0; line-height: 1.25; }
+  .fl-sheetctl { display: grid; gap: 14px; }
+  .fl-sheetctl .ta-scope__set { flex-wrap: wrap; border-radius: var(--ta-r-tile); }
+  .fl-log__why { white-space: normal; }
+}
+@media (min-width: 769px) {
+  .fl-tools { padding: 12px 16px; }
+  .fl-detail-wide.ta-detail { padding-left: 16px; }
+  .fl-detail-wide > .fl-delta, .fl-detail-wide > .fl-money, .fl-detail-wide .fl-step > .fl-delta, .fl-detail-wide > .ta-field, .fl-detail-wide .fl-step > .ta-field, .fl-detail-wide > .ta-toggle { max-width: 720px; }   /* figures read better in a column than across a wide card */
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-strip__seg--air, .fl-cmp__bar, .fl-cmp__pin, .fl-cmp__cut, .fl-join__half, .fl-join__label, .fl-row--new, .fl-step, .fl-vblock, .fl-undo, .fl-undo__bar { animation: none; }
+}
+
+/* ── app rules (the build) ── */
+.fl-page .fl-list { min-width: 0; }
+/* the dates: a from and a to under the range control (the toolbar keeps it in a floating card, the phone's sheet in line) */
+.fl-ctl .fl-dates { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: 300px; max-width: calc(100vw - 32px); padding: 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); box-shadow: var(--ta-shadow-2); }
+.fl-dates { display: grid; gap: 10px; }
+.fl-sheetctl .fl-dates { margin-top: 8px; }
+.fl-dates__ft { display: flex; justify-content: flex-end; gap: 8px; }
+/* a two-way segment (paid already: new invoice / leave it) */
+.fl-seg2 { --seg-n: 2; }
+/* the file input lives inside the drop zone (the label opens it) */
+.fl-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ta-drop.ta-drop--over { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
+/* "Change a flight": the money options and the rail */
+.fl-opts { display: grid; gap: 8px; }
+.fl-railnote { margin: 0; }
+.fl-done-ref { font-size: 12.5px; }
+/* a long aircraft type ("SUPER WOT") never runs into the next column */
+.fl-row .ta-ac > span { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.fl-money__row > span { min-width: 0; overflow-wrap: anywhere; }
+/* the opened Needs-a-look rows hold their content in one .ta-stack: the mockup's "figures read better in a column" cap, one level down */
+@media (min-width: 769px) {
+  .fl-detail-wide > .ta-stack > .fl-delta, .fl-detail-wide > .ta-stack > .fl-money, .fl-detail-wide > .ta-stack > .ta-field, .fl-detail-wide > .ta-stack > .ta-toggle,
+  .fl-detail-wide > .ta-stack > .ta-stack > .fl-money, .fl-detail-wide > .ta-stack > .ta-stack > .ta-field, .fl-detail-wide > .ta-stack > .ta-stack > .ta-toggle { max-width: 720px; }
+}
+
+/* ── Change a flight › Rental items (R2, 23 Nov 2026): what was charged, how many to charge for, the correction ── */
+mc-flight-rental { display: block; min-width: 0; }
+.fl-rn__none { margin: 0; font-size: 13px; color: var(--ta-muted); }
+.fl-rn__items { display: grid; gap: 0; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); overflow: hidden; }
+.fl-rn__it { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 84px; gap: 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--ta-paper-3); }
+.fl-rn__it:last-child { border-bottom: 0; }
+.fl-rn__ic { width: 34px; height: 34px; border-radius: var(--ta-r-control); background: var(--ta-paper-2); color: var(--ta-ink-2); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.fl-rn__tx { display: grid; min-width: 0; }
+.fl-rn__tx b { font-size: 14px; font-weight: 800; color: var(--ta-ink); overflow-wrap: anywhere; }
+.fl-rn__tx small { font-size: 12.5px; color: var(--ta-muted); }
+.fl-rn__amt { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.fl-rn__amt b { font-size: 14px; color: var(--ta-ink); }
+.fl-rn__amt small { font-size: 12px; color: var(--ta-warn-ink, var(--ta-muted)); }
+.fl-rn__fix { animation: fl-rn-in 0.2s ease-out backwards; }
+@keyframes fl-rn-in { from { opacity: 0; transform: translateY(-4px); } }
+.fl-rn__acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fl-rn__fix > .fl-money, .fl-rn__fix > [data-slot="rn-money"] { transition: opacity 0.15s ease-out; }
+.fl-rn__fix--busy > .fl-money, .fl-rn__fix--busy > [data-slot="rn-money"] { opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .fl-rn__fix { animation: none; } .fl-rn__fix > .fl-money, .fl-rn__fix > [data-slot="rn-money"] { transition: none; } }
+@media (max-width: 768px) {
+  .fl-rn__it { grid-template-columns: 34px minmax(0, 1fr) auto; row-gap: 8px; }
+  .fl-rn__it .ta-stepper { grid-column: 2; justify-self: start; }
+  .fl-rn__amt { grid-column: 3; grid-row: 2; align-self: center; }
+  .fl-rn__it .ta-stepper__b { width: 44px; height: 44px; }
+  .fl-rn__acts .ta-btn--primary { flex: 1 1 100%; order: -1; }
+}

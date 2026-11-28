@@ -1,0 +1,98 @@
+<!-- BookedScheduler › Overview (bs-sync.js vStatus): figures, the connection, bookings changed in ToAviate, keeping in step, temporary members -->
+<div class="ta-note ta-note--bad" data-slot="failed" ng-if="vm.o.last && vm.o.last.status.k === 'failed'"><i class="fas fa-times-circle"></i><div><b>Bookings have not come in since {{ vm.o.last_ok_at ? vm.when(vm.o.last_ok_at) : 'the set-up' }}.</b> {{ vm.o.last.why }} <button type="button" class="ta-link" ng-click="vm.cEdit()" no-busy-guard>Check the connection <i class="fas fa-arrow-right"></i></button></div></div>
+<mc-tiles items="vm.tiles" cls="mc-tiles--4" on-act="vm.tile(item)"></mc-tiles>
+
+<div class="bsy-two">
+  <div class="bsy-col">
+    <!-- the connection -->
+    <section class="ta-card" data-card="conn">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plug"></i></span><div class="ta-card__ttl"><h3>The connection</h3><p>Where BookedScheduler is and how ToAviate signs in to it</p></div>
+        <span class="ta-card__right" ng-if="!vm.ced"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.cEdit()" no-busy-guard><i class="fas fa-pen"></i>Change</button></span></div>
+      <div class="ta-form" ng-if="vm.ced">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.ced.err.url}"><label class="ta-label" for="bsy-url">BookedScheduler address</label>
+          <input class="ta-input" id="bsy-url" ng-model="vm.ced.url" ng-change="vm.ced.err.url = ''" placeholder="https://booked.yourclub.example/Web/Services" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.ced.err.url">{{ vm.ced.err.url }}</span><span class="ta-hint" ng-if="!vm.ced.err.url">The full address of its Web Services, ending in /Web/Services.</span></div>
+        <div class="ta-field"><span class="ta-label">Signs in with</span>
+          <div class="ta-seg bsy-seg2"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.ced.auth === 'key'}" ng-click="vm.ced.auth = 'key'; vm.ced.err = {}" no-busy-guard><i class="fas fa-key"></i>An API key</button>
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.ced.auth === 'session'}" ng-click="vm.ced.auth = 'session'; vm.ced.err = {}" no-busy-guard><i class="fas fa-user"></i>A username and password</button></div>
+          <span class="ta-hint">{{ vm.ced.auth === 'key' ? 'Recommended: it keeps working when a password changes. In BookedScheduler: My Account → Profile → Generate API Key.' : 'Works, but stops the day that person’s password changes.' }}</span></div>
+        <div class="ta-grid-2 ta-cols--2" ng-if="vm.ced.auth === 'key'">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.ced.err.apiId}"><label class="ta-label" for="bsy-id">API ID</label><input class="ta-input" id="bsy-id" ng-model="vm.ced.apiId" autocomplete="off"><span class="ta-field__msg" ng-if="vm.ced.err.apiId">{{ vm.ced.err.apiId }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.ced.err.key}"><label class="ta-label" for="bsy-key">API key</label>
+            <input class="ta-input" id="bsy-key" type="password" ng-model="vm.ced.key" ng-change="vm.ced.err.key = ''" placeholder="{{ vm.conf.has_api_key && vm.conf.auth_method !== 'session' && !vm.newHost(vm.ced.url) ? (vm.conf.api_key_last4 ? 'Saved · ends ' + vm.conf.api_key_last4 : 'Saved') : 'Paste the key' }}" autocomplete="off">
+            <span class="ta-field__msg" ng-if="vm.ced.err.key">{{ vm.ced.err.key }}</span>
+            <span class="ta-hint" ng-if="!vm.ced.err.key">{{ vm.newHost(vm.ced.url) ? 'Type the key again for the new address.' : vm.conf.has_api_key ? 'Leave empty to keep the saved key. It is never shown again.' : 'Kept secret: it is never shown again.' }}</span></div>
+        </div>
+        <div class="ta-grid-2 ta-cols--2" ng-if="vm.ced.auth === 'session'">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.ced.err.user}"><label class="ta-label" for="bsy-user">Username</label><input class="ta-input" id="bsy-user" ng-model="vm.ced.user" autocomplete="off"><span class="ta-field__msg" ng-if="vm.ced.err.user">{{ vm.ced.err.user }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.ced.err.pw}"><label class="ta-label" for="bsy-pw">Password</label>
+            <input class="ta-input" id="bsy-pw" type="password" ng-model="vm.ced.pw" ng-change="vm.ced.err.pw = ''" placeholder="{{ vm.conf.has_api_password && !vm.newHost(vm.ced.url) ? 'Saved' : 'Type the password' }}" autocomplete="off">
+            <span class="ta-field__msg" ng-if="vm.ced.err.pw">{{ vm.ced.err.pw }}</span>
+            <span class="ta-hint" ng-if="!vm.ced.err.pw">{{ vm.newHost(vm.ced.url) ? 'Type the password again for the new address.' : vm.conf.has_api_password ? 'Leave empty to keep the saved password.' : 'Kept secret: it is never shown again.' }}</span></div>
+        </div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><label class="ta-label" for="bsy-every">Ask for changes every</label><mc-pick ng-model="vm.ced.every" list="vm.everyList" pick-id="bsy-every" noun="interval" icon="fa-clock" wide></mc-pick><span class="ta-hint">Five minutes is the shortest.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.ced.err.from || vm.ced.err.to}"><span class="ta-label">Bring in bookings between</span>
+            <span class="bsy-range"><ta-date-picker ng-model="vm.ced.from" format="short" placeholder="The start"></ta-date-picker><span class="bsy-range__and">and</span><ta-date-picker ng-model="vm.ced.to" format="short" placeholder="No end"></ta-date-picker></span>
+            <span class="ta-field__msg" ng-if="vm.ced.err.from || vm.ced.err.to">{{ vm.ced.err.from || vm.ced.err.to }}</span><span class="ta-hint" ng-if="!(vm.ced.err.from || vm.ced.err.to)">A sync with no dates of its own uses these.</span></div>
+        </div>
+        <span class="ta-field__msg" ng-if="vm.ced.err.all">{{ vm.ced.err.all }}</span>
+        <div class="mbr-cardfoot bsy-foot"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.cCancel()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.cSave()" ng-disabled="vm.ced.busy"><i class="fas fa-check"></i>Save and test</button></div>
+      </div>
+      <div class="bsy-contents" ng-if="!vm.ced">
+        <dl class="mc-kv">
+          <div><dt>BookedScheduler address</dt><dd>{{ vm.conf.api_url }}</dd></div>
+          <div><dt>Signs in with</dt><dd>{{ vm.conf.auth_method === 'session' ? 'A username and password' : 'An API key' }}<span class="mc-kv__s">{{ vm.conf.auth_method === 'session' ? vm.conf.api_username : 'ID ' + vm.conf.api_id + (vm.conf.api_key_last4 ? ' · key ends ' + vm.conf.api_key_last4 : vm.conf.has_api_key ? ' · key saved' : ' · no key saved') }}</span></dd></div>
+          <div><dt>Asks for changes</dt><dd>Every {{ vm.conf.sync_interval_minutes }} minutes</dd></div>
+          <div><dt>Brings in bookings</dt><dd>{{ vm.conf.sync_start_date ? (vm.conf.sync_start_date | mcDate) : 'From the start' }} to {{ vm.conf.sync_end_date ? (vm.conf.sync_end_date | mcDate) : 'no end' }}</dd></div>
+        </dl>
+        <div class="bsy-work bsy-work--in" ng-if="vm.test.busy"><ta-runway text="Signing in to BookedScheduler…" steps="['Reaching the address', 'Signing in', 'Reading one reservation']" step="vm.test.step"></ta-runway></div>
+        <div class="ta-note" data-slot="tested" ng-if="vm.test && !vm.test.busy" ng-class="vm.test.ok ? 'ta-note--good' : 'ta-note--bad'"><i class="fas" ng-class="vm.test.ok ? 'fa-check-circle' : 'fa-times-circle'"></i>
+          <div><b>{{ vm.test.ok ? 'Connected.' : 'The test failed.' }}</b> {{ vm.test.message }}
+            <ul class="bsy-ul" ng-if="vm.test.steps.length"><li ng-repeat="s in vm.test.steps"><i class="fas" ng-class="s.ok === true ? 'fa-check mc-ok' : s.ok === false ? 'fa-times mc-no' : 'fa-minus mc-quiet'"></i> {{ s.label }}<span ng-if="s.ok === null"> · not tried</span><span ng-if="s.why" class="ta-muted"> · {{ s.why }}</span></li></ul></div></div>
+        <div class="mbr-cardfoot bsy-foot"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.cTest()" ng-disabled="vm.test.busy"><i class="fas fa-plug"></i>Test the connection</button></div>
+      </div>
+    </section>
+
+    <!-- bookings changed in ToAviate (owner, 18 Nov 2026) -->
+    <section class="ta-card" data-card="changes">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-exchange-alt"></i></span><div class="ta-card__ttl"><h3>Bookings changed in ToAviate</h3><p>A booking you change here is no longer moved back by the sync</p></div></div>
+      <div class="mc-switches" ng-if="vm.o.changes.supported !== false"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" id="bsy-push" ng-checked="+vm.conf.push_changes" ng-click="vm.setPush(!+vm.conf.push_changes)">
+        <span class="ta-toggle__txt"><span class="ta-toggle__t">When a booking is changed in ToAviate, update BookedScheduler</span>
+          <span class="ta-toggle__s">{{ +vm.conf.push_changes ? 'On: a new time, another aircraft or instructor that BookedScheduler also has, or a new owner it knows, is sent at the next sync, so both calendars agree. What it has no place for is written as a dated note in the reservation’s description, and a booking cancelled here is flagged in its title there.' : 'Off: the booking stays as you left it, but BookedScheduler is not told, so the two calendars can show different times.' }}</span></span><span class="ta-switch"></span></label></div>
+      <div class="bsy-chg" data-slot="chglist" ng-if="vm.changes.length">
+        <div class="bsy-chg__row" ng-repeat="x in vm.changes track by $index" ng-class="{'bsy-chg__row--bad': x._k === 'refused'}" data-chg="{{ x.booking_id }}">
+          <div class="bsy-chg__who"><b>{{ x.name }}</b><span>{{ x.registration }} · {{ x.start | mcDay }}</span></div>
+          <div class="bsy-chg__vs"><span><small>ToAviate</small>{{ x.kind === 'cancelled' ? 'Cancelled' : (x.start | limitTo:5:11) + ' to ' + (x.end | limitTo:5:11) + (x.kept.aircraft ? ', ' + x.registration : '') + (x.kept.instructor ? ', with ' + x.instructor : '') }}</span><i class="fas fa-not-equal" aria-hidden="true"></i>
+            <span><small>BookedScheduler</small>{{ (x.bs_start | limitTo:5:11) + ' to ' + (x.bs_end | limitTo:5:11) + (x.kept.aircraft ? ', ' + (x.bs_registration || 'another aircraft') : '') + (x.kept.instructor ? ', with ' + (x.bs_instructor || 'nobody') : '') }}</span></div>
+          <div class="bsy-chg__st"><span class="ta-pill ta-pill--{{ x._st[0] }}"><i class="fas {{ x._st[2] }}"></i>{{ x.status.label || x._st[1] }}</span></div>
+          <div class="bsy-chg__why" ng-if="x._k === 'refused'"><i class="fas fa-info-circle"></i><span>{{ x.why }} The booking stays as it is in ToAviate. Move it to a time BookedScheduler has free, or change it there.</span></div>
+          <div class="bsy-chg__why bsy-chg__why--quiet" ng-if="x._k === 'local'"><i class="fas fa-info-circle"></i><span>BookedScheduler books a type, not a particular one: which airframe is ToAviate’s to choose, so there is nothing to send.</span></div>
+          <div class="bsy-chg__why bsy-chg__why--quiet" ng-if="x._k === 'noted'"><i class="fas fa-sticky-note"></i><span>BookedScheduler has no place for this change, so it is written as a dated note at the start of the reservation’s description.</span></div>
+          <div class="bsy-chg__why bsy-chg__why--quiet" ng-if="x._k === 'flagged'"><i class="fas fa-flag"></i><span>The reservation is still in BookedScheduler and still holds the slot there. Its title now says it was cancelled in ToAviate. Cancel it there to free the slot.</span></div>
+          <div class="bsy-chg__why bsy-chg__why--quiet" ng-if="x._k === 'cancelled'"><i class="fas fa-info-circle"></i><span>Cancelled in ToAviate; the reservation is still in BookedScheduler, and nothing there says so. Cancel it there to free the slot.</span></div>
+        </div>
+      </div>
+      <span class="mbr-line" ng-if="!vm.changes.length">Every booking is the same in both. When one is changed in ToAviate it is listed here until BookedScheduler agrees or changes it again.</span>
+      <span class="mc-rule"><i class="fas fa-info-circle"></i>The sync only brings in what was changed in BookedScheduler since the last one. The latest change wins; if both were changed between two syncs, ToAviate wins. A booking that is booked out or flown is never touched.</span>
+    </section>
+  </div>
+
+  <div class="bsy-col">
+    <section class="ta-card" data-card="auto">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clock"></i></span><div class="ta-card__ttl"><h3>Keeping in step</h3><p>ToAviate asks BookedScheduler for changes by itself</p></div></div>
+      <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-checked="+vm.conf.sync_enabled" ng-click="vm.setAuto(!+vm.conf.sync_enabled)">
+        <span class="ta-toggle__txt"><span class="ta-toggle__t">Sync by itself</span><span class="ta-toggle__s">{{ +vm.conf.sync_enabled ? 'Every ' + vm.conf.sync_interval_minutes + ' minutes for changes, and everything once a night.' : 'Off: nothing comes in until someone presses Sync now.' }}</span></span><span class="ta-switch"></span></label></div>
+      <dl class="mc-kv">
+        <div><dt>Last one that worked</dt><dd>{{ vm.o.last_ok_at ? vm.when(vm.o.last_ok_at) : 'None yet' }}<span class="mc-kv__s" ng-if="vm.o.last_ok_at">{{ vm.ago(vm.o.last_ok_at) }}</span></dd></div>
+        <div><dt>Next</dt><dd ng-class="{'mc-kv__v--quiet': !+vm.conf.sync_enabled}">{{ +vm.conf.sync_enabled ? 'Within ' + vm.conf.sync_interval_minutes + ' minutes' : 'Not planned' }}</dd></div>
+      </dl>
+    </section>
+    <section class="ta-card" data-card="temp">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-tag"></i></span><div class="ta-card__ttl"><h3>People who came in with the bookings</h3><p>Temporary members: a record here, no account of their own yet</p></div></div>
+      <mc-tiles items="vm.tempTiles" cls="bsy-temp"></mc-tiles>
+      <span class="mbr-line">Each BookedScheduler booking needs someone to belong to, so a sync makes a temporary member for anyone it can’t find. <b>Giving them their own account is done in Members</b>, where every temporary member is, wherever they came from.</span>
+      <div class="mbr-cardfoot bsy-foot"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.toTemps()" no-busy-guard><i class="fas fa-users"></i>Open Members → Temporary</button></div>
+    </section>
+  </div>
+</div>

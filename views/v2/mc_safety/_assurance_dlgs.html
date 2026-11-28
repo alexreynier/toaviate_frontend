@@ -1,0 +1,56 @@
+<!-- Safety › the dialogs of the members and posts pages (safety-assurance.js SA.overlay): ask members to confirm something (where it is
+     switched on), remind them, publish a bulletin, change who holds a post -->
+<div class="sfy-contents" ng-if="vm.dlg === 'ask'">
+  <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+    <div class="ta-dlg__eyebrow"><i class="fas fa-signature"></i>Ask members to confirm</div><div class="ta-dlg__title" id="sfy-dlg-t">What should they read?</div><div class="ta-dlg__sub">It is switched on where the thing lives</div></div>
+  <div class="ta-dlg__body sfy-map"><div class="sfy-map__grp">
+    <button type="button" class="sfy-map__p" ng-click="vm.askGo('bulletins')" no-busy-guard><span class="ta-ic sfy-map__ic"><i class="fas fa-bullhorn"></i></span><span class="sfy-map__txt"><b>A bulletin</b><span>Write it, then “Members confirm they have read it” when you publish</span></span><i class="fas fa-chevron-right"></i></button>
+    <button type="button" class="sfy-map__p" ng-click="vm.askGo('docs')" no-busy-guard><span class="ta-ic sfy-map__ic"><i class="fas fa-book"></i></span><span class="sfy-map__txt"><b>A safety document</b><span>Add a new version and ask for confirmation</span></span><i class="fas fa-chevron-right"></i></button>
+    <button type="button" class="sfy-map__p" ng-if="vm.admin" ng-click="vm.askGo('cdoc')" no-busy-guard><span class="ta-ic sfy-map__ic"><i class="fas fa-folder-open"></i></span><span class="sfy-map__txt"><b>A club document</b><span>In Manage Club → Club documents, open it and turn on “Members confirm they have read it”</span></span><i class="fas fa-chevron-right"></i></button>
+  </div></div>
+  <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Close</button></div>
+</div>
+
+<div class="sfy-contents" ng-if="vm.dlg === 'remind' && vm.rm">
+  <div class="ta-dlg__hd" style="--edge: var(--ta-brand-2)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+    <div class="ta-dlg__eyebrow"><i class="fas fa-bell"></i>Remind them</div><div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.rm.title }}</div><div class="ta-dlg__sub">{{ vm.left(vm.rm) }} of {{ vm.rm.of }} have not confirmed</div></div>
+  <div class="ta-dlg__body" data-e2e="sfy-remind-dlg">
+    <mc-effects items="[vm.remindedToday(vm.rm) ? ['fa-envelope', 'careful', '<b>They were reminded earlier today.</b> Nobody gets a second email about it on the same day: remind them again tomorrow.'] : [null, 'ok', '<b>' + vm.left(vm.rm) + ' members get one email</b> with a link that opens it (25 straight away, the rest within the hour).'], ['fa-envelope-open', 'quiet', vm.rm.opened ? vm.rm.opened + ' of them have opened it and not confirmed.' : 'None of them has opened it.'], ['fa-user-check', 'quiet', 'The ' + vm.rm.done + ' who have confirmed hear nothing.'], ['fa-history', 'quiet', vm.rm.reminded ? 'They were last reminded on ' + vm.date(vm.rm.reminded) + '.' : 'Nobody has been reminded yet.']]"></mc-effects>
+  </div>
+  <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.remindGo()" no-busy-guard data-e2e="sfy-remind-go"><i class="fas fa-bell"></i>Remind the {{ vm.left(vm.rm) }}</button></div>
+</div>
+
+<div class="sfy-contents" ng-if="vm.dlg === 'pub' && vm.pb">
+  <div class="ta-dlg__hd" style="--edge: var(--ta-brand-2)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+    <div class="ta-dlg__eyebrow"><i class="fas fa-paper-plane"></i>Publish to members</div><div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.pb.b.title }}</div><div class="ta-dlg__sub">{{ vm.BUL_T[vm.pb.b.type] }}</div></div>
+  <div class="ta-dlg__body" data-e2e="sfy-pub-dlg">
+    <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.pb.ack"><span class="ta-toggle__txt"><span class="ta-toggle__t">Members confirm they have read it</span><span class="ta-toggle__s">{{ vm.pb.ack ? 'It joins each person’s “To acknowledge” list, and you see who has and who has not.' : 'They can read it; nobody is asked to confirm.' }}</span></span><span class="ta-switch"></span></label>
+    <div class="ta-field" ng-if="vm.pb.ack"><span class="ta-label">Confirm by</span><div class="ta-chips sfy-wrap"><button type="button" class="ta-chip" ng-repeat="w in vm.pubDays track by w[0]" ng-class="{'ta-chip--on': vm.pb.days === w[0]}" ng-click="vm.pb.days = w[0]" no-busy-guard>{{ w[1] }}</button></div><span class="ta-hint"><b>{{ vm.dayLong(vm.pubDue()) }}</b></span></div>
+    <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.pb.email"><span class="ta-toggle__txt"><span class="ta-toggle__t">Email it to every member</span><span class="ta-toggle__s">{{ vm.pb.email ? (vm.pb.later ? 'Sent on ' + vm.dayLong(vm.pb.later) + ', the day it starts showing.' : 'Sent with the hourly run.') : 'They see it on their Safety page only.' }}</span></span><span class="ta-switch"></span></label>
+    <mc-delta rows="vm.pb.delta"></mc-delta>
+    <mc-effects items="[[null, 'ok', '<b>All ' + (vm.members || '') + ' current members</b> see it under My Account → Safety → Bulletins' + (vm.pb.later ? ', as “Upcoming” until ' + vm.dayLong(vm.pb.later) : '') + (vm.pb.email ? ', and get an email.' : '.')], ['fa-undo', 'quiet', 'It can be withdrawn; it can’t be unsent.']]"></mc-effects>
+  </div>
+  <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.pubGo()" no-busy-guard data-e2e="sfy-pub-go"><i class="fas fa-paper-plane"></i>Publish to {{ vm.members }} members</button></div>
+</div>
+
+<div class="sfy-contents" ng-if="vm.dlg === 'hand' && vm.hd">
+  <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+    <div class="ta-dlg__eyebrow"><i class="fas {{ vm.hd.c.ic }}"></i>{{ vm.hd.c.t }}</div><div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.hd.old ? 'Who takes over from ' + vm.hd.old.name.split(' ')[0] + '?' : 'Who is the ' + vm.hd.c.t.toLowerCase() + '?' }}</div><div class="ta-dlg__sub">{{ vm.hd.c.does }}</div></div>
+  <div class="ta-dlg__body" data-e2e="sfy-hand">
+    <div class="ta-field" ng-class="{'ta-field--error': vm.hd.err}"><label class="ta-label" for="sfy-hand-to">{{ vm.hd.old ? 'The new holder' : 'Choose' }} <span class="ta-req">Required</span></label>
+      <mc-pick ng-if="vm.hd.old" ng-model="vm.hd.to" list="vm.hd.list" on-search="vm.findPeople(q)" more="{{ vm.peopleMore }}" pin="vm.hdNone" noun="member" icon="fa-user" pick-id="sfy-hand-to" placeholder="Type a name" wide error="vm.hd.err" on-change="vm.hdTo()"></mc-pick>
+      <mc-pick ng-if="!vm.hd.old" ng-model="vm.hd.to" list="vm.hd.list" on-search="vm.findPeople(q)" more="{{ vm.peopleMore }}" noun="member" icon="fa-user" pick-id="sfy-hand-to" placeholder="Type a name" wide error="vm.hd.err" on-change="vm.hdTo()"></mc-pick>
+      <span class="ta-field__msg" ng-if="vm.hd.err">{{ vm.hd.err }}</span><span class="ta-hint" ng-if="!vm.hd.err">A post can only go to one person, a current member of the club.</span></div>
+    <div class="ta-field" ng-if="vm.hd.to && vm.hd.old && vm.hdTotal()"><span class="ta-label">What is in {{ vm.hd.old.name.split(' ')[0] }}’s name today</span>
+      <div class="ta-note ta-note--warn" ng-if="vm.hd.to === '0'"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.plural(vm.hdTotal(), 'open item') }} stay with {{ vm.hd.old.name.split(' ')[0] }}</b> until somebody takes the post. They show on the worklist under their name.</div></div>
+      <div class="mc-switches" ng-if="vm.hd.to !== '0'">
+        <label class="ta-toggle" ng-repeat="t in vm.hdGroups() track by t[0]"><input type="checkbox" class="ta-toggle__input" ng-model="vm.hd.move[t[0]]" ng-change="vm.hdPlan()"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas {{ t[3] }}"></i>{{ vm.plural(vm.hd.held[t[0]].length, t[1], t[2]) }}</span><span class="ta-toggle__s">{{ vm.hd.move[t[0]] ? 'Move to ' + vm.hdFirst() + ': ' : 'Stay with ' + vm.hd.old.name.split(' ')[0] + ': ' }}{{ vm.hdItems(t[0]) }}</span></span><span class="ta-switch"></span></label>
+      </div>
+      <span class="ta-hint" ng-if="vm.hd.to !== '0'">Reports and risks usually go with the post. An action was given to a person, so it stays with them unless you move it.</span></div>
+    <mc-delta rows="vm.hd.delta" ng-if="vm.hd.to"></mc-delta>
+    <mc-effects items="vm.hd.fx" ng-if="vm.hd.to"></mc-effects>
+    <div class="ta-note ta-note--bad sfy-dlgerr" ng-if="vm.hd.error"><i class="fas fa-exclamation-circle"></i><div>{{ vm.hd.error }}</div></div>
+  </div>
+  <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+    <button type="button" class="ta-btn" ng-class="vm.hd.to === '0' ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="vm.handGo()" ng-disabled="!vm.hd.to" no-busy-guard data-e2e="sfy-hand-go"><i class="fas fa-check"></i>{{ vm.hd.go }}</button></div>
+</div>

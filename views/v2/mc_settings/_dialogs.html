@@ -1,0 +1,51 @@
+<!-- Settings › the dialogs: the ONE confirm (before → after, what it affects, the runway), a check type, a booking slot -->
+<div class="ta-dlg-scrim" ng-click="vm.scrim($event)">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cst-dlg-t">
+
+    <!-- ═══ before it is saved ═══ -->
+    <div class="cst-inc" ng-if="vm.dlg.k === 'confirm'">
+      <div class="ta-dlg__hd" ng-class="vm.dlg.tone ? 'ta-dlg__hd--' + vm.dlg.tone : ''"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-if="!vm.dlg.run" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow">{{ vm.dlg.run ? 'Saving' : vm.dlg.eyebrow }}</div><div class="ta-dlg__title" id="cst-dlg-t">{{ vm.dlg.title }}</div><div class="ta-dlg__sub" ng-if="vm.dlg.sub && !vm.dlg.run">{{ vm.dlg.sub }}</div></div>
+      <div class="ta-dlg__body" ng-if="vm.dlg.run"><ta-runway steps="vm.dlg.steps" step="vm.dlg.step"></ta-runway></div>
+      <div class="ta-dlg__body cst-dbody" ng-if="!vm.dlg.run">
+        <mc-delta ng-if="vm.dlg.rows.length" rows="vm.dlg.rows" mod="{{ vm.dlg.stack ? 'stack' : '' }}"></mc-delta>
+        <div class="cst-fx" ng-if="vm.dlg.fx.length || vm.dlg.counting"><span class="ta-sec-k">What it affects</span><mc-effects items="vm.dlg.fx"></mc-effects><p class="ta-hint cst-counting" ng-if="vm.dlg.counting"><i class="fas fa-circle-notch fa-spin"></i>Counting the club’s bookings and members…</p></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.dlg.err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.dlg.err }}</div></div>
+      </div>
+      <div class="ta-dlg__ft" ng-if="!vm.dlg.run"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>{{ vm.dlg.no }}</button><span class="ta-sp"></span><button type="button" class="ta-btn" ng-class="vm.dlg.danger ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="vm.confirm()" id="cst-dlg-go" no-busy-guard><i class="fas {{ vm.dlg.icon }}"></i>{{ vm.dlg.btn }}</button></div>
+    </div>
+
+    <!-- ═══ a pre-flight check type ═══ -->
+    <div class="cst-inc" ng-if="vm.dlg.k === 'check'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow">Pre-flight check types</div><div class="ta-dlg__title" id="cst-dlg-t">{{ vm.dlg.c.id ? 'Change “' + vm.dlg.name0 + '”' : 'Add a check type' }}</div><div class="ta-dlg__sub">Pilots see the name and the explanation when they record the check.</div></div>
+      <div class="ta-dlg__body ta-form">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err.name}"><label class="ta-label" for="cst-ck-name">Name</label><input class="ta-input" id="cst-ck-name" ng-model="vm.dlg.c.name" ng-change="vm.dlg.err.name = ''" placeholder="Check A" maxlength="100"><span class="ta-field__msg" ng-if="vm.dlg.err.name">{{ vm.dlg.err.name }}</span></div>
+        <div class="ta-field" ng-if="vm.ck.rolesReady" ng-class="{'ta-field--error': vm.dlg.err.role}"><label class="ta-label" for="cst-ck-role">When it is done</label><mc-pick pick-id="cst-ck-role" ng-model="vm.dlg.c.role" list="vm.CK_ROLES" noun="moment" icon="fa-tasks" wide></mc-pick>
+          <span class="ta-field__msg" ng-if="vm.dlg.err.role">{{ vm.dlg.err.role }}</span><span class="ta-hint" ng-if="vm.ckTaken()">“{{ vm.ckTaken().name }}” has this role now. Saving gives it to this check, and “{{ vm.ckTaken().name }}” becomes an extra check.</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err.desc}"><label class="ta-label" for="cst-ck-desc">What pilots are told</label><textarea class="ta-textarea" id="cst-ck-desc" rows="2" ng-model="vm.dlg.c.desc" placeholder="What the check covers"></textarea><span class="ta-field__msg" ng-if="vm.dlg.err.desc">{{ vm.dlg.err.desc }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err.code}"><label class="ta-label" for="cst-ck-code">Short code</label><input class="ta-input" id="cst-ck-code" ng-model="vm.dlg.c.code" ng-change="vm.dlg.err.code = ''" placeholder="CHECK_A" maxlength="50"><span class="ta-field__msg" ng-if="vm.dlg.err.code">{{ vm.dlg.err.code }}</span><span class="ta-hint">Printed on the paper log forms.</span></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.dlg.err.all" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.dlg.err.all }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ckSave()" ng-disabled="vm.dlg.run"><i class="fas fa-check"></i>{{ vm.dlg.c.id ? 'Save the check type' : 'Add the check type' }}</button></div>
+    </div>
+
+    <!-- ═══ a booking slot ═══ -->
+    <div class="cst-inc" ng-if="vm.dlg.k === 'slot'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow">Booking slots</div><div class="ta-dlg__title" id="cst-dlg-t">{{ vm.dlg.s.id ? 'Change “' + vm.dlg.name0 + '”' : 'Add a slot' }}</div><div class="ta-dlg__sub">The same time every day the club is open.</div></div>
+      <div class="ta-dlg__body ta-form">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err.label}"><label class="ta-label" for="cst-sl-name">What it is called</label><input class="ta-input" id="cst-sl-name" ng-model="vm.dlg.s.label" ng-change="vm.dlg.err.label = ''" placeholder="Morning 1" maxlength="100"><span class="ta-field__msg" ng-if="vm.dlg.err.label">{{ vm.dlg.err.label }}</span><span class="ta-hint">Members see the name and the times.</span></div>
+        <div class="ta-grid-2 cst-two">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err.from}"><label class="ta-label" for="cst-sl-from">From</label><mc-pick pick-id="cst-sl-from" ng-model="vm.dlg.s.from" list="vm.T_FROM" noun="time" icon="fa-clock" wide on-change="vm.slCheck()"></mc-pick><span class="ta-field__msg" ng-if="vm.dlg.err.from">{{ vm.dlg.err.from }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.badT || vm.dlg.err.to}"><label class="ta-label" for="cst-sl-to">To</label><mc-pick pick-id="cst-sl-to" ng-model="vm.dlg.s.to" list="vm.T_TO" noun="time" icon="fa-clock" wide error="vm.dlg.badT" on-change="vm.slCheck()"></mc-pick><span class="ta-field__msg" ng-if="vm.dlg.badT">It must end after it starts</span><span class="ta-field__msg" ng-if="!vm.dlg.badT && vm.dlg.err.to">{{ vm.dlg.err.to }}</span></div>
+        </div>
+        <div class="ta-note ta-note--warn" ng-if="vm.dlg.ov"><i class="fas fa-exclamation-triangle"></i><div>It overlaps <b>{{ vm.dlg.ov.label }}</b> ({{ vm.dlg.ov.from }}–{{ vm.dlg.ov.to }}). That is allowed, but a member could then hold two bookings at the same time.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="!vm.dlg.ov && vm.dlg.out.length"><i class="fas fa-exclamation-triangle"></i><div>It runs outside the opening hours {{ vm.dlg.outWords }}. Members can still book it.</div></div>
+        <div class="ta-toggle cst-tog" role="switch" tabindex="0" aria-checked="{{ vm.dlg.s.on ? 'true' : 'false' }}" ng-click="vm.dlg.s.on = !vm.dlg.s.on; vm.slCheck()" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Offer it to members</span><span class="ta-toggle__s">{{ vm.dlg.s.on ? 'It shows in Find a slot and on the booking form.' : 'Kept, but not offered.' }}</span></span><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': vm.dlg.s.on}" aria-hidden="true"></span></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.dlg.err.all" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.dlg.err.all }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.slSave()" ng-disabled="vm.dlg.badT || vm.dlg.run"><i class="fas fa-check"></i>{{ vm.dlg.s.id ? 'Save the slot' : 'Add the slot ' + vm.dlg.s.from + '–' + vm.dlg.s.to }}</button></div>
+    </div>
+  </div>
+</div>

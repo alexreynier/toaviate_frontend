@@ -1,0 +1,13 @@
+<!-- The lines inside an opened row (the mockup's lineRows): `ls` = the lines, `showWho` = say the invoice and the person (a code's
+     rows) or the kind and the price (one entry's own lines). One line each on a computer, two on a phone. -->
+<div class="acx-lrs">
+  <div class="acx-lr acx-lr--hd" ng-class="{'acx-lr--novat': !vm.vatOn()}"><span>Code</span><span>Date</span><span>What</span><span class="ta-r" ng-if="vm.vatOn()">Before VAT</span><span class="ta-r" ng-if="vm.vatOn()">VAT</span><span class="ta-r">Total</span></div>
+  <div class="acx-lr" ng-repeat="l in ls track by $index" ng-class="{'acx-lr--novat': !vm.vatOn()}">
+    <span class="acx-code" ng-class="{'acx-code--none': !l.code, 'acx-code--bad': vm.sys && l.codeOk === false}">{{ l.code || 'No code' }}</span>
+    <span class="acx-lr__d">{{ vm.dShort(l.date) }}</span>
+    <span class="acx-lr__t"><b>{{ l.title }}</b><span>{{ showWho ? (l.doc + (l.who ? ' · ' + l.who : '')) : ((l.kind_words || 'Other income') + ' · ' + l.units + ' at ' + vm.M(l.unit_price)) }}</span></span>
+    <span class="ta-r acx-lr__x" ng-if="vm.vatOn()">{{ vm.M(l.net) }}</span>
+    <span class="ta-r acx-lr__x" ng-if="vm.vatOn()">{{ vm.M(l.tax) }}</span>
+    <span class="ta-r">{{ vm.M(l.gross) }}</span>
+  </div>
+</div>

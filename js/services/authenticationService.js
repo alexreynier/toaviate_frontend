@@ -56,7 +56,8 @@
         var GLOBALS_COOKIE_BUDGET = 3500;   // bytes of `globals=<encoded JSON>` (browsers drop > 4096)
         var ACCESS_ARRAYS = ['manager', 'pilot', 'instructor', 'super_admin', 'passenger', 'sms_post'];
         // toaviate_staff: users.toaviate_staff, from GET users/{id}/access — what $rootScope.isToAviateStaff() reads
-        var ACCESS_FLAGS = ['show_manager', 'show_sms', 'show_instructor', 'show_booking', 'show_approval_warning', 'toaviate_staff'];
+        // show_mc: holds a Manage Club v2 area somewhere (processAccess) — the v2 menu entry for role holders
+        var ACCESS_FLAGS = ['show_manager', 'show_sms', 'show_instructor', 'show_booking', 'show_approval_warning', 'toaviate_staff', 'show_mc'];
         // the admin club fields code may read before Rehydrate lands: the id
         // everywhere, the title (headers / trackers), the booking edit windows
         // (bookings / scheduler edit checks)
@@ -77,6 +78,10 @@
                 email: cu.email,
                 authdata: cu.authdata
             };
+            // the person's loading runway (users.runway, 1-36; owner, 23 Nov 2026 — js/v2/core/runway.js TaRunwayPref):
+            // kept at every level (a number), because the boot splash in index.html reads it from this cookie
+            var runway = runwayOf(cu.runway);
+            if (runway !== null) { out.runway = runway; }
             if (level < 4) {
                 out.first_name = cu.first_name;
                 out.last_name = cu.last_name;
@@ -106,6 +111,12 @@
                 }
             }
             return { currentUser: out };
+        }
+
+        // A runway as the server sends it (GET users/{id}/access `runway`): a whole number 1-36, else null (= the default 03 / 21).
+        function runwayOf(x) {
+            if (typeof x === 'string' && /^[0-9]{1,2}$/.test(x)) { x = parseInt(x, 10); }
+            return (typeof x === 'number' && isFinite(x) && Math.floor(x) === x && x >= 1 && x <= 36) ? x : null;
         }
 
         // What angular-cookies' $$cookieWriter measures: name=value, both URI-encoded.
@@ -202,6 +213,7 @@
             var accessOk = !!(accessRes && accessRes.success && angular.isArray(accessRes.access));
             if (accessOk) {
                 current.access = processAccess(accessRes.access, accessRes.toaviate_staff);
+                current.runway = runwayOf(accessRes.runway);   // the person's loading runway (TaRunwayPref); null = 03 / 21
                 var ins = current.access.instructor;
                 if (ins.length === 0) {
                     delete current.current_club_instructor;
@@ -213,7 +225,11 @@
             if (clubsOk) {
                 var had = current.current_club_admin;
                 var picked = pickAdminClub(clubsRes.clubs, had ? had.id : null);
-                if (picked) {
+                if (accessOk && current.access.toaviate_staff === true && had && had.id && !inClubList(clubsRes.clubs, had.id)) {
+                    // ToAviate staff (the flag the SERVER just sent) looking at a club they are not an admin of, chosen in
+                    // Manage Club v2 (<mc-staff-club>, 22 Nov 2026): keep it as it was chosen. Not written to localStorage.
+                    current.current_club_admin = { id: had.id, title: had.title };
+                } else if (picked) {
                     current.current_club_admin = picked;
                     rememberAdminClub(picked);
                 } else {
@@ -221,6 +237,13 @@
                 }
             }
             return accessOk && clubsOk;
+        }
+
+        function inClubList(clubs, id) {
+            for (var i = 0; angular.isArray(clubs) && i < clubs.length; i++) {
+                if (clubs[i] && String(clubs[i].id) === String(id)) { return true; }
+            }
+            return false;
         }
 
 
@@ -486,6 +509,14 @@
                 super_admin: [],
                 passenger: [],      // pax memberships (is_pax) — not pilots, land on My Account
                 sms_post: [],       // clubs where the user holds an SMS post (sms_settings) — opens Manage Club's SMS screens
+                // Manage Club v2 roles (19 Nov 2026, mockups/v2-build/manage-club/FACTS.md (c)): { club_id: ['ops', 'accounting',
+                // 'admin', 'super_admin'] } — the areas each club's v2 Manage Club pages open for this person. From the access
+                // row's mc_areas; a row without the key (backend not migrated) gets today's rule: super admin = all four,
+                // manager = ops + accounting + admin. mc_grants = the explicit role grants per club. In memory only (the
+                // slim cookie keeps show_mc; Rehydrate restores the rest before the first Manage Club page).
+                mc_areas: {},
+                mc_grants: {},
+                show_mc: false,     // holds an area at some club: the v2 menu shows "Manage Club" (views/dashboard.html)
                 items: access,
                 show_manager: false,
                 show_sms: false,
@@ -522,6 +553,15 @@
                     obj.sms_post.push(access[i].club_id);
                 }
 
+                var mcAreas = mcAreasOf(access[i]);
+                if(mcAreas.length > 0){
+                    obj.mc_areas[String(access[i].club_id)] = mcAreas;
+                    obj.show_mc = true;
+                }
+                if(angular.isArray(access[i].mc_grants) && access[i].mc_grants.length > 0){
+                    obj.mc_grants[String(access[i].club_id)] = access[i].mc_grants;
+                }
+
 
             }
 
@@ -530,6 +570,11 @@
             // any club (ToAviate staff are let in by the route guard in app.js).
             if(obj.manager.length > 0 || obj.super_admin.length > 0){
                 obj.show_manager = true;
+            }
+            // ToAviate staff hold every Manage Club v2 area at every club (owner, 21 Nov 2026: Q24): the v2 menu offers
+            // "Manage Club" to them even with no membership anywhere (22 Nov 2026; the classic menu still reads show_manager)
+            if(obj.toaviate_staff){
+                obj.show_mc = true;
             }
             // SMS post holders get a "Safety Management" menu entry straight into
             // Manage Club's SMS screens (the guard in app.js opens those to them).
@@ -547,7 +592,20 @@
             return obj;
 
         }
- 
+
+        // One access row → its Manage Club v2 areas (see processAccess). An array (or a comma list) from the server wins;
+        // without the key: super admin = ops / accounting / admin / super_admin, manager = ops / accounting / admin.
+        function mcAreasOf(row){
+            var v = row ? row.mc_areas : null;
+            if(angular.isString(v)){ v = v ? v.split(',') : []; }
+            if(angular.isArray(v)){
+                return v.map(function(a){ return String(a).trim(); }).filter(function(a){ return !!a; });
+            }
+            if(row && Number(row.club_super_admin) === 1){ return ['ops', 'accounting', 'admin', 'super_admin']; }
+            if(row && Number(row.is_manager) === 1){ return ['ops', 'accounting', 'admin']; }
+            return [];
+        }
+
         function SetCredentials(email, password, user, session) {
 
             // console.log("SET SET SET ME");
@@ -587,7 +645,8 @@
                                 id: user.id,
                                 first_name: user.first_name,
                                 last_name: user.last_name,
-                                access: processAccess(data.access, data.toaviate_staff)
+                                access: processAccess(data.access, data.toaviate_staff),
+                                runway: runwayOf(data.runway)   // the person's loading runway (TaRunwayPref); null = 03 / 21
                             }
                         };
 
@@ -660,7 +719,8 @@
                                 id: user.id,
                                 first_name: user.first_name,
                                 last_name: user.last_name,
-                                access: processAccess(data.access, data.toaviate_staff)
+                                access: processAccess(data.access, data.toaviate_staff),
+                                runway: runwayOf(data.runway)   // the person's loading runway (TaRunwayPref); null = 03 / 21
                             }
                         };
 

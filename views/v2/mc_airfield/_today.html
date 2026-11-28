@@ -1,0 +1,64 @@
+<!-- Airfield › Today: how a book-out travels (the three stops), then every movement today with ONE status: our own airfield's -->
+<section class="ta-card" id="arf-flow">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-project-diagram"></i></span><div class="ta-card__ttl"><h3>How a book-out travels</h3><p>A pilot books out once. Each airfield hears about it by itself.</p></div></div>
+  <div class="arf-flow">
+    <div class="arf-node">
+      <span class="arf-node__top"><span class="ta-ic arf-node__ic"><i class="fas fa-users"></i></span><span><span class="arf-node__k">Your club</span><span class="arf-node__t">{{ vm.clubTitle() }}</span></span></span>
+      <span class="arf-live"><i></i>{{ vm.flows.n }}</span>
+      <span class="arf-node__s">Booked out in the app, on a phone or at the desk.</span>
+    </div>
+    <span class="arf-link" ng-class="{'arf-link--off': !vm.flows.towerOn}" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+    <button type="button" class="arf-node" ng-class="{'arf-node--off': !vm.flows.towerOn}" id="arf-node-tower" ng-click="vm.setTab('setup')" no-busy-guard>
+      <span class="arf-node__top"><span class="ta-ic arf-node__ic"><i class="fas fa-broadcast-tower"></i></span><span><span class="arf-node__k">Your home airfield</span><span class="arf-node__t">{{ vm.flows.towerT }}</span></span></span>
+      <span class="arf-live" ng-class="{'arf-live--off': !vm.flows.towerOn}"><i></i>{{ vm.flows.towerLive }}</span>
+      <span class="arf-node__s">{{ vm.flows.towerS }}</span>
+      <span class="arf-node__go">Tower board and pilot form <i class="fas fa-arrow-right"></i></span>
+    </button>
+    <span class="arf-link" ng-class="{'arf-link--off': !vm.flows.hubOn}" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+    <button type="button" class="arf-node" ng-class="{'arf-node--off': !vm.flows.hubOn}" id="arf-node-hub" ng-click="vm.setTab('hub')" no-busy-guard>
+      <span class="arf-node__top"><span class="ta-ic arf-node__ic"><i class="fas fa-route"></i></span><span><span class="arf-node__k">Where you fly to</span><span class="arf-node__t">AirfieldHub</span></span></span>
+      <span class="arf-live" ng-class="{'arf-live--off': !vm.flows.hubOn}"><i></i>{{ vm.flows.hubLive }}</span>
+      <span class="arf-node__s"><b>PPR stays with the captain.</b> Where the airfield is on AirfieldHub, booking out asks for them and the answer goes to the pilot. Nothing for the office to follow.</span>
+      <span class="arf-node__go">AirfieldHub <i class="fas fa-arrow-right"></i></span>
+    </button>
+  </div>
+</section>
+
+<section class="ta-list arf-list" id="arf-f" aria-label="Today’s movements">
+  <div class="ta-list__tools">
+    <span class="ta-card__icon"><i class="fas fa-plane-departure"></i></span>
+    <div class="ta-card__ttl"><h3>Today’s movements</h3><p>{{ vm.todayWords() }}</p></div>
+    <div class="ta-chips" role="group" aria-label="Show">
+      <button type="button" class="ta-chip" ng-repeat="k in ['all', 'wait', 'ok']" ng-class="{'ta-chip--on': vm.filter === k}" aria-pressed="{{ vm.filter === k }}" ng-click="vm.setFilter(k)" no-busy-guard data-e2e="arf-chip-{{ k }}">{{ vm.chipWords(k) }}<span class="ta-chip__n">{{ vm.count(k) }}</span></button>
+    </div>
+  </div>
+
+  <div class="ta-row arf-fl" ng-repeat="f in vm.shown() track by f.id" id="arf-fl-{{ f.id }}" ng-class="{'ta-row--open': vm.open === f.id}" data-e2e="arf-fl">
+    <button type="button" class="ta-row__main arf-fl__hd" ng-click="vm.toggle(f)" aria-expanded="{{ vm.open === f.id }}" no-busy-guard>
+      <span class="arf-fl__t">{{ f.off || '—' }}<small>off</small></span>
+      <span class="arf-fl__who"><span class="arf-fl__reg"><i style="--ac: {{ f._c || 'var(--ta-muted)' }}"></i>{{ f.reg }}</span><span class="arf-fl__p">{{ f.pilot }}<span ng-if="f.with"> with {{ f['with'] }}</span></span></span>
+      <span arf-route from="vm.p.home" to="f._to" home="{{ f._tone }}" away="muted" fly="vm.open === f.id"></span>
+      <span class="ta-pill" ng-class="'ta-pill--' + (f.home.tone || 'muted')"><i class="fas" ng-class="f.home.ic"></i>{{ f.home.w }}</span>
+      <i class="fas fa-chevron-down arf-fl__chev"></i>
+    </button>
+    <div class="ta-detail arf-fl__body" ng-if="vm.open === f.id" ng-class="{'arf-fl__body--in': vm.justOpen === f.id}">
+      <div class="arf-ends">
+        <div class="ta-panel ta-panel--white arf-end">
+          <span class="ta-sec-k arf-end__k"><span>{{ f._h.k }}</span><span class="ta-pill" ng-if="f._h.pill" ng-class="'ta-pill--' + f._h.pill.tone"><i class="fas" ng-if="f._h.pill.ic" ng-class="f._h.pill.ic"></i>{{ f._h.pill.w }}</span></span>
+          <span class="arf-end__t">{{ f._h.t }}</span>
+          <span class="arf-end__s">{{ f._h.s }}</span>
+        </div>
+        <div class="ta-panel ta-panel--white arf-end">
+          <span class="ta-sec-k arf-end__k">{{ f._a.k }}</span>
+          <span class="arf-end__t">{{ f._a.t }}</span>
+          <span class="arf-end__s">{{ f._a.s }}</span>
+        </div>
+      </div>
+      <ol class="arf-log" ng-if="f._log.length">
+        <li ng-repeat="l in f._log track by $index" ng-class="l.cls"><time>{{ l.t }}</time><b>{{ l.w }}</b><span ng-if="l.d">{{ l.d }}</span></li>
+      </ol>
+      <div><button type="button" class="ta-link" ng-click="vm.openBookout(f)" no-busy-guard><i class="fas fa-external-link-alt"></i>Open the book-out</button></div>
+    </div>
+  </div>
+  <div class="arf-none" ng-if="!vm.shown().length">{{ vm.flights().length ? 'Nothing here.' : 'No book-outs yet today.' }}</div>
+</section>

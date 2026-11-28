@@ -1,0 +1,43 @@
+<!-- ═══ Manage Club v2 › Safety › Emergency plan (dashboard.v2.mc_safety_erp, McSafetyErpController) ═══
+     Design: safety.html page "Emergency plan" (safety-assurance.js SA.vErp): who to ring, in this order (every member can open the list
+     from My Account → Safety), and the practice runs (a warning after a year). -->
+<main class="ta-page sfy-page" data-e2e="sfy-erp">
+  <mc-bar icon="fa-first-aid" area="safety" title="Emergency plan" sub="Who to ring, and the practice runs" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newContact()" no-busy-guard data-e2e="sfy-new-contact"><i class="fas fa-plus"></i>Add a contact</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.d && vm.st.loading && !vm.st.locked"><mc-skel n="3"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.d && !vm.contacts.length && !vm.drills.length">
+    <mc-empty icon="fa-first-aid" title="Nobody to ring yet" text="When something has gone wrong nobody should be looking for a phone number. Add the numbers in the order you would ring them: emergency services, the tower, the accountable manager.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newContact()" no-busy-guard><i class="fas fa-plus"></i>Add the first contact</button></mc-empty>
+  </section>
+  <div class="sfy-two" ng-if="vm.d && (vm.contacts.length || vm.drills.length) && !vm.st.locked">
+    <section class="ta-card" data-e2e="sfy-ring">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-phone-alt"></i></span><div class="ta-card__ttl"><h3>Who to ring</h3><p>In this order. Every member can open this list from My Account → Safety.</p></div></div>
+      <div class="sfy-ring">
+        <div class="sfy-ring__c" ng-repeat="c in vm.contacts track by c.id"><span class="sfy-ring__n">{{ $index + 1 }}</span>
+          <div class="sfy-ring__txt"><b>{{ c.name }}</b><span>{{ c.role }}{{ c.role && c.notes ? ' · ' : '' }}{{ c.notes }}{{ c.email ? ' · ' + c.email : '' }}</span>
+            <span ng-if="vm.can.manage"><button type="button" class="ta-link" ng-click="vm.editContact(c)" no-busy-guard>Change</button> · <button type="button" class="ta-link" ng-if="!$first" ng-click="vm.moveContact(c, -1)" aria-label="Move {{ c.name }} up">Up</button><span ng-if="!$first && !$last"> · </span><button type="button" class="ta-link" ng-if="!$last" ng-click="vm.moveContact(c, 1)" aria-label="Move {{ c.name }} down">Down</button> · <button type="button" class="ta-link" ng-if="vm.confirm !== 'c' + c.id" ng-click="vm.ask('c' + c.id)" no-busy-guard>Take off</button><span ng-if="vm.confirm === 'c' + c.id"><button type="button" class="ta-link" ng-click="vm.dropContact(c)">Yes, take it off</button></span></span></div>
+          <span class="sfy-ring__tel"><i class="fas fa-phone-alt"></i>{{ c.phone }}</span></div>
+        <p class="ta-hint" ng-if="!vm.contacts.length">Nobody yet.</p>
+      </div>
+      <div class="sfy-linkrow" ng-if="vm.plan" data-e2e="sfy-erp-plan"><i class="fas fa-book"></i><span>The full plan is the document <a class="sfy-ref" href="" ng-click="vm.openPlan()">“{{ vm.plan.title }}”</a>, under Safety documents{{ vm.plan.status === 'active' ? '.' : ': a draft, not in force yet.' }}</span></div>
+      <div class="sfy-linkrow" ng-if="vm.plan === null && vm.can.manage" data-e2e="sfy-erp-noplan"><i class="fas fa-book"></i><span>There is no written emergency response plan yet. Add it under <a class="sfy-ref" href="" ng-click="vm.openPlan()">Safety documents</a>, as the kind “Emergency response plan”.</span></div>
+    </section>
+    <section class="ta-card" data-e2e="sfy-drills">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-list"></i></span><div class="ta-card__ttl"><h3>Practice runs</h3><p>{{ vm.d.last_drill ? 'The last one was ' + vm.date(vm.d.last_drill) : 'None yet' }}</p></div>
+        <div class="ta-card__right ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.newDrill()" no-busy-guard><i class="fas fa-plus"></i>Plan or record one</button></div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.d.drill_overdue"><i class="fas fa-hourglass-end"></i><div><b>No practice run for over a year.</b> A plan nobody has tried is a guess. {{ vm.drills.length ? 'Hold the one planned below, then write up what you learned.' : 'Plan one.' }}</div></div>
+      <div class="sfy-told" ng-repeat="x in vm.drills track by x.id"><div class="sfy-told__hd"><b>{{ x.title }}</b><span class="ta-pill {{ vm.drillSt(x).cls }}"><i class="fas {{ vm.drillSt(x).ic }}"></i>{{ vm.drillSt(x).label }}</span></div>
+        <p>{{ x.at ? vm.dayLong(x.at) : 'No date' }}{{ x.scenario ? ' · ' + x.scenario : '' }}</p><p ng-if="x.learned"><b>What we learned:</b> {{ x.learned }}</p><p class="ta-hint" ng-if="x.who">Took part: {{ x.who }}</p>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage && x.status !== 'completed'" ng-click="vm.drillDone(x)" no-busy-guard><i class="fas fa-check"></i>It was held: write it up</button></div>
+    </section>
+  </div>
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn" ng-click="vm.newDrill()" aria-label="Record a practice run" no-busy-guard><i class="fas fa-clipboard-list"></i></button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newContact()" no-busy-guard><i class="fas fa-plus"></i>Add a contact</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

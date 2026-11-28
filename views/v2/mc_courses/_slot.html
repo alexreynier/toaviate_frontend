@@ -1,0 +1,51 @@
+<!-- a "Before" / "After" card: questionnaires and reading (course-content.js slot). Scope: vm (McCrsSlots), s = the slot. -->
+<section class="ta-card crs-slot" data-slot="{{ s.key }}" crs-sort="vm.slMove(s, from, to)">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas" ng-class="s.bef ? 'fa-sign-in-alt' : 'fa-flag-checkered'"></i></span>
+    <div class="ta-card__ttl"><h3>{{ s.bef ? 'Before' : 'After' }} the {{ s.what }}</h3><p>{{ vm.slSub(s) }}</p></div><span class="ta-card__right"><span class="ta-tag">{{ s.refs.length }}</span></span></div>
+
+  <div class="crs-it" ng-repeat="r in s.refs" ng-class="{'crs-sortrow': r.kind === 'm' && vm.slMats(s).length > 1, 'crs-it--open': vm.sl.it === vm.slId(s, r)}">
+    <button type="button" class="crs-grip" ng-if="r.kind === 'm' && vm.slMats(s).length > 1" aria-label="Drag {{ r.title }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button>
+    <button type="button" class="crs-it__main" ng-click="vm.slToggle(s, r)" aria-expanded="{{ vm.sl.it === vm.slId(s, r) ? 'true' : 'false' }}" no-busy-guard>
+      <span class="ta-ic" ng-class="{'ta-ic--good': vm.slState(r)[0] === 'good'}" ng-if="!vm.slPoster(r)"><i class="fas {{ vm.K.refIcon(r) }}"></i></span>
+      <span class="crs-it__poster" ng-if="vm.slPoster(r)"><img ng-src="{{ vm.slPoster(r) }}" alt=""><i class="fas fa-play"></i></span>
+      <span class="crs-it__txt"><b>{{ r.title }}</b><span ng-if="vm.slMeta1(r)">{{ vm.slMeta1(r) }}</span><span class="crs-it__eng" ng-if="vm.slEng(r)[0]">{{ vm.slEng(r)[0] }}<span ng-if="vm.slEng(r)[1]"> · <b>{{ vm.slEng(r)[1] }}</b></span></span></span>
+      <span class="crs-it__st"><span class="ta-pill ta-pill--{{ vm.slState(r)[0] }}"><i class="fas {{ vm.slState(r)[2] }}"></i>{{ vm.slState(r)[1] }}</span></span>
+      <i class="fas fa-chevron-down crs-it__chev"></i>
+    </button>
+    <!-- a questionnaire -->
+    <div class="crs-it__acts" ng-if="vm.sl.it === vm.slId(s, r) && r.kind === 'q'">
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.slOpenQuiz(r)" no-busy-guard><i class="fas fa-pen"></i>Open it</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('share', s, r)" no-busy-guard><i class="fas fa-paper-plane"></i>Share with students</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('subs', s, r)" no-busy-guard><i class="fas fa-inbox"></i>Answers<span ng-if="vm.slTries(r)"> · {{ vm.slTries(r) }}</span></button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slPub(r)"><i class="fas" ng-class="r.published ? 'fa-eye-slash' : 'fa-eye'"></i>{{ r.published ? 'Make it a draft' : 'Publish' }}</button>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-click="vm.slAsk(s, r)" no-busy-guard><i class="fas fa-unlink"></i>Take it off here</button>
+    </div>
+    <!-- reading or a video -->
+    <!-- a video on its way (owner, 23 Nov 2026): what is happening, in the one word set, and the way out when it failed -->
+    <div class="crs-it__say" ng-if="vm.sl.it === vm.slId(s, r) && r.kind === 'm' && r.state === 'processing'">
+      <div class="ta-note ta-note--info" ng-if="vm.sl.vinfo.convert_available !== false"><i class="fas fa-film"></i><div><b>Being prepared.</b> The video is being converted so that it plays in every browser. That usually takes a few minutes; this page shows it as soon as it is ready, and students see it then.</div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.sl.vinfo.convert_available === false"><i class="fas fa-hourglass-half"></i><div><b>Being prepared.</b> This server cannot convert videos yet, so it waits here. Nothing is lost: it is prepared as soon as conversion is switched on.</div></div>
+    </div>
+    <div class="crs-it__say" ng-if="vm.sl.it === vm.slId(s, r) && r.kind === 'm' && r.state === 'failed'">
+      <div class="ta-note ta-note--bad"><i class="fas fa-exclamation-circle"></i><div><b>Couldn’t be prepared.</b> {{ vm.slVideo(r).reason_words || 'Something went wrong while preparing this video.' }}</div></div>
+    </div>
+    <div class="crs-it__acts" ng-if="vm.sl.it === vm.slId(s, r) && r.kind === 'm'">
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="r.state === 'failed' && vm.slVideo(r).can_retry" ng-click="vm.slRetry(r)" ng-disabled="vm.sl.busy"><i class="fas fa-redo"></i>Try again</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': !vm.slVideo(r).can_retry}" ng-if="r.state === 'failed'" ng-click="vm.slDlg('again', s, r)" no-busy-guard><i class="fas fa-file-upload"></i>Upload another file</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('mat', s, r)" no-busy-guard><i class="fas fa-pen"></i>Title and description</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="r.state === 'published' || r.state === 'draft'" ng-click="vm.slView(r, s)" no-busy-guard><i class="fas" ng-class="r.type === 'video' ? 'fa-play' : 'fa-external-link-alt'"></i>{{ r.type === 'video' ? 'Play' : 'View' }}</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="r.state === 'published' || r.state === 'draft'" ng-click="vm.slDlg('share', s, r)" no-busy-guard><i class="fas fa-paper-plane"></i>Share with students</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="r.state === 'published' || r.state === 'draft'" ng-click="vm.slDlg('acc', s, r)" no-busy-guard><i class="fas fa-user-check"></i>Who opened it</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slPub(r)"><i class="fas" ng-class="r.published ? 'fa-eye-slash' : 'fa-eye'"></i>{{ r.published ? 'Make it a draft' : 'Publish' }}</button>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-click="vm.slAsk(s, r)" no-busy-guard><i class="fas fa-trash"></i>Delete</button>
+    </div>
+    <div class="crs-confirm" ng-if="vm.sl.ask === vm.slId(s, r)">
+      <div class="ta-confirm ta-confirm--inline"><span>{{ r.kind === 'q' ? 'Take ' + r.title + ' off ' + (s.bef ? 'before' : 'after') + ' this ' + s.what + '?' : 'Delete ' + r.title + '?' }}</span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slKeep()" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.slDel(s, r)" ng-disabled="vm.sl.busy">{{ r.kind === 'q' ? 'Take it off' : 'Delete' }}</button></div>
+      <span class="crs-line">{{ r.kind === 'q' ? 'The questionnaire and its answers stay; it is only no longer listed here.' : 'Students lose it, and who opened it is no longer shown.' }}</span>
+    </div>
+  </div>
+
+  <div class="crs-el__empty" ng-if="!s.refs.length">Nothing {{ s.bef ? 'before' : 'after' }} this {{ s.what }}.</div>
+  <div class="crs-slot__add"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('addq', s)" no-busy-guard><i class="fas fa-clipboard-list"></i>Add a questionnaire</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('mat', s)" no-busy-guard><i class="fas fa-file-upload"></i>Add reading or a video</button></div>
+</section>

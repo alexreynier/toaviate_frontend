@@ -1,0 +1,68 @@
+<!-- Manage Club v2 › Training › To do (dashboard.v2.mc_training). Design: mockups/manage-club/training.html, page "To do".
+     McTrnTodoController (js/v2/mc_training/mc_training.js). Prefix mct-. -->
+<main class="ta-page mct">
+  <mc-bar icon="fa-chalkboard-teacher" area="admin" title="Training" sub="{{ vm.sub }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><mct-tabs page="home" tabs="vm.tabs"></mct-tabs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- a new club: nothing to do yet -->
+  <section class="ta-card" data-card="newclub" ng-if="vm.d && vm.d.new_club">
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-chalkboard-teacher"></i></span><h4>Nothing to do here yet</h4>
+      <p>Once flights are booked in with an instructor, this page shows which of them still need a training record, and who has to do what.</p>
+      <div class="mct-emptybtns" ng-if="vm.d.imports_on !== false"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('import')" no-busy-guard><i class="fas fa-file-import"></i>Bring in records from a workbook</button></div></div>
+  </section>
+
+  <!-- where the training records stand -->
+  <section class="ta-card mct-pipe" data-card="pipeline" ng-class="{'mct-pipe--in': vm.fresh}" ng-if="vm.d && !vm.d.new_club && vm.c.all">
+    <div class="ta-sh"><div><h3>Where the training records stand</h3>
+      <p>{{ vm.nf(vm.c.all) }} flights that taught someone since {{ vm.since }}. <span ng-if="vm.c.left"><b>{{ vm.nf(vm.c.left) }}</b> still have to reach a confirmed record.</span><span ng-if="!vm.c.left">Every one has its record.</span></p></div></div>
+    <div class="mct-pipe__bar" role="img" aria-label="{{ vm.aria }}"><span class="mct-pipe__seg mct-pipe__seg--{{ s.tone }}" ng-repeat="s in vm.segs" ng-show="s.n" ng-attr-style="--n:{{ s.n }}"></span></div>
+    <div class="mct-pipe__steps">
+      <span class="mct-contents" ng-repeat="s in vm.segs track by s.k">
+        <i class="fas fa-chevron-right mct-pipe__arrow" aria-hidden="true" ng-if="!$first"></i>
+        <button type="button" class="mct-pipe__step" data-step="{{ s.k }}" ng-if="s.go && s.n" ng-click="s.go()" no-busy-guard>
+          <span class="mct-pipe__dot mct-pipe__dot--{{ s.tone }}"><i class="fas {{ s.icon }}"></i></span><span class="mct-pipe__txt"><b>{{ vm.nf(s.n) }}</b><span>{{ s.label }}</span><small>{{ s.sub }}</small></span>
+        </button>
+        <span class="mct-pipe__step mct-pipe__step--still" data-step="{{ s.k }}" ng-if="!(s.go && s.n)">
+          <span class="mct-pipe__dot mct-pipe__dot--{{ s.tone }}"><i class="fas {{ s.icon }}"></i></span><span class="mct-pipe__txt"><b>{{ vm.nf(s.n) }}</b><span>{{ s.label }}</span><small>{{ s.n || s.k === 'on' ? s.sub : 'Nothing here' }}</small></span>
+        </span>
+      </span>
+    </div>
+  </section>
+
+  <!-- the four queues -->
+  <div class="mct-qs" ng-class="{'mct-qs--3': vm.qs.length === 3}" ng-if="vm.d && !vm.d.new_club">
+    <button type="button" class="mct-q" ng-repeat="q in vm.qs track by q.k" ng-class="{'mct-q--calm': !q.n}" data-q="{{ q.k }}" ng-click="q.go()" no-busy-guard>
+      <span class="mct-q__hd"><span class="ta-ic" ng-class="q.n ? 'ta-ic--warn' : 'ta-ic--good'"><i class="fas {{ q.n ? q.icon : 'fa-check' }}"></i></span><span class="mct-q__t">{{ q.t }}</span><i class="fas fa-arrow-right mct-q__go"></i></span>
+      <span class="mct-q__n">{{ q.n ? vm.nf(q.n) : q.calm }}</span><span class="mct-q__s">{{ q.n ? q.s : q.calmS }}</span>
+      <span class="mct-q__lines" ng-if="q.lines.length"><span ng-repeat="l in q.lines"><i class="fas {{ l[0] }}"></i>{{ l[1] }}</span></span>
+    </button>
+  </div>
+
+  <div class="mct-two" ng-if="vm.d">
+    <section class="ta-list mct-by" data-card="byinstructor" ng-if="!vm.d.new_club">
+      <div class="ta-group"><span><i class="fas fa-user-tie"></i>Whose flights they are</span><span>{{ vm.nf(vm.byTotal) }}</span></div>
+      <button type="button" class="mct-by__row" ng-repeat="b in vm.by" ng-click="vm.fins(b)" no-busy-guard>
+        <span class="ta-av" ng-if="!b.i.none" ng-attr-style="--av:{{ b.i.c }}" title="{{ b.i.name }}">{{ b.i.code }}</span>
+        <span class="ta-av ta-av--member" ng-if="b.i.none"><i class="fas fa-question"></i></span>
+        <span class="mct-by__t"><b>{{ b.i.none ? 'No instructor named' : b.i.name }}</b><small>{{ b.s }}</small></span>
+        <span class="ta-pill ta-pill--muted" ng-if="b.pill"><i class="fas fa-user-slash"></i>{{ b.pill }}</span>
+        <i class="fas fa-chevron-right mct-by__go"></i>
+      </button>
+      <div class="mct-by__none" ng-if="!vm.by.length"><i class="fas fa-check-circle"></i>Nobody has a flight waiting.</div>
+    </section>
+    <section class="ta-list mct-by" data-card="also">
+      <div class="ta-group"><span><i class="fas fa-th-large"></i>Also part of training</span><span></span></div>
+      <button type="button" class="mct-by__row" ng-repeat="a in vm.also" ng-click="vm.open(a)" no-busy-guard>
+        <span class="ta-ic"><i class="fas {{ a.ic }}"></i></span><span class="mct-by__t"><b>{{ a.t }}</b><small>{{ a.s }}</small></span>
+        <i class="fas mct-by__go" ng-class="a.out ? 'fa-external-link-alt' : 'fa-chevron-right'"></i>
+      </button>
+    </section>
+  </div>
+</main>

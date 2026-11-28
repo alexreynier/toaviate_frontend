@@ -1,0 +1,82 @@
+<!-- one receipt on the desk (mockup vReview): the photo beside the three things the office can correct, the flight, then
+     "What approving does" and the decision. Included inside <section class="ta-card lub-review">. -->
+<div class="lub-backrow"><button type="button" class="ta-btn ta-btn--sm lub-backbtn" ng-click="vm.closeRv()" no-busy-guard data-e2e="lub-back"><i class="fas fa-arrow-left"></i>To check ({{ vm.Q.all.length }})</button><span class="lub-rv__nav">{{ vm.at() + 1 }} of {{ vm.Q.list.length }}</span></div>
+<div class="lub-rv__hd">
+  <span class="ta-av ta-av--member" title="Member"><i class="fas fa-user"></i></span>
+  <div class="lub-rv__who"><b>{{ vm.sel._name }}</b><span>Filed {{ vm.sel.filed_at | mcDay }}, {{ vm.F.time(vm.sel.filed_at) }} · {{ vm.sel.source === 'aircraft' ? 'from the aircraft’s page' : 'when booking in' }}</span></div>
+  <span class="ta-pill ta-pill--muted" ng-if="vm.paidPill(vm.sel)">Paid {{ vm.K.money(vm.sel.entered.paid, vm.rules.currency) }}</span>
+  <span class="ta-pill ta-pill--warn" ng-if="vm.sel.claim"><i class="fas fa-hand-holding-usd"></i>Pays back {{ vm.K.money(vm.sel.filed_back != null ? vm.sel.filed_back : vm.sel.pays_back, vm.rules.currency) }}</span>
+  <span class="ta-pill ta-pill--muted" ng-if="!vm.sel.claim"><i class="fas fa-ban"></i>Nothing claimed</span>
+  <span class="lub-rv__nav ta-desk-only">{{ vm.at() + 1 }} of {{ vm.Q.list.length }}<button type="button" class="ta-ib" ng-click="vm.step(-1)" aria-label="The one before" ng-disabled="vm.at() <= 0" no-busy-guard><i class="fas fa-chevron-up"></i></button><button type="button" class="ta-ib" ng-click="vm.step(1)" aria-label="The next one" ng-disabled="vm.at() >= vm.Q.list.length - 1" no-busy-guard><i class="fas fa-chevron-down"></i></button></span>
+</div>
+<div class="ta-note ta-note--info" ng-if="vm.sel.asked" data-e2e="lub-asked"><i class="fas fa-camera"></i><div><b>Waiting for {{ vm.sel._first }}.</b> You asked for a clearer photo {{ vm.K.ago(vm.sel.asked.at, vm.rules.today) | lowercase }}: “{{ vm.sel.asked.message }}” You can still decide now.</div></div>
+<div class="ta-note ta-note--info" ng-if="!vm.sel.asked && vm.sel.resent_at"><i class="fas fa-camera"></i><div><b>{{ vm.sel._first }} sent a new photo</b> {{ vm.K.ago(vm.sel.resent_at, vm.rules.today) | lowercase }}, after you asked for a clearer one.</div></div>
+<div class="ta-note ta-note--warn" ng-if="vm.sel.flag" data-e2e="lub-flag"><i class="fas fa-flag"></i><div><b>Look at this one first.</b> {{ vm.flagWords(vm.sel) }}</div></div>
+<!-- deciding your own claim is allowed and noted on the receipt (owner, 21 Nov 2026, QUESTIONS.md Q19 b) -->
+<div class="ta-note ta-note--info" ng-if="vm.mine(vm.sel)" data-e2e="lub-own"><i class="fas fa-user-check"></i><div><b>{{ vm.mine(vm.sel) === 'paid_to' ? 'This claim is paid to your own account.' : 'This is your own ' + (vm.sel.claim ? 'claim.' : 'record.') }}</b> You can approve or decline it yourself; the receipt will say so.</div></div>
+<div class="ta-note ta-note--{{ vm.rvNote.tone }}" ng-if="vm.rvNote" data-e2e="lub-rvnote"><i class="fas {{ vm.rvNote.ic }}"></i><div><b>{{ vm.rvNote.t }}</b> {{ vm.rvNote.s }}</div></div>
+
+<div class="lub-rv__body">
+  <!-- the receipt as it was photographed -->
+  <div class="lub-photo" ng-if="vm.sel.photo" style="--rot: {{ vm.sel._rot }}" data-e2e="lub-photo">
+    <button type="button" class="lub-photo__img" ng-if="vm.photoOf(vm.sel).state === 'ready'" ng-click="vm.full(vm.sel)" aria-label="Open the receipt full screen" no-busy-guard><img ng-src="{{ vm.photoOf(vm.sel).url }}" alt="The receipt {{ vm.sel._first }} photographed"></button>
+    <span class="ta-spin lub-photo__wait" ng-if="vm.photoOf(vm.sel).state === 'loading'" aria-label="Loading the photo"></span>
+    <span class="lub-photo__gone" ng-if="vm.photoOf(vm.sel).state === 'none'"><i class="fas fa-image"></i>The photo couldn’t be loaded</span>
+    <span class="lub-stamp lub-stamp--{{ vm.stamp.k }}" ng-if="vm.stamp && vm.stamp.id === vm.sel.id">{{ vm.stamp.k === 'ok' ? 'Approved' : vm.stamp.k === 'no' ? 'Declined' : 'Sent back' }}</span>
+    <div class="lub-photo__bar"><span class="lub-photo__cap">Click the receipt to zoom</span><button type="button" class="lub-photo__btn" ng-click="vm.full(vm.sel)" ng-disabled="vm.photoOf(vm.sel).state !== 'ready'" no-busy-guard data-e2e="lub-full"><i class="fas fa-expand"></i>Full screen</button></div>
+  </div>
+  <div class="lub-photo lub-photo--none" ng-if="!vm.sel.photo"><i class="fas fa-receipt"></i><b>No photo</b><span>{{ vm.sel.claim ? vm.sel._first + ' claimed without one.' : 'Nothing was claimed, so none was needed. This is only the record of what went in.' }}</span>
+    <span class="lub-stamp lub-stamp--{{ vm.stamp.k }}" ng-if="vm.stamp && vm.stamp.id === vm.sel.id">{{ vm.stamp.k === 'ok' ? 'Approved' : vm.stamp.k === 'no' ? 'Declined' : 'Sent back' }}</span></div>
+
+  <div class="lub-rv__side">
+    <!-- what the receipt says: the three things the office can correct -->
+    <div class="ta-panel lub-says">
+      <div class="lub-says__hd"><i class="fas" ng-class="vm.sel.item === 'Oil' ? 'fa-oil-can' : 'fa-gas-pump'"></i><span>{{ vm.K.item(vm.sel.item) }} for</span><span class="ta-ac" ng-attr-style="{{ vm.acOf(vm.sel.registration).c ? '--ac:' + vm.acOf(vm.sel.registration).c : undefined }}" title="{{ vm.sel.registration }}">{{ vm.sel.registration }}<span ng-if="vm.acOf(vm.sel.registration).type">{{ vm.acOf(vm.sel.registration).type }}</span></span></div>
+      <span class="lub-says__sub">Change a figure only where the receipt says something different.</span>
+      <div class="lub-says__grid">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.fe.qty, 'lub-field--changed': vm.changed('qty')}"><label class="ta-label" for="lub-qty">Quantity</label>
+          <span class="lub-unit"><input class="ta-input" id="lub-qty" inputmode="decimal" autocomplete="off" ng-model="vm.ed.qty" ng-change="vm.edited('qty')" ng-disabled="!!vm.stamp || !vm.ready" data-e2e="lub-qty"><b>{{ vm.K.unit(vm.sel.item, true) }}</b></span>
+          <span class="ta-field__msg" ng-if="vm.fe.qty">{{ vm.fe.qty }}</span>
+          <span class="lub-was" ng-if="!vm.fe.qty && vm.changed('qty')"><i class="fas fa-pen"></i>{{ vm.sel._first }} entered {{ vm.K.qn(vm.sel.entered.quantity, vm.sel.item) }}. <button type="button" class="ta-link" ng-click="vm.putBack('qty')" no-busy-guard data-e2e="lub-back-qty">Put it back</button></span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.fe.price, 'lub-field--changed': vm.changed('price')}"><label class="ta-label" for="lub-price">Price paid <em ng-if="!vm.sel.claim">(optional)</em></label>
+          <span class="lub-price"><mc-pick ng-model="vm.ed.cur" list="vm.cur.list" recent="vm.recentCur" recent-label="Most used" noun="currency" icon="fa-coins" pick-id="lub-cur" label="Currency" bar on-change="vm.edited('cur')" disabled="!!vm.stamp || !vm.ready"></mc-pick><input class="ta-input" id="lub-price" inputmode="decimal" autocomplete="off" placeholder="0.00" ng-model="vm.ed.price" ng-change="vm.edited('price')" ng-disabled="!!vm.stamp || !vm.ready" data-e2e="lub-price"></span>
+          <span class="ta-field__msg" ng-if="vm.fe.price">{{ vm.fe.price }}</span>
+          <span class="lub-was" ng-if="!vm.fe.price && vm.changed('price')"><i class="fas fa-pen"></i>{{ vm.sel._first }} entered {{ vm.K.money(vm.sel.entered.price || 0, vm.sel.entered.currency) }}. <button type="button" class="ta-link" ng-click="vm.putBack('price')" no-busy-guard>Put it back</button></span></div>
+        <div class="lub-fx lub-says__wide" ng-if="vm.calcOk && vm.calc.fx"><i class="fas fa-exchange-alt"></i><span><b>{{ vm.fxLine() }}</b> {{ vm.fxSub() }}</span></div>
+        <div class="lub-rate lub-says__wide" ng-if="vm.rateHtml" ng-class="vm.rateCls()" data-e2e="lub-rate"><i class="fas" ng-class="vm.rateIcon()"></i><span ng-bind-html="vm.rateHtml"></span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.fe.on, 'lub-field--changed': vm.changed('on')}"><span class="ta-label">Bought on</span>
+          <ta-date-picker ng-model="vm.ed.on" options="vm.dateOpts()" format="short" block="true" ng-change="vm.edited('on')"></ta-date-picker>
+          <span class="ta-field__msg" ng-if="vm.fe.on">{{ vm.fe.on }}</span>
+          <span class="lub-was" ng-if="!vm.fe.on && vm.changed('on')"><i class="fas fa-pen"></i>Filed as {{ vm.sel.entered.bought_on | mcDay }}. <button type="button" class="ta-link" ng-click="vm.putBack('on')" no-busy-guard>Put it back</button></span>
+          <span class="ta-hint" ng-if="!vm.fe.on && !vm.changed('on')">The date on the receipt{{ vm.rules.home_price_on && vm.sel.claim ? ': it decides the home price.' : '.' }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.fe.no}"><label class="ta-label" for="lub-no">Seller’s receipt number <em>(optional)</em></label>
+          <input class="ta-input" id="lub-no" autocomplete="off" placeholder="Printed on the receipt" maxlength="40" ng-model="vm.ed.no" ng-disabled="!!vm.stamp || !vm.ready" data-e2e="lub-no">
+          <span class="ta-field__msg" ng-if="vm.fe.no">{{ vm.fe.no }}</span></div>
+      </div>
+    </div>
+    <!-- the flight and its invoice -->
+    <div class="ta-panel ta-panel--white lub-flight">
+      <div class="lub-flight__row" ng-if="vm.sel.flight"><i class="fas fa-plane ta-muted"></i><span><b>{{ vm.sel.flight.date | mcDay }}</b> · {{ vm.flightWords(vm.sel.flight) }}<span ng-if="vm.sel.flight.charge"> · the flight cost {{ vm.K.money(vm.sel.flight.charge, vm.rules.currency) }}</span><span ng-if="!vm.sel.flight.booked_in"> · not booked in yet</span></span></div>
+      <div class="lub-flight__row" ng-if="vm.sel.flight"><i class="fas fa-file-invoice-dollar ta-muted"></i>
+        <span ng-if="vm.sel.claim && vm.sel.credited && vm.sel.credited.amount > 0"><b>{{ vm.K.money(vm.sel.credited.amount, vm.rules.currency) }} was credited</b><span ng-if="vm.sel.credited.invoice"> on <span class="ta-ref">{{ vm.sel.credited.invoice.invoice_number }}</span></span> when {{ vm.sel._first }} booked in.</span>
+        <span ng-if="vm.sel.claim && !(vm.sel.credited && vm.sel.credited.amount > 0)">{{ vm.sel.flight.booked_in ? 'Nothing has been credited for it yet.' : 'Credited on the flight’s invoice when it is booked in.' }}</span>
+        <span ng-if="!vm.sel.claim"><span ng-if="vm.sel.flight.invoice_number">On <span class="ta-ref">{{ vm.sel.flight.invoice_number }}</span>. </span>No credit: nothing was claimed.</span></div>
+      <div class="lub-flight__btns" ng-if="vm.sel.flight"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.goFlight(vm.sel)" no-busy-guard><i class="fas fa-paper-plane"></i>The flight</button><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.canInvoices() && (vm.sel.flight.invoice_id || vm.sel.credited.invoice)" ng-click="vm.goInvoice(vm.sel)" no-busy-guard><i class="fas fa-file-invoice-dollar"></i>The invoice</button></div>
+      <div class="lub-flight__row" ng-if="!vm.sel.flight"><i class="fas fa-plane-slash ta-muted"></i><span><b>Not on a flight.</b> {{ vm.sel._first }} filed it from the aircraft’s page{{ vm.sel.claim ? ', so nothing has been credited yet.' : '.' }}</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- what approving does: the same before → after box as everywhere, worked out by the server as you type -->
+<div class="mc-delta lub-does" ng-class="{'lub-does--money': vm.money}" data-e2e="lub-does">
+  <span class="mc-delta__k">What approving does<span class="ta-spin ta-spin--dark lub-does__spin" ng-if="vm.calcBusy"></span></span>
+  <div class="mc-delta__row" ng-repeat="x in vm.does track by $index" ng-class="{'lub-tick': vm.anim === 'calc' && $index < 3}"><span><i class="fas {{ x.ic }}"></i><span ng-bind-html="x.k"></span></span><b ng-bind-html="x.v"></b></div>
+</div>
+<div class="ta-confirm ta-confirm--inline lub-sure" ng-if="vm.sure" data-e2e="lub-sure"><span ng-bind-html="vm.sureHtml"></span><button type="button" class="ta-btn" ng-click="vm.sure = false" ng-disabled="vm.busy" no-busy-guard>Go back</button><button type="button" class="ta-btn ta-btn--good" ng-click="vm.approve()" ng-disabled="vm.busy" no-busy-guard data-e2e="lub-sure-go"><span class="ta-spin" ng-if="vm.busy"></span><i class="fas fa-check" ng-if="!vm.busy"></i>Yes, approve</button></div>
+<div class="ta-actionbar lub-acts" ng-if="!vm.sure && vm.ready" data-e2e="lub-acts">
+  <button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.openDecline()" ng-disabled="!!vm.stamp || vm.busy" no-busy-guard data-e2e="lub-decline"><i class="fas fa-times"></i><span>Decline</span><span class="lub-kbd">D</span></button>
+  <button type="button" class="ta-btn lub-ask" ng-if="vm.sel.photo && !vm.sel.asked" ng-click="vm.openAsk()" ng-disabled="!!vm.stamp || vm.busy" title="Ask for a clearer photo" aria-label="Ask for a clearer photo" no-busy-guard data-e2e="lub-ask"><i class="fas fa-camera"></i><span>Ask for a clearer photo</span></button>
+  <span class="ta-sp"></span>
+  <button type="button" class="ta-btn ta-btn--good" ng-click="vm.approve()" ng-disabled="!!vm.stamp || vm.busy || vm.calcBusy" no-busy-guard data-e2e="lub-approve"><span class="ta-spin" ng-if="vm.busy"></span><i class="fas fa-check" ng-if="!vm.busy"></i>{{ vm.label }}<span class="lub-kbd">A</span></button>
+</div>
+<div class="lub-keys"><span><span class="lub-kbd">A</span>approve</span><span><span class="lub-kbd">D</span>decline</span><span><span class="lub-kbd">↑</span><span class="lub-kbd">↓</span>the one before, the next</span></div>

@@ -1,0 +1,23 @@
+<!-- <currency-ack-dialog> (js/directives/currencyAckDialog.js): "You are out of currency" — the v2 booking panel and v2 Find a
+     slot (E18, owner 22 Nov 2026). The pilot ticks to say they know; staff press "Book it anyway" (their override). -->
+<div class="popup_bg cak" ng-if="ask" ng-click="cancel()" data-e2e="currency-ack">
+  <div class="popup_box cak__box" ng-click="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="cak-title">
+    <div class="cak__icon"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></div>
+    <h3 id="cak-title">{{ ask.title }}</h3>
+    <p class="cak__msg">{{ ask.self ? 'For this flight' : 'For ' + ask.pilot.name + '\'s flight' }}{{ ask.day ? ' on ' + ask.day : '' }}, the club's records show:</p>
+    <ul class="cak__list" data-e2e="currency-ack-items">
+      <li ng-repeat="t in ask.items track by $index"><i class="fas fa-times-circle" aria-hidden="true"></i><span>{{ t }}</span></li>
+    </ul>
+    <p class="cak__level" ng-if="ask.level">Solo hire level: <b>{{ ask.level }}</b></p>
+    <label class="cak__tick" ng-if="ask.self" for="cak-ack" ng-class="{'cak__tick--on': st.ticked}">
+      <input type="checkbox" id="cak-ack" ng-model="st.ticked">
+      <span>{{ ask.ack_text }}</span>
+    </label>
+    <p class="cak__note" ng-if="!ask.self"><i class="fas fa-user-shield" aria-hidden="true"></i> You can still book it for them. The club's staff will see it marked "Booked outside currency" on the schedule.</p>
+    <p class="cak__note" ng-if="ask.self"><i class="fas fa-info-circle" aria-hidden="true"></i> The club's staff will see this booking marked "Booked outside currency".</p>
+    <div class="cak__acts">
+      <button type="button" class="cak__btn cak__btn--quiet" ng-click="cancel()" ng-disabled="busy" no-busy-guard>Not now</button>
+      <button type="button" class="cak__btn cak__btn--go" id="cak-go" ng-click="go()" ng-disabled="busy || (ask.self && !st.ticked)">{{ ask.self ? 'Book it' : 'Book it anyway' }}</button>
+    </div>
+  </div>
+</div>

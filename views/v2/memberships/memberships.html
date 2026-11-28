@@ -72,7 +72,7 @@
     <!-- memberships -->
     <div class="mem-sec" ng-if="!vm.loading && (vm.memberships.length || vm.requests.length)"><span class="ta-sec-k">Your memberships · {{ vm.memberships.length }}</span><a class="ta-link" ui-sref="dashboard.my_account.payment_methods"><i class="far fa-credit-card"></i>Saved cards</a></div>
     <div class="mem-grid" ng-if="!vm.loading && (vm.memberships.length || vm.requests.length)">
-      <article class="ta-card mem-card" ng-repeat="m in vm.sorted track by m.id" ng-class="{'ta-card--attn': m.attn}" data-e2e="mem-card">
+      <article class="ta-card mem-card" ng-repeat="m in vm.sorted track by m.id" ng-class="{'ta-card--attn': m.attn, 'mem-card--renewed': vm.flash == m.id}" data-e2e="mem-card" data-member="{{ m.id }}">
         <div class="mem-hd">
           <span class="mem-mono" aria-hidden="true">{{ m.mono }}</span>
           <div class="mem-hd__t"><h3>{{ m.title }}</h3><p ng-if="m.afIcao || m.afName"><b class="ta-icao" ng-if="m.afIcao">{{ m.afIcao }}</b><span>{{ m.afName }}</span></p><p ng-if="!m.afIcao && !m.afName && m.startTxt"><span>Member since {{ m.startTxt }}</span></p></div>
@@ -84,9 +84,9 @@
         <div class="mem-period" ng-if="!m.passenger && !m.ends"><div class="mem-period__row"><span>No end date</span><span class="ta-num" ng-if="m.startTxt && (m.afIcao || m.afName)">Member since {{ m.startTxt }}</span></div>
           <span class="mem-period__s">{{ m.free ? 'A free membership — it never needs renewing.' : 'A one-off membership — it never needs renewing.' }}</span></div>
         <div class="mem-period" ng-if="!m.passenger && m.ends">
-          <div class="mem-period__row"><span>{{ m.days < 0 ? 'Ended' : m.autoRenew ? 'Renews' : 'Ends' }} <b>{{ m.endsTxt }}</b></span><span class="ta-num">{{ m.daysTxt }}</span></div>
+          <div class="mem-period__row"><span>{{ m.days < 0 ? 'Ended' : m.renews ? 'Renews' : 'Ends' }} <b>{{ m.endsTxt }}</b></span><span class="ta-num">{{ m.daysTxt }}</span></div>
           <div class="ta-meter {{ m.meter }}" role="img" aria-label="{{ m.done }}% of this membership period used"><div class="ta-meter__bar" style="--v: {{ m.done }}%"></div></div>
-          <span class="mem-period__s">{{ m.days < 0 ? 'You can\'t book with this club until you join again.' : (m.autoRenew ? 'Auto-renew on' : 'Auto-renew off — it won\'t renew on its own') + (m.startTxt ? (m.st.future ? ' · starts ' : ' · started ') + m.startTxt : '') }}</span>
+          <span class="mem-period__s">{{ m.days < 0 ? (m.rnOpen ? 'You can\'t book with this club until this renewal is paid.' : 'You can\'t book with this club until you join again.') : (m.rnOpen ? 'This renewal is not paid, so it won\'t renew on its own' : m.autoRenew ? 'Auto-renew on' : 'Auto-renew off — it won\'t renew on its own') + (m.startTxt ? (m.st.future ? ' · starts ' : ' · started ') + m.startTxt : '') }}</span>
         </div>
 
         <div class="mem-pay" ng-if="!m.passenger && m.st.t !== 'bad'">
@@ -96,8 +96,19 @@
         </div>
         <div class="ta-note ta-note--warn" ng-if="m.st.why === 'pay' && m.pay.card"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div>Your default card {{ vm.D.expTxt(m.pay.card) }}, before this renews on {{ m.endsTxt }}. Add a new card or switch to direct debit.</div></div>
 
+        <!-- "Renew now" (owner, 23 Nov 2026): what happened to a renewal, in the server's words -->
+        <div class="ta-note ta-note--bad" ng-if="m.rn.undone" data-e2e="mem-undone"><i class="fas fa-undo" aria-hidden="true"></i><div>{{ m.rn.undone.words }}<span ng-if="!m.rn.can && m.rn.words"> {{ m.rn.words }}</span></div></div>
+        <div class="ta-note ta-note--warn" ng-if="m.rn.state === 'to_pay'" data-e2e="mem-topay"><i class="fas fa-file-invoice" aria-hidden="true"></i><div>Invoice {{ m.rn.invoice.number }} for your renewal is waiting to be paid. Your membership renews as soon as it is paid, to {{ vm.D.fDate(m.rn.new_end) }}.</div></div>
+        <div class="ta-note ta-note--info" ng-if="m.rn.with_bank" data-e2e="mem-withbank"><i class="fas fa-university" aria-hidden="true"></i><div>{{ m.rn.with_bank.words }}</div></div>
+        <div class="ta-note ta-note--info" ng-if="m.rn.state === 'in_progress'"><i class="fas fa-hourglass-half" aria-hidden="true"></i><div>{{ m.rn.words }}</div></div>
+        <!-- 24 Nov 2026: inside the window but nothing to renew with here (their direct debit while the collection is off, no way
+             to pay, a paused club): the reason in one sentence -->
+        <p class="mem-rn-why" ng-if="m.rn && !m.rn.can && m.rn.state === 'open' && m.rn.words" data-e2e="mem-rn-why">{{ m.rn.words }}</p>
+
         <div class="mem-acts" ng-if="!m.passenger">
-          <button type="button" class="ta-btn ta-btn--sm" ng-if="m.st.t === 'bad'" ng-click="vm.rejoin(m)"><i class="fas fa-redo"></i>Join again</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="m.rn.can" ng-click="vm.renewNow(m)" data-e2e="mem-renew-now" no-busy-guard><i class="fas fa-sync-alt"></i>{{ vm.rn.label(m.rn) }}</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="m.rn.state === 'to_pay' && !m.rn.can" ui-sref="dashboard.my_account.invoices" data-e2e="mem-pay-invoice"><i class="fas fa-file-invoice"></i>Pay the invoice</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="m.st.t === 'bad' && !m.rnOpen" ng-click="vm.rejoin(m)"><i class="fas fa-redo"></i>Join again</button>
           <button type="button" class="ta-btn ta-btn--sm" ng-if="m.st.why === 'ends'" ng-click="vm.renewOn(m)" ng-disabled="m.renewBusy" data-e2e="mem-renew-on"><i class="fas fa-sync-alt"></i>Turn on auto-renew</button>
           <button type="button" class="ta-btn ta-btn--sm" ng-if="m.st.t !== 'bad' && !m.free && m.pay.kind === 'card'" ng-click="vm.cardsFor(m)"><i class="far fa-credit-card"></i>{{ m.pay.problem ? 'Add a card' : 'Manage cards' }}</button>
           <button type="button" class="ta-btn ta-btn--sm" ng-if="m.st.t !== 'bad' && !m.free" ng-click="vm.gcl(m, m.hasDD ? 'update' : 'setup')" data-e2e="mem-gcl"><i class="fas fa-university"></i>{{ m.hasDD ? 'Update bank details' : 'Set up direct debit' }}</button>
@@ -108,3 +119,4 @@
     </div>
 </main>
 <div ng-include="'views/v2/memberships/_gcl_dialog.html'"></div>
+<div ng-include="'views/v2/memberships/_renew_dialog.html'"></div>

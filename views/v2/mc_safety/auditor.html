@@ -1,0 +1,76 @@
+<!-- ═══ Manage Club v2 › Safety › Auditor's view (dashboard.v2.mc_safety_auditor /manage_club/sms/audit_view, McSafetyAuditorController) ═══
+     Design: safety.html page "Auditor's view" (safety-assurance.js SA.vAuditor): read only — what an auditor will ask about, then nine
+     blocks of evidence with a one-line verdict each; no reporter named; "Make the evidence pack" = this page as a PDF. -->
+<main class="ta-page sfy-page" data-e2e="sfy-auditor">
+  <mc-bar icon="fa-search" area="safety" title="Auditor’s view" sub="One read-only page: what an inspector asks for, with the record behind each line" back-state="dashboard.v2.mc_safety" back-label="Safety">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div></div>
+  </mc-bar>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.a && vm.st.loading && !vm.st.locked"><mc-skel n="6"></mc-skel></section>
+
+  <div class="sfy-contents" ng-if="vm.a && !vm.st.locked">
+    <div class="ta-note ta-note--good" ng-if="vm.packed" data-e2e="sfy-pack-ready"><i class="fas fa-file-pdf"></i><div><b>The evidence pack is ready:</b> “{{ vm.packed.file_name }}”{{ vm.packed.pages ? ', ' + vm.plural(vm.packed.pages, 'page') : '' }}. <button type="button" class="ta-link" ng-click="vm.openPack()" no-busy-guard>Open it</button></div></div>
+    <section class="ta-hero sfy-audhero"><div class="ta-hero__top"><mc-tag area="safety"></mc-tag><span class="ta-hero__eyebrow">Read only · as it stands on {{ vm.dayLong(vm.a.as_of) }}, {{ vm.F.time(vm.a.as_of) }}</span></div>
+      <div class="mc-hero__row"><div><h2 class="ta-hero__title">{{ vm.a.club.title }}</h2><div class="mc-hero__sub">{{ vm.orgLine }} · the last 12 months</div></div>
+        <div class="mc-hero__btns"><button type="button" class="ta-hero__btn" ng-click="vm.pack()" no-busy-guard data-e2e="sfy-pack"><i class="fas fa-file-pdf"></i>Make the evidence pack</button><button type="button" class="ta-hero__btn" ng-click="vm.print()" no-busy-guard><i class="fas fa-print"></i>Print</button></div></div></section>
+
+    <section class="ta-card ta-card--attn" ng-if="vm.a.gaps.length" data-e2e="sfy-gaps"><div class="sfy-pm__hd"><b class="sfy-h"><i class="fas fa-exclamation-triangle"></i> {{ vm.plural(vm.a.gaps.length, 'thing') }} an auditor will ask about</b><span class="ta-hint" ng-if="vm.a.audit_on">The audit is {{ vm.inDays(vm.F.daysFrom(vm.a.audit_on)) }}</span></div>
+      <ul class="sfy-gaps"><li ng-repeat="g in vm.a.gaps track by $index">{{ g }}</li></ul>
+      <p class="ta-hint">Each is on the worklist with the person who has it. This list is on your screen, not in the pack.</p>
+      <div class="sfy-cardft"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.go('home')" no-busy-guard><i class="fas fa-inbox"></i>Open the worklist</button></div></section>
+    <div class="ta-note ta-note--good" ng-if="!vm.a.gaps.length"><i class="fas fa-check-circle"></i><div><b>Nothing is overdue, unowned or out of date.</b> Every figure below links to its record.</div></div>
+
+    <div class="sfy-evs">
+      <!-- 1. who answers for safety -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.posts) }}"><i class="fas {{ vm.icon(vm.ev.posts, 'fa-user-shield') }}"></i></span><div class="ta-card__ttl"><h3>Who answers for safety</h3><p>{{ vm.ev.posts.v }}</p></div></div>
+        <div class="ta-table-wrap"><table class="ta-table"><thead><tr><th>Post</th><th>Held by</th><th class="ta-desk-only">Since</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.posts.rows track by r.post"><td>{{ r.title }}</td><td><span ng-if="r.holder">{{ r.holder }}</span><b class="mc-noink" ng-if="!r.holder">Nobody</b></td><td class="ta-desk-only">{{ r.since ? vm.date(r.since) : '' }}</td></tr></tbody></table></div></section>
+      <!-- 2. instructors' papers -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.papers) }}"><i class="fas {{ vm.icon(vm.ev.papers, 'fa-id-card') }}"></i></span><div class="ta-card__ttl"><h3>Instructors’ papers</h3><p>{{ vm.ev.papers.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.papers.rows.length"><table class="ta-table"><thead><tr><th>Instructor</th><th>Paper</th><th>Runs out</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.papers.rows track by $index"><td>{{ vm.nm(r.instructor) }}</td><td>{{ r.paper }}</td><td>{{ vm.date(r.expiry) }} <small>{{ (r.st && r.st.label || '').toLowerCase() }}</small></td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.papers.rows.length">Nothing runs out in the next 90 days.</p></section>
+      <!-- 3. reports -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.reports) }}"><i class="fas {{ vm.icon(vm.ev.reports, 'fa-exclamation-triangle') }}"></i></span><div class="ta-card__ttl"><h3>Reports</h3><p>{{ vm.ev.reports.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.reports.rows.length"><table class="ta-table"><thead><tr><th>Reference</th><th>What</th><th class="ta-desk-only">Area</th><th>Where it is</th><th class="ta-desk-only">Open for</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.reports.rows track by r.ref"><td><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_report({ ref: r.ref })">{{ r.ref }}</a></td><td>{{ r.title }}<small ng-if="r.mor && r.mor.required"> · CAA {{ r.mor.reference || 'not filed' }}</small></td><td class="ta-desk-only">{{ r.category }}</td><td>Step {{ r.stage }} of 6: {{ (r.stage_word || '').toLowerCase() }}</td><td class="ta-desk-only">{{ vm.plural(r.days_open || 0, 'day') }}</td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.reports.rows.length">No report is open.</p>
+        <p class="ta-hint"><i class="fas fa-user-secret"></i> No reporter is named on this page or in the pack: nobody at the club can see who sent an anonymous report, and a named one says “a member”.</p></section>
+      <!-- 4. the risk register -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.risks) }}"><i class="fas {{ vm.icon(vm.ev.risks, 'fa-th') }}"></i></span><div class="ta-card__ttl"><h3>The risk register</h3><p>{{ vm.ev.risks.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.risks.rows.length"><table class="ta-table"><thead><tr><th class="ta-desk-only">Reference</th><th>Risk</th><th>Before</th><th>Now</th><th class="ta-desk-only">Owner</th><th class="ta-desk-only">Next review</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.risks.rows track by r.id"><td class="ta-desk-only"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_risk({ id: r.id })">{{ r.ref }}</a></td><td>{{ r.title }}</td><td><sfy-sq x="r.before"></sfy-sq></td><td><sfy-sq x="r.now"></sfy-sq></td><td class="ta-desk-only">{{ vm.nm(r.owner) }}</td><td class="ta-desk-only">{{ r.review_date ? vm.date(r.review_date) : '' }}</td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.risks.rows.length">The register is empty.</p></section>
+      <!-- 5. audits and what they found -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.audits) }}"><i class="fas {{ vm.icon(vm.ev.audits, 'fa-clipboard-check') }}"></i></span><div class="ta-card__ttl"><h3>Audits and what they found</h3><p>{{ vm.ev.audits.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.audits.rows.length"><table class="ta-table"><thead><tr><th class="ta-desk-only">Reference</th><th>Finding</th><th>Level</th><th>Where it is</th><th class="ta-desk-only">By</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.audits.rows track by r.id"><td class="ta-desk-only"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_finding({ id: r.id })">{{ r.ref }}</a></td><td>{{ r.title }}</td><td>{{ r.type_word }}</td><td>{{ r.st.label }}</td><td class="ta-desk-only">{{ r.due_date ? vm.date(r.due_date) : '' }}</td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.audits.rows.length">Every finding is closed.</p></section>
+      <!-- 6. actions overdue -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.late) }}"><i class="fas {{ vm.icon(vm.ev.late, 'fa-clock') }}"></i></span><div class="ta-card__ttl"><h3>Actions overdue</h3><p>{{ vm.ev.late.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.actions_late.rows.length"><table class="ta-table"><thead><tr><th class="ta-desk-only">Reference</th><th>Action</th><th>Owner</th><th>Was due</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.actions_late.rows track by $index"><td class="ta-desk-only"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_action({ id: r.id })">{{ r.ref }}</a></td><td>{{ r.title }}</td><td>{{ vm.nm(r.owner) }}</td><td>{{ vm.date(r.due_date) }} <small ng-if="r.st">({{ r.st.label.toLowerCase() }})</small></td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.actions_late.rows.length">Every action is inside its date.</p></section>
+      <!-- 7. safety meetings -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.meetings) }}"><i class="fas {{ vm.icon(vm.ev.meetings, 'fa-users') }}"></i></span><div class="ta-card__ttl"><h3>Safety meetings</h3><p>{{ vm.ev.meetings.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.meetings.rows.length"><table class="ta-table"><thead><tr><th class="ta-desk-only">Reference</th><th>Meeting</th><th>When</th><th class="ta-desk-only">Came</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.meetings.rows track by $index"><td class="ta-desk-only"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_meetings({ open: r.id })">{{ r.ref }}</a></td><td>{{ r.title }}</td><td>{{ vm.date(r.at) }}</td><td class="ta-desk-only">{{ r.came || r.here || '–' }}</td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.meetings.rows.length">No meetings on record.</p></section>
+      <!-- 8. documents and what members confirmed -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.docs) }}"><i class="fas {{ vm.icon(vm.ev.docs, 'fa-book') }}"></i></span><div class="ta-card__ttl"><h3>Documents and what members confirmed</h3><p>{{ vm.ev.docs.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.documents.rows.length"><table class="ta-table"><thead><tr><th>Document</th><th>Version</th><th class="ta-desk-only">In force since</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.documents.rows track by $index"><td>{{ r.title }}</td><td>v{{ r.version }}</td><td class="ta-desk-only">{{ r.in_force ? vm.date(r.in_force) : '' }}</td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.documents.rows.length">No documents.</p>
+        <div class="ta-table-wrap" ng-if="vm.a.documents.acks.length"><table class="ta-table"><thead><tr><th>Members were asked to read</th><th>Confirmed</th><th class="ta-desk-only">By</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.documents.acks track by $index"><td>{{ r.title }} <small>{{ (vm.M.ACK_KIND[r.kind] || ['', ''])[1].toLowerCase() }}</small></td><td>{{ r.done }} of {{ r.of }}</td><td class="ta-desk-only">{{ r.due ? vm.date(r.due) : '' }}</td></tr></tbody></table></div></section>
+      <!-- 9. changes, and the emergency plan -->
+      <section class="ta-card sfy-ev"><div class="ta-card__hd"><span class="ta-card__icon {{ vm.iconCls(vm.ev.changes) }}"><i class="fas {{ vm.icon(vm.ev.changes, 'fa-random') }}"></i></span><div class="ta-card__ttl"><h3>Changes, and the emergency plan</h3><p>{{ vm.ev.changes.v }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.a.changes.rows.length"><table class="ta-table"><thead><tr><th class="ta-desk-only">Reference</th><th>Change</th><th>Where it is</th><th class="ta-desk-only">Approved by</th></tr></thead><tbody>
+          <tr ng-repeat="r in vm.a.changes.rows track by r.id"><td class="ta-desk-only"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_change({ id: r.id })">{{ r.ref }}</a></td><td>{{ r.title }}</td><td>{{ r.st.label }}</td><td class="ta-desk-only">{{ vm.nm(r.approved_by) || '–' }}</td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.a.changes.rows.length">No changes on record.</p>
+        <p class="ta-hint">{{ vm.a.erp.contacts ? vm.plural(vm.a.erp.contacts, 'emergency contact') + ' on the list.' : 'No emergency contacts on the list.' }} {{ vm.a.students_open ? vm.plural(vm.a.students_open, 'student note') + ' open (counted, never listed).' : '' }}</p></section>
+    </div>
+    <div class="ta-note"><i class="fas fa-eye"></i><div><b>Nothing can be changed from this page.</b> Each reference opens its record. Student notes are counted, never listed. The pack is this page as a PDF, stamped with the day and who made it.</div></div>
+  </div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

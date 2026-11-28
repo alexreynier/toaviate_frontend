@@ -489,6 +489,38 @@ body.night-mode .bkf .bkf-wrq__cancel { color: #93c5fd; }
 .bkf-popup__msg { color: #475569; font-size: 14px; line-height: 1.6; margin: 0; }
 .bkf-popup__api { margin: 8px 0 0; font-size: 13px; color: #64748b; line-height: 1.5; }
 .bkf-popup .bkf-field { text-align: left; margin-top: 12px; }
+/* (the out-of-currency dialog is the shared <currency-ack-dialog>: css/currency-ack.css) */
+
+/* the panel's pop-ups fit the screen under the app header (owner, 22 Nov 2026: "fix both"). The legacy .popup_box is
+   centred on the WINDOW (and ≤768px styles.css gives it 85vh + a 20px margin, !important), so a tall one ran up under the
+   header, and .cancel-confirm__box had no limit at all. Here: centred in the room UNDER the header (--ta-top-offset: 50px
+   classic, 54 / 60px on body.design-v2), never taller than that room, scrolling inside itself, with its buttons kept in
+   view at its bottom edge (sticky). Scoped to the v2 panel (.bkf): classic pages never load these rules' scope. */
+.bkf .bkf-popup .popup_box {
+  --bkfp-pad: 24px;
+  top: calc(var(--ta-top-offset, 50px) + (100% - var(--ta-top-offset, 50px)) / 2) !important;
+  margin: 0 auto !important;
+  max-height: calc(100% - var(--ta-top-offset, 50px) - 24px) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  padding-bottom: 0 !important;
+}
+.bkf .bkf-popup .popup_box .bkf-popup-actions { position: sticky; bottom: 0; z-index: 1; margin: 22px calc(-1 * var(--bkfp-pad)) 0; padding: 12px var(--bkfp-pad) var(--bkfp-pad); background: inherit; }
+.bkf .cancel-confirm { top: var(--ta-top-offset, 50px); padding: 12px; }
+/* (.cancel-confirm .cancel-confirm__box: cancellation-fees.css's :has(.cancel-confirm__reason) rule sets 100vh - 32px) */
+.bkf .cancel-confirm .cancel-confirm__box { --bkfp-pad: 26px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+.bkf .cancel-confirm .cancel-confirm__actions { position: sticky; bottom: 0; z-index: 1; margin: 0 calc(-1 * var(--bkfp-pad)); padding: 12px var(--bkfp-pad) 22px; background: inherit; }
+.bkf .cancel-confirm__label { color: #64748b; }   /* #94a3b8 on #f8fafc was 2.6:1 (owner, 22 Nov: "fix both") */
+/* the chosen cancel reason stays readable while the pointer is still on it (cancellation-fees.css's .crf__reason:hover
+   outranks --on: white text on #f8fafc), and at night (#3b82f6 under white was 3.7:1; a hovered chip turned light) */
+.bkf .crf__reason--on, .bkf .crf__reason--on:hover { background: #1e3a5f; border-color: #1e3a5f; color: #fff; }
+@media (max-width: 768px) {
+  .bkf .bkf-popup .popup_box { --bkfp-pad: 16px; }
+}
+@media (max-width: 480px) {
+  .bkf .cancel-confirm .cancel-confirm__box { --bkfp-pad: 18px; }
+  .bkf .cancel-confirm .cancel-confirm__actions { padding-bottom: 18px; }
+}
 
 /* ── "Booking for" segmented control (Who card; staff of any club, members never see it) ── */
 .bkf-bookingfor { margin-bottom: 12px; }
@@ -811,6 +843,31 @@ body.night-mode .bkf-findslot a { color: #93c5fd; }
 body.night-mode .bkf-field__hint--suggest { color: #93c5fd; }
 body.night-mode .bkf-popup__msg { color: #cbd5e1; }
 body.night-mode .bkf-popup__api { color: #94a3b8; }
+/* the panel's pop-ups at night (owner, 22 Nov 2026: "proceed as suggested"): the legacy .popup_box and .cancel-confirm__box
+   (styles.css) have no night style, so their light text sat on white. Scoped to the v2 panel (.bkf); light mode unchanged. */
+body.night-mode .bkf .bkf-popup .popup_box { background: #1e293b; border-color: #334155; color: #e2e8f0; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5); }
+body.night-mode .bkf .bkf-popup .popup_box h3 { color: #f1f5f9; }
+body.night-mode .bkf .bkf-popup__icon { background: #422006; }
+body.night-mode .bkf .bkf-popup__icon--info { background: #1e3a5f; }
+body.night-mode .bkf .bkf-popup__icon--info i { color: #93c5fd; }
+body.night-mode .bkf .bkf-popup .popup_box--hardblock { border-top-color: #dc2626; }
+body.night-mode .bkf .bkf-popup .hardblock-icon { background: #450a0a; }
+body.night-mode .bkf .bkf-popup .hardblock-title { color: #fca5a5 !important; }
+body.night-mode .bkf .bkf-popup .hardblock-warn { background: #431407; border-color: #9a3412; color: #fed7aa; }
+body.night-mode .bkf .bkf-popup .hardblock-warn i { color: #fb923c; }
+body.night-mode .bkf .cancel-confirm__box { background: #1e293b; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); }
+body.night-mode .bkf .cancel-confirm__icon { background: #450a0a; }
+body.night-mode .bkf .cancel-confirm__title { color: #f1f5f9; }
+body.night-mode .bkf .cancel-confirm__sub { color: #94a3b8; }
+body.night-mode .bkf .cancel-confirm__details { background: #172033; border-color: #334155; }
+body.night-mode .bkf .cancel-confirm__row + .cancel-confirm__row { border-top-color: #334155; }
+body.night-mode .bkf .cancel-confirm__value { color: #e2e8f0; }
+body.night-mode .bkf .cancel-confirm__label { color: #94a3b8; }
+body.night-mode .bkf .crf__reason:hover { background: #334155; border-color: #64748b; color: #f1f5f9; }
+body.night-mode .bkf .crf__reason--on, body.night-mode .bkf .crf__reason--on:hover { background: #2563eb; border-color: #2563eb; color: #fff; }
+body.night-mode .bkf .crf__reason--on .crf__fee-tag { background: rgba(15, 23, 42, 0.35); color: #fff; }
+body.night-mode .bkf .cancel-confirm__btn--keep { background: #273449; border-color: #475569; color: #e2e8f0; }
+body.night-mode .bkf .cancel-confirm__btn--keep:hover:not([disabled]) { background: #334155; }
 body.night-mode .bkf-seg { background: #0f172a; border-color: #334155; }
 body.night-mode .bkf-seg__btn { color: #cbd5e1; }
 body.night-mode .bkf-seg__btn:hover { background: #172033; color: #f1f5f9; }
@@ -867,3 +924,49 @@ body.night-mode > .ui-select-bootstrap.bkf-us .ui-select-choices-row.active .bkf
 body.night-mode > .ui-select-bootstrap.bkf-us .ui-select-choices-row.active .bkf-opt__off, body.night-mode > .ui-select-bootstrap.bkf-us .ui-select-choices-row:hover .bkf-opt__off { color: #fcd34d; }
 
 body.night-mode .bkf-popup__msg--hint { background: #1e3a5f; color: #dbeafe; }
+
+/* ── Rental items on the Extras card (23 Nov 2026; the approved mockup mockups/manage-club/rental-items.html, "What a member
+   sees": picture, name, the line members read, price in words, "N left then", a stepper, the total). One with none left is
+   shown greyed, never hidden. In this file's own idiom (the panel is not a ta-base page). ── */
+.bkf-rent__list { display: grid; gap: 2px; }
+.bkf-rent__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; }
+.bkf-rent__row--on { background: #f0f6fd; box-shadow: inset 0 0 0 1px #bfdbfe; }
+.bkf-rent__row--over { background: #fef3c7; box-shadow: inset 0 0 0 1px #fcd34d; }
+.bkf-rent__pic { flex: none; width: 34px; height: 34px; border-radius: 8px; background: #f1f5f9; color: #2d5a8e; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; overflow: hidden; }
+.bkf .bkf-rent__pic .fas { color: #2d5a8e; }
+.bkf-rent__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bkf-rent__t { display: grid; min-width: 0; font-size: 13px; line-height: 1.35; }
+.bkf-rent__t b { color: #1e293b; font-weight: 700; }
+.bkf-rent__t small { font-size: 12px; color: #64748b; }
+.bkf-rent__t small.bkf-rent__left--none { color: #64748b; font-weight: 700; }
+.bkf-rent__t small.bkf-rent__amt { color: #166534; font-weight: 700; }
+.bkf-rent__t small.bkf-rent__over { color: #92400e; font-weight: 600; }
+.bkf-rent__row--none .bkf-rent__t b, .bkf-rent__row--none .bkf-rent__pic { opacity: 0.55; }
+.bkf-rent__step { display: inline-flex; align-items: center; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; overflow: hidden; }
+.bkf-rent__step button { width: 36px; height: 36px; border: 0; background: transparent; color: #334155; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.bkf-rent__step button:hover:not(:disabled) { background: #f1f5f9; }
+.bkf-rent__step button:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px #93c5fd; }
+.bkf-rent__step button:disabled { color: #cbd5e1; cursor: default; }
+.bkf-rent__n { min-width: 26px; text-align: center; font-size: 14px; font-weight: 800; color: #1e293b; font-variant-numeric: tabular-nums; }
+.bkf-rent__none { font-size: 12px; font-weight: 700; color: #64748b; white-space: nowrap; }
+.bkf-rent__total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; font-size: 13px; color: #334155; }
+.bkf-rent__total b { font-size: 15px; color: #1e293b; font-variant-numeric: tabular-nums; }
+.bkf-rent__note { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+.bkf-rent__refused { margin: 0 0 8px; }
+.bkf-popup__rental { display: block; }   /* the conflict popup: one line per rental item */
+@media (max-width: 768px) {
+  .bkf-rent__step button { width: 44px; height: 44px; }
+}
+body.night-mode .bkf-rent__row--on { background: #172554; box-shadow: inset 0 0 0 1px #1e40af; }
+body.night-mode .bkf-rent__row--over { background: #4a2f0b; box-shadow: inset 0 0 0 1px #92400e; }
+body.night-mode .bkf-rent__pic { background: #1e293b; color: #93c5fd; }
+body.night-mode .bkf .bkf-rent__pic .fas { color: #93c5fd; }
+body.night-mode .bkf-rent__t b, body.night-mode .bkf-rent__n, body.night-mode .bkf-rent__total b { color: #e2e8f0; }
+body.night-mode .bkf-rent__t small, body.night-mode .bkf-rent__none, body.night-mode .bkf-rent__note, body.night-mode .bkf-rent__t small.bkf-rent__left--none { color: #94a3b8; }
+body.night-mode .bkf-rent__t small.bkf-rent__amt { color: #86efac; }
+body.night-mode .bkf-rent__t small.bkf-rent__over { color: #fde68a; }
+body.night-mode .bkf-rent__step { background: #0f172a; border-color: #334155; }
+body.night-mode .bkf-rent__step button { color: #cbd5e1; }
+body.night-mode .bkf-rent__step button:hover:not(:disabled) { background: #1e293b; }
+body.night-mode .bkf-rent__step button:disabled { color: #475569; }
+body.night-mode .bkf-rent__total { border-top-color: #334155; color: #cbd5e1; }

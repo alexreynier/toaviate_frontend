@@ -1,0 +1,323 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   Manage Club v2 — Accounting: The books · Export · Codes · Xero / QuickBooks (package `accounting`, built 20 Nov 2026)
+   The mockup's page CSS (mockups/manage-club/css/club-accounting.css) as it is, prefix acx- (acc- is Invoices and Payments),
+   tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Page root: <main class="ta-page acx"> (views/v2/mc_accounting/accounting.html). App-only additions are in section 7.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+/* white on a solid colour (the numbered step, ToAviate's mark): ta-base writes the same white for it */
+.acx { --acx-on-solid: var(--mc-on, #fff); }
+
+/* ═════ 1. small pieces used on every page ═════ */
+.acx-chev { font-size: 11px; color: var(--ta-faint); transition: transform 0.15s ease; }
+:is(.acx-list, .acx-kinds) .ta-row--open .acx-chev { transform: rotate(180deg); }
+/* an accounting code: monospace, like a reference, wide enough for four figures. Its own (not .ta-ref): it is the thing
+   this page is about, it has states (none, not known, quiet) and it lines up in a column */
+.acx-code { display: inline-flex; align-items: center; justify-content: center; min-width: 50px; padding: 3px 8px; border-radius: var(--ta-r-sm); background: var(--ta-zone-wash); border: 1px solid var(--ta-zone-line); color: var(--ta-zone-ink); font-family: var(--ta-mono); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acx-code--none { background: var(--ta-warn-bg); border-color: var(--ta-warn-line); color: var(--ta-warn-ink); font-family: inherit; font-size: 11.5px; }
+.acx-code--bad { background: var(--ta-bad-bg); border-color: var(--ta-bad-line); color: var(--ta-bad-ink); }
+.acx-code--quiet { background: var(--ta-paper-3); border-color: var(--ta-line); color: var(--ta-muted); }
+/* a name over a quiet line, in this page's own rows (money, codes, references). A list row uses .ta-row__title / __sub */
+.acx-two b, .acx-two > span { display: block; min-width: 0; }
+.acx-two b { font-size: 14px; font-weight: 700; color: var(--ta-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-two > span { font-size: 12.5px; color: var(--ta-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-num { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ta-ink-2); white-space: nowrap; }
+.acx-num small { font-size: 11.5px; color: var(--ta-muted); }
+.acx-neg { color: var(--ta-good-ink); }
+.acx-list .ta-row__main { cursor: pointer; }
+/* a list's own title and sentence, inside .ta-list__tools (ta-base gives a list tools, not a heading) */
+.acx-list__hd { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; width: 100%; }
+.acx-list__hd h3 { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.acx-list__hd > span { font-size: 12.5px; color: var(--ta-muted); }
+.acx-list__hd .ta-seg { margin-left: auto; width: auto; }
+.acx-total { display: grid; gap: 14px; align-items: center; padding: 11px 16px; background: var(--ta-paper-2); border-top: 1px solid var(--ta-line); font-weight: 800; font-size: 13.5px; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.acx-total small { display: block; font-size: 12px; font-weight: 500; color: var(--ta-muted); }
+.acx-foot { padding: 10px 16px 12px; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; line-height: 1.5; color: var(--ta-muted); }
+.acx-foot b { color: var(--ta-ink-2); }
+.acx-hidefig { color: var(--ta-faint); font-weight: 600; font-size: 12.5px; }
+/* figures rise in with ta-base's ta-pop; a row that was just made glows once (the page's own) */
+@keyframes acx-glow { from { box-shadow: var(--ta-focus); background: var(--ta-tint); } }
+.acx-in > * { animation: ta-pop 0.32s ease-out backwards; }
+.acx-in > :nth-child(2) { animation-delay: 0.04s; } .acx-in > :nth-child(3) { animation-delay: 0.08s; } .acx-in > :nth-child(4) { animation-delay: 0.12s; } .acx-in > :nth-child(5) { animation-delay: 0.16s; } .acx-in > :nth-child(n+6) { animation-delay: 0.2s; }
+.acx-flash { animation: acx-glow 1.4s ease-out backwards; }
+
+/* ═════ 2. The books: the period card and the ribbon of months ═════ */
+.acx-period { display: grid; gap: 14px; }
+.acx-period__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.acx-period__fig { display: grid; gap: 3px; min-width: 0; flex: 1 1 360px; }
+.acx-period__k { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.acx-period__v { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.12; color: var(--ta-ink); }
+.acx-period__s { font-size: 13px; line-height: 1.5; color: var(--ta-muted); max-width: 74ch; }
+.acx-period__s b { color: var(--ta-ink-2); font-weight: 700; }
+.acx-period__acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acx-other { min-height: 40px; gap: 9px; }
+.acx-other i:first-child { color: var(--ta-accent); } .acx-other i:last-child { font-size: 10px; color: var(--ta-faint); }
+.acx-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.acx-month { position: relative; display: grid; gap: 2px; align-content: start; min-width: 0; padding: 10px 12px 9px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease; }
+.acx-month:hover { border-color: var(--ta-line-2); background: var(--ta-paper); }
+.acx-month__n { font-size: 14px; font-weight: 800; color: var(--ta-ink); }
+.acx-month__st { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acx-month__st i { font-size: 10px; }
+.acx-month--closed .acx-month__st { color: var(--ta-good-ink); }
+.acx-month--ready, .acx-month--late { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); }
+.acx-month--ready .acx-month__st, .acx-month--late .acx-month__st { color: var(--ta-warn-ink); }
+.acx-month--open .acx-month__st { color: var(--ta-info-ink); }
+.acx-month--on, .acx-month--on:hover { background: var(--ta-paper); border-color: var(--ta-zone); box-shadow: inset 0 0 0 1px var(--ta-zone), var(--ta-shadow-1); }
+.acx-month--on::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: var(--ta-paper); border-right: 2px solid var(--ta-zone); border-bottom: 2px solid var(--ta-zone); transform: rotate(45deg); }
+.acx-month--far .acx-month__n { color: var(--ta-muted); }
+.acx-late { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.acx-late li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: var(--ta-r-control); background: var(--ta-paper); border: 1px solid var(--ta-line); font-size: 13px; }
+.acx-late li b { font-weight: 700; color: var(--ta-ink); }
+.acx-late li span { color: var(--ta-muted); }
+.acx-periodf { flex: none; }
+@media (min-width: 769px) { .acx-periodf .ta-pickmenu { left: auto; right: 0; width: 360px; } }
+
+/* sales by code / by VAT rate */
+.acx-sales { --ta-row-cols: 64px minmax(0, 1fr) 78px 112px 96px 112px 20px; }
+.acx-sales--novat { --ta-row-cols: 64px minmax(0, 1fr) 78px 112px 20px; }
+.acx-sales .ta-row__end, .acx-ledger .ta-row__end { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ta-ink); white-space: nowrap; }
+.acx-row--unc > .ta-row__main { background: var(--ta-warn-wash); }
+.acx-sales .acx-total { grid-template-columns: var(--ta-row-cols); }
+.acx-total .ta-r { text-align: right; }
+/* the lines inside an opened row: one line each on a computer, two on a phone */
+.acx-lrs { display: grid; gap: 0; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); overflow: hidden; }
+.acx-lr { display: grid; grid-template-columns: 62px 88px minmax(0, 1fr) 92px 80px 92px; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--ta-paper-3); font-size: 13px; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.acx-lr:first-child { border-top: 0; }
+.acx-lr--hd { background: var(--ta-paper-2); font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.acx-lr > .ta-r { text-align: right; white-space: nowrap; }
+.acx-lr__t { min-width: 0; }
+.acx-lr__t b { display: block; font-weight: 600; color: var(--ta-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-lr__t span { display: block; font-size: 12px; color: var(--ta-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-lr--novat { grid-template-columns: 62px 88px minmax(0, 1fr) 92px; }
+@media (max-width: 768px) {
+  .acx-lr, .acx-lr--novat { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 11px; }
+  .acx-lr--hd, .acx-lr > .acx-lr__d, .acx-lr > .acx-lr__x { display: none; }
+}
+.acx-vatbox { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--ta-line); background: var(--ta-zone-wash); }
+.acx-vatbox__v { display: grid; }
+.acx-vatbox__v small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); }
+.acx-vatbox__v b { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ta-zone-ink); }
+.acx-vatbox p { flex: 1 1 280px; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+
+/* money in and out: one line per way of paying, then what it cost, then what reaches the bank */
+.acx-money { display: grid; gap: 0; }
+.acx-mrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 9px 0; border-top: 1px solid var(--ta-paper-3); font-size: 13.5px; }
+.acx-mrow:first-child { border-top: 0; }
+.acx-mrow__v { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ta-ink); white-space: nowrap; text-align: right; }
+.acx-mrow--zero { opacity: 0.55; }
+.acx-mrow--sub { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 6px 0; font-size: 13px; border-top: 0; }
+.acx-mrow--sub .acx-mrow__v { font-weight: 600; color: var(--ta-ink-2); }
+.acx-mrow--sum { border-top: 2px solid var(--ta-line); margin-top: 4px; padding-top: 11px; }
+.acx-mrow--sum .acx-mrow__v { font-size: 18px; color: var(--ta-zone-ink); }
+.acx-got { display: grid; gap: 8px; }
+.acx-gotrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; width: 100%; padding: 9px 11px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.acx-gotrow:hover { border-color: var(--ta-line-2); background: var(--ta-paper-2); }
+.acx-gotrow b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ta-ink); }
+.acx-gotrow > span:nth-child(2) { font-size: 12.5px; color: var(--ta-muted); min-width: 0; }
+.acx-gotrow--zero { opacity: 0.6; }
+.acx-gotrow--on { border-color: var(--ta-zone); box-shadow: inset 0 0 0 1px var(--ta-zone); }
+
+/* every entry */
+.acx-ledger { --ta-row-cols: 34px minmax(0, 1.5fr) 96px 92px 210px 104px 20px; }
+.acx-ledger .ta-list__tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.acx-chipsrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.acx-chipsrow .ta-chips { min-width: 0; }
+.acx-chipsrow .mc-acp { flex: 1 1 240px; max-width: 360px; }   /* find a person: the shared picker, beside the button */
+@media (max-width: 768px) { .acx-chipsrow--find { flex-wrap: wrap; } .acx-chipsrow--find .mc-acp { flex: 1 1 100%; max-width: none; } }
+.acx-ic--pay { background: var(--ta-zone-wash); color: var(--ta-zone-ink); }   /* a .ta-ic for money moving (not a sale): the zone's own tone */
+/* where an entry has got to: one sentence under its lines, with what to do about it */
+.acx-where { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.acx-where > i { margin-top: 3px; text-align: center; color: var(--ta-accent); }
+.acx-where b { color: var(--ta-ink); }
+
+/* ═════ 3. Export: the builder beside the preview ═════ */
+.acx-ex { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acx-ex > * { min-width: 0; }
+@media (min-width: 1000px) { .acx-ex { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; } .acx-ex__side { position: sticky; top: 70px; } }
+/* the four numbered questions of the export (a form in steps; .ta-steps is the track of how far something has got) */
+.acx-step { display: grid; gap: 8px; }
+.acx-step + .acx-step { padding-top: 14px; border-top: 1px solid var(--ta-paper-3); }
+.acx-step__k { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.acx-step__n { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ta-zone-grad); color: var(--acx-on-solid); font-size: 11.5px; font-weight: 800; }
+.acx-opts { display: grid; gap: 8px; }
+@media (min-width: 560px) { .acx-opts--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.acx-pchips { display: flex; gap: 6px; flex-wrap: wrap; }   /* .ta-chip choices in a form: they wrap (.ta-chips, a filter bar, scrolls sideways) */
+.acx-prev { border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); overflow: hidden; min-width: 0; }
+.acx-prev__bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ta-line); background: var(--ta-paper); font-size: 12.5px; color: var(--ta-muted); min-width: 0; }
+.acx-prev__bar b { font-family: var(--ta-mono); font-size: 12px; color: var(--ta-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.acx-prev__bar span { margin-left: auto; white-space: nowrap; }
+.acx-prev__scroll { overflow-x: auto; }
+.acx-prev table { border-collapse: collapse; font-family: var(--ta-mono); font-size: 11.5px; white-space: nowrap; }
+.acx-prev th { padding: 7px 10px; text-align: left; font-weight: 700; color: var(--ta-ink-2); background: var(--ta-paper-3); border-bottom: 1px solid var(--ta-line); }
+.acx-prev td { padding: 6px 10px; color: var(--ta-ink-2); border-bottom: 1px solid var(--ta-paper-3); }
+.acx-prev tr:last-child td { border-bottom: 0; }
+.acx-prev__more { padding: 8px 12px; border-top: 1px solid var(--ta-line); background: var(--ta-paper); font-size: 12px; color: var(--ta-muted); }
+.acx-go { display: grid; gap: 8px; }
+.acx-go .ta-btn { min-height: 46px; font-size: 14.5px; white-space: normal; text-align: center; }
+.acx-ex__side { grid-template-columns: minmax(0, 1fr); }
+.acx-hist { --ta-row-cols: 34px minmax(0, 1.5fr) 150px 190px 110px 20px; }
+
+/* ═════ 4. Codes ═════ */
+.acx-how { display: grid; gap: 10px; }
+@media (min-width: 769px) { .acx-how { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; } }
+.acx-how__s { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 10px; align-content: start; padding: 2px 0; min-width: 0; }
+.acx-how__s > .ta-ic { grid-row: span 2; }
+.acx-how__s b { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.acx-how__s span { font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.acx-how__arr { display: none; }
+@media (min-width: 769px) { .acx-how__s { padding: 0 22px; border-left: 1px solid var(--ta-line); } .acx-how__s:first-child { padding-left: 0; border-left: 0; }
+  .acx-how__arr { position: absolute; left: -9px; top: 9px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--ta-paper); color: var(--ta-faint); font-size: 10px; } }
+.acx-krow { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 11px 14px; }
+@media (min-width: 769px) { .acx-krow { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 340px) 34px; gap: 14px; padding: 10px 16px; } }
+.acx-krow--unc { background: var(--ta-warn-wash); }
+.acx-krow__open { justify-self: end; }
+@media (max-width: 768px) { .acx-krow > .acx-codef, .acx-krow > .acx-ro { grid-column: 1 / -1; } .acx-krow__open { grid-column: 1 / -1; justify-self: stretch; } .acx-krow__open .ta-btn { width: 100%; min-height: 44px; } }
+/* a code field: the code, then what the chart of accounts calls it, then "choose" */
+.acx-codef { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; }
+.acx-codef .ta-input { font-family: var(--ta-mono); font-weight: 700; padding-inline: 10px; }
+.acx-codef--changed .ta-input { background: var(--ta-tint); border-color: var(--ta-brand-line); }
+.acx-codef__nm { min-width: 0; font-size: 12.5px; line-height: 1.3; color: var(--ta-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-codef__nm--warn { color: var(--ta-warn-ink); font-weight: 700; } .acx-codef__nm--bad { color: var(--ta-bad-ink); font-weight: 700; }
+.acx-ro { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; color: var(--ta-muted); }
+.acx-ro span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acx-owns { display: grid; gap: 0; }
+.acx-own { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ta-brand-line); }
+.acx-own:first-child { border-top: 0; }
+@media (min-width: 769px) { .acx-own { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); } }
+.acx-novat { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 13px; color: var(--ta-ink-2); }
+.acx-novat .ta-seg { width: auto; flex: 1 1 320px; max-width: 460px; }
+.acx-cgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acx-cgrid > * { min-width: 0; }
+@media (min-width: 1000px) { .acx-cgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.acx-crows { display: grid; gap: 0; }
+.acx-crow { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ta-paper-3); }
+.acx-crow:first-child { border-top: 0; padding-top: 2px; }
+.acx-crow > .acx-codef, .acx-crow > .acx-ro { grid-column: 1 / -1; }
+@media (min-width: 560px) { .acx-crow { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 250px); } .acx-crow > .acx-codef, .acx-crow > .acx-ro { grid-column: auto; } .acx-crow .acx-codef { grid-template-columns: 84px minmax(0, 1fr) auto; } }
+/* changes not saved yet: stays at the foot of the window until they are reviewed (ta-base's action bar is the phone's) */
+.acx-save { position: sticky; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--ta-r-card); border: 1px solid var(--ta-brand-line); background: var(--ta-paper); box-shadow: var(--ta-shadow-2); }
+.acx-save > div:first-child { flex: 1 1 260px; min-width: 0; font-size: 13px; color: var(--ta-ink-2); }
+.acx-save b { color: var(--ta-ink); }
+.acx-refrow { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--ta-paper-3); }
+@media (min-width: 769px) { .acx-refrow { grid-template-columns: 34px minmax(0, 1fr) 200px; padding: 8px 16px; } }
+.acx-refrow .ta-input { font-family: var(--ta-mono); font-weight: 700; }
+@media (max-width: 768px) { .acx-refrow > :last-child { grid-column: 1 / -1; } }
+.acx-chart { display: grid; gap: 12px; }
+@media (min-width: 769px) { .acx-chart { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.acx-chart ul { display: grid; gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; }
+.acx-chart li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ta-ink-2); min-width: 0; }
+/* choose an account: the dialog holds the shared picker and keeps room under it for the list (a phone gives it the screen) */
+@media (min-width: 769px) { .acx-pick { min-height: min(560px, 72vh); align-content: start; } }
+
+/* ═════ 5. Xero / QuickBooks ═════ */
+/* the link: ToAviate ●──────● their books. The dashes travel while it is sending; they stop when paused or broken. */
+.acx-flow { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: 0 4px; }
+.acx-node { display: grid; justify-items: center; gap: 6px; min-width: 96px; text-align: center; }
+.acx-node__m { width: 54px; height: 54px; border-radius: var(--ta-r-card); display: grid; place-items: center; background: var(--ta-zone-grad); color: var(--acx-on-solid); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; box-shadow: var(--ta-shadow-1); }
+.acx-node__m--them { background: var(--ta-paper); color: var(--ta-ink); border: 2px solid var(--ta-line-2); font-size: 21px; font-style: normal; }
+.acx-node b { font-size: 13px; font-weight: 800; color: var(--ta-ink); }
+.acx-node > span:last-child { font-size: 11.5px; color: var(--ta-muted); max-width: 150px; }
+.acx-wire { position: relative; height: 54px; align-self: start; }
+.acx-wire::before { content: ""; position: absolute; left: 0; right: 0; top: 30px; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--w, var(--ta-good)) 0 10px, transparent 10px 18px); background-size: 18px 3px; }
+.acx-wire--on::before { animation: acx-dash 0.9s linear infinite; }
+.acx-wire--paused { --w: var(--ta-warn); } .acx-wire--bad { --w: var(--ta-bad); } .acx-wire--off { --w: var(--ta-line-2); }
+.acx-wire__st { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; }
+@keyframes acx-dash { to { background-position: 18px 0; } }
+.acx-link { display: grid; gap: 16px; }
+@media (min-width: 1000px) { .acx-link { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: center; gap: 28px; } }
+.acx-link__txt { display: grid; gap: 8px; min-width: 0; }
+.acx-link__txt h3 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; color: var(--ta-ink); }
+.acx-link__txt p { font-size: 13px; line-height: 1.5; color: var(--ta-muted); }
+.acx-link__txt p b { color: var(--ta-ink-2); }
+.acx-link__btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.acx-systems { display: grid; gap: 12px; }
+@media (min-width: 769px) { .acx-systems { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .acx-systems { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.acx-sys { display: grid; gap: 12px; grid-template-rows: auto 1fr; align-content: start; }
+.acx-sys > .ta-btn, .acx-sys > .acx-locked { align-self: end; }
+/* "Which Sage do you have?" and the answer for Sage 50: one card in place of the three systems */
+.acx-sageq { width: 100%; max-width: 860px; margin-inline: auto; }
+.acx-sys > .mc-effects { align-content: start; }
+.acx-sageq .acx-sys__hd { align-items: flex-start; }
+.acx-sageq .acx-node__m { width: 46px; height: 46px; border-radius: var(--ta-r-tile); font-size: 17px; flex: none; }
+.acx-sageq .acx-sys__hd h3 { font-size: 20px; letter-spacing: -0.01em; }
+.acx-sageq .acx-sys__hd p { margin-top: 3px; font-size: 13px; line-height: 1.5; max-width: 68ch; }
+.acx-sageq .ta-opt { align-items: flex-start; text-align: left; }
+.acx-sageq .ta-opt__s b { color: var(--ta-ink-2); font-weight: 700; }
+.acx-sageq .ta-opt > i:last-child { margin-top: 4px; color: var(--ta-faint); }
+.acx-backall { justify-self: start; }
+/* what to know, in order: a numbered list with a bold line and a sentence (not a progress track, not "what happens") */
+.acx-know { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.acx-know li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; }
+.acx-know li > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.acx-know b { font-size: 14px; font-weight: 800; color: var(--ta-ink); }
+.acx-know li > span:last-child > span { font-size: 13px; line-height: 1.5; color: var(--ta-muted); }
+.acx-know--sm { gap: 8px; } .acx-know--sm b { font-size: 13px; } .acx-know--sm li > span:last-child > span { font-size: 12.5px; line-height: 1.45; }
+.acx-sys__hd { display: flex; align-items: center; gap: 12px; }
+.acx-sys__hd h3 { font-size: 17px; font-weight: 800; color: var(--ta-ink); }
+.acx-sys__hd p { font-size: 12.5px; color: var(--ta-muted); }
+.acx-sys .acx-node__m { width: 46px; height: 46px; border-radius: var(--ta-r-tile); font-size: 17px; flex: none; }
+.acx-map { display: grid; gap: 0; }
+.acx-maprow { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--ta-paper-3); font-size: 13px; }
+.acx-maprow:first-child { border-top: 0; }
+.acx-maprow > i { font-size: 10px; color: var(--ta-faint); text-align: center; }
+.acx-maprow b { font-weight: 700; color: var(--ta-ink); }
+.acx-maprow small { display: block; font-size: 12px; color: var(--ta-muted); }
+.acx-maprow .ta-seg { width: 100%; }
+.acx-track { display: grid; gap: 12px; }
+.acx-fix { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acx-skel-tile { height: 78px; border-radius: var(--ta-r-tile); }   /* the first load mirrors the five figures; its rows are MC.skel */
+
+/* ═════ 6. phones ═════ */
+@media (max-width: 768px) {
+  .acx-period__v { font-size: 25px; }
+  .acx-period__acts { width: 100%; } .acx-period__acts .ta-btn { flex: 1 1 auto; min-height: 44px; }
+  .acx-periodf { flex: 1 1 100%; } .acx-other { width: 100%; justify-content: flex-start; min-height: 44px; } .acx-other i:last-child { margin-left: auto; }
+  .acx-months { grid-template-columns: repeat(6, 104px); overflow-x: auto; margin-inline: -16px; padding: 2px 16px 10px; scrollbar-width: none; }
+  .acx-months::-webkit-scrollbar { display: none; }
+  .acx-month { min-height: 56px; }
+  .acx-sales .ta-row__lead, .acx-ledger .ta-row__lead { align-self: center; }
+  .acx-total, .acx-sales .acx-total { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 14px; }
+  .acx-total > :not(.acx-total__k):not(.acx-total__v) { display: none; }
+  .acx-list__hd .ta-seg { margin-left: 0; width: 100%; }
+  .acx-chipsrow .ta-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; }
+  .acx-chipsrow .ta-chips::-webkit-scrollbar { display: none; } .acx-chipsrow .ta-chip { flex: none; }
+  .acx-node { min-width: 76px; } .acx-node > span:last-child { display: none; }
+  .acx-link__btns .ta-btn { flex: 1 1 auto; min-height: 44px; }
+  .acx-save { bottom: 78px; }
+  .acx-maprow { grid-template-columns: minmax(0, 1fr); gap: 4px; } .acx-maprow > i { display: none; }
+  .acx-late li { grid-template-columns: auto minmax(0, 1fr); } .acx-late li > :last-child { grid-column: 1 / -1; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acx-in > *, .acx-flash { animation: none; }
+  .acx-wire--on::before { animation: none; }
+  .acx-month, .acx-chev { transition: none; }
+}
+
+/* ═════ 7. the app (not in the mockup's file) ═════ */
+/* the wrappers Angular needs (ng-if, ng-switch, ng-include) take no room: the page's grid spaces the cards inside them */
+.acx-inc { display: contents; }
+/* one tab's cards: the page's own spacing, in a box that can be dimmed while another period loads */
+.acx-pane { display: grid; gap: 12px; min-width: 0; align-content: start; }
+@media (min-width: 769px) { .acx-pane { gap: 14px; } }
+.acx-refrow .ta-input { text-transform: uppercase; }
+.acx-refrow .ta-input::placeholder { text-transform: none; }
+/* the shared pieces' host elements are display: contents, so a mockup rule written for the piece's own root (.acx-sys > .mc-effects)
+   needs the host in its selector */
+.acx-sys > mc-effects > .mc-effects { align-content: start; }
+/* the last picture stays, dimmed, while another period loads (the slow-wait runway floats by itself) */
+.acx-holding { opacity: 0.55; pointer-events: none; transition: opacity 0.15s ease; }
+/* the hidden file input behind "Drop the file here, or choose it" */
+.acx-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.acx-drop { width: 100%; font: inherit; color: inherit; text-align: left; }
+.acx-drop.ta-drop--over { border-color: var(--ta-zone); background: var(--ta-zone-wash); }
+/* a sentence that came back from the server, said where it happened (a refusal in a dialog, the sign-in that did not finish) */
+.acx-err { margin: 0; }
+/* the date range of "Other dates": two pickers side by side, one above the other on a phone */
+.acx-range { display: grid; gap: 12px; }
+@media (min-width: 560px) { .acx-range { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the list of people grows by fifty */
+.acx-more { padding: 10px 16px 14px; border-top: 1px solid var(--ta-paper-3); }
+/* a ribbon month the person can't open (none today) and the history's "classic" row */
+.acx-quiet { color: var(--ta-muted); font-size: 12.5px; }
+/* a switch that is drawn and can't be used yet says so under itself */
+.acx-later { display: block; margin: -4px 0 4px 52px; font-size: 12px; color: var(--ta-muted); }

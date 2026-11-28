@@ -1,0 +1,386 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   MANAGE CLUB v2 · Instructors: the team, one instructor (package `instructors`, built 20 Nov 2026)
+   From mockups/manage-club/css/club-instructors.css, prefix renamed ins- → mci- (ins- is the Instructor Dashboard v2's).
+   Tokens only, on ta-base.css + ta-night.css + css/v2/mc-core.css; no body.night-mode here (night = the tokens).
+   An instructor's colour arrives as --av, a stretch of the day as --a / --w. Ink on a solid colour = var(--mc-on) (mc-core).
+   Section 1 = the mockup's rules; section 2 (at the end) = the app's own.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── the week: who teaches when ── */
+.mci-wk__hd { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.mci-wk__ttl { flex: 1 1 220px; min-width: 0; }
+.mci-wk__ttl h3 { font-size: 16.5px; font-weight: 800; color: var(--ta-ink); }
+.mci-wk__ttl p { font-size: 12.5px; color: var(--ta-muted); }
+.mci-wk__nav { display: inline-flex; align-items: center; gap: 6px; }
+.mci-wk__nav b { min-width: 150px; text-align: center; font-size: 13.5px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.mci-grid { display: grid; grid-template-columns: 208px repeat(7, minmax(0, 1fr)) 132px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); overflow: hidden; background: var(--ta-paper); }
+.mci-grid > * { min-width: 0; border-top: 1px solid var(--ta-paper-3); border-left: 1px solid var(--ta-paper-3); }
+.mci-grid > .mci-c0 { border-left: 0; }
+.mci-gh { padding: 8px 8px 7px; background: var(--ta-paper-2); border-top: 0; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); text-align: center; }
+.mci-gh b { display: block; font-size: 15px; letter-spacing: -0.01em; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.mci-gh.mci-c0, .mci-gh:last-child { text-align: left; display: flex; align-items: flex-end; padding-left: 12px; }
+.mci-gh--today { background: var(--ta-tint-2); color: var(--ta-accent); box-shadow: inset 0 3px 0 var(--ta-brand-2); }
+.mci-gh--today b { color: var(--ta-ink); }
+.mci-who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; align-content: center; width: 100%; padding: 10px 12px; border: 0; background: var(--ta-paper); text-align: left; color: inherit; }
+.mci-who:hover { background: var(--ta-paper-2); }
+.mci-who .ta-av { grid-row: 1 / 3; width: 36px; height: 36px; font-size: 12.5px; }
+.mci-who b { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mci-who > span:last-child { font-size: 11.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mci-cell { display: grid; gap: 5px; align-content: center; width: 100%; min-height: 62px; padding: 8px 8px 7px; border: 0; background: var(--ta-paper); text-align: left; color: inherit; font-variant-numeric: tabular-nums; }
+.mci-cell:hover { background: var(--ta-paper-2); }
+.mci-cell--today { background: var(--ta-tint-2); }
+.mci-cell--none { background: var(--ta-paper-2); }
+.mci-cell__t { font-size: 12px; font-weight: 800; color: var(--ta-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mci-cell__s { font-size: 11.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mci-cell--none .mci-cell__t { font-weight: 600; color: var(--ta-faint); }
+.mci-cell--off .mci-cell__t { color: var(--ta-muted); }
+.mci-cell--clash .mci-cell__s { color: var(--ta-bad-ink); font-weight: 700; }
+/* a day on a 06:00–22:00 track: hours offered (pale), lessons booked (the instructor's colour), time off (hatched) */
+.mci-track { position: relative; height: 10px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); overflow: hidden; }
+.mci-track > i { position: absolute; top: 0; bottom: 0; left: var(--a); width: var(--w); }
+.mci-track > i.av { background: var(--ta-brand-line); }
+.mci-track > i.bk { background: var(--av, var(--ta-brand-2)); border-radius: 2px; box-shadow: 0 0 0 1px var(--ta-paper); }
+.mci-track > i.off { background: repeating-linear-gradient(135deg, var(--ta-line-2) 0 4px, var(--ta-paper-3) 4px 8px); }
+.mci-track--lg { height: 14px; }
+.mci-sum { display: grid; gap: 4px; align-content: center; padding: 8px 12px; background: var(--ta-paper); font-variant-numeric: tabular-nums; }
+.mci-sum b { font-size: 13px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; }
+.mci-sum .mci-of { font-size: 12px; }
+.mci-sum span { font-size: 11.5px; color: var(--ta-muted); }
+.mci-gf { padding: 8px; background: var(--ta-paper-2); font-size: 12px; font-weight: 800; color: var(--ta-ink-2); text-align: center; font-variant-numeric: tabular-nums; }
+.mci-gf small { display: block; font-size: 10.5px; font-weight: 700; color: var(--ta-muted); }
+.mci-gf.mci-c0 { text-align: left; padding-left: 12px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); display: flex; align-items: center; }
+.mci-gf--gap { background: var(--ta-warn-wash); color: var(--ta-warn-ink); } .mci-gf--gap small { color: var(--ta-warn-ink); }
+.mci-legend { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 12px; color: var(--ta-muted); }
+.mci-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mci-legend i { width: 18px; height: 8px; border-radius: 4px; }
+.mci-legend i.av { background: var(--ta-brand-line); } .mci-legend i.bk { background: var(--ta-zone); } .mci-legend i.off { background: repeating-linear-gradient(135deg, var(--ta-line-2) 0 4px, var(--ta-paper-3) 4px 8px); }
+/* phones: one day at a time */
+.mci-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.mci-dayb { display: grid; justify-items: center; gap: 1px; min-height: 52px; padding: 6px 0; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); color: var(--ta-muted); font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.mci-dayb b { font-size: 16px; letter-spacing: 0; color: var(--ta-ink); }
+.mci-dayb--on { border-color: var(--ta-zone); background: var(--ta-zone-grad); color: color-mix(in srgb, var(--mc-on) 80%, transparent); } .mci-dayb--on b { color: var(--mc-on); }
+.mci-dayb--gap:not(.mci-dayb--on) { border-color: var(--ta-warn-line); background: var(--ta-warn-wash); }
+.mci-dayrows { display: grid; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); overflow: hidden; }
+.mci-dayrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; width: 100%; padding: 11px 12px; border: 0; border-top: 1px solid var(--ta-paper-3); background: var(--ta-paper); text-align: left; color: inherit; }
+.mci-dayrow:first-child { border-top: 0; }
+.mci-dayrow__txt b { display: block; font-size: 14px; font-weight: 800; color: var(--ta-ink); }
+.mci-dayrow__txt span { display: block; font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.mci-dayrow .mci-track { grid-column: 1 / -1; }
+.mci-dayrow > i { font-size: 11px; color: var(--ta-faint); }
+
+/* ── the team list ── */
+.mci-list { --ta-row-cols: 40px minmax(0, 1.25fr) minmax(0, 1.5fr) 150px 190px 14px; }
+.mci-list .ta-av { width: 36px; height: 36px; font-size: 12.5px; }
+.mci-nm { display: block; min-width: 0; }
+.mci-nm b { display: block; font-size: 14px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mci-nm > span { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
+/* the zone-coloured tag: a course an instructor teaches. Its own piece (.ta-pill has no zone tone); the quiet tags are .ta-pill--muted */
+.mci-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--ta-r-pill); background: var(--ta-zone-wash); border: 1px solid var(--ta-zone-line); color: var(--ta-zone-ink); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.mci-tag i { font-size: 10px; }
+.mci-teach { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.mci-fig { display: block; font-size: 13px; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.mci-fig b { display: block; font-weight: 800; color: var(--ta-ink); }
+.mci-fig span { display: block; font-size: 12px; color: var(--ta-muted); }
+
+/* ── one instructor ── */
+.mci-hero .ta-hero__badge { background: var(--av); border-color: color-mix(in srgb, var(--mc-on) 35%, transparent); font-size: 18px; font-weight: 800; letter-spacing: 0.02em; }
+.mci-cards { display: grid; gap: 12px; min-width: 0; }
+@media (min-width: 769px) { .mci-cards { gap: 14px; } }
+.mci-line { font-size: 12.5px; line-height: 1.5; color: var(--ta-muted); }
+.mci-line b { color: var(--ta-ink-2); font-weight: 700; }
+.mci-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* today's lessons */
+.mci-day { display: grid; }
+.mci-les { display: grid; grid-template-columns: 96px auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ta-paper-3); }
+.mci-les:first-child { border-top: 0; padding-top: 0; } .mci-les:last-child { padding-bottom: 0; }
+.mci-les__t { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.mci-les__t small { display: block; font-size: 11.5px; font-weight: 600; color: var(--ta-muted); }
+.mci-les__who b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.mci-les__who span { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.mci-les--now { margin-inline: -10px; padding-inline: 10px; border-radius: var(--ta-r-tile); background: var(--ta-tint-2); border-top-color: transparent; }
+/* colour swatches */
+.mci-sw { display: flex; gap: 8px; flex-wrap: wrap; }
+.mci-swb { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--ta-paper); background: var(--av); box-shadow: 0 0 0 1px var(--ta-line); display: grid; place-items: center; color: var(--mc-on); font-size: 12px; }
+.mci-swb--on { box-shadow: 0 0 0 2px var(--ta-ink); }
+.mci-prev { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); font-size: 12.5px; color: var(--ta-muted); }
+.mci-prev__chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: var(--ta-r-control); background: var(--ta-paper); border: 1px solid var(--ta-line); border-left: 4px solid var(--av); font-size: 13px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; }
+.mci-cards .mc-need { width: 100%; }
+.mci-cards .mc-need__t, .mci-cards .mc-need__s { white-space: normal; }
+/* certificates */
+.mci-cert { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--ta-paper-3); }
+.mci-cert:first-child { border-top: 0; padding-top: 0; } .mci-cert:last-child { padding-bottom: 0; }
+.mci-cert > div > b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.mci-cert > div > span { display: block; font-size: 12px; line-height: 1.4; color: var(--ta-muted); }
+
+/* ── availability: the week as rows ── */
+.mci-week { border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); overflow: hidden; }
+.mci-wday, .mci-axis { display: grid; grid-template-columns: 48px 108px 232px minmax(0, 1fr) 52px; align-items: center; gap: 12px; padding: 8px 14px; }
+.mci-wday { border-top: 1px solid var(--ta-paper-3); background: var(--ta-paper); }
+.mci-wday--off { background: var(--ta-paper-2); }
+.mci-axis { padding-block: 7px 5px; background: var(--ta-paper-2); border-bottom: 1px solid var(--ta-line); font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.mci-axis__t { grid-column: 4; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.mci-swt { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; cursor: pointer; }
+.mci-wday__nm { font-weight: 800; font-size: 14px; color: var(--ta-ink); }
+.mci-wday__nm small { display: block; font-size: 11.5px; font-weight: 700; color: var(--ta-accent); }
+.mci-wday--off .mci-wday__nm { color: var(--ta-muted); }
+.mci-wday__times { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* two time pickers in a 232px column: each takes half, without the clock (the label and the arrow say what they are) */
+.mci-wday__times .mc-acp { flex: 1 1 0; min-width: 0; }
+.mci-wday__times .ta-combo__ic { display: none; }
+.mci-wday__times .ta-combo__box { gap: 6px; padding-left: 10px; font-variant-numeric: tabular-nums; }
+.mci-wday__times > i { color: var(--ta-faint); font-size: 11px; flex: none; }
+.mci-wday__off { font-size: 13px; color: var(--ta-muted); }
+.mci-wday__len { text-align: right; font-size: 13px; font-weight: 800; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.mci-wkft { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mci-mode .ta-seg__opt { min-height: 56px; }
+.mci-mode .ta-seg__opt small { display: block; font-size: 11.5px; font-weight: 600; color: var(--ta-muted); }
+/* dated rows: extra dates, time off, what students see */
+.mci-slots { display: grid; gap: 8px; }
+.mci-slot { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.mci-slot--clash { border-color: var(--ta-warn-line); background: var(--ta-warn-wash); }
+.mci-date { display: grid; justify-items: center; padding: 4px 0 5px; border-radius: 9px; background: var(--ta-tint-2); border: 1px solid var(--ta-brand-line); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.mci-date small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-accent); }
+.mci-date b { font-size: 18px; font-weight: 800; color: var(--ta-ink); }
+.mci-date span { font-size: 11px; font-weight: 600; color: var(--ta-muted); }
+.mci-slot__txt { display: grid; gap: 2px; min-width: 0; }
+.mci-slot__t { font-size: 14px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.mci-slot__t small { font-weight: 600; color: var(--ta-muted); font-size: 12.5px; margin-left: 4px; }
+.mci-slot__n { font-size: 12.5px; color: var(--ta-muted); overflow-wrap: anywhere; }
+.mci-slot__acts { display: flex; gap: 6px; }
+.mci-slot > .ta-confirm, .mci-clash { grid-column: 1 / -1; }
+.mci-clash { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper); border: 1px solid var(--ta-warn-line); }
+.mci-clash__k { font-size: 12.5px; font-weight: 800; color: var(--ta-warn-ink); }
+.mci-clash__r { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.mci-clash__r b { font-weight: 800; color: var(--ta-ink); }
+.mci-pv { display: grid; }
+.mci-pv__r { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; }
+.mci-pv__r:first-child { border-top: 0; padding-top: 0; }
+.mci-pv__d { font-weight: 800; color: var(--ta-ink); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mci-pv__d small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ta-muted); }
+.mci-pv__h { display: grid; gap: 4px; min-width: 0; }
+.mci-pv__h span { color: var(--ta-muted); font-variant-numeric: tabular-nums; } .mci-pv__h b { color: var(--ta-ink); }
+.mci-pv__r--off .mci-pv__h span { color: var(--ta-faint); }
+
+/* ── what they teach ── */
+.mci-crs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--ta-paper-3); }
+.mci-crs:first-child { border-top: 0; padding-top: 0; } .mci-crs:last-child { padding-bottom: 0; }
+.mci-crs__txt b { display: block; font-size: 14px; font-weight: 700; color: var(--ta-ink); }
+.mci-crs__txt span { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.mci-crs--off .mci-crs__txt b { color: var(--ta-muted); font-weight: 600; }
+.mci-types { display: flex; gap: 8px; flex-wrap: wrap; }
+.mci-type { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px 7px 8px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); font-size: 13px; color: var(--ta-muted); }
+.mci-type b { padding: 3px 7px; border-radius: var(--ta-r-sm); background: var(--ta-paper-3); color: var(--ta-muted); font-family: var(--ta-mono); font-size: 12px; }
+.mci-type--on { border-color: var(--ta-good-line); background: var(--ta-good-wash); color: var(--ta-ink-2); }
+.mci-type--on b { background: var(--ta-zone-grad); color: var(--mc-on); }
+
+/* ── pay and hours ── */
+.mci-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; align-items: end; height: 150px; }
+.mci-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.mci-bar i { flex: none; width: 100%; max-width: 46px; height: calc(var(--h) * 1px); min-height: 3px; border-radius: 6px 6px 2px 2px; background: var(--av, var(--ta-zone)); }
+.mci-bar--now i { opacity: 0.45; }
+.mci-bar b { font-size: 12px; font-weight: 800; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.mci-bar span { font-size: 11px; font-weight: 600; color: var(--ta-muted); }
+.mci-of { font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--ta-muted); }
+
+@media (max-width: 768px) {
+  .mci-wk__nav { flex: 1 1 100%; justify-content: space-between; } .mci-wk__nav b { flex: 1; }
+  .mci-list .ta-row__end { display: none; }
+  .mci-axis { display: none; }
+  .mci-wday { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sw nm len" "tm tm tm" "tr tr tr"; gap: 6px 10px; padding: 8px 12px 12px 6px; }
+  .mci-wday--off { grid-template-areas: "sw nm len"; padding-bottom: 8px; }
+  .mci-swt { grid-area: sw; } .mci-wday__nm { grid-area: nm; } .mci-wday__len { grid-area: len; }
+  .mci-wday__times { grid-area: tm; padding-left: 6px; } .mci-wday--off .mci-wday__off, .mci-wday--off .mci-track { display: none; }
+  .mci-wday .mci-track { grid-area: tr; margin-left: 6px; }
+  .mci-les { grid-template-columns: 78px minmax(0, 1fr) auto; } .mci-les > .ta-kind { display: none; }
+  .mci-foot .ta-btn, .mci-slot__acts .ta-btn { min-height: 44px; } .mci-foot .ta-btn { flex: 1 1 auto; }
+  .mci-slot { grid-template-columns: 54px minmax(0, 1fr); } .mci-slot__acts { grid-column: 1 / -1; } .mci-slot__acts .ta-btn { flex: 1 1 0; }
+  .mci-clash__r { grid-template-columns: minmax(0, 1fr) auto; } .mci-clash__r > span:first-child { grid-column: 1 / -1; }
+  .mci-crs { grid-template-columns: auto minmax(0, 1fr); }
+  .mci-swb { width: 44px; height: 44px; }
+}
+
+/* ── the team: view switch, reorder, who teaches what ── */
+.mci-view { max-width: 460px; background: var(--ta-paper); }
+.mci-view .ta-seg__opt { min-height: 40px; white-space: nowrap; }
+.mci-listhd { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; width: 100%; }
+.mci-listhd h3 { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+/* who can book them */
+.mci-mode2 { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mci-mode2__hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.mci-mode2__txt b { display: block; font-size: 15px; font-weight: 800; color: var(--ta-ink); }
+.mci-mode2__txt span:last-child { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.mci-mode2__opts { display: grid; gap: 6px; }
+/* a switch per thing they teach */
+label.mci-crs { position: relative; margin: 0; cursor: pointer; font-weight: 400; }
+.mci-crs:has(.ta-toggle__input:checked) .ta-switch { background: var(--ta-good); }
+@media (max-width: 768px) { label.mci-crs { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 56px; } .mci-view { max-width: none; } .mci-view .ta-seg__opt { min-height: 44px; } .mci-mode2__hd .ta-btn { min-height: 40px; } }
+@media (max-width: 768px) { .mci-cards .ta-btn--sm, .mci-wkft .ta-btn--sm, .mci-listhd .ta-btn--sm, .mci-wk__nav .ta-btn--sm { min-height: 44px; } }
+
+/* ── what an instructor teaches: a course block with its instruction types inside it ── */
+.mci-cos { display: grid; }
+.mci-co { padding: 14px 0; border-top: 1px solid var(--ta-paper-3); }
+.mci-co:first-child { border-top: 0; padding-top: 0; } .mci-co:last-child { padding-bottom: 0; }
+.mci-co > .mci-crs { padding: 0; border-top: 0; }
+.mci-co__kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0 16px; padding: 2px 0 2px 28px; border-left: 2px solid var(--ta-paper-3); }
+.mci-co--on > .mci-co__kinds { border-left-color: var(--ta-good-line); }
+.mci-co__kinds--flat { margin: 0; padding: 0; border-left: 0; }
+.mci-co__none { display: block; margin: 4px 0 0 46px; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.mci-kind { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 9px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper); color: var(--ta-muted); text-align: left; transition: border-color 0.15s ease, background 0.15s ease; }
+.mci-kind > i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; background: var(--ta-paper-3); color: var(--ta-muted); }
+.mci-kind b { display: block; font-size: 13.5px; font-weight: 700; line-height: 1.25; color: var(--ta-ink-2); }
+.mci-kind small { display: block; font-size: 12px; line-height: 1.35; font-weight: 400; color: var(--ta-muted); }
+.mci-kind:hover { border-color: var(--ta-zone); }
+.mci-kind--on { border-style: solid; border-color: var(--ta-good-line); background: var(--ta-good-wash); }
+.mci-kind--on > i { background: var(--ta-good); color: var(--mc-on); }
+.mci-kind--on b { color: var(--ta-ink); }
+
+/* ── who teaches what: counts that filter; a table on a desktop; lines that open a sheet on a phone ── */
+.mci-viewrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.mci-viewrow .mci-view { flex: 1 1 320px; }
+.mci-find { flex: 1 1 220px; max-width: 320px; margin-left: auto; }
+.mci-nomatch { padding: 22px 16px; font-size: 13px; color: var(--ta-muted); }
+/* the three counts that filter are the shared figure tiles (MC.tiles, as buttons); here they only keep to the left */
+.mci-cov { max-width: 660px; }
+
+.mci-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 48px; padding: 7px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mci-bulk--on { background: var(--ta-zone-wash); border-color: var(--ta-zone-line); }
+.mci-bulk > b { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.mci-bulk__who { font-size: 12.5px; color: var(--ta-muted); }
+.mci-tb__wrap { overflow: auto; max-height: max(420px, calc(100vh - 170px)); border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.mci-tb { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.mci-tb th, .mci-tb td { padding: 0; border-bottom: 1px solid var(--ta-paper-3); background: var(--ta-paper); font-weight: 400; text-align: center; vertical-align: middle; }
+.mci-tb thead th { position: sticky; top: 0; z-index: 2; background: var(--ta-paper-2); border-bottom: 1px solid var(--ta-line); }
+.mci-tb thead tr:nth-child(2) th { top: 35px; vertical-align: top; }
+.mci-tb__g { height: 34px; padding: 0 6px; border-left: 1px solid var(--ta-line); white-space: nowrap; font-size: 12.5px; color: var(--ta-ink); }
+.mci-tb thead th.mci-tb__g { font-weight: 800; }
+.mci-tb__g span { display: inline-flex; align-items: center; gap: 7px; } .mci-tb__g i { font-size: 11px; color: var(--ta-muted); }
+.mci-tb__c { min-width: 72px; } .mci-tb .mci-tb__c--first { border-left: 1px solid var(--ta-line); }
+.mci-tb__col { width: 100%; min-height: 72px; padding: 7px 6px 8px; border: 0; background: none; display: grid; gap: 5px; justify-items: center; align-content: space-between; font-size: 11.5px; font-weight: 700; line-height: 1.25; color: var(--ta-ink-2); }
+.mci-tb__col:hover { background: var(--ta-paper-3); color: var(--ta-accent); }
+.mci-tb__n { min-width: 24px; padding: 1px 7px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); color: var(--ta-muted); font-style: normal; font-size: 11px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mci-tb__n--warn { background: var(--ta-warn-bg); color: var(--ta-warn-ink); } .mci-tb__n--bad { background: var(--ta-bad-bg); color: var(--ta-bad-ink); }
+.mci-tb .mci-tb__who { position: sticky; left: 0; z-index: 1; min-width: 236px; text-align: left; }
+.mci-tb thead th.mci-tb__corner { z-index: 4; vertical-align: bottom; }
+.mci-tb__whoin { display: flex; align-items: center; gap: 2px; padding: 0 8px 0 4px; }
+.mci-tb__corner .mci-tb__whoin { padding-bottom: 8px; }
+.mci-tb__corner .mci-tb__whoin > span { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.mci-tb__corner small { margin-left: 6px; padding: 1px 7px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); color: var(--ta-muted); font-size: 11px; letter-spacing: 0; }
+.mci-tb__pick { flex: none; width: 36px; height: 42px; margin: 0; display: grid; place-items: center; cursor: pointer; }
+.mci-tb__pick input { width: 17px; height: 17px; margin: 0; accent-color: var(--ta-zone); cursor: pointer; }
+.mci-tb__name { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 4px 6px; border: 0; border-radius: var(--ta-r-control); background: none; text-align: left; }
+.mci-tb__name:hover { background: var(--ta-paper-3); }
+.mci-tb__name > span { min-width: 0; }
+.mci-tb__name b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mci-tb__name small { display: block; font-size: 11.5px; color: var(--ta-muted); white-space: nowrap; }
+.mci-tk { width: 100%; height: 42px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.mci-tk > i { width: 24px; height: 24px; border-radius: var(--ta-r-sm); display: grid; place-items: center; font-size: 11px; color: transparent; box-shadow: inset 0 0 0 1.5px var(--ta-line); transition: box-shadow 0.12s ease, background 0.12s ease; }
+.mci-tk:hover > i { color: var(--ta-zone); box-shadow: inset 0 0 0 1.5px var(--ta-zone); }
+.mci-tk--on > i, .mci-tk--on:hover > i { background: var(--ta-good); color: var(--mc-on); box-shadow: none; }
+.mci-tk--on:hover > i { filter: brightness(0.92); }
+.mci-tb tbody tr:hover > * { background: var(--ta-paper-2); }
+.mci-tb tbody tr.mci-tb__r--sel > * { background: var(--ta-zone-wash); }
+.mci-tb tbody tr:last-child > * { border-bottom: 0; }
+.mci-tb .mci-tb__nomatch { padding: 22px 16px; text-align: left; color: var(--ta-muted); }
+
+/* the phone: a card per course, a line per instruction type */
+.mci-board { display: grid; gap: 12px; min-width: 0; }
+.mci-cv { gap: 0; }
+.mci-cv__hd { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; padding-bottom: 12px; }
+.mci-cv__ttl h3 { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.mci-cv__ttl p { font-size: 12.5px; color: var(--ta-muted); }
+.mci-cv__sum { grid-column: 2; font-size: 12px; font-weight: 700; color: var(--ta-muted); white-space: nowrap; }
+.mci-cv__k { grid-area: k; min-width: 0; }
+.mci-cv__k b { display: block; font-size: 14px; font-weight: 700; color: var(--ta-ink); }
+.mci-cv__k span { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); }
+.mci-cv__n { grid-area: n; justify-self: end; text-align: right; }
+.mci-cv__cnt { font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mci-cv__cnt b { font-weight: 800; color: var(--ta-ink); }
+.mci-ln { width: 100%; min-height: 56px; padding: 11px 0; border: 0; border-top: 1px solid var(--ta-paper-3); background: none; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "k n chev" "who who chev"; gap: 7px 10px; align-items: center; }
+.mci-ln:last-child { padding-bottom: 0; }
+.mci-ln > i { grid-area: chev; font-size: 12px; color: var(--ta-faint); }
+.mci-ln__who { grid-area: who; display: flex; align-items: center; padding-left: 2px; }
+.mci-ln__who .ta-av { margin-right: 3px; }
+.mci-ln__who em { margin-left: 5px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--ta-muted); }
+.mci-several { width: 100%; min-height: 44px; justify-content: center; }
+
+/* dialogs: a list of instructors to tick; what several instructors teach */
+.mci-pkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mci-pk { max-height: min(44vh, 392px); overflow-y: auto; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); }
+.mci-pk--none { padding: 18px 14px; font-size: 13px; color: var(--ta-muted); }
+.mci-pk__r { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; margin: 0; padding: 6px 12px; border-top: 1px solid var(--ta-paper-3); cursor: pointer; font-weight: 400; }
+.mci-pk__r:first-child { border-top: 0; }
+.mci-pk__r input { position: absolute; opacity: 0; pointer-events: none; }
+.mci-pk__txt b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.mci-pk__txt small { display: block; font-size: 12px; color: var(--ta-muted); }
+.mci-pk__box { width: 24px; height: 24px; border-radius: var(--ta-r-sm); display: grid; place-items: center; font-size: 11px; color: transparent; box-shadow: inset 0 0 0 1.5px var(--ta-line-2); }
+.mci-pk__r:hover { background: var(--ta-paper-2); }
+.mci-pk__r--on, .mci-pk__r--on:hover { background: var(--ta-good-wash); }
+.mci-pk__r--on .mci-pk__box { background: var(--ta-good); color: var(--mc-on); box-shadow: none; }
+.mci-pk__r:has(input:focus-visible) { outline: 2px solid var(--ta-focus-outline); outline-offset: -2px; }
+.mci-setbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.mci-setbar > .ta-field { flex: 1 1 260px; min-width: 0; }
+.mci-setbar__btns { display: flex; gap: 6px; padding-bottom: 4px; }
+.mci-co__allnone { display: inline-flex; gap: 14px; font-size: 12px; }
+.mci-kind--some { border-style: solid; border-color: var(--ta-warn-line); background: var(--ta-warn-wash); }
+.mci-kind--some > i { background: var(--ta-warn); color: var(--mc-on); }
+.mci-kind--chg { box-shadow: 0 0 0 2px var(--ta-zone); border-color: transparent; }
+
+/* reorder: the same as the Aircraft page (drag a row by its handle, or the arrows) */
+.mci-sortlead { display: inline-flex; align-items: center; gap: 8px; }
+.mci-grip { flex: none; width: 30px; height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--ta-faint); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.mci-grip:hover, .mci-grip:focus-visible { background: var(--ta-paper-3); color: var(--ta-accent); }
+.mci-sortrow { position: relative; background: var(--ta-paper); }
+.mci-dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.mci-dragging .mci-grip { cursor: grabbing; }
+.mci-dragging .mci-sortrow:not(.mci-drag) { transition: transform 0.16s ease; }
+.mci-sortrow.mci-drag { z-index: 3; border-radius: var(--ta-r-tile); border-bottom-color: transparent; box-shadow: var(--ta-shadow-2), 0 0 0 2px var(--ta-brand-2); background: var(--ta-tint-2); }
+.mci-sortrow.mci-drag .mci-grip { color: var(--ta-accent); }
+.mci-move { display: inline-flex; gap: 6px; justify-content: flex-end; }
+@media (min-width: 769px) { .mci-list--sort { --ta-row-cols: 84px minmax(0, 1.25fr) minmax(0, 1fr) 84px; } }
+@media (prefers-reduced-motion: reduce) { .mci-dragging .mci-sortrow:not(.mci-drag) { transition: none; } }
+@media (max-width: 768px) {
+  .mci-co__kinds { margin-left: 0; padding: 0; border-left: 0; } .mci-kind { flex: 1 1 100%; } .mci-co__none { margin-left: 0; }
+  .mci-find { flex: 1 1 100%; max-width: none; }
+  .mci-grip { width: 36px; height: 44px; font-size: 17px; }
+  .mci-list--sort .ta-row__end.mci-move { display: inline-flex; } .mci-move .ta-ib { width: 44px; height: 44px; }
+  .mci-pkbar .ta-btn--sm, .mci-setbar .ta-btn--sm { min-height: 44px; } .mci-setbar__btns { width: 100%; } .mci-setbar__btns .ta-btn { flex: 1 1 0; }
+  .mci-co__allnone .ta-link { min-height: 44px; }
+}
+@media (max-width: 768px) {   /* one instructor on a phone: every button and link in the body is a 44px target */
+  .mci-hero ~ * .ta-btn--sm { min-height: 44px; }
+  .mci-hero ~ .ta-note .ta-link, .mci-hero ~ * .ta-note .ta-link, .mci-hero ~ * .mci-line .ta-link { display: flex; min-height: 44px; }
+}
+.mci-co > .mci-crs { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (max-width: 768px) {   /* reorder on a phone: a row is its handle, the name, where it is, and the arrows */
+  .mci-list--sort .mci-nm > span { display: none; }
+  .mci-list--sort .mci-fig b { display: inline; font-weight: 600; color: var(--ta-muted); } .mci-list--sort .mci-fig span { display: inline; font-size: 13px; }
+}
+
+/* ═════ 2. the app's own (20 Nov 2026) — not in the mockup ═════ */
+/* a wrapper that only switches a block on or off (ng-if / ng-include): invisible to the page's grid */
+.mci-inc { display: contents; }
+/* a week being fetched: the old one stays, dimmed */
+.mci-busy { opacity: 0.55; transition: opacity 0.15s ease; pointer-events: none; }
+/* real course descriptions can be a paragraph: two lines, then … */
+.mci-crs__txt > span, .mci-cv__ttl p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mci-teach .ta-pill { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mci-tb__g > span { max-width: 240px; min-width: 0; } .mci-tb__g > span > i { flex: none; }
+.mci-tb__g .mci-tb__gt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* read only (an Ops staff member: what they teach is Admin's) — the ticks show, nothing invites a click */
+.mci-tk:disabled { cursor: default; }
+.mci-tk--ro:hover > i { color: transparent; box-shadow: inset 0 0 0 1.5px var(--ta-line); }
+.mci-tk--ro.mci-tk--on:hover > i { background: var(--ta-good); color: var(--mc-on); box-shadow: none; filter: none; }
+.mci-kind:disabled { cursor: default; }
+.mci-kind--ro:hover { border-color: var(--ta-line-2); } .mci-kind--ro.mci-kind--on:hover { border-color: var(--ta-good-line); }
+.mci-pk__r--ro { cursor: default; } .mci-pk__r--ro:hover { background: transparent; } .mci-pk__r--ro.mci-pk__r--on:hover { background: var(--ta-good-wash); }
+label.mci-crs.mci-crs--ro { cursor: default; }
+/* time off: the lessons at another club, under the row */
+.mci-slot__else { grid-column: 1 / -1; }
+/* time off another club's office added (E27, 22 Nov 2026): read only, a quiet line under the row */
+.mci-slot__ro { grid-column: 1 / -1; display: flex; gap: 6px; align-items: baseline; }
+.mci-slot__ro > i { color: var(--ta-muted); font-size: 11px; }
+/* the extra-date dialog: the dates picked so far */
+.mci-xdates .ta-chip { padding-right: 4px; }
+.mci-xdates__x { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; }
+.mci-xdates__x:hover { background: color-mix(in srgb, var(--mc-on) 22%, transparent); }
+@media (max-width: 768px) { .mci-xdates__x { width: 32px; height: 32px; } }

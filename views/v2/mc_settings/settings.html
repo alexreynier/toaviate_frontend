@@ -1,0 +1,41 @@
+<!-- Manage Club v2 › Settings (dashboard.v2.mc_settings, _changes, _jobs, _hours, _paid, _paid_return, _paid_refresh).
+     Design: mockups/manage-club/settings.html (+ settings-ui.js, settings-pages.js). McSettingsController (js/v2/mc_settings). Prefix cst-. -->
+<main class="ta-page cst">
+  <!-- the bar: All settings · Reminders · Emails sent (23 Nov 2026: the two that moved in) · Changed recently share it (tabs,
+       Needs you); the two editor pages go Back to Settings -->
+  <mc-bar ng-if="vm.tabbed" icon="fa-sliders-h" area="admin" title="Settings" sub="Every rule of the club, in one place. Each one says what changing it does.">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs cst-tabs" role="tablist" aria-label="Settings">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'all'}" role="tab" aria-selected="{{ vm.page === 'all' ? 'true' : 'false' }}" ng-click="vm.goTab('all')" no-busy-guard><i class="fas fa-sliders-h"></i>All settings</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'reminders'}" role="tab" aria-selected="{{ vm.page === 'reminders' ? 'true' : 'false' }}" ng-click="vm.goTab('reminders')" no-busy-guard><i class="fas fa-bell"></i>Reminders</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'emails'}" role="tab" aria-selected="{{ vm.page === 'emails' ? 'true' : 'false' }}" ng-click="vm.goTab('emails')" no-busy-guard><i class="fas fa-inbox"></i>Emails sent</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'changes'}" role="tab" aria-selected="{{ vm.page === 'changes' ? 'true' : 'false' }}" ng-click="vm.goTab('changes')" no-busy-guard><i class="fas fa-history"></i><span class="ta-desk-only">Changed recently</span><span class="ta-phone-only">Changes</span><span class="ta-tab__n" ng-if="vm.changesCount">{{ vm.changesCount }}</span></button>
+      </div>
+    </div>
+    <mc-needs items="vm.needs" ok-text="Nothing needs you" on-go="vm.needGo(item)"></mc-needs>
+  </mc-bar>
+  <mc-bar ng-if="vm.page === 'week'" icon="fa-door-open" area="admin" title="Opening hours and booking slots" sub="When the club is open, and the fixed times members book" back-state="dashboard.v2.mc_settings" back-label="Settings"></mc-bar>
+  <mc-bar ng-if="vm.page === 'pay'" icon="fa-university" area="admin" title="How the club is paid" sub="Card payments, direct debit and the card machine" back-state="dashboard.v2.mc_settings" back-label="Settings"></mc-bar>
+  <mc-who ng-if="vm.tabbed" rows="vm.who"></mc-who>
+
+  <!-- could not load: a refusal says why; anything else can be tried again -->
+  <div class="ta-note ta-note--bad" ng-if="vm.err && vm.err.retry" role="alert"><i class="fas fa-exclamation-circle"></i><div><b>{{ vm.err.title }}.</b> {{ vm.err.text }}
+    <div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></div></div>
+  <section class="ta-list" ng-if="vm.err && !vm.err.retry"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"></mc-empty></section>
+
+  <div class="cst-inc" ng-if="vm.page === 'all' && !vm.err" ng-include="'views/v2/mc_settings/_all.html'"></div>
+  <div class="cst-inc" ng-if="vm.page === 'changes' && !vm.err" ng-include="'views/v2/mc_settings/_changes.html'"></div>
+  <div class="cst-inc" ng-if="vm.page === 'week' && !vm.err" ng-include="'views/v2/mc_settings/_week.html'"></div>
+  <div class="cst-inc" ng-if="vm.page === 'pay' && !vm.err" ng-include="'views/v2/mc_settings/_pay.html'"></div>
+  <!-- the two that moved in (23 Nov 2026): the same panels the rows under "Emails and reports" open in place -->
+  <div class="cst-inc" ng-if="vm.page === 'reminders' && !vm.err">
+    <div class="ta-sh"><div><h3>Aircraft and paperwork reminders</h3><p>Who at the club is told that a check, a certificate, the insurance or the radio licence is coming due, and how long before.</p></div></div>
+    <cst-reminders where="page" open-kind="vm.panelKind" on-changed="vm.panelChanged()"></cst-reminders>
+  </div>
+  <div class="cst-inc" ng-if="vm.page === 'emails' && !vm.err">
+    <div class="ta-sh"><div><h3>Every e-mail the club has sent</h3><p>What was sent, to whom, and whether it arrived. Kept for a year.</p></div></div>
+    <cst-emails where="page" q="vm.panelQ"></cst-emails>
+  </div>
+
+  <div class="cst-inc" ng-if="vm.dlg" ng-include="'views/v2/mc_settings/_dialogs.html'"></div>
+</main>

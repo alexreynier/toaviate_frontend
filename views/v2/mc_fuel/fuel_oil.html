@@ -1,0 +1,75 @@
+<!-- Manage Club v2 › Ops → Fuel and oil (dashboard.v2.mc_fuel_oil) — today's "Lubricant receipts" + "Lubricant approval" as
+     one unit. Design: mockups/manage-club/lubricant-receipts.html (vCheck / vQueue / vReview / vDone / vAll / row / overlay).
+     McFuelOilController (js/v2/mc_fuel/mc_fuel.js). Prefix lub- (css/v2/mc-fuel.css). -->
+<main class="ta-page lub" data-e2e="lub-page" data-tab="{{ vm.tab }}">
+  <mc-bar icon="fa-gas-pump" area="{{ vm.area() }}" title="Fuel and oil" sub="What pilots put into the aircraft, and what they asked to be paid back" ng-show="!(vm.phone && vm.open && vm.tab === 'check' && vm.sel)">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Fuel and oil">
+        <button type="button" class="ta-tab" role="tab" ng-class="{'ta-tab--on': vm.tab === 'check'}" aria-selected="{{ vm.tab === 'check' ? 'true' : 'false' }}" ng-click="vm.goTab('check')" no-busy-guard data-e2e="lub-tab-check"><i class="fas fa-clipboard-check"></i>To check<span class="ta-tab__n" ng-class="{'lub-tabn': vm.tab !== 'check'}" ng-show="vm.Q.all.length">{{ vm.Q.all.length }}</span></button>
+        <button type="button" class="ta-tab" role="tab" ng-class="{'ta-tab--on': vm.tab === 'all'}" aria-selected="{{ vm.tab === 'all' ? 'true' : 'false' }}" ng-click="vm.goTab('all')" no-busy-guard data-e2e="lub-tab-all"><i class="fas fa-list"></i>All receipts</button>
+      </div>
+      <span class="mc-baracts" ng-if="vm.rules && vm.counts.all"><button type="button" class="ta-btn" ng-click="vm.openRules()" title="What the club pays back, and which claims are flagged" no-busy-guard data-e2e="lub-rules-btn"><i class="fas fa-sliders-h"></i><span>{{ vm.homeWords() }}</span></button></span>
+    </div>
+  </mc-bar>
+  <mc-who rows="vm.who" ng-show="!(vm.phone && vm.open && vm.tab === 'check' && vm.sel)"></mc-who>
+
+  <!-- loading · refused · could not load · not set up -->
+  <section class="ta-list" ng-if="vm.loading" aria-busy="true" aria-label="Loading"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err" data-e2e="lub-err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+  <div class="ta-note ta-note--warn" ng-if="!vm.loading && !vm.err && !vm.ready" data-e2e="lub-notready"><i class="fas fa-tools"></i><div><b>Checking fuel and oil isn’t set up on this server yet.</b> The receipts are listed, but nothing can be approved or declined until it is.</div></div>
+
+  <!-- ═════════════ TO CHECK ═════════════ -->
+  <div ng-if="!vm.loading && !vm.err && vm.tab === 'check'">
+    <!-- a new club: nothing recorded yet -->
+    <section class="ta-card" ng-if="!vm.counts.all" data-e2e="lub-new">
+      <mc-empty icon="fa-gas-pump" title="No fuel or oil recorded yet" text="When a pilot books in and says they put fuel or oil in, it appears here for you to check. If they paid for it themselves, they can claim it back with a photo of the receipt."></mc-empty>
+    </section>
+
+    <div class="lub-desk" ng-if="vm.counts.all">
+      <!-- the queue: flagged first (newest flag on top), then the rest oldest first, then those waiting for the pilot -->
+      <aside class="ta-card lub-queue" aria-label="Receipts to check" ng-show="vm.Q.list.length && !(vm.phone && vm.open && vm.sel)" data-e2e="lub-queue">
+        <div class="lub-queue__hd">
+          <div class="lub-queue__t"><h3>To check</h3><span>{{ vm.queueSum() }}</span></div>
+          <div class="lub-prog" ng-if="vm.doneN()"><div class="ta-meter ta-meter--good"><div class="ta-meter__bar" style="--v: {{ vm.progress() }}%"></div></div><span>{{ vm.doneN() }} checked just now, {{ vm.Q.all.length }} to go</span></div>
+          <div class="ta-confirm ta-confirm--inline" ng-if="vm.unclaimed.length > 1 && vm.bulkAsk && vm.ready" data-e2e="lub-bulk-ask"><span>Approve {{ vm.unclaimed.length }} records as entered? Nothing was claimed on them, so no money moves and nobody is emailed.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.bulkAsk = false" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.bulkGo()" ng-disabled="vm.bulkBusy" no-busy-guard data-e2e="lub-bulk-go"><span class="ta-spin" ng-if="vm.bulkBusy"></span>Approve {{ vm.unclaimed.length }}</button></div>
+          <button type="button" class="ta-link" ng-if="vm.unclaimed.length > 1 && !vm.bulkAsk && vm.ready" ng-click="vm.bulkAsk = true" no-busy-guard data-e2e="lub-bulk"><i class="fas fa-check-double"></i>Approve the {{ vm.unclaimed.length }} with nothing claimed</button>
+        </div>
+        <!-- one list with its three headings (ng-if on an ng-repeat element does nothing on Angular 1.4.7: ng-show there) -->
+        <div class="ta-group ta-group--attn" ng-repeat-start="r in vm.Q.list track by r.id" ng-show="r._head === 'flag'"><span><i class="fas fa-flag"></i>Look at these first</span><span>{{ vm.Q.flag.length }}</span></div>
+        <div class="ta-group" ng-if="r._head === 'rest'"><span>{{ vm.Q.flag.length ? 'The rest, oldest first' : 'Oldest first' }}</span><span>{{ vm.Q.rest.length }}</span></div>
+        <div class="ta-group" ng-if="r._head === 'wait'"><span><i class="fas fa-camera"></i>Waiting for the pilot</span><span>{{ vm.Q.wait.length }}</span></div>
+        <button type="button" class="lub-q" ng-repeat-end ng-class="{'lub-q--on': vm.sel.id === r.id && !vm.phone}" ng-attr-aria-current="{{ vm.sel.id === r.id && !vm.phone ? 'true' : undefined }}" id="lub-q-{{ r.id }}" ng-click="vm.pick(r)" no-busy-guard data-e2e="lub-q" data-rid="{{ r.id }}">
+          <span class="ta-ic lub-q__ic" ng-class="r.item === 'Oil' ? 'ta-ic--warn' : 'ta-ic--group'"><i class="fas" ng-class="r.item === 'Oil' ? 'fa-oil-can' : 'fa-gas-pump'"></i><span class="lub-q__flag" ng-if="r.flag" title="Look at this one first"><i class="fas fa-flag"></i></span></span>
+          <span class="lub-q__txt"><b>{{ r._name }}</b><span>{{ vm.K.item(r.item) }} · {{ vm.K.qn(r.entered.quantity, r.item) }} · {{ r.registration }}</span></span>
+          <span class="lub-q__end" ng-class="{'lub-q__end--none': !r.claim}"><b>{{ r.claim ? vm.K.money(r.pays_back, vm.rules.currency) : 'No claim' }}</b><span>{{ vm.qWhen(r) }}</span></span>
+        </button>
+        <div class="mc-rule lub-rule"><i class="fas fa-hand-holding-usd"></i><span ng-bind-html="vm.ruleHome"></span></div>
+        <div class="mc-rule lub-rule"><i class="fas fa-flag"></i><span>{{ vm.ruleFlag }} <button type="button" class="ta-link" ng-click="vm.openRules()" no-busy-guard>{{ vm.rules.can_edit ? 'Change the rules' : 'See the rules' }}</button></span></div>
+      </aside>
+
+      <!-- one receipt -->
+      <section class="ta-card lub-review" ng-if="vm.sel && (!vm.phone || vm.open)" ng-class="{'lub-in': vm.anim === 'pick', 'lub-leaving': vm.stamp && vm.stamp.id === vm.sel.id}" aria-label="The receipt being checked" data-e2e="lub-review" data-rid="{{ vm.sel.id }}" ng-include="'views/v2/mc_fuel/_review.html'"></section>
+
+      <!-- nothing left to check -->
+      <section class="ta-card" ng-if="!vm.Q.all.length && !(vm.sel && (!vm.phone || vm.open))" data-e2e="lub-done">
+        <div class="lub-done"><span class="lub-done__ring"><i class="fas fa-check"></i></span>
+          <h3>{{ vm.Q.wait.length ? 'Nothing more to check' : 'All checked' }}</h3>
+          <p><span ng-if="vm.doneN()">That was the last one. </span><span ng-if="vm.Q.wait.length">{{ vm.F.plural(vm.Q.wait.length, 'receipt') }} wait{{ vm.Q.wait.length === 1 ? 's' : '' }} for the pilot to send a clearer photo.</span><span ng-if="!vm.Q.wait.length">New fuel and oil records appear here as pilots book in. A large claim is emailed to you straight away.</span></p>
+          <div class="lub-done__sum" ng-if="vm.doneN() || vm.n.ask">
+            <span class="ta-pill ta-pill--good" ng-if="vm.n.ok"><i class="fas fa-check"></i>{{ vm.n.ok }} approved</span>
+            <span class="ta-pill ta-pill--bad" ng-if="vm.n.no"><i class="fas fa-times-circle"></i>{{ vm.n.no }} declined</span>
+            <span class="ta-pill ta-pill--pend" ng-if="vm.n.ask"><i class="fas fa-camera"></i>{{ vm.n.ask }} sent back</span>
+          </div>
+          <button type="button" class="ta-btn" ng-click="vm.goTab('all')" no-busy-guard><i class="fas fa-list"></i>See all receipts</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ═════════════ ALL RECEIPTS ═════════════ -->
+  <div ng-if="!vm.loading && !vm.err && vm.tab === 'all'" ng-include="'views/v2/mc_fuel/_all.html'"></div>
+
+  <ng-include src="'views/v2/mc_fuel/_dialogs.html'"></ng-include>
+</main>

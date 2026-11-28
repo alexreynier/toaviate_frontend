@@ -1,0 +1,24 @@
+<!-- SALES: what was sold, who to, and how it was paid; a sale never paid (or paid and never finished) pinned first -->
+<section class="ta-card" data-card="nosales" ng-if="vm.sempty">
+  <mc-empty icon="fa-receipt" title="No sales yet" text="Everything sold on the till is listed here, with who bought it and how it was paid."><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('till')" no-busy-guard><i class="fas fa-cash-register"></i>Make the first sale</button></mc-empty>
+</section>
+<div ng-if="!vm.sempty" class="ta-stack">
+  <mc-tiles items="vm.tiles" cls="shp-tiles"></mc-tiles>
+  <section class="ta-list shp-sales" data-card="sales">
+    <div class="ta-list__tools shp-tools">
+      <div class="ta-chips" role="group" aria-label="Show"><button type="button" class="ta-chip" ng-repeat="c in vm.schips track by c[0]" ng-class="{'ta-chip--on': vm.sf === c[0], 'ta-chip--attn': c[3] && c[2]}" aria-pressed="{{ vm.sf === c[0] }}" ng-click="vm.setSf(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button></div>
+      <label class="ta-search"><i class="fas fa-search"></i><input id="shp-sq" placeholder="A name, an item, an invoice" ng-model="vm.sq" ng-change="vm.searchSales()" ng-model-options="{debounce: 150}" autocomplete="off" aria-label="Search the sales"></label>
+    </div>
+    <div class="ta-list__cols"><span></span><span>Who and what</span><span>When</span><span class="shp-c-by">Sold by</span><span class="shp-c-how">Payment</span><span class="ta-r">Total</span><span></span></div>
+    <div ng-if="vm.spin.length">
+      <div class="ta-group ta-group--attn"><span><i class="fas fa-hourglass-half"></i>Not paid yet, or not finished</span><span>{{ vm.spinSum | mcMoney }}</span></div>
+      <div ng-include="'views/v2/mc_shop/_salerow.html'" ng-repeat="r in vm.spin track by r.invoice_id"></div>
+    </div>
+    <div ng-repeat="g in vm.sgroups track by g.d">
+      <div class="ta-group"><span>{{ g.label }}</span><span>{{ g.sum }}</span></div>
+      <div ng-include="'views/v2/mc_shop/_salerow.html'" ng-repeat="r in g.rows track by r.invoice_id"></div>
+    </div>
+    <mc-empty ng-if="vm.snone" icon="fa-search" title="No sale matches" text="Try a name, an item or an invoice number."><button type="button" class="ta-btn" ng-click="vm.sReset()" no-busy-guard>Show every sale</button></mc-empty>
+  </section>
+  <p class="shp-hint shp-hint--page"><i class="fas fa-info-circle"></i>The last 7 days of the till, and every sale still to pay. Every invoice the club has ever made, and refunds, are under Accounting.</p>
+</div>

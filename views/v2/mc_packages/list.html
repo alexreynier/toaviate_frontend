@@ -1,0 +1,62 @@
+<!-- Manage Club v2 › Packages (dashboard.v2.mc_packages). Design: mockups/manage-club/packages.html, page "Packages": the offers
+     as the member will see them, the four figures, "Needs you"; Sell from a card; Add / Edit for admins and super admins.
+     McPackagesController (js/v2/mc_packages). Prefix pkg-. Dialogs: _dialogs.html. -->
+<main class="ta-page pkg" data-e2e="pkg-list">
+  <mc-bar icon="fa-box-open" area="admin" title="Packages" sub="Hours bought ahead, to be flown within a set time">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Packages">
+        <button type="button" class="ta-tab ta-tab--on" role="tab" aria-selected="true" no-busy-guard><i class="fas fa-box-open"></i>Packages<span class="ta-tab__n" ng-if="vm.d">{{ vm.onSale }}</span></button>
+        <button type="button" class="ta-tab" role="tab" aria-selected="false" ng-click="vm.go('held')" no-busy-guard data-e2e="pkg-tab-held"><i class="fas fa-users"></i>Members’ packages<span class="ta-tab__n" ng-if="vm.d">{{ vm.heldOpen }}</span></button>
+      </div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.d">
+        <button type="button" class="ta-btn" ng-click="vm.rules()" no-busy-guard data-e2e="pkg-rules"><i class="fas fa-list-ul"></i>How packages work</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.edit_offers" ng-click="vm.add()" no-busy-guard data-e2e="pkg-add"><i class="fas fa-plus"></i>Add a package</button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.needs"><mc-needs items="vm.needs" ok-text="Nothing waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+
+  <section class="ta-card" ng-if="vm.loading" aria-label="Loading the packages"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- no packages yet -->
+  <div class="pkg-contents" ng-if="vm.d && !vm.err && !vm.offers.length">
+    <section class="ta-card">
+      <mc-empty icon="fa-box-open" title="No packages yet" text="A package is a block of flying hours a member pays for ahead and flies within a set time, usually for a little less than the same hours cost one at a time.">
+        <div class="pkg-empty-acts" ng-if="vm.can.edit_offers">
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.add()" no-busy-guard><i class="fas fa-plus"></i>Add your first package</button>
+          <span class="ta-sec-k mc-gap-t">Or start from one of these</span>
+          <div class="pkg-icons"><button type="button" class="ta-chip" ng-click="vm.add('ppl')" no-busy-guard><i class="fas fa-graduation-cap"></i>PPL starter</button><button type="button" class="ta-chip" ng-click="vm.add('hours')" no-busy-guard><i class="fas fa-layer-group"></i>Hour builder</button><button type="button" class="ta-chip" ng-click="vm.add('conversion')" no-busy-guard><i class="fas fa-exchange-alt"></i>An aircraft conversion</button></div>
+        </div>
+        <span class="ta-hint" ng-if="!vm.can.edit_offers"><i class="fas fa-lock"></i> Admins and super admins add packages.</span>
+      </mc-empty>
+    </section>
+    <mc-who rows="vm.who"></mc-who>
+  </div>
+
+  <!-- the offers -->
+  <div class="pkg-contents" ng-if="vm.d && !vm.err && vm.offers.length">
+    <mc-who rows="vm.who"></mc-who>
+    <div class="ta-note" ng-if="vm.locked || !vm.can.edit_offers" data-e2e="pkg-locked"><i class="fas fa-lock"></i><div><b>Only admins and super admins add, change or delete a package.</b> You can sell any of these, and look after the ones members hold.</div></div>
+    <div class="ta-note ta-note--warn" ng-if="vm.d.ready === false"><i class="fas fa-tools"></i><div><b>Packages are being set up.</b> You can look, but selling and changes are refused for a few minutes.</div></div>
+    <mc-tiles items="vm.tiles" cls="mc-tiles--4" on-act="vm.tile(item)"></mc-tiles>
+    <div class="pkg-offers pkg-offers--3">
+      <pkg-offer ng-repeat="o in vm.offers track by o.id" offer="o" fleet="vm.fleet" cur="vm.cur()" instr="vm.instr" off="!o.on_sale" anim="true" i="$index"
+                 pill="o._pill" under="o._under">
+        <span class="pkg-offer__btns">
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="o.on_sale" ng-click="vm.sell(o)" no-busy-guard data-e2e="pkg-sell-offer"><i class="fas fa-cash-register"></i>Sell</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.edit_offers" ng-click="vm.edit(o)" aria-label="Edit {{ o.name }}" no-busy-guard data-e2e="pkg-edit"><i class="fas fa-pen"></i>Edit</button>
+        </span>
+      </pkg-offer>
+    </div>
+    <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>A package pays for the aircraft, and the instructor on hours of instruction.</b> Landing fees and any per-flight charge are invoiced as usual. Hours come off as the aircraft is charged, flight by flight, when the member books in. Packages are sold at the desk.</div></div>
+    <div class="ta-actionbar ta-phone-only pkg-phonebar">
+      <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': !vm.can.edit_offers}" ng-click="vm.rules()" aria-label="How packages work" no-busy-guard><i class="fas fa-list-ul"></i><span ng-if="!vm.can.edit_offers">How packages work</span></button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.edit_offers" ng-click="vm.add()" no-busy-guard><i class="fas fa-plus"></i>Add a package</button>
+    </div>
+  </div>
+
+  <ng-include src="'views/v2/mc_packages/_dialogs.html'"></ng-include>
+</main>

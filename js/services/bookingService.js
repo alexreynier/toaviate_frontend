@@ -61,8 +61,10 @@ app.factory('BookingService', BookingService);
 
         // Scheduler v2 booking panel: the suggested next lesson for a student on a course
         // (the briefing / debrief rule). → { success, lesson: {id,title,organise,course_reference}|null, reason }
-        function GetNextLesson(user_id, course_id){
-            return $http.get('/api/v1/bookings/next_lesson/'+user_id+'/'+course_id).then(handleSuccess, handleError2);
+        // with_enrolment (v2 panel, a NEW booking): + enrolment {will_enrol, fees[], total, currency, fees_when, course} —
+        // saving enrols the student and the course's enrolment fee is invoiced after their first flight (Q3, 21 Nov 2026).
+        function GetNextLesson(user_id, course_id, with_enrolment){
+            return $http.get('/api/v1/bookings/next_lesson/'+user_id+'/'+course_id+(with_enrolment ? '?enrolment=1' : '')).then(handleSuccess, handleError2);
         }
 
         function GetForBookIn(id){
@@ -121,9 +123,12 @@ app.factory('BookingService', BookingService);
             return $http.get('/api/v1/bookings/pilot_currency/'+user_id+'/'+plane_id+'/'+end_date).then(handleSuccess, handleError2);
         }
 
-        function GetAllPlanes(user_id, start, end, show_all, rented_id = 0) {
+        // staff_club_id (22 Nov 2026, the v2 booking panel only): ToAviate staff's chosen club, whose aircraft the server adds
+        // for ToAviate staff alone (Bookings::staff_club); left out, the call is exactly as before
+        function GetAllPlanes(user_id, start, end, show_all, rented_id = 0, staff_club_id = 0) {
             console.log("GET ALL PLANES? ");
-            return $http.get('/api/v1/bookings/planes/'+user_id+'/'+start+'/'+end+"?show_all="+show_all+"&rented_id="+rented_id).then(handleSuccess, handleError2);
+            return $http.get('/api/v1/bookings/planes/'+user_id+'/'+start+'/'+end+"?show_all="+show_all+"&rented_id="+rented_id
+                + ((parseInt(staff_club_id, 10) > 0) ? "&club_id=" + parseInt(staff_club_id, 10) : "")).then(handleSuccess, handleError2);
         }
 
         function GetInstructors(user_id, start, end, show_all){
@@ -160,8 +165,13 @@ app.factory('BookingService', BookingService);
             return $http.get('/api/v1/bookings/plane_instructors2/'+user_id+'/'+plane_id+'/'+start+'/'+end+"/"+booking_id+"?show_all="+show_all).then(handleSuccess, handleError2);
         }
 
-        function GetRentalItems(club_id, start, end, show_all){
-            return $http.get('/api/v1/bookings/rental_items/'+club_id+'/'+start+'/'+end+"?show_all="+show_all).then(handleSuccess, handleError2);
+        // opts (23 Nov 2026, the v2 booking panel): { booking_id: the booking being edited (its own items do not count against
+        // it), photos: 1 (each item's small photo) } — both optional; the classic pages call it without them, as before
+        function GetRentalItems(club_id, start, end, show_all, opts){
+            var more = "";
+            if(opts && opts.booking_id){ more += "&booking_id=" + encodeURIComponent(opts.booking_id); }
+            if(opts && opts.photos){ more += "&photos=1"; }
+            return $http.get('/api/v1/bookings/rental_items/'+club_id+'/'+start+'/'+end+"?show_all="+show_all+more).then(handleSuccess, handleError2);
         }
 
         function Create(user_id, booking) {

@@ -1,0 +1,34 @@
+<!-- One instructor › Time off: each time off with the lessons booked in it; earlier this year -->
+<div class="ta-note ta-note--info"><i class="fas fa-user-edit"></i><div><b>These are {{ vm.first }}’s own time off.</b> {{ vm.first }} sets them in the Instructor Dashboard.<span ng-if="vm.can.diary"> You can change them here on their behalf: {{ vm.first }} is told by email what changed and who changed it.</span></div></div>
+<div class="mc-rule" ng-if="!vm.can.diary"><i class="fas fa-lock"></i><span>You can see {{ vm.first }}’s time off and move or cover the lessons in it. Only the club’s admins and super admins add, change or remove time off here.</span></div>
+<section class="ta-card">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-umbrella-beach"></i></span><div class="ta-card__ttl"><h3>Time off</h3><p>Holidays, sickness, training days. It counts at every club {{ vm.first }} teaches at.</p></div>
+    <span class="ta-card__right" ng-if="vm.can.diary"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.openOff(null)" no-busy-guard><i class="fas fa-plus"></i>Add time off</button></span></div>
+  <div class="mci-slots" ng-if="vm.offs.length">
+    <div class="mci-slot" ng-repeat="o in vm.offs track by o.id" ng-class="{'mci-slot--clash': o._clashes.length}">
+      <span class="mci-date"><small>{{ o._b.dow }}</small><b>{{ o._b.n }}</b><span>{{ o._b.mon }}</span></span>
+      <span class="mci-slot__txt"><span class="mci-slot__t">{{ o._t }}<small>{{ o._len }}</small></span><span class="mci-slot__n">{{ o._range }} · {{ o._kind }}{{ o._by ? ' · ' + o._by : '' }}</span></span>
+      <span class="mci-slot__acts" ng-if="vm.can.diary && !o._ro && vm.confirm !== 'off' + o.id"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openOff(o)" no-busy-guard>Change</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setConfirm('off' + o.id)" no-busy-guard>Remove</button></span>
+      <div class="ta-confirm" ng-if="vm.confirm === 'off' + o.id"><span><b>Remove this time off?</b> {{ vm.first }} can be booked on those days again, and is told by email.</span>
+        <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setConfirm(null)" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.delOff(o)">Remove</button></div></div>
+      <div class="mci-clash" ng-if="o._clashes.length">
+        <span class="mci-clash__k"><i class="fas fa-calendar-times"></i> {{ o._clashes.length }} {{ o._clashes.length === 1 ? 'lesson' : 'lessons' }} already booked with {{ vm.first }} in this time off</span>
+        <div class="mci-clash__r" ng-repeat="l in o._clashes"><span><b>{{ l.day }}</b> {{ l.from }}</span><span>{{ l.who }}{{ l.reg ? ' · ' + l.reg : '' }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.goBooking(l)" no-busy-guard>Move or cover</button></div>
+        <span class="mci-line">Time off does not cancel anything. The students keep their bookings until you move them or give them to someone else.</span>
+      </div>
+      <span class="mci-line mci-slot__else" ng-if="o.elsewhere">And {{ o.elsewhere }} {{ o.elsewhere === 1 ? 'lesson' : 'lessons' }} at another club in this time.</span>
+      <span class="mci-line mci-slot__ro" ng-if="o._ro && vm.can.diary" data-e2e="mci-off-ro"><i class="fas fa-lock" aria-hidden="true"></i><span>{{ o._roLine }}</span></span>
+    </div>
+  </div>
+  <mc-empty ng-if="!vm.offs.length" icon="fa-umbrella-beach" title="No time off planned" text="{{ vm.first }} adds holidays in the Instructor Dashboard.{{ vm.can.diary ? ' If they call in sick, add it here and the lessons that clash are listed for you to move.' : ' If they call in sick, an admin adds it here.' }}">
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.diary" ng-click="vm.openOff(null, true)" no-busy-guard><i class="fas fa-plus"></i>{{ vm.first }} is away today</button>
+  </mc-empty>
+</section>
+<section class="ta-card">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>Earlier this year</h3><p>For the record</p></div></div>
+  <dl class="mc-kv mc-kv--3">
+    <div><dt>Days off so far in {{ vm.year.y }}</dt><dd>{{ vm.year.days }}</dd></div>
+    <div><dt>Last time off</dt><dd ng-class="{'mc-kv__v--quiet': !vm.year.last}">{{ vm.year.last || 'None' }}</dd></div>
+    <div><dt>Sick days</dt><dd>{{ vm.year.sick }}</dd></div>
+  </dl>
+</section>

@@ -171,6 +171,7 @@
             var sd = vm.new_booking && vm.new_booking.start_date, ed = vm.new_booking && vm.new_booking.end_date;
             $scope.clear_booking();
             if(sd){ vm.new_booking.start_date = sd; vm.new_booking.end_date = ed || sd; }
+            bkf_rent_clear();                               // the rental items chosen so far go with the rest
             vm.bkf_touched = false;
             vm.bkf_confirm_discard = false;
         };
@@ -234,17 +235,46 @@
             if(!(id > 0)){ return null; }
             return vm.bkf_lessons.find(function(l){ return parseInt(l.id, 10) === id; }) || null;
         }
+        // ── Enrolling on the course (v2 panel, a NEW booking) — owner's answer to Q3, 21 Nov 2026 ──
+        // A booking on a course the student is not on enrols them; when the course has an enrolment fee it is invoiced
+        // after their first flight on the course (and they are e-mailed). Said here before saving. The same read as the
+        // lesson suggestion (bookings/next_lesson ?enrolment=1 → `enrolment`), once per course + student.
+        vm.bkf_enrol = null;
+        function bkf_money(n, currency){
+            var sym = { GBP: '£', EUR: '€', USD: '$' }[String(currency || 'GBP').toUpperCase()];
+            return (sym || (String(currency) + ' ')) + (parseFloat(n) || 0).toFixed(2);
+        }
+        vm.bkf_enrol_note = function(){
+            var e = vm.bkf_enrol;
+            if(!vm.is_v2 || vm.action === 'edit' || !e || !e.will_enrol || !e.fees || !e.fees.length || !vm.bkf_lesson_visible()){ return ''; }
+            var self = !!vm.booking_self || vm.bkf_student_id() === (parseInt(vm.user && vm.user.id, 10) || 0);
+            var u = vm.new_booking.user || {};
+            var who = self ? 'you' : ((String(u.first_name || '') + ' ' + String(u.last_name || '')).trim() || 'the student');
+            var amount = bkf_money(e.total, e.currency) + (e.fees.length > 1 ? ' (' + e.fees.map(function(f){ return f.title + ' ' + bkf_money(f.amount, e.currency); }).join(', ') + ')' : '');
+            return 'Saving this booking enrols ' + who + ' on ' + (e.course && e.course.short ? e.course.short : 'this course') + '. It has an enrolment fee of ' + amount
+                + ', which is invoiced after ' + (self ? 'your' : 'their') + ' first flight on the course. '
+                + (self ? 'Nothing is charged if the booking is cancelled before you fly.' : 'We e-mail them to say so; nothing is charged if the booking is cancelled before they fly.');
+        };
         function bkf_sync_lesson(){
             if(!vm.is_v2){ return; }
             var course_id = (vm.new_booking && vm.new_booking.tuition_required) ? parseInt(vm.new_booking.tuition_required.id, 10) : 0;
             var student_id = vm.bkf_student_id();
             var seq = ++bkf_lesson_seq;
             vm.bkf_lesson_suggested_id = 0;
+            vm.bkf_enrol = null;
             if(!(course_id > 0) || !(student_id > 0)){
                 vm.bkf_lessons = [];
                 vm.bkf_lesson_loading = false;
                 if(vm.new_booking){ vm.new_booking.lesson = undefined; }
                 return;
+            }
+            // a NEW booking asks the suggestion read for the enrolment too (an edit never enrols anyone)
+            var next = (vm.action !== 'edit') ? BookingService.GetNextLesson(student_id, course_id, true) : null;
+            if(next){
+                next.then(function(res){
+                    if(seq !== bkf_lesson_seq){ return; }
+                    vm.bkf_enrol = (res && res.success && res.enrolment) ? res.enrolment : null;
+                });
             }
             vm.bkf_lesson_loading = true;
             CourseService.GetLessonsByCourseId(course_id).then(function(data){
@@ -256,7 +286,7 @@
                     vm.bkf_lesson_loading = false;
                     return;
                 }
-                BookingService.GetNextLesson(student_id, course_id).then(function(res){
+                (next || BookingService.GetNextLesson(student_id, course_id)).then(function(res){
                     if(seq !== bkf_lesson_seq){ return; }
                     vm.bkf_lesson_loading = false;
                     var sug = (res && res.success && res.lesson) ? bkf_find_lesson(res.lesson.id) : null;
@@ -313,9 +343,30 @@
         // for them (the backend ignores it from anyone but club staff). Solo colour on the
         // scheduler (SchedulerV2::kind); the book-out pre-sets the student-solo intent from it.
         vm.bkf_solo_explicit = false;
+        // ToAviate staff (owner, 22 Nov 2026: a super admin of every club): the scheduler's day marks the club they chose in
+        // Manage Club and do not belong to (settings.clubs[].staff_view, scheduler/v2/day — staff only, the server's word).
+        // There the panel works as its super admin does, for a member only ("Myself" is never offered). access.* untouched.
+        vm.bkf_staff_view_at = function(club){
+            club = parseInt(club, 10);
+            if(!vm.is_v2 || !(club > 0)){ return false; }
+            var st = SchedulerV2Service.lastSettings;
+            return !!(st && angular.isArray(st.clubs) && st.clubs.some(function(c){ return parseInt(c.id, 10) === club && c.staff_view; }));
+        };
+        function bkf_staff_view_club(){
+            var st = SchedulerV2Service.lastSettings, c = (vm.is_v2 && st && angular.isArray(st.clubs)) ? st.clubs.find(function(x){ return x.staff_view; }) : null;
+            if(c){ return parseInt(c.id, 10); }
+            // the panel opened before the scheduler's first day answer (a deep link): the scheduler's club, when it is
+            // not one of the viewer's own (only ToAviate staff can be shown such a club; the server checks the flag)
+            if(st || !vm.is_v2 || !($rootScope.isToAviateStaff && $rootScope.isToAviateStaff())){ return 0; }
+            var id = 0, a = (vm.user && vm.user.access) || {};
+            try { id = parseInt($window.localStorage.getItem('toaviate_sv2_club'), 10) || 0; } catch(e){ id = 0; }
+            var own = [].concat(a.pilot || [], a.instructor || [], a.manager || [], a.super_admin || []).map(function(x){ return parseInt(x, 10); });
+            return (id > 0 && own.indexOf(id) < 0) ? id : 0;
+        }
         vm.bkf_is_staff = function(){
             var club = parseInt(vm.club_id || (vm.new_booking && vm.new_booking.plane && vm.new_booking.plane.club_id) || 0, 10);
             if(!(club > 0) || !vm.user || !vm.user.access){ return false; }
+            if(vm.bkf_staff_view_at(club)){ return true; }
             var a = vm.user.access;
             return [a.instructor, a.manager, a.super_admin].some(function(list){ return angular.isArray(list) && list.indexOf(club) > -1; });
         };
@@ -342,6 +393,82 @@
             booking.solo = vm.bkf_solo_on() ? 1 : 0;
         }
 
+        // ── Booked outside currency (E18, owner 22 Nov 2026) — v2 panel only ──
+        // When the club only warns a solo hirer who is out of currency (or staff book a member the aircraft's own rule
+        // says is not current), the server answers CURRENCY_ACK_REQUIRED with what is out of date. The pilot ticks
+        // "I know that … I will sort it out before I fly"; staff press "Book it anyway" (their override). The answer is
+        // one-shot: the dialog's button sets it for the next save only. Classic pages never send currency_ack.
+        // The dialog is the shared <currency-ack-dialog> (js/directives/currencyAckDialog.js; it owns the tick).
+        vm.bkf_cur = null;            // the refusal shown: {self, title, message, items[], ack_text, level, day, pilot}
+        var bkf_cur_acked = false;
+        function bkf_currency_payload(booking){
+            if(!vm.is_v2){ delete booking.currency_ack; return; }
+            booking.currency_ack = bkf_cur_acked ? 1 : 0;
+            bkf_cur_acked = false;
+            bkf_tick_payload(booking);
+        }
+        vm.bkf_cur_ask = function(data){
+            vm.bkf_cur = data;
+            ToastService.handledInline();   // the dialog is the feedback: the write guard's generic "Not saved" stays quiet
+        };
+        vm.bkf_cur_cancel = function(){ vm.bkf_cur = null; };
+        vm.bkf_cur_go = function(){   // the dialog only calls this once the pilot has ticked (or staff pressed "Book it anyway")
+            if(!vm.bkf_cur){ return; }
+            vm.bkf_cur = null;
+            bkf_cur_acked = true;
+            $scope.make_booking(true);
+        };
+
+        // ── The aircraft's own currency rule (club_planes.currency_type / currency_days) — v2 panel only ──
+        // The "I confirm that I am (or will be) within the currency requirements…" tick shows only when it is needed
+        // (owner, 22 Nov 2026): the pilot books for themselves, solo (no instructor), not a maintenance flight, and
+        // GET bookings/pilot_currency (Bookings::check_user_currency, the server's own judgement) says they are NOT current
+        // for this aircraft by the booking's end (a rule of 'none' = current). While that read is on its way the tick is
+        // hidden; a failed read shows it. When it is hidden nothing claims a tick: `override` (the server's self-certification
+        // flag) goes as 0 unless an admin pressed an override. The server asks for the flag only when the pilot is not
+        // current (check_user_booking), and if it does after all, the tick appears with a message (bkf_ac_refused).
+        vm.bkf_ac = { key: '', loading: false, failed: false, current: null };
+        function bkf_ac_key(){
+            var nb = vm.new_booking || {};
+            if(!nb.plane || !nb.plane.id){ return ''; }
+            var end = nb.end_datetime ? new Date(nb.end_datetime) : (nb.end_date ? new Date(nb.end_date) : null);
+            return nb.plane.id + '|' + (end && !isNaN(end.getTime()) ? moment(end).format('YYYY-MM-DDTHH:mm:ss') : '');
+        }
+        if(vm.is_v2){
+            $scope.$watch(bkf_ac_key, function(key){
+                if(!key || key.split('|')[1] === ''){ vm.bkf_ac = { key: key, loading: false, failed: false, current: null }; return; }
+                vm.bkf_ac = { key: key, loading: true, failed: false, current: null };
+                var parts = key.split('|');
+                BookingService.GetIfCurrent(vm.user.id, parts[0], parts[1]).then(function(data){
+                    if(vm.bkf_ac.key !== key){ return; }   // the aircraft or the time changed meanwhile
+                    var ok = !!(data && data.success);
+                    vm.bkf_ac = { key: key, loading: false, failed: !ok, current: ok ? !!data.is_current : null };
+                });
+            });
+        }
+        vm.bkf_cur_tick_needed = function(){
+            var nb = vm.new_booking || {};
+            if(!nb.plane){ return false; }
+            if(!vm.is_v2){ return (nb.instructor && nb.instructor.id < 1) || !vm.is_current; }   // (v1's own rule; unused on v1 pages)
+            if(!vm.booking_self || (nb.instructor && nb.instructor.id > 0) || +nb.maintenance_flight === 1){ return false; }
+            var a = vm.bkf_ac;
+            if(a.key !== bkf_ac_key()){ return false; }      // a new read is about to start
+            if(a.failed){ return true; }                      // not known: the old way, shown
+            return a.current === false;
+        };
+        function bkf_tick_payload(booking){
+            if(!vm.is_v2 || !vm.booking_self || vm.bkf_cur_tick_needed()){ return; }
+            var nb = vm.new_booking || {};
+            if(!nb.admin_override && !nb.force_override){ booking.override = 0; }
+        }
+        // the server asked for the self-certification although the tick was hidden (a stale read): show it, say why
+        function bkf_ac_refused(){
+            vm.bkf_ac = { key: bkf_ac_key(), loading: false, failed: false, current: false };
+            ToastService.warning('Tick the currency box first', 'The club\'s records show no recent flight for this aircraft\'s currency rule. Tick "I confirm…" under the aircraft to book it.');
+            $timeout(function(){ var el = document.getElementById('override'); if(el && el.scrollIntoView){ el.scrollIntoView({ block: 'center' }); } }, 50);
+        }
+        vm.bkf_ac_refused = bkf_ac_refused;
+
         // ── "Booking for" — Myself / Another member (v2 panel only) ──
         // vm.booking_self stays the single source of truth (members load, instructor list
         // show_all, payload user_id all read it). Staff of ANY club get the choice from the
@@ -356,15 +483,19 @@
         vm.bkf_is_staff_at = function(club){
             club = parseInt(club, 10);
             if(!(club > 0) || !vm.user || !vm.user.access){ return false; }
+            if(vm.bkf_staff_view_at(club)){ return true; }   // ToAviate staff's chosen club (22 Nov 2026)
             var a = vm.user.access;
             return [a.instructor, a.manager, a.super_admin].some(function(list){ return angular.isArray(list) && list.indexOf(club) > -1; });
         };
         vm.bkf_can_book_others = function(){
             if(!vm.is_v2 || !vm.user || !vm.user.access){ return false; }
+            if(bkf_staff_view_club() > 0){ return true; }    // ToAviate staff's chosen club (22 Nov 2026)
             var a = vm.user.access;
             return [a.instructor, a.manager, a.super_admin].some(function(list){ return angular.isArray(list) && list.length > 0; });
         };
         vm.bkf_show_booking_for = function(){
+            // ToAviate staff at a club they do not belong to book for its members only: no "Myself" choice there
+            if(vm.bkf_staff_view_at(vm.bkf_who_club())){ return false; }
             return !!(vm.bkf_can_book_others() && vm.show_self_option && !(vm.is_restricted_member && vm.action != 'edit'));
         };
         // "Another member" needs staff rights at the booking's club (the aircraft's once chosen)
@@ -375,6 +506,7 @@
         vm.bkf_set_self = function(flag){
             flag = !!flag;
             if(!flag && !vm.bkf_others_allowed()){ return; }
+            if(flag && vm.bkf_staff_view_at(vm.bkf_who_club())){ return; }   // never "Myself" at ToAviate staff's chosen club
             vm.bkf_self_explicit = true;
             vm.booking_self = flag;
             if(!flag){ bkf_load_members(); }
@@ -617,7 +749,10 @@
             var hm = function(str){ str = (str || '').toString(); return (str.length >= 16) ? str.substr(11, 5) : str; };
             if(ins.reason === 'booked' && ins.busy_with){
                 var w = ins.busy_with;
-                return { kind: 'danger', text: 'Already booked: ' + [w.name, w.registration].filter(Boolean).join(' · ') + ' ' + hm(w.start) + '–' + hm(w.end) };
+                // 22 Nov 2026: another club's booking comes as the times only (busy_with.elsewhere); a hidden name is null
+                if(w.elsewhere){ return { kind: 'danger', text: 'Busy ' + hm(w.start) + '–' + hm(w.end) + ' at another club' }; }
+                var who = [w.name, w.registration].filter(Boolean).join(' · ');
+                return { kind: 'danger', text: 'Already booked: ' + (who ? who + ' ' : '') + hm(w.start) + '–' + hm(w.end) };
             }
             if(ins.reason === 'booked'){ return { kind: 'danger', text: 'Already booked' }; }
             if(ins.reason === 'holiday' || ins.holidays == 1){ return { kind: 'warn', text: 'On holiday' }; }
@@ -662,6 +797,7 @@
         vm.bkf_is_manager_at = function(club){
             club = parseInt(club, 10);
             var a = vm.user && vm.user.access;
+            if(vm.bkf_staff_view_at(club)){ return true; }   // ToAviate staff = the club's super admin there (22 Nov 2026)
             return !!(club > 0 && a && [a.manager, a.super_admin].some(function(l){ return angular.isArray(l) && l.indexOf(club) > -1; }));
         };
         vm.bkf_admin_here = function(){ return vm.bkf_is_manager_at(vm.bkf_who_club()); };
@@ -746,8 +882,12 @@
         function bkf_load_courses(club){
             if(!(club > 0) || club === bkf_courses_club){ return; }
             bkf_courses_club = club;
-            CourseService.GetCoursesByClubId(club).then(function(data){
+            // Q64 (21 Nov 2026): the booking's list — while the club lets members book only courses they are enrolled on, a
+            // member gets only those (the server decides; staff get every course); an edit keeps its own course in the list
+            var keep = (vm.action == 'edit') ? ((vm.new_booking.tuition_required && vm.new_booking.tuition_required.id) || vm.new_booking.course_id || 0) : 0;
+            CourseService.GetCoursesByClubId(club, { keep: keep }).then(function(data){
                 if(club !== bkf_courses_club){ return; }
+                vm.bkf_enrolled_only = !!(data && data.enrolled_only);
                 vm.courses = CourseService.sortByDisplayOrder((data && data.items) ? data.items : []);
                 var want = (vm.new_booking.tuition_required && vm.new_booking.tuition_required.id) || vm.new_booking.course_id;
                 if(want){
@@ -1295,6 +1435,9 @@
                                         vm.new_booking.rental_items[i]["number_to_book"] = parseInt(vm.new_booking.rental_items[i]["number_to_book"]);
                                     }
                                 }
+                                // Rental items on the v2 panel (23 Nov 2026): the list for THIS booking, once it is loaded
+                                // (what it holds opens as chosen, and never counts against it)
+                                if(vm.is_v2){ $timeout(function(){ $scope.check_rental_items(); }, 0); }
 
                                 if(vm.new_booking.free_seats){
                                     // //console.log("FREE", vm.new_booking.free_seats);
@@ -1371,7 +1514,9 @@
                             var isInstructor = vm.user.access.instructor.indexOf(vm.club_id) > -1;
                             var isManager = vm.user.access.manager.indexOf(vm.club_id) > -1;
                             if(!isInstructor && !isManager) {
-                                MemberService.GetOneForUser(vm.user.id)
+                                // users/{id}/memberships = this user's own members rows (club_id, free_booking). It called
+                                // members/{id}/for_user, which takes a MEMBERSHIP row id, with the user id: always FORBIDDEN (22 Nov 2026)
+                                MemberService.GetUserMemberships(vm.user.id)
                                 .then(function(memberData){
                                     var memberships = memberData.memberships || memberData;
                                     if(Array.isArray(memberships)) {
@@ -1660,9 +1805,10 @@
         var start_dt = vm.new_booking.start_datetime;
         var end_dt = vm.new_booking.end_datetime;
         var show_all = (vm.is_edit_show_all) ? 1 : 0;
-        BookingService.GetAllPlanes(vm.user.id, start_dt, end_dt, show_all, plane_id)
+        // v2: ToAviate staff working a club they are not in ask for that club's aircraft too (the server checks the flag)
+        BookingService.GetAllPlanes(vm.user.id, start_dt, end_dt, show_all, plane_id, vm.is_v2 ? bkf_staff_view_club() : 0)
         .then(function(data){
-           
+
             //this gets the events and bookings for the period checked here...
             // var events = data.events;
             vm.planes = bkf_sort_planes(data);
@@ -1789,8 +1935,117 @@
         $state.go('dashboard.add_booking');
     }
 
+    // ── Rental items on the v2 panel's Extras card (23 Nov 2026; mockups/manage-club/rental-items.html "What a member sees") ──
+    // Each offered item with its picture, the line members read, its price in words and "N left then"; an item with none
+    // left is SHOWN, greyed (it used to vanish); a stepper each; the total under the list, charged with the flight when it
+    // is booked in. The rows are the server's (GET bookings/rental_items?show_all=1[&booking_id]): how many are left is
+    // counted by quantity there, and the booking being edited never counts against itself (`held`, at the price it was
+    // booked at). vm.new_booking.rental_items stays the payload: [{id, title, number_to_book}] of what is taken.
+    vm.bkf_rent = { rows: [], total: 0, taken: 0, loaded: false, ready: false, refused: null, gone: null, sym: '£' };
+    var bkf_rent_seq = 0, bkf_rent_timer = null, bkf_rent_club = 0, bkf_rent_orig = null;   // _orig: an edited booking's own start / end, as loaded
+    function bkf_rent_sum(){
+        var total = 0, taken = 0, out = [];
+        // an edit that keeps its hours (or shortens them): what the booking already holds was not "asked for" just now
+        var same_hours = !!(bkf_rent_orig && vm.new_booking.start_datetime && vm.new_booking.end_datetime
+            && String(vm.new_booking.start_datetime) >= bkf_rent_orig.s && String(vm.new_booking.end_datetime) <= bkf_rent_orig.e);
+        (vm.bkf_rent.rows || []).forEach(function(r){
+            var kept = r.held ? Math.min(r.q, r.held.quantity) : 0, fresh = r.q - kept;
+            r.amount = Math.round(((kept ? kept * r.held.unit_price * r.held.units : 0) + fresh * r.cost * r.units) * 100) / 100;
+            r.over = r.q > r.left;
+            // over, yet nothing was changed: the club holds more bookings of it for this time than it has (it lowered its count)
+            r.clash = !!(r.over && same_hours && r.held && r.q <= r.held.quantity);
+            total += r.amount; taken += r.q;
+            if(r.q > 0){ out.push({ id: r.id, title: r.title, number_to_book: r.q }); }
+        });
+        vm.bkf_rent.total = Math.round(total * 100) / 100;
+        vm.bkf_rent.taken = taken;
+        // the payload follows the list ONLY once the server's rows are in: before that (an edit still loading, no aircraft
+        // yet) what the booking holds is left exactly as it was loaded, so a save can never drop it by accident
+        if(vm.bkf_rent.ready){ vm.new_booking.rental_items = out; }
+    }
+    function bkf_rent_load(){
+        // the aircraft's club; an edited booking's own club (its aircraft row may not carry one); else the panel's club
+        var club_id = (vm.new_booking.plane && vm.new_booking.plane.club_id) || ((vm.new_booking.edit_booking == 1) ? vm.new_booking.club_id : 0) || vm.bkf_club || 0;
+        if(!club_id || !vm.new_booking.start_datetime || !vm.new_booking.end_datetime){ return; }      // not enough to ask yet: nothing is touched
+        var seq = ++bkf_rent_seq, edit_id = (vm.action == 'edit' && vm.new_booking.id) ? vm.new_booking.id : 0;
+        if(edit_id && !bkf_rent_orig){ bkf_rent_orig = { s: String(vm.new_booking.start_datetime), e: String(vm.new_booking.end_datetime) }; }   // the first read of an edit: its own hours
+        var before = {};
+        (vm.bkf_rent.rows || []).forEach(function(r){ before[r.id] = r.q; });
+        (vm.new_booking.rental_items || []).forEach(function(i){ if(i && i.id && before[i.id] === undefined){ before[i.id] = parseInt(i.number_to_book, 10) || 0; } });
+        BookingService.GetRentalItems(club_id, vm.new_booking.start_datetime, vm.new_booking.end_datetime, 1, { booking_id: edit_id, photos: 1 })
+        .then(function(data){
+            if(seq !== bkf_rent_seq){ return; }
+            var rows = angular.isArray(data) ? data : [];
+            rows.forEach(function(r){
+                r.cost = parseFloat(r.cost) || 0;
+                r.left = parseInt(r.left, 10) || 0;
+                r.units = parseInt(r.units, 10) || 1;
+                // an edit opens on what the booking holds; otherwise what was chosen so far is kept (never cut down silently:
+                // a row that asks for more than are left says so, and the server refuses it until it is put right)
+                r.q = before[r.id] !== undefined ? before[r.id] : (r.held ? r.held.quantity : 0);
+            });
+            // something chosen that is no longer on the SAME club's list (an admin stopped offering it, or removed it, while
+            // the panel was open): it leaves the card, and the card says so (review, 23 Nov: it vanished without a word)
+            if(angular.isArray(data) && club_id == bkf_rent_club){
+                var gone = (vm.bkf_rent.gone || []).slice();
+                (vm.bkf_rent.rows || []).forEach(function(r){
+                    if(r.q > 0 && gone.indexOf(r.title) < 0 && !rows.some(function(n){ return n.id == r.id; })){ gone.push(r.title); }
+                });
+                vm.bkf_rent.gone = gone.length ? gone : null;
+            } else if(angular.isArray(data)){ vm.bkf_rent.gone = null; }
+            if(angular.isArray(data)){ bkf_rent_club = club_id; }
+            // the money sign is the one in the server's own price words ("€5.00 a booking"): the sums beside them match it
+            rows.some(function(r){ var m = /^([^\d]+)\d/.exec(String(r.price_words || '')); if(m){ vm.bkf_rent.sym = m[1]; } return !!m; });
+            vm.rental_items = rows;
+            vm.bkf_rent.rows = rows;
+            vm.bkf_rent.loaded = true;
+            vm.bkf_rent.ready = angular.isArray(data);        // a failed read never empties what the booking holds
+            bkf_rent_sum();
+        });
+    }
+    vm.bkf_rent_step = function(r, by){
+        var max = Math.max(r.left, r.q);                    // never above what is left; an over-asked row can only come down
+        r.q = Math.max(0, Math.min(by > 0 ? r.left : max, r.q + by));
+        vm.bkf_rent.refused = null;
+        vm.bkf_rent.gone = null;
+        vm.bkf_touched = true;                              // choosing items is work: the backdrop / Esc asks before throwing it away
+        bkf_rent_sum();
+    };
+    vm.bkf_rent_money = function(n){
+        var x = parseFloat(n) || 0;
+        return (vm.bkf_rent.sym || '£') + x.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+    // "Clear" empties the card too (it kept showing — and then re-sent — what was chosen before)
+    function bkf_rent_clear(){
+        (vm.bkf_rent.rows || []).forEach(function(r){ r.q = 0; });
+        vm.bkf_rent.refused = null; vm.bkf_rent.gone = null;
+        bkf_rent_sum();
+    }
+    // how many THINGS a rental conflict would leave behind (its rows: required_number asked, number_available left for it)
+    function bkf_rent_short(list){
+        var n = 0;
+        (angular.isArray(list) ? list : []).forEach(function(e){ n += Math.max(1, (parseInt(e.required_number, 10) || 0) - Math.max(0, parseInt(e.number_available, 10) || 0)); });
+        return n;
+    }
+    // one entry of rental_items_dropped in words: "Headset" (its only one) · "Headset × 2" (both) · "Headset × 1 of 2" (one stayed)
+    function bkf_rent_dropped(d){
+        var asked = parseInt(d.asked, 10) || 0, kept = Math.max(0, parseInt(d.kept, 10) || 0), lost = Math.max(1, asked - kept);
+        return d.rental_item_title + (kept > 0 ? " × " + lost + " of " + asked : (lost > 1 ? " × " + lost : ""));
+    }
+    // a refused booking (RENTAL_ITEMS_NOT_AVAILABLE: someone took the last one meanwhile): said on the card, the list read again
+    function bkf_rent_refused(data){
+        ToastService.handledInline();
+        vm.bkf_rent.refused = (data.rental_items || []).map(function(e){ return e.message || (e.rental_item_title + ': none left then.'); }).join(' ');
+        vm.bkf_rent.gone = null; bkf_rent_club = 0;         // the refusal says it; the re-read does not say it twice
+        bkf_rent_load();                                   // the list again: it now says "None left then" on that row
+        $timeout(function(){ var el = document.getElementById('bkf-rent'); if(el && el.scrollIntoView){ el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 80);
+    }
+
     $scope.check_rental_items = function(){
         generate_datetimes();
+
+        // v2: one read once the form has settled (the date, time and aircraft handlers each call this while it fills in)
+        if(vm.is_v2){ if(bkf_rent_timer){ $timeout.cancel(bkf_rent_timer); } bkf_rent_timer = $timeout(function(){ bkf_rent_timer = null; generate_datetimes(); bkf_rent_load(); }, 120); return; }
 
         vm.rental_items = [];
 
@@ -2305,6 +2560,7 @@
 
                 bkf_lesson_payload(booking);
                 bkf_solo_payload(booking);
+                bkf_tick_payload(booking);   // v2: no self-certification claimed when the tick was hidden (22 Nov 2026)
 
                 booking.maintenance_flight = vm.new_booking.maintenance_flight;
 
@@ -2367,7 +2623,7 @@
                     vm.booking_self = true;
                     // Re-check free booking rights for the newly selected club
                     vm.is_restricted_member = false;
-                    MemberService.GetOneForUser(vm.user.id)
+                    MemberService.GetUserMemberships(vm.user.id)   // own members rows (was for_user with a user id: FORBIDDEN, 22 Nov 2026)
                     .then(function(memberData){
                         var memberships = memberData.memberships || memberData;
                         if(Array.isArray(memberships)) {
@@ -2521,6 +2777,13 @@
             check_before_changing_event(vm.error_event, true);
             return;
         }
+        // Rental items (23 Nov 2026): "Save without it" — that flag alone (it is no admin's override: anyone may go ahead
+        // without an item that is not left then)
+        if(override === "rental_items_ack"){
+            vm.error_event.rental_items_ack = true;
+            check_before_changing_event(vm.error_event, true);
+            return;
+        }
         vm.error_event.admin_override = true;
         vm.error_event.override = 1;
         if(override){
@@ -2633,6 +2896,9 @@
         delete evnt.resourceId;
         delete evnt.resourceIds;
         evnt.update_rental_items = true;
+        // Rental items (23 Nov 2026): the v2 panel can ask (a rental item that is not left then is a conflict that names
+        // it, with "Save without it"); the classic pages cannot, and are answered as before
+        if(vm.is_v2){ evnt.rental_items_strict = true; }
 
         // //console.log("EVENT CHANGE", evnt);
 
@@ -2714,7 +2980,14 @@
                 }
                 
                 // v2: the scheduler's words — "Booking updated · Thu 12 Nov · 08:30 – 10:00" (same as a drag on the scheduler)
-                if(vm.is_v2 && evnt.start && evnt.end){ ToastService.success("Booking updated", SchedulerV2Service.fmtShortDate(evnt.start) + " · " + SchedulerV2Service.fmtRange(evnt.start, evnt.end)); }
+                // Rental items (23 Nov 2026): what could not stay on the booking is said once it is saved. ONE toast per save
+                // (two raised together sit on top of each other): that warning when something was left behind, else the
+                // success toast. (The `else` below belongs to the "Booking updated" line: for a while it sat under the
+                // rental block and every v2 save toasted twice.)
+                if(vm.is_v2 && angular.isArray(data.rental_items_dropped) && data.rental_items_dropped.length){
+                    ToastService.warning("Saved without " + data.rental_items_dropped.map(bkf_rent_dropped).join(", "), "Not left at that time. The rest of the booking is unchanged.");
+                }
+                else if(vm.is_v2 && evnt.start && evnt.end){ ToastService.success("Booking updated", SchedulerV2Service.fmtShortDate(evnt.start) + " · " + SchedulerV2Service.fmtRange(evnt.start, evnt.end)); }
                 else { ToastService.success("Changes Saved", "Your changes were saved successfully."); }
                 showAirworthinessWarning(data);
 
@@ -2816,12 +3089,16 @@
                 };
 
                 // Common override metadata applied to availability conflicts.
+                // 21 Nov 2026: an editor let in only as Ops staff brings no override (the server drops it and says
+                // admin_can_override:true): the popup says who can instead
+                var adminCan = (data.admin_can_override === true) ? "An admin can override this." : "";
                 function overrideMeta(){
                     return {
                         can_override: canOverride,
                         is_hard_block: !!data.hard_block,
                         hard_block: data.hard_block || null,
-                        can_force: canForce
+                        can_force: canForce,
+                        note: canOverride ? "" : adminCan
                     };
                 }
 
@@ -2858,7 +3135,8 @@
                             api: data.check_user,
                             override: "currency_override",
                             can_override: data.can_override,
-                            button: "I am Current"
+                            button: (data.can_currency_override === false) ? "" : "I am Current",
+                            note: (data.can_currency_override === false) ? adminCan : ""
                         });
                     } else if(data.check_user_reason === "no_payment_method"){
                         // no payment method in the club (2026-11-08) — an admin of the club may book it anyway
@@ -2885,11 +3163,11 @@
                 if(failed(data.rental_items)){
                     errors.push({
                         type: "rental_items",
-                        message: "Some of the rental items are not available.",
+                        message: vm.is_v2 ? ((angular.isArray(data.rental_items) && data.rental_items.length > 1) ? "Rental items on this booking are not left at that time." : "A rental item on this booking is not left at that time.") : "Some of the rental items are not available.",
                         api: data.rental_items,
-                        override: "update_rental_items",
+                        override: vm.is_v2 ? "rental_items_ack" : "update_rental_items",
                         can_override: data.can_override,
-                        button: "Confirm Changes"
+                        button: vm.is_v2 ? ("Save without " + (bkf_rent_short(data.rental_items) === 1 ? "it" : "them")) : "Confirm Changes"
                     });
                 }
 
@@ -3089,7 +3367,12 @@
             delete vm.new_booking.user;
             ToastService.warning('Pick the member again', ((bkf_gone.first_name || '') + ' ' + (bkf_gone.last_name || '')).trim() + ' was picked from ' + (String(vm.bkf_club_title(vm.bkf_members_club) || '').trim() || 'another club') + '; ' + (vm.new_booking.plane.registration || vm.new_booking.plane.title || 'this aircraft') + ' belongs to ' + (String(vm.bkf_club_title(booking_club_id) || '').trim() || 'another club') + '.');
         }
-        if((vm.user.access.instructor.indexOf(booking_club_id) > -1) || (vm.user.access.manager.indexOf(booking_club_id) > -1) ){
+        // v2: ToAviate staff at a club they are not in work it as its super admin, booking for its members (22 Nov 2026)
+        var bkf_staff_here = vm.bkf_staff_view_at(booking_club_id);
+        if(bkf_staff_here){
+            vm.booking_self = false;
+            prepare_add_edit();
+        } else if((vm.user.access.instructor.indexOf(booking_club_id) > -1) || (vm.user.access.manager.indexOf(booking_club_id) > -1) ){
             // //console.log("NOT BOOKING FOR SELF?");
             bkf_default_self(false);
             prepare_add_edit();
@@ -3097,7 +3380,7 @@
             bkf_default_self(true);
         }
 
-        if( vm.user.access.manager.indexOf(booking_club_id) > -1 ){
+        if( bkf_staff_here || vm.user.access.manager.indexOf(booking_club_id) > -1 ){
             vm.booking_admin = true;
         } else {
             vm.booking_admin = false;
@@ -5214,7 +5497,9 @@
                     // //console.log("NON SELF");
 
                     booking.user_id = vm.new_booking.user.user_id || vm.new_booking.user.id;
-                    if(vm.user.access.manager.indexOf(vm.club_id) > -1){
+                    // v2 (22 Nov 2026): as the panel says (bkf_auto_instructor) — a club super admin, and ToAviate staff at their
+                    // chosen club, do not become the instructor either
+                    if(vm.user.access.manager.indexOf(vm.club_id) > -1 || (vm.is_v2 && vm.bkf_is_manager_at(vm.club_id))){
                         //admin does not automatically become the instructor...
                         booking.instructor_id = (vm.new_booking.instructor) ? vm.new_booking.instructor.id : 0;                
                     } else {
@@ -5240,6 +5525,7 @@
 
                 bkf_lesson_payload(booking);
                 bkf_solo_payload(booking);
+                bkf_currency_payload(booking);   // v2 only: currency_ack (E18)
 
                 booking.maintenance_flight = vm.new_booking.maintenance_flight;
                 // //console.log("UUID ",booking.user_id);
@@ -5314,6 +5600,20 @@
                             // clubs.double_booking_by: a second booking on a taken slot (the waiting list) is
                             // not allowed for this user here — never overridable, one clear toast.
                             bkf_double_booking_toast(data);
+                            return;
+                        }
+                        if(vm.is_v2 && data.error === 'RENTAL_ITEMS_NOT_AVAILABLE'){
+                            // Rental items (23 Nov 2026): none left then — nothing was booked; the Extras card says which
+                            bkf_rent_refused(data);
+                            return;
+                        }
+                        if(vm.is_v2 && data.error === 'CURRENCY_ACK_REQUIRED'){
+                            // E18: out of currency, the club only warns: say what, and ask (nothing was booked)
+                            vm.bkf_cur_ask(data);
+                            return;
+                        }
+                        if(vm.is_v2 && vm.booking_self && !booking.override && typeof data.message === 'string' && data.message.indexOf('self-certify') > -1){
+                            vm.bkf_ac_refused();   // the aircraft's own currency rule wants the tick the panel had hidden
                             return;
                         }
 

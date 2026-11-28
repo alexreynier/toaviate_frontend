@@ -59,6 +59,23 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     var CLUB_KEY = 'toaviate_sv2_club';
     vm.clubs = [];
     vm.clubFilter = parseInt(readLocal(CLUB_KEY), 10) || 0;
+    // ToAviate staff (owner, 22 Nov 2026: a super admin of every club): the club chosen in Manage Club
+    // (current_club_admin) is offered as one more chip, "as ToAviate staff", beside their own clubs. The server
+    // shows it to staff only (settings.clubs[].staff_view); access.* is never touched. With no own club the page
+    // opens on it; with no club chosen either, a card says where to choose one (vm.noClub).
+    vm.staffClub = staffChosenClub();
+    vm.noClub = false;
+    (function () {
+        if (!($rootScope.isToAviateStaff && $rootScope.isToAviateStaff())) { return; }
+        var own = ownClubIds();
+        if (vm.clubFilter && own.indexOf(vm.clubFilter) < 0) {     // a club chosen earlier: follow today's choice
+            vm.clubFilter = vm.staffClub ? vm.staffClub.id : 0;
+        }
+        if (!own.length) {
+            if (vm.staffClub) { vm.clubFilter = vm.staffClub.id; } else { vm.noClub = true; vm.booting = false; }
+        }
+        writeLocal(CLUB_KEY, String(vm.clubFilter || 0));
+    })();
     vm.setClub = function (id) {
         id = parseInt(id, 10) || 0;
         if (id === vm.clubFilter) { return; }
@@ -102,11 +119,25 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 if (typeof vm.settings.is_staff !== 'undefined') { vm.isStaff = !!vm.settings.is_staff; }
                 // no choice yet → the toggle starts where the club setting puts it
                 if (vm.hideUnavailable === null) { vm.hideUnavailable = parseInt(vm.settings.hide_unavailable_instructors, 10) === 1; vm.showAll = !vm.hideUnavailable; }
-                // the viewer's clubs (independent of the filter) → the club chips
+                // the viewer's clubs (independent of the filter) → the club chips; ToAviate staff's chosen club is a
+                // chip of its own (staff: true), whether or not the day was asked for it
                 if (vm.settings.clubs && vm.settings.clubs.length) {
-                    vm.clubs = vm.settings.clubs.map(function (c) { return { id: parseInt(c.id, 10), title: String(c.title || '').trim() }; });
+                    var staffShown = vm.settings.clubs.filter(function (c) { return c.staff_view; })[0];
+                    if (staffShown && (!vm.staffClub || parseInt(staffShown.id, 10) !== vm.staffClub.id)) {
+                        vm.clubFilter = vm.staffClub ? vm.staffClub.id : 0; writeLocal(CLUB_KEY, String(vm.clubFilter));
+                        vm.refetch();
+                        return data;
+                    }
+                    vm.clubs = vm.settings.clubs.filter(function (c) { return !c.staff_view; })
+                        .map(function (c) { return { id: parseInt(c.id, 10), title: String(c.title || '').trim() }; });
+                    if (vm.staffClub && !vm.clubs.some(function (c) { return c.id === vm.staffClub.id; })) {
+                        if (staffShown && String(staffShown.title || '').trim()) { vm.staffClub.title = String(staffShown.title).trim(); }
+                        vm.clubs.push(vm.staffClub);
+                    }
                     if (vm.clubFilter && !vm.clubs.some(function (c) { return c.id === vm.clubFilter; })) { vm.clubFilter = 0; writeLocal(CLUB_KEY, '0'); }
                 }
+                // Re-allocate aircraft follows the server for the chosen club (its super admin, as ToAviate staff)
+                vm.isManager = isManagerAnywhere() || !!staffShown;
                 // staff: the club's open requests; member: their own open ones (backend counts both)
                 if (typeof data.waiting_requests_open !== 'undefined') { vm.waitingBadge = parseInt(data.waiting_requests_open, 10) || 0; }
                 return data;
@@ -363,7 +394,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                     return evnt;
                 });
             }
-            return pre.then(function () { return putWithOverrides(evnt, original, [], booking); });
+            return pre.then(function () { return putWithOverrides(evnt, original, [], booking, kind); });
         }).finally(function () { inFlight = false; });
     }
 
@@ -422,6 +453,9 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         delete evnt.editable;
         delete evnt.resourceIds;
         evnt.update_rental_items = true;
+        // Rental items (23 Nov 2026): this page can ask. A rental item that is not left at the new time comes back as a
+        // conflict that names it; "Move it without them" re-sends with rental_items_ack (never dropped silently).
+        evnt.rental_items_strict = true;
         return evnt;                                       // updateBooking adds person_editing
     }
 
@@ -434,11 +468,25 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     // overridden) is shown as applied, with no second button.
     // `granted` = the override flags the user has pressed so far (update_rental_items
     // is always on the payload, as v1 sends it, but only counts once confirmed).
-    function putWithOverrides(evnt, original, granted, booking) {
+    // `kind` ('move' | 'resize') only chooses the words for a rental item left behind: a booking made longer was not "moved"
+    function putWithOverrides(evnt, original, granted, booking, kind) {
         return BookingService.updateBooking(evnt, vm.user.id).then(function (data) {
             if (data && data.success == true) {
                 // say what happened, in the scheduler's words: "Booking updated · Thu 12 Nov · 11:00 – 13:00"
-                ToastService.success('Booking updated', SchedulerV2Service.fmtShortDate(evnt.start) + ' · ' + SchedulerV2Service.fmtRange(evnt.start, evnt.end) + (evnt.changed_to_waiting_list ? ' · on the waiting list' : ''));
+                // (ONE toast: two raised together sit on top of each other, so when a rental item was left behind the
+                // warning below is the one shown — it says the booking moved, and without what)
+                if (!(angular.isArray(data.rental_items_dropped) && data.rental_items_dropped.length)) {
+                    ToastService.success('Booking updated', SchedulerV2Service.fmtShortDate(evnt.start) + ' · ' + SchedulerV2Service.fmtRange(evnt.start, evnt.end) + (evnt.changed_to_waiting_list ? ' · on the waiting list' : ''));
+                }
+                // Rental items (23 Nov 2026): what could not follow the booking, said once it has moved
+                if (angular.isArray(data.rental_items_dropped) && data.rental_items_dropped.length) {
+                    // "Headset" (its only one) · "Headset × 2" (both) · "Headset × 1 of 2" (one stayed on the booking)
+                    ToastService.warning((kind === 'resize' ? 'Saved without ' : 'Moved without ') + data.rental_items_dropped.map(function (d) {
+                        var asked = parseInt(d.asked, 10) || 0, kept = Math.max(0, parseInt(d.kept, 10) || 0), lost = Math.max(1, asked - kept);
+                        return d.rental_item_title + (kept > 0 ? ' × ' + lost + ' of ' + asked : (lost > 1 ? ' × ' + lost : ''));
+                    }).join(', '),
+                        'Not left at the new time. The rest of the booking is unchanged.');
+                }
                 var freed = { club_id: original.club_id || booking.club_id, start: original.start || booking.start, end: original.end || booking.end,
                     plane_id: (original.plane && original.plane.id) || original.plane_id || booking.plane_id,
                     instructor_id: (original.instructor && original.instructor.id) || booking.instructor_id || 0 };
@@ -453,7 +501,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 ToastService.error('Slot already taken', 'This club only lets ' + who + ' add a second booking on a taken slot (the waiting list).');
                 return $q.reject({ ok: false });
             }
-            var errors = conflictErrors(data || {}, granted);
+            var errors = conflictErrors(data || {}, granted, kind);
             if (!errors.length) {
                 ToastService.error('Booking not changed', textOf(data && data.message) || 'The booking could not be changed. It is back where it was.');
                 return $q.reject({ ok: false });
@@ -463,16 +511,19 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 if (!override) { return $q.reject({ ok: false, cancelled: true }); }
                 evnt[override] = true;                          // cumulative: every earlier flag is still on evnt
                 if (granted.indexOf(override) < 0) { granted.push(override); }
-                return putWithOverrides(evnt, original, granted, booking);
+                return putWithOverrides(evnt, original, granted, booking, kind);
             });
         });
     }
 
     // v1's error → dialog mapping, verbatim (message, api detail, override flag, button),
     // plus the aircraft clash v1 never named. `granted` = flags already on the payload.
-    function conflictErrors(data, granted) {
+    function conflictErrors(data, granted, kind) {
         granted = granted || [];
         var errors = [];
+        // 21 Nov 2026: someone let in only as Ops staff brings no override (the server drops it): the server says so with
+        // can_currency_override:false + admin_can_override:true, and the dialog says who can instead of offering a button
+        var ADMIN_CAN = data.admin_can_override === true ? 'An admin can override this.' : '';
         function push(e) {
             e.granted = granted.indexOf(e.override) > -1;
             if (e.granted) { e.button = ""; }
@@ -486,7 +537,8 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 override: "instructor_override",
                 // v1 never offers this one from a drag; the backend now says who may
                 // override (can_override) — only then is the button shown.
-                button: (data.can_override === true) ? "Override & Save" : ""
+                button: (data.can_override === true) ? "Override & Save" : "",
+                note: (data.can_override === true) ? "" : ADMIN_CAN
             });
         }
         if (data.plane !== true && typeof data.plane !== 'undefined') {
@@ -505,7 +557,8 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                     message: "It would appear that you are not within the currency requirements to book this aircraft for this flight.",
                     api: data.check_user,
                     override: "currency_override",
-                    button: "I am Current"
+                    button: (data.can_currency_override === false) ? "" : "I am Current",
+                    note: (data.can_currency_override === false) ? ADMIN_CAN : ""
                 });
             } else if (data.check_user_reason === "no_payment_method") {
                 // no payment method in the club (2026-11-08) — an admin of the club may book it anyway
@@ -528,10 +581,10 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         } else if (data.rental_items !== true && typeof data.rental_items !== 'undefined') {
             push({
                 type: "rental_items",
-                message: "It looks like some of the rental items are not available",
+                message: (angular.isArray(data.rental_items) && data.rental_items.length > 1) ? "Rental items on this booking are not left at the new time" : "A rental item on this booking is not left at the new time",
                 api: data.rental_items,
-                override: "update_rental_items",
-                button: "Confirm Changes"
+                override: "rental_items_ack",
+                button: (kind === 'resize' ? "Save without " : "Move it without ") + (data.rental_items.length === 1 && +data.rental_items[0].required_number - Math.max(0, +data.rental_items[0].number_available) === 1 ? "it" : "them")
             });
         }
         return errors;
@@ -555,6 +608,8 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         var club = vm.user.current_club_admin;
         if (!club) { return false; }
         if (vm.user.access.super_admin && vm.user.access.super_admin.indexOf(parseInt(club.id)) > -1) { return true; }
+        // ToAviate staff at the club they chose: its super admin there (the server's settings.clubs[].staff_view)
+        if (((vm.settings && vm.settings.clubs) || []).some(function (c) { return c.staff_view && parseInt(c.id, 10) === parseInt(club.id, 10); })) { return true; }
         var windowMinutes;
         if (vm.user.access.manager.indexOf(parseInt(club.id)) > -1) {
             windowMinutes = parseInt(club.edit_window_admin_minutes) || 0;
@@ -598,6 +653,9 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 $state.go('dashboard.manage_user.student_records', rp);
             } else if (res.action === 'history') {
                 $state.go('dashboard.my_account.booking_audit_trail', { booking_id: res.booking.id });
+            } else if (res.action === 'rental') {
+                // Rental items (23 Nov 2026): "Who has what" on that booking's day (Manage Club v2, the club's staff)
+                $state.go('dashboard.v2.mc_rental_who', { day: String(res.booking.start || '').slice(0, 10) || null, item: (res.booking.rental_items && res.booking.rental_items[0] && res.booking.rental_items[0].id) || null });
             } else if (res.action === 'cancelled') {
                 var b = res.booking || {};
                 vm.refetch().then(function () {
@@ -646,7 +704,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         loadClubs().then(function (clubs) {
             var a = (vm.user && vm.user.access) || {};
             var staffIds = [].concat(a.manager || [], a.instructor || [], a.super_admin || []).map(function (x) { return parseInt(x, 10); });
-            var mine = (clubs || []).filter(function (c) { return staffIds.indexOf(parseInt(c.id, 10)) > -1; });
+            var mine = (clubs || []).filter(function (c) { return c.staff_view || staffIds.indexOf(parseInt(c.id, 10)) > -1; });
             if (!mine.length) { mine = clubs || []; }
             var pick = (vm.clubFilter && mine.some(function (c) { return parseInt(c.id, 10) === vm.clubFilter; })) ? vm.clubFilter : defaultClubId(mine);
             if (!mine.some(function (c) { return parseInt(c.id, 10) === parseInt(pick, 10); })) { pick = mine.length ? parseInt(mine[0].id, 10) : 0; }
@@ -667,8 +725,9 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         loadClubs().then(function (clubs) {
             var a = (vm.user && vm.user.access) || {};
             var managerIds = [].concat(a.manager || [], a.super_admin || []).map(function (x) { return parseInt(x, 10); });
-            var mine = (clubs || []).filter(function (c) { return managerIds.indexOf(parseInt(c.id, 10)) > -1; });
-            if (!mine.length) { ToastService.warning('Managers only', 'Only a club manager can re-allocate aircraft.'); return; }
+            // c.staff_view: ToAviate staff's chosen club (its super admin there; the server decides)
+            var mine = (clubs || []).filter(function (c) { return c.staff_view || managerIds.indexOf(parseInt(c.id, 10)) > -1; });
+            if (!mine.length) { ToastService.warning('Admins only', 'Only a club admin can re-allocate aircraft.'); return; }
             var pick = (vm.clubFilter && mine.some(function (c) { return parseInt(c.id, 10) === vm.clubFilter; })) ? vm.clubFilter : defaultClubId(mine);
             if (!mine.some(function (c) { return parseInt(c.id, 10) === parseInt(pick, 10); })) { pick = parseInt(mine[0].id, 10); }
             // the day's bookings, so the panel can say WHICH booking stays put (kept rows carry only an id + reason)
@@ -813,6 +872,20 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         var a = (vm.user && vm.user.access) || {};
         return !!((a.manager && a.manager.length) || (a.instructor && a.instructor.length) || (a.super_admin && a.super_admin.length));
     }
+    // the clubs the viewer belongs to (any role), as numbers
+    function ownClubIds() {
+        var a = (vm.user && vm.user.access) || {}, out = [];
+        angular.forEach([].concat(a.pilot || [], a.instructor || [], a.manager || [], a.super_admin || []), function (x) {
+            x = parseInt(x, 10); if (x > 0 && out.indexOf(x) < 0) { out.push(x); }
+        });
+        return out;
+    }
+    // ToAviate staff's chosen Manage Club club ({id, title, staff: true}), else null
+    function staffChosenClub() {
+        if (!($rootScope.isToAviateStaff && $rootScope.isToAviateStaff())) { return null; }
+        var c = vm.user && vm.user.current_club_admin, id = parseInt(c && c.id, 10) || 0;
+        return id > 0 ? { id: id, title: String((c && c.title) || '').trim() || ('Club ' + id), staff: true } : null;
+    }
     function validDate(d) { return (d && /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && moment(d, 'YYYY-MM-DD', true).isValid()) ? String(d) : null; }
     function validDays(n) { n = parseInt(n, 10); return (n === 1 || n === 3 || n === 7) ? n : null; }
     // a message fit to show: never a server error page (HTML from a PHP fatal / 500), a raw code (NOT_FOUND) or a dump
@@ -835,6 +908,8 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     // dashboard.add_booking here while it is on); being on this page no longer sets it.
     rememberView();
     syncUrl();
-    fetch();
-    startPolling();
+    if (!vm.noClub) {           // ToAviate staff with no club of their own and none chosen: the card says where to choose one
+        fetch();
+        startPolling();
+    }
 }

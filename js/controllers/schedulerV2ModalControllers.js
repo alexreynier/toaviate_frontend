@@ -11,8 +11,8 @@
 // Booking card
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('SchedulerBookingCardController', SchedulerBookingCardController);
-SchedulerBookingCardController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'BookingService', 'CancellationFeesService', 'ToastService', 'bookingId', 'ctx'];
-function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Service, BookingService, CancellationFeesService, ToastService, bookingId, ctx) {
+SchedulerBookingCardController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'BookingService', 'CancellationFeesService', 'ToastService', 'bookingId', 'ctx', 'McClub'];
+function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Service, BookingService, CancellationFeesService, ToastService, bookingId, ctx, McClub) {
     var vm = this;
     vm.ctx = ctx || {};
     vm.loading = true;
@@ -79,6 +79,11 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         vm.notes = String(b.description || b.notes || '').replace(/\[BS:[^\]]*\]/g, '').trim();
         vm.passengers = angular.isArray(b.passengers) ? b.passengers : [];
         vm.rentalItems = angular.isArray(b.rental_items) ? b.rental_items : [];
+        // "Who has what" (Manage Club v2 › Rental items) is for the people who can open that page at the booking's club —
+        // and only while that page would open ON the booking's club (it works on the Manage Club club, McClub.id: someone
+        // with two clubs, looking at a booking of the other one, would land on the wrong club's day)
+        vm.canRentalWho = vm.rentalItems.length > 0 && (McClub.staff() || McClub.holds(b.club_id, 'ops') || McClub.holds(b.club_id, 'accounting'))
+            && String(McClub.id('ops') || McClub.id('accounting')) === String(b.club_id);
         // contact comes ONLY from the endpoint (club staff of the booking's club) — never inferred from a role
         vm.contact = (b.contact && (b.contact.phone || b.contact.email)) ? b.contact : null;
         vm.telHref = vm.contact && vm.contact.phone ? 'tel:' + String(vm.contact.phone).replace(/[^+\d]/g, '') : '';
@@ -110,6 +115,8 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
     // navigates once the modal has closed, so BACK on those pages returns to the scheduler.
     vm.trainingRecord = function () { $uibModalInstance.close({ action: 'records', booking: vm.b }); };
     vm.history = function () { $uibModalInstance.close({ action: 'history', booking: vm.b }); };
+    // Rental items (23 Nov 2026): the club's staff (vm.contact is only sent to them) open "Who has what" on the booking's day
+    vm.rentalWho = function () { $uibModalInstance.close({ action: 'rental', booking: vm.b }); };
     // a booking that has gone (cancelled / moved elsewhere) → close AND refresh the schedule behind
     vm.close = function () { if (vm.gone) { $uibModalInstance.close({ action: 'refetch' }); } else { $uibModalInstance.dismiss('cancel'); } };
     vm.retry = load;
@@ -185,7 +192,7 @@ function SchedulerConflictController($uibModalInstance, dialog) {
     vm.isArray = angular.isArray;
     // overrides already granted on earlier rounds (cumulative — see putWithOverrides)
     vm.granted = vm.d.granted || [];
-    var FLAG_LABELS = { instructor_override: 'instructor availability', currency_override: 'currency', update_rental_items: 'rental items', payment_override: 'no payment method' };
+    var FLAG_LABELS = { instructor_override: 'instructor availability', currency_override: 'currency', update_rental_items: 'rental items', rental_items_ack: 'rental items', payment_override: 'no payment method' };
     vm.grantedLabels = vm.granted.map(function (f) { return FLAG_LABELS[f] || f; }).join(', ');
     vm.hasOverride = false;
     for (var i = 0; i < vm.errors.length; i++) {

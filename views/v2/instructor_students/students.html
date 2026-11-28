@@ -167,6 +167,55 @@
     <div class="ta-dlg__body"><p>The record stays as it was. You can edit it again any time from {{ vm.X.first }}’s flights.</p></div>
     <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Keep editing</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.leaveYes()" data-e2e="stu-leaveyes">Leave without saving</button></div>
   </div>
+
+  <!-- ═════ Enrol on a course (owner, 22 Nov 2026, E31): the student, the course, what enrolling does, one confirm ═════ -->
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="stu-en-t" ng-if="vm.dlg.t === 'enrol'" data-e2e="stu-enroldlg">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" ng-disabled="vm.dlg.busy" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-user-plus"></i>{{ vm.clubTitle() }}</div>
+      <div class="ta-dlg__title" id="stu-en-t">{{ vm.dlg.st === 'done' ? vm.enrolName() + ' is on ' + vm.dlg.done.course.short : 'Enrol on a course' }}</div>
+      <div class="ta-dlg__sub">{{ vm.dlg.st === 'done' ? 'Enrolled today' : 'Choose the student and the course, then check what enrolling does' }}</div></div>
+
+    <div class="ta-dlg__body" ng-if="vm.dlg.st === 'loading' || vm.dlg.st === 'ready'">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err.who}"><label class="ta-label" for="stu-enrol-who">Student</label>
+        <mc-pick ng-model="vm.dlg.who" list="vm.dlg.whoList" on-search="vm.enrolSearch(q)" on-change="vm.enrolWho(value)" pick-id="stu-enrol-who" noun="member" icon="fa-user" placeholder="Type a name or an e-mail" disabled="vm.dlg.fixed" wide></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.dlg.err.who">{{ vm.dlg.err.who }}</span>
+        <span class="ta-hint" ng-if="!vm.dlg.err.who && !vm.dlg.fixed">Any member of {{ vm.clubTitle() }}: type at least two letters</span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err.course}"><label class="ta-label" for="stu-enrol-course">Course</label>
+        <mc-pick ng-model="vm.dlg.course" list="vm.dlg.courseList" on-change="vm.enrolCourse(value)" pick-id="stu-enrol-course" noun="course" icon="fa-book" placeholder="{{ vm.dlg.st === 'loading' ? 'Reading the club’s courses…' : 'Choose the course' }}" disabled="vm.dlg.st === 'loading' || !vm.dlg.courseList.length" wide></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.dlg.err.course">{{ vm.dlg.err.course }}</span>
+        <span class="ta-hint" ng-if="!vm.dlg.err.course && vm.dlg.notTaught">A course you don’t teach here is grey: an admin can enrol them on it.</span></div>
+
+      <div class="stu-enrol" ng-if="vm.dlg.who && vm.dlg.picked && vm.dlg.picked.can && vm.dlg.st === 'ready'" data-e2e="stu-enrol-sum">
+        <span class="ta-sec-k">What enrolling does</span>
+        <ul class="stu-enrol__means">
+          <li><i class="fas fa-user-graduate" aria-hidden="true"></i><span><b>{{ vm.enrolFirst() }}</b> is on <b>{{ vm.dlg.picked.short }}</b> from today. It is under their courses in Training, and here in their records.</span></li>
+          <li ng-if="vm.dlg.picked.fees.length"><i class="fas fa-pound-sign" aria-hidden="true"></i><span>Its enrolment fee of <b>{{ vm.T.feeWords(vm.dlg.picked) }}</b> is invoiced on their account today. They pay it from Invoices, never by direct debit.</span></li>
+          <li ng-if="!vm.dlg.picked.fees.length"><i class="fas fa-pound-sign" aria-hidden="true"></i><span>It has <b>no enrolment fee</b>.</span></li>
+          <li><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i><span>{{ vm.dlg.opts.instructor ? 'You become their instructor on it. An admin can change that.' : 'They have no instructor on it yet. An admin can choose one.' }}</span></li>
+          <li><i class="fas fa-envelope" aria-hidden="true"></i><span>We e-mail {{ vm.enrolFirst() }} to say they are enrolled.</span></li>
+        </ul>
+        <div class="ta-note ta-note--warn" ng-if="vm.dlg.picked.before.length"><i class="fas fa-clipboard-list" aria-hidden="true"></i><div><b>{{ vm.dlg.picked.short }} asks for {{ vm.dlg.picked.before.length === 1 ? 'this' : 'these' }} before they start:</b>
+          <ul class="stu-enrol__list"><li ng-repeat="r in vm.dlg.picked.before track by r.id">{{ r.name }}<span ng-if="r.detail && r.detail.indexOf(r.name) < 0"> · {{ r.detail }}</span></li></ul><span>You can still enrol them: nothing is stopped.</span></div></div>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.dlg.msg || vm.dlg.saveMsg" role="alert" data-e2e="stu-enrol-err"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div>{{ vm.dlg.saveMsg || vm.dlg.msg }}</div></div>
+    </div>
+
+    <div class="ta-dlg__body" ng-if="vm.dlg.st === 'busy'"><ta-runway text="Enrolling {{ vm.enrolFirst() }} on {{ vm.dlg.picked.short }}…" steps="['Putting them on the course', 'Raising the fee', 'E-mailing them']" step="0"></ta-runway></div>
+
+    <div class="ta-dlg__body" ng-if="vm.dlg.st === 'done'" data-e2e="stu-enrol-done">
+      <div class="ta-note ta-note--good"><i class="fas fa-check-circle" aria-hidden="true"></i><div><b>{{ vm.enrolName() }} is on {{ vm.dlg.done.course.short }}.</b>
+        <span ng-repeat="f in vm.dlg.done.fees"> Invoice {{ f.invoice.number }} for {{ vm.T.money(f.amount, vm.dlg.picked.currency) }} ({{ f.title }}) is on their account.</span>
+        <span>{{ vm.dlg.done.instructor ? ' You are their instructor on it.' : '' }}{{ vm.dlg.done.emailed ? ' We have e-mailed them.' : '' }}</span></div></div>
+    </div>
+
+    <div class="ta-dlg__ft">
+      <button type="button" class="ta-btn" ng-if="vm.dlg.st !== 'done'" ng-click="vm.closeDlg()" ng-disabled="vm.dlg.busy" no-busy-guard>Cancel</button>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.dlg.st !== 'done'" ng-click="vm.enrolDo()" ng-disabled="vm.dlg.busy || vm.dlg.st === 'loading'" data-e2e="stu-enrol-go"><i class="fas fa-user-plus"></i>{{ vm.dlg.who && vm.dlg.picked ? 'Enrol ' + vm.enrolFirst() + ' on ' + vm.dlg.picked.short : 'Enrol' }}</button>
+      <button type="button" class="ta-btn" ng-if="vm.dlg.st === 'done'" ng-click="vm.enrolOpen()" no-busy-guard data-e2e="stu-enrol-open">Open their records</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.dlg.st === 'done'" ng-click="vm.closeDlg()" no-busy-guard>Done</button>
+    </div>
+  </div>
 </div>
 </div>
 

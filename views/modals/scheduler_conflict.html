@@ -17,8 +17,9 @@
       <div class="scf__err-granted" ng-show="e.granted"><i class="fas fa-check"></i> Override applied — the backend still reports this.</div>
       <div class="scf__err-api" ng-show="vm.detail(e) && e.type !== 'rental_items'">{{ vm.detail(e) }}</div>
       <ul class="scf__rentals" ng-show="e.rentals.length">
-        <li ng-repeat="rental in e.rentals track by $index">{{ rental.rental_item_title }}: you requested <b>{{ rental.required_number }}</b> but only <b>{{ rental.number_available }}</b> available.</li>
+        <li ng-repeat="rental in e.rentals track by $index"><span ng-if="rental.message">{{ rental.message }}</span><span ng-if="!rental.message">{{ rental.rental_item_title }}: you requested <b>{{ rental.required_number }}</b> but only <b>{{ rental.number_available }}</b> available.</span></li>
       </ul>
+      <div class="scf__err-api" ng-show="e.note && !e.button && !e.granted"><i class="fas fa-user-shield"></i> {{ e.note }}</div>
       <div class="scf__err-act" ng-show="e.button">
         <button type="button" class="scf__btn scf__btn--primary" ng-click="vm.override(e.override)" no-busy-guard>{{ e.button }}</button>
       </div>

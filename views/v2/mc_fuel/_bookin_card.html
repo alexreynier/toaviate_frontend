@@ -1,0 +1,14 @@
+<!-- <bkr-fuel-card bk="vm"> (BkrFuelCardController as fc): the body of the v2 book-in's Fuel & oil card —
+     mockups/my-account/book-in-fuel-oil.html fuelCard(): the uplifts on this flight with what comes back, then the form. -->
+<div class="bki-items" ng-if="fc.bk.lubricant_receipts.length" data-e2e="bkr-items">
+  <div class="bki-item bki-item--fuel" ng-repeat="r in fc.bk.lubricant_receipts track by r.id" data-e2e="bkr-item" data-id="{{ r.id }}">
+    <div class="bki-item__top"><span class="bki-item__ic"><i class="fas" ng-class="r.item === 'Oil' ? 'fa-oil-can' : 'fa-gas-pump'"></i></span>
+      <span class="bki-item__txt"><span class="bki-item__t">{{ fc.item(r).t }}</span><span class="bki-item__s">{{ fc.item(r).s }}</span></span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="fc.item(r).canDel" ng-class="fc.del === r.id ? 'ta-btn--danger-solid' : 'ta-btn--danger'" ng-click="fc.remove(r)" ng-disabled="fc.delBusy === r.id" no-busy-guard data-e2e="bkr-del"><i class="fas fa-trash-alt" ng-if="fc.del !== r.id"></i>{{ fc.del === r.id ? 'Delete it?' : 'Delete' }}</button></div>
+    <div class="bkr-back" ng-if="fc.item(r).claim" ng-class="{'bkr-back--over': fc.item(r).over}" data-e2e="bkr-item-back"><i class="fas fa-hand-holding-usd"></i><span ng-bind-html="fc.item(r).back"></span></div>
+    <div class="bki-item__meta"><span class="ta-pill ta-pill--{{ fc.item(r).pill[0] }}"><i class="fas {{ fc.item(r).pill[2] }}" ng-if="fc.item(r).pill[2]"></i>{{ fc.item(r).pill[1] }}</span>
+      <button type="button" class="ta-link" ng-if="r.image" ng-click="fc.see(r)" no-busy-guard><i class="fas fa-expand"></i>See the receipt</button></div>
+  </div>
+</div>
+<div class="bki-row" ng-if="!fc.form"><button type="button" class="ta-btn" ng-click="fc.open()" no-busy-guard data-e2e="bki-up-open"><i class="fas fa-plus"></i>Add fuel or oil</button><span class="bki-sub">Anything you put in, so the aircraft’s records stay right. Paid for it yourself? Claim it back here.</span></div>
+<bkr-uplift ng-if="fc.form" mode="card" form="fc.form" club-id="fc.bk.bookout.club_id" pls-id="fc.bk.bookout.id" plane-id="fc.bk.bookout.plane_id" day="fc.bk.bookout.flight_date" payer-id="fc.bk.bookout.payer_id" payer-name="fc.payerName()" me="fc.me()" on-filed="fc.filed(receipt)" on-cancel="fc.cancel()"></bkr-uplift>

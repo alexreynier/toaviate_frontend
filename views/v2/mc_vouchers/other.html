@@ -1,0 +1,68 @@
+<!-- Manage Club v2 › Ops › Vouchers › A voucher from another seller (dashboard.v2.mc_voucher_other). Design: mockups/manage-club/
+     vouchers.html, page "From another seller". McVoucherOtherController (js/v2/mc_vouchers/mc_vouchers_work.js). -->
+<main class="ta-page vch">
+  <mc-bar icon="fa-store" area="ops" title="A voucher from another seller" sub="Someone turns up with a voucher from Into The Blue, Virgin Experience Days or another seller" back-state="dashboard.v2.mc_vouchers" back-label="Vouchers"></mc-bar>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="3"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Vouchers</button></mc-empty></section>
+
+  <section class="ta-card" ng-if="vm.done">
+    <div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>It is now voucher {{ vm.M.code(vm.done.v) }}</h3>
+      <p>{{ vm.done.seller.name }} voucher {{ vm.done.v.seller_ref }} is on your list like any other. {{ vm.M.first(vm.done.v.who.name) }} can book online with the new code<span ng-if="!vm.done.v.who.email"> (it is on the voucher you print for them)</span>, or you can book the date now.</p></div>
+    <div class="mc-center mc-plain vch-donebtns">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.bookNow()" no-busy-guard><i class="fas fa-calendar-alt"></i>Book a date now</button>
+      <button type="button" class="ta-btn" ng-click="vm.again()" no-busy-guard><i class="fas fa-plus"></i>Add another</button>
+      <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.back()" no-busy-guard>Back to vouchers</button>
+    </div>
+  </section>
+
+  <section class="ta-card" ng-if="vm.sellers && !vm.sellers.length && !vm.done">
+    <mc-empty icon="fa-store" title="No other sellers set up yet" text="The sellers you work with, what each pays you and their billing code are set up in Admin → Voucher setup → Rules. Then their vouchers can be added here.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.setup" ng-click="vm.rules()" no-busy-guard><i class="fas fa-sliders-h"></i>Set up the sellers</button>
+    </mc-empty>
+  </section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="vm.sellers.length && !vm.done">
+    <div class="ta-stack">
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-store"></i><span class="ta-card__step">1</span></span><div class="ta-card__ttl"><h3>Who sold it</h3><p>The name on their voucher</p></div></div>
+        <mc-pick ng-model="vm.O.seller" list="vm.sellerList" pick-id="vch-osrc" noun="seller" icon="fa-store" placeholder="Choose the seller, or type its name" wide error="vm.O.err.seller" on-change="vm.changed('seller')"></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.O.err.seller">Choose the seller</span>
+        <span class="ta-hint">The sellers you work with, and what each pays you, are set up in Admin → Voucher setup → Rules.</span>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.O.err.ref}"><label class="ta-label" for="vch-ref">Their voucher number <span class="ta-req">Required</span></label>
+          <input class="ta-input" id="vch-ref" ng-model="vm.O.ref" ng-change="vm.changed('ref')" placeholder="ITB-4471-9920" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.O.err.ref">{{ vm.O.err.ref === true ? 'The number on their voucher' : vm.O.err.ref }} <button type="button" class="ta-link" ng-if="vm.dupId" ng-click="vm.openDup()" no-busy-guard>Open it</button></span>
+          <span class="ta-hint" ng-if="!vm.O.err.ref">Printed on their voucher or in their email. It is checked against the ones you have already added, so the same voucher can’t be used twice.</span></div>
+      </section>
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>Which of your flights it is</h3><p>What their voucher says they bought</p></div></div>
+        <mc-pick ng-model="vm.O.flight" list="vm.flightList" pick-id="vch-oflight" noun="voucher flight" icon="fa-ticket-alt" placeholder="Choose the flight, or type its name" wide error="vm.O.err.flight" on-change="vm.changed('flight')"></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.O.err.flight">Choose the flight</span>
+      </section>
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user"></i><span class="ta-card__step">3</span></span><div class="ta-card__ttl"><h3>Who is flying</h3><p>So the flight can be booked</p></div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.O.err.who}"><label class="ta-label" for="vch-on">Their name <span class="ta-req">Required</span></label><input class="ta-input" id="vch-on" ng-model="vm.O.who" ng-change="vm.changed('who')" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.O.err.who">Their name</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.O.err.email}"><label class="ta-label" for="vch-oe">Their email <em>(optional)</em></label><input class="ta-input" id="vch-oe" ng-model="vm.O.email" ng-change="vm.changed('email')" placeholder="name@example.com" inputmode="email" autocomplete="off"><span class="ta-field__msg" ng-if="vm.O.err.email">That email address doesn’t look right</span><span class="ta-hint" ng-if="!vm.O.err.email">With an email they get a link to choose their own date.</span></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.O.err.expiry}"><span class="ta-label">Their voucher runs out on <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.O.expiry" options="vm.expOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker>
+          <span class="ta-field__msg" ng-if="vm.O.err.expiry">{{ vm.O.err.expiry === true ? 'The date on their voucher' : vm.O.err.expiry }}</span><span class="ta-hint" ng-if="!vm.O.err.expiry">The date on their voucher, not yours.</span></div>
+      </section>
+    </div>
+    <aside class="ta-rail">
+      <div class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pound-sign"></i></span><div class="ta-card__ttl"><h3>What you are paid</h3><p>By {{ vm.s() ? vm.s().name : 'the seller' }}, not the customer</p></div></div>
+        <div class="vch-total" ng-if="vm.f() && vm.s()">
+          <div><span>Your price</span><b>{{ vm.f().price | mcMoney }}</b></div>
+          <div><span>{{ vm.s().name }} keeps {{ 100 - vm.s().pays_pct }}%</span><b>{{ (vm.pays() - vm.f().price) | mcMoney }}</b></div>
+          <div class="vch-total__sum"><span>They pay you</span><b>{{ vm.pays() | mcMoney }}</b></div>
+        </div>
+        <span class="ta-hint" ng-if="vm.f() && vm.s()"><span ng-if="vm.s().accounting_code">Billing code {{ vm.s().accounting_code }}. </span>Nothing is charged here: it shows in Sales as owed by {{ vm.s().name }} once the flight is flown.</span>
+        <span class="ta-hint" ng-if="!(vm.f() && vm.s())">Choose the seller and the flight to see what {{ vm.s() ? vm.s().name : 'the seller' }} pays you.</span>
+        <div class="ta-note ta-note--bad" ng-if="vm.saveErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.saveErr }}</div></div>
+        <button type="button" class="ta-btn ta-btn--primary ta-btn--block" ng-click="vm.go()" ng-disabled="vm.busy" id="vch-oth-go"><i class="fas fa-check"></i>Add it to your vouchers</button>
+      </div>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>It gets a ToAviate code of its own, so booking, rebooking and “flown” work exactly as for your own vouchers.</div></div>
+    </aside>
+  </div>
+</main>

@@ -1,0 +1,59 @@
+<!-- one flight of the list (f), opening in place: the strip, the facts, its buttons -->
+<div class="ta-row fl-row fl-row--plain" ng-class="{'ta-row--open': vm.open === f._k, 'fl-row--leg1': f._leg === 1, 'fl-row--leg2': f._leg === 2, 'fl-row--new': vm.fresh == f.id}" data-row="{{ f._k }}">
+  <button type="button" class="ta-row__main" ng-click="vm.toggle(f._k)" aria-expanded="{{ vm.open === f._k }}" no-busy-guard>
+    <span class="ta-row__lead">
+      <span class="fl-leg" ng-if="f.split" title="Half {{ f.split.leg }} of a split flight">{{ f.split.leg }} / 2</span>
+      <span class="ta-ic" ng-if="!f.split" ng-class="{'fl-ic--quiet': !f._who}"><i class="fas {{ f._ic }}"></i></span>
+    </span>
+    <span class="ta-row__txt"><span class="ta-row__title">{{ f._who || 'Nobody yet' }}</span><span class="ta-row__sub">{{ f._sub }}</span></span>
+    <span class="ta-row__meta">
+      <span class="ta-ac" style="{{ vm.colour(f.plane_id) ? '--ac: ' + vm.colour(f.plane_id) : '' }}" title="{{ f.registration }}">{{ f.registration }}<span ng-if="vm.acType(f.plane_id, f.type)">{{ vm.acType(f.plane_id, f.type) }}</span></span>
+      <span class="ta-route" ng-if="f._local"><b class="ta-icao">{{ f.from.code }}</b><span>local</span></span>
+      <span class="ta-route" ng-if="!f._local && (f.from.code || f.to.code)"><b class="ta-icao">{{ f.from.code || '—' }}</b><i class="fas fa-arrow-right"></i><b class="ta-icao">{{ f.to.code || '—' }}</b></span>
+      <span class="ta-route ta-muted" ng-if="!f._local && !f.from.code && !f.to.code"><span>Route not known</span></span>
+      <span class="fl-row__pills">
+        <span class="ta-pill ta-pill--info" ng-if="f.split && !f._leg"><i class="fas fa-cut"></i>Half {{ f.split.leg }} of 2</span>
+        <span class="ta-pill ta-pill--warn" ng-if="!f.booked_in"><i class="fas fa-hourglass-half"></i>Not booked in</span>
+        <span class="ta-pill ta-pill--muted" ng-if="f._hand"><i class="fas fa-pencil-alt"></i>{{ f.source === 'skydemon' ? 'From a SkyDemon log' : 'Typed in' }}</span>
+        <span class="ta-pill ta-pill--muted" ng-if="f.pay === 'free' || f.pay === 'maint'"><i class="fas" ng-class="f.pay === 'maint' ? 'fa-wrench' : 'fa-hand-holding-heart'"></i>{{ f.pay === 'maint' ? 'Maintenance flight' : 'Free flight' }}</span>
+        <span class="ta-pill ta-pill--warn" ng-if="f._q"><i class="fas fa-exclamation-circle"></i>To check</span>
+      </span>
+    </span>
+    <span class="ta-row__end"><span class="fl-row__when" ng-class="{'fl-row__when--bad': f._when.bad}">{{ f._when.from }} → {{ f._when.to }}<small>{{ f._when.dur }}</small></span></span>
+    <span class="ta-row__acts"><i class="fas fa-chevron-down fl-row__go"></i></span>
+    <i class="fas fa-chevron-down ta-row__chev"></i>
+  </button>
+  <div class="ta-detail" ng-if="vm.open === f._k">
+    <div class="fl-strip" role="img" aria-label="Brakes off {{ f._marks[0].v.a }}, take-off {{ f._marks[1].v.a }}, landing {{ f._marks[2].v.a }}, brakes on {{ f._marks[3].v.a }}">
+      <div class="fl-strip__bar">
+        <span class="fl-strip__seg fl-strip__seg--taxi" ng-if="f._strip.ok" style="--w: {{ f._strip.w1 }}"></span>
+        <span class="fl-strip__seg fl-strip__seg--air" ng-if="f._strip.ok" style="--w: {{ f._strip.w2 }}"><span><i class="fas fa-plane"></i>{{ f._strip.air }} in the air</span></span>
+        <span class="fl-strip__seg fl-strip__seg--taxi" ng-if="f._strip.ok" style="--w: {{ f._strip.w3 }}"></span>
+        <span class="fl-strip__seg fl-strip__seg--bad" ng-if="!f._strip.ok"></span>
+      </div>
+      <div class="fl-strip__marks">
+        <span class="fl-mark" ng-repeat="k in f._marks track by k.k" ng-class="{'fl-mark--on': (vm.M().win === 'block' && (k.k === 'off' || k.k === 'on')) || (vm.M().win === 'airborne' && (k.k === 'tko' || k.k === 'ldg'))}"><span class="fl-mark__k">{{ k.t }}</span><span class="fl-mark__v">{{ k.v.a }}<small>{{ k.v.b }}</small></span></span>
+      </div>
+    </div>
+    <dl class="ta-facts fl-facts">
+      <div class="ta-fact"><dt>Crew</dt><dd>{{ f._crew }} <small ng-if="f._pic">(PIC {{ f._pic }})</small></dd></div>
+      <div class="ta-fact"><dt>Landings</dt><dd>{{ f._land }} <small>{{ f._counted }}</small></dd></div>
+      <div class="ta-fact"><dt>Invoice</dt><dd>
+        <span ng-if="f.invoice"><span class="ta-pill ta-pill--{{ f._inv[0] }}"><i class="fas {{ f._inv[2] }}"></i>{{ f.invoice.number }} · {{ f._inv[1] }}</span> <small>{{ f.invoice.total | mcMoney }}</small></span>
+        <span ng-if="!f.invoice">{{ f.booked_in ? (f.pay === 'free' ? 'None: a free flight' : f.pay === 'maint' ? 'None: a maintenance flight' : 'None') : 'Made when it is booked in' }}</span>
+      </dd></div>
+      <div class="ta-fact"><dt>Training record</dt><dd>{{ f.training_records ? f.training_records + ' record' + (f.training_records === 1 ? '' : 's') : 'None' }}</dd></div>
+      <div class="ta-fact"><dt>Came from</dt><dd>{{ f._src }}</dd></div>
+      <div class="ta-fact"><dt>Recording</dt><dd>{{ f.recording ? 'On file' : 'None' }} <small ng-if="f.recording">{{ f.split ? 'this half only' : 'the whole flight' }}</small></dd></div>
+      <div class="ta-fact"><dt>Block · airborne</dt><dd>{{ f._block }} · {{ f._air }} <small>as recorded</small></dd></div>
+      <div class="ta-fact"><dt>Reference</dt><dd><span class="ta-ref">#{{ f.id }}</span> <small ng-if="f._q">in “Needs a look”</small></dd></div>
+    </dl>
+    <div class="ta-detail__foot">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="!f.booked_in" ng-click="vm.bookIn(f)" no-busy-guard><i class="fas fa-plane-arrival"></i>{{ f.booking_id && f._who ? 'Book it in' : 'Open Claim a flight' }}</button>
+      <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': f.booked_in}" ng-click="vm.edit(f.id)" no-busy-guard><i class="fas fa-pen"></i>Change this flight</button>
+      <button type="button" class="ta-btn" ng-if="f.recording" ng-click="vm.replay(f.id)" no-busy-guard><i class="fas fa-play-circle"></i>Replay</button>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-line" ng-if="f.claimed && f._who" ng-click="vm.ccOpen(f)" no-busy-guard><i class="fas fa-user-times"></i>Cancel the claim</button>
+    </div>
+  </div>
+</div>

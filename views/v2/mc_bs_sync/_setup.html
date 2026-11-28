@@ -1,0 +1,74 @@
+<!-- BookedScheduler › Set-up (bs-sync.js vSetup) — the whole page for a club that is not connected -->
+<div class="ta-note" data-slot="what" ng-if="vm.wz.first && vm.wz.step === 1"><i class="fas fa-info-circle"></i><div><b>What this does.</b> Your members keep booking in BookedScheduler. ToAviate reads those bookings every few minutes and shows them on its schedule, with the aircraft, the instructor and the person. Nothing is written back to BookedScheduler unless you switch that on.</div></div>
+<div class="ta-card bsy-steps"><mc-steps steps="['Connect', 'The people file', 'Bring it in', 'What happened']" now="vm.wz.step - 1"></mc-steps></div>
+
+<!-- 1 · connect -->
+<section class="ta-card" ng-if="vm.wz.step === 1">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plug"></i><span class="ta-card__step">1</span></span><div class="ta-card__ttl"><h3>Connect to BookedScheduler</h3><p>Where it is, and how ToAviate signs in</p></div></div>
+  <div class="ta-form">
+    <div class="ta-field" ng-class="{'ta-field--error': vm.wz.err.url}"><label class="ta-label" for="bsy-wurl">BookedScheduler address <span class="ta-req">Required</span></label>
+      <input class="ta-input" id="bsy-wurl" ng-model="vm.wz.url" ng-change="vm.wz.err.url = ''" placeholder="https://booked.yourclub.example/Web/Services" autocomplete="off">
+      <span class="ta-field__msg" ng-if="vm.wz.err.url">{{ vm.wz.err.url }}</span><span class="ta-hint" ng-if="!vm.wz.err.url">The full address of its Web Services, ending in /Web/Services.</span></div>
+    <div class="ta-field"><span class="ta-label">Signs in with</span>
+      <div class="ta-seg bsy-seg2"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.wz.auth === 'key'}" ng-click="vm.wz.auth = 'key'; vm.wz.err = {}" no-busy-guard><i class="fas fa-key"></i>An API key</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.wz.auth === 'session'}" ng-click="vm.wz.auth = 'session'; vm.wz.err = {}" no-busy-guard><i class="fas fa-user"></i>A username and password</button></div>
+      <span class="ta-hint">{{ vm.wz.auth === 'key' ? 'Recommended. In BookedScheduler: My Account → Profile → Generate API Key.' : 'Works, but stops the day that person’s password changes.' }}</span></div>
+    <div class="ta-grid-2 ta-cols--2" ng-if="vm.wz.auth === 'key'">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.wz.err.apiId}"><label class="ta-label" for="bsy-wid">API ID <span class="ta-req">Required</span></label><input class="ta-input" id="bsy-wid" ng-model="vm.wz.apiId" autocomplete="off"><span class="ta-field__msg" ng-if="vm.wz.err.apiId">{{ vm.wz.err.apiId }}</span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.wz.err.key}"><label class="ta-label" for="bsy-wkey">API key <span class="ta-req">Required</span></label><input class="ta-input" id="bsy-wkey" type="password" ng-model="vm.wz.key" autocomplete="off"><span class="ta-field__msg" ng-if="vm.wz.err.key">{{ vm.wz.err.key }}</span><span class="ta-hint" ng-if="!vm.wz.err.key">Kept secret: it is never shown again.</span></div>
+    </div>
+    <div class="ta-grid-2 ta-cols--2" ng-if="vm.wz.auth === 'session'">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.wz.err.user}"><label class="ta-label" for="bsy-wuser">Username <span class="ta-req">Required</span></label><input class="ta-input" id="bsy-wuser" ng-model="vm.wz.user" autocomplete="off"><span class="ta-field__msg" ng-if="vm.wz.err.user">{{ vm.wz.err.user }}</span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.wz.err.pw}"><label class="ta-label" for="bsy-wpw">Password <span class="ta-req">Required</span></label><input class="ta-input" id="bsy-wpw" type="password" ng-model="vm.wz.pw" autocomplete="off"><span class="ta-field__msg" ng-if="vm.wz.err.pw">{{ vm.wz.err.pw }}</span><span class="ta-hint" ng-if="!vm.wz.err.pw">Kept secret: it is never shown again.</span></div>
+    </div>
+    <div class="ta-grid-2 ta-cols--2">
+      <div class="ta-field"><label class="ta-label" for="bsy-wevery">Ask for changes every</label><mc-pick ng-model="vm.wz.every" list="vm.everyList" pick-id="bsy-wevery" noun="interval" icon="fa-clock" wide></mc-pick></div>
+      <div class="ta-field"><span class="ta-label">Bring in bookings between</span><span class="bsy-range"><ta-date-picker ng-model="vm.wz.from" format="short" placeholder="The start"></ta-date-picker><span class="bsy-range__and">and</span><ta-date-picker ng-model="vm.wz.to" format="short" placeholder="No end"></ta-date-picker></span><span class="ta-hint">Start where your BookedScheduler history starts to matter.</span></div>
+    </div>
+    <div class="bsy-work bsy-work--in" ng-if="vm.wz.testing"><ta-runway text="Signing in to BookedScheduler…" steps="['Reaching the address', 'Signing in', 'Reading one reservation']" step="vm.wz.tstep"></ta-runway></div>
+    <div class="ta-note ta-note--bad" ng-if="vm.wz.test && !vm.wz.test.ok"><i class="fas fa-times-circle"></i><div><b>The connection is saved, but the test failed.</b> {{ vm.wz.test.message }}
+      <ul class="bsy-ul"><li ng-repeat="s in vm.wz.test.steps"><i class="fas" ng-class="s.ok === true ? 'fa-check mc-ok' : s.ok === false ? 'fa-times mc-no' : 'fa-minus mc-quiet'"></i> {{ s.label }}<span ng-if="s.why" class="ta-muted"> · {{ s.why }}</span></li></ul></div></div>
+    <span class="ta-field__msg" ng-if="vm.wz.err.all">{{ vm.wz.err.all }}</span>
+    <div class="mbr-cardfoot bsy-foot"><span class="ta-actionbar__hint">Nothing is brought in at this step.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.wConnect()" ng-disabled="vm.wz.testing"><i class="fas fa-plug"></i>Save and test the connection</button></div>
+  </div>
+</section>
+
+<!-- 2 · the people file -->
+<div class="ta-note ta-note--good" data-slot="connected" ng-if="vm.wz.step === 2 && vm.wz.connected"><i class="fas fa-check-circle"></i><div><b>Connected.</b> BookedScheduler answered and the sign-in was accepted.</div></div>
+<section class="ta-card" ng-if="vm.wz.step === 2">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file-csv"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>The people file</h3><p>BookedScheduler’s own export of its users, so every booking has someone to belong to</p></div></div>
+  <div class="bsy-file" ng-if="vm.wz.file"><span class="bsy-ic bsy-ic--log"><i class="fas fa-file-csv"></i></span><span class="bsy-who"><b>{{ vm.wz.file.name }}</b><span>{{ (vm.wz.file.size / 1024) | number:0 }} KB · read when it is brought in</span></span><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.wz.file = null" no-busy-guard>Remove</button></div>
+  <button type="button" class="ta-drop ta-drop--lg" ng-if="!vm.wz.file" ng-click="vm.wChoose()" mct-drop="vm.wFile(files)" no-busy-guard><span class="ta-drop__ic"><i class="fas fa-file-csv"></i></span><span class="ta-drop__t">Drop the CSV here</span><span class="ta-drop__s">Or choose a file</span></button>
+  <input type="file" id="bsy-wfile" class="bsy-hidden" accept=".csv,text/csv" mct-file="vm.wFile(files)">
+  <span class="ta-field__msg bsy-msg" ng-if="vm.wz.err.file">{{ vm.wz.err.file }}</span>
+  <div class="ta-note"><i class="fas fa-info-circle"></i><div>In BookedScheduler: Application Management → Users → Export. It needs the columns <b>First Name, Last Name</b> and <b>Email</b>. Username, Phone, Status, Date Created and Groups are used when they are there (Groups is how instructors are spotted). Anything else is ignored.</div></div>
+  <div class="ta-field"><label class="ta-label" for="bsy-wtier">Membership to give them</label><mc-pick ng-model="vm.wz.tier" list="vm.tiers" pick-id="bsy-wtier" none="None: choose it when each is invited" placeholder="None: choose it when each is invited" noun="membership" icon="fa-id-card" wide></mc-pick><span class="ta-hint">Optional. Everyone in the file comes in as a temporary member either way.</span></div>
+  <div class="ta-field"><span class="ta-label">How much to do now</span><div class="bsy-opts" role="radiogroup">
+    <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.wz.mode === 'full'}" ng-click="vm.wz.mode = 'full'; vm.wz.sure = false" role="radio" aria-checked="{{ vm.wz.mode === 'full' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-magic"></i></span><span><span class="ta-opt__t">The whole set-up</span><span class="ta-opt__s">Bring in the people, find the aircraft and instructors, match them, and run the first sync. For a first set-up.</span></span><span class="ta-opt__dot"></span></button>
+    <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.wz.mode === 'people'}" ng-click="vm.wz.mode = 'people'; vm.wz.sure = false" role="radio" aria-checked="{{ vm.wz.mode === 'people' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-users"></i></span><span><span class="ta-opt__t">The people only</span><span class="ta-opt__s">Then find aircraft, instructors and run the first sync yourself, from the other tabs.</span></span><span class="ta-opt__dot"></span></button>
+  </div></div>
+  <div class="ta-note ta-note--warn" data-slot="wwarn" ng-if="vm.wz.mode === 'full' && !vm.wz.first && !vm.wz.sure"><i class="fas fa-exclamation-triangle"></i><div><b>This club is already set up.</b> The whole set-up removes everything that was brought in before and starts again. To add people from a newer file, choose “The people only”.</div></div>
+  <div class="ta-confirm" data-slot="wsure" ng-if="vm.wz.sure"><span><b>The whole set-up starts from nothing.</b> It first removes what was brought in before: {{ vm.nf(vm.wz.preview.bookings.go) }} bookings, every match and the {{ vm.nf(vm.wz.preview.temp.go) }} temporary members that nothing names. The {{ vm.nf(vm.wz.preview.temp.kept) }} with a flight, a training record, an invoice or an invitation stay. Then it brings everything in again from this file.</span>
+    <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.wSure(false)" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.wRun(true)">Remove it all and set up again</button></div></div>
+  <div class="mbr-cardfoot bsy-foot" ng-if="!vm.wz.sure"><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.wz.mode === 'full' && !vm.wz.first" ng-click="vm.wSure(true)" no-busy-guard><i class="fas fa-play"></i>Run the whole set-up</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="!(vm.wz.mode === 'full' && !vm.wz.first)" ng-click="vm.wRun(false)"><i class="fas fa-play"></i>{{ vm.wz.mode === 'full' ? 'Run the whole set-up' : 'Bring in the people' }}</button></div>
+</section>
+
+<!-- 3 · bringing it in -->
+<section class="ta-card" data-card="wrun" ng-if="vm.wz.step === 3"><div class="bsy-work bsy-work--wide">
+  <ta-runway text="{{ vm.wz.mode === 'full' ? 'Setting BookedScheduler sync up. This takes a couple of minutes.' : 'Bringing in the people from your file…' }}" steps="vm.wz.steps" step="vm.wz.rstep"></ta-runway>
+  <p class="bsy-hint"><i class="fas fa-info-circle"></i>Keep this page open until it has finished: the result is shown here.</p></div></section>
+
+<!-- 4 · what happened -->
+<section class="ta-card" ng-if="vm.wz.step === 4">
+  <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--done"><i class="fas fa-clipboard-check"></i><span class="ta-card__step">4</span></span><div class="ta-card__ttl"><h3>{{ vm.wz.mode === 'full' ? 'BookedScheduler sync is set up' : 'The people are in' }}</h3><p>What each step did</p></div></div>
+  <ul class="mc-effects bsy-results"><li ng-repeat="l in vm.wz.lines"><i class="fas {{ l.ic }} {{ l.tone }}"></i><span><b>{{ l.t }}</b> {{ l.s }}</span></li></ul>
+  <div class="ta-note ta-note--warn" ng-if="vm.wz.mode === 'full' && +vm.wz.result.still_unmatched"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.plural(+vm.wz.result.still_unmatched, 'thing is', 'things are') }} not matched yet</b>, so some bookings did not come in. <button type="button" class="ta-link" ng-click="vm.wDone(); vm.go('match')" no-busy-guard>Match them <i class="fas fa-arrow-right"></i></button></div></div>
+  <div class="ta-panel" ng-if="vm.wz.mode !== 'full'"><span class="ta-sec-k">Next, in any order</span><div class="bsy-next">
+    <button type="button" class="bsy-pick__o" ng-click="vm.wz = null; vm.go('match')" no-busy-guard><span class="bsy-ic"><i class="fas fa-plane"></i></span><span class="bsy-pick__t"><b>Find the aircraft and instructors</b><small>Aircraft and instructors → Look for new aircraft / instructors</small></span><i class="fas fa-chevron-right"></i></button>
+    <button type="button" class="bsy-pick__o" ng-click="vm.wz = null; vm.go('people')" no-busy-guard><span class="bsy-ic"><i class="fas fa-users"></i></span><span class="bsy-pick__t"><b>Find people from bookings</b><small>People → Find people from bookings</small></span><i class="fas fa-chevron-right"></i></button>
+    <button type="button" class="bsy-pick__o" ng-click="vm.wz = null; vm.go('sync')" no-busy-guard><span class="bsy-ic"><i class="fas fa-sync-alt"></i></span><span class="bsy-pick__t"><b>Run the first sync</b><small>Syncs → Everything in the dates</small></span><i class="fas fa-chevron-right"></i></button>
+  </div></div>
+  <div class="mbr-cardfoot bsy-foot"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.wAgain()" no-busy-guard>Set up again</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.wDone()" no-busy-guard><i class="fas fa-check"></i>Go to the overview</button></div>
+</section>

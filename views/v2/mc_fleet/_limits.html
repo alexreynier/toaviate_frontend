@@ -1,0 +1,21 @@
+<!-- <flt-limits part rate>: the two overhaul limits (hours since overhaul, a date), whichever comes first (FL.partLimits) -->
+<div class="flt-lims" ng-if="L">
+  <div class="flt-lim" ng-class="{'flt-lim--first': L.hours.first}">
+    <span class="flt-lim__k"><i class="fas fa-hourglass-half"></i>By hours<em ng-if="L.hours.first">comes first</em></span>
+    <span class="flt-lim__v" ng-if="L.hours.none"><span class="flt-lim__none">{{ L.hours.none }}</span></span>
+    <span class="flt-lim__v" ng-if="!L.hours.none"><b ng-class="L.hours.tone ? 'flt-' + L.hours.tone : ''">{{ L.hours.v }}</b> {{ L.hours.after }}</span>
+    <span class="flt-lim__s">{{ L.hours.s }}</span>
+    <div class="ta-meter" ng-if="!L.hours.none" ng-class="L.hours.tone ? 'ta-meter--' + L.hours.tone : ''"><div class="ta-meter__bar" style="--v: {{ L.hours.pct }}%"></div></div>
+  </div>
+  <div class="flt-lim" ng-class="{'flt-lim--first': L.date.first}">
+    <span class="flt-lim__k"><i class="far fa-calendar-alt"></i>By date<em ng-if="L.date.first">comes first</em></span>
+    <span class="flt-lim__v" ng-if="L.date.none"><span class="flt-lim__none">{{ L.date.none }}</span></span>
+    <span class="flt-lim__v" ng-if="!L.date.none"><b ng-class="L.date.tone ? 'flt-' + L.date.tone : ''">{{ L.date.v }}</b></span>
+    <span class="flt-lim__s">{{ L.date.s }}</span>
+    <div class="ta-meter" ng-if="!L.date.none" ng-class="L.date.tone ? 'ta-meter--' + L.date.tone : ''"><div class="ta-meter__bar" style="--v: {{ L.date.pct }}%"></div></div>
+  </div>
+</div>
+<span class="flt-line" ng-if="L.say === 'oc'"><i class="fas fa-stethoscope"></i> <b>Run on condition.</b> There is no fixed overhaul limit: the engineer decides at each check. The manufacturer’s figures are shown for reference.</span>
+<span class="flt-line flt-line--none" ng-if="L.say === 'none'" data-e2e="flt-nolimit"><i class="fas fa-minus-circle"></i> <b>No limit set.</b> Nothing is counted down for this {{ L.kind }} until an overhaul limit is entered: hours since overhaul, a date, or both.</span>
+<span class="flt-line" ng-if="L.say === 'one'">Only one limit is set. Most engines and propellers have both: hours since overhaul and a number of years.</span>
+<span class="flt-line" ng-if="L.say === 'both'">Overhaul is due at whichever comes first.<span ng-if="L.around"> At {{ L.due.rate | number:1 }} hours a day the hours run out around <b>{{ L.around }}</b>, {{ L.aroundWords }}</span></span>

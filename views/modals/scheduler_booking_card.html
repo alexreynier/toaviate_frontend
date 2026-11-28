@@ -64,6 +64,16 @@
         </div>
       </div>
 
+      <!-- E18 (22 Nov 2026): booked outside the pilot's currency — club staff and the pilot only (the server sends
+           currency_mark to nobody else); it goes once the pilot is current for the flight's day -->
+      <div class="sbk__cur" ng-if="vm.b.currency_mark" role="note" data-e2e="sbk-currency">
+        <div class="sbk__cur-hd"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>{{ vm.b.currency_mark.text }}</span></div>
+        <ul class="sbk__cur-list" ng-if="vm.b.currency_mark.items.length">
+          <li ng-repeat="t in vm.b.currency_mark.items track by $index">{{ t }}</li>
+        </ul>
+        <div class="sbk__cur-why" ng-if="vm.b.currency_mark.reason">Reason given: {{ vm.b.currency_mark.reason }}</div>
+      </div>
+
       <!-- staff only: how to reach the pilot -->
       <div class="sbk__contact" ng-show="vm.contact">
         <div class="sbk__k">Contact</div>
@@ -79,7 +89,10 @@
       <div class="sbk__meta">
         <div ng-show="vm.passengers.length" class="sbk__pax"><span class="sbk__k">Passengers</span>
           <span class="sbk__pax-row" ng-repeat="p in vm.passengers"><span class="sbk__pax-nm">{{ ((p.first_name || '') + ' ' + (p.last_name || '')).trim() || p.name || p.email }}</span> <span class="sbk__pax-st" ng-class="'sbk__pax-st--' + vm.paxTone(p)">{{ vm.paxLabel(p) }}</span></span></div>
-        <div ng-show="vm.rentalItems.length"><span class="sbk__k">Rental items</span> <span ng-repeat="r in vm.rentalItems">{{ r.title || r.rental_item_title || r.name }}{{ r.number || r.quantity ? ' × ' + (r.number || r.quantity) : '' }}{{ $last ? '' : ', ' }}</span></div>
+        <div ng-show="vm.rentalItems.length"><span class="sbk__k">Rental items</span> <span ng-repeat="r in vm.rentalItems">{{ r.title || r.rental_item_title || r.name }}{{ (r.number_to_book || r.number || r.quantity) > 1 ? ' × ' + (r.number_to_book || r.number || r.quantity) : '' }}{{ $last ? '' : ', ' }}</span> <a href="" class="sbk__link" ng-show="vm.canRentalWho" ng-click="vm.rentalWho()" no-busy-guard title="Rental items: who has what on this day">Who has what <i class="fas fa-arrow-right"></i></a></div>
+        <!-- counting the items back (owner, 23 Nov 2026): optional, for the Ops area and the club's instructors; the server says
+             what may be pressed, and anyone else gets nothing here (js/v2/core/rentalcount.js) -->
+        <ta-rental-count ng-if="vm.rentalItems.length" club-id="vm.b.club_id" booking-id="vm.b.id" look="sbk"></ta-rental-count>
         <div ng-show="vm.bookedText"><span class="sbk__k">Booked</span>
           <a href="" class="sbk__link" ng-show="vm.canViewHistory" ng-click="vm.history()" no-busy-guard title="Open the booking history">{{ vm.bookedText }} <i class="fas fa-history"></i></a>
           <span ng-show="!vm.canViewHistory">{{ vm.bookedText }}</span>

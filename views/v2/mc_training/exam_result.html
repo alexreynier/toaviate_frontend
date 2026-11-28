@@ -1,0 +1,74 @@
+<!-- The shared exam result dialog (MctExamResult.open, js/v2/mc_training/mc_training_exams.js). Design: training-exams.js resultDlg.
+     The pass is worked out from the exam's pass mark; "The sheet gives no percentage" asks pass or not by hand. -->
+<div class="ta-dlg-scrim mct-xr" ng-click="$event.target === $event.currentTarget && close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mct-r-ttl" data-dlg="result">
+    <div class="ta-dlg__hd mct-dlghd--exam"><div class="ta-dlg__grab"></div>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-graduation-cap"></i>{{ R.edit ? 'Change the result' : 'Exam result' }}<span ng-if="R.student"> · {{ nm(R.student) }}</span></div>
+      <div class="ta-dlg__title" id="mct-r-ttl">{{ R.exam ? R.exam.title : (R.sold ? 'The exam sold' : 'An exam sat elsewhere') }}</div>
+      <div class="ta-dlg__sub" ng-if="R.course || R.invoice"><span ng-if="R.course">{{ R.course.title }}</span><span ng-if="R.invoice"> · sold on {{ R.invoice.number }}</span></div>
+      <button type="button" class="ta-dlg__x" ng-click="close()" aria-label="Close" ng-disabled="R.busy" no-busy-guard>×</button></div>
+
+    <div class="ta-dlg__body" ng-if="R.busy"><div class="mct-work"><ta-runway text="Saving the result…" steps="['Saving the result', R.newFile ? 'Putting the certificate away, encrypted' : 'Updating ' + first() + '’s requirements']" step="R.step" compact="true"></ta-runway></div></div>
+
+    <div class="ta-dlg__body" ng-if="!R.busy">
+      <!-- no sale behind it: which exam, and where it was sat -->
+      <div class="ta-grid-2" ng-if="!R.sold && !R.edit">
+        <div class="ta-field" ng-class="{'ta-field--error': R.err.exam}"><label class="ta-label" for="mct-r-exam">The exam</label>
+          <mc-pick ng-model="R.examVal" list="examList" pick-id="mct-r-exam" on-change="pickExam(value)" noun="exam" icon="fa-graduation-cap" placeholder="Choose the exam" wide error="R.err.exam"></mc-pick>
+          <span class="ta-field__msg" ng-if="R.err.exam">Choose the exam.</span></div>
+        <div class="ta-field"><span class="ta-label">Where it was sat</span>
+          <div class="ta-seg ta-seg--row mct-seg2" role="radiogroup">
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': R.where === 'here'}" ng-click="R.where = 'here'" role="radio" aria-checked="{{ R.where === 'here' }}" no-busy-guard><i class="fas fa-building"></i><b>At the club</b></button>
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': R.where === 'away'}" ng-click="R.where = 'away'" role="radio" aria-checked="{{ R.where === 'away' }}" no-busy-guard><i class="fas fa-map-marker-alt"></i><b>Somewhere else</b></button>
+          </div></div>
+      </div>
+      <div class="ta-field" ng-if="!R.sold && R.where === 'away'" ng-class="{'ta-field--error': R.err.place}"><label class="ta-label" for="mct-r-place">Where</label>
+        <input class="ta-input" id="mct-r-place" ng-model="R.place" ng-change="R.err.place = 0" maxlength="255" placeholder="e.g. another school, a CAA exam centre" autocomplete="off">
+        <span class="ta-field__msg" ng-if="R.err.place">Say where it was sat.</span></div>
+
+      <div class="ta-grid-2">
+        <div class="ta-field" ng-class="{'ta-field--error': R.err.on}"><span class="ta-label">Sat on</span><ta-date-picker ng-model="R.on" options="dateOpts" format="short" block="true"></ta-date-picker>
+          <span class="ta-field__msg" ng-if="R.err.on">The day it was sat: today or before.</span></div>
+        <div class="ta-field" ng-if="R.nopct"><span class="ta-label">Score</span><button type="button" class="ta-btn" ng-click="noPct(false)" no-busy-guard><i class="fas fa-percent"></i>It does have a percentage</button></div>
+        <div class="ta-field" ng-if="!R.nopct" ng-class="{'ta-field--error': R.err.score}"><label class="ta-label" for="mct-r-score">Score</label>
+          <span class="mct-pct"><input class="ta-input" id="mct-r-score" ng-model="R.score" ng-change="R.err.score = 0" inputmode="decimal" placeholder="0 to 100" autocomplete="off"><b>%</b></span>
+          <span class="ta-field__msg" ng-if="R.err.score">A score from 0 to 100.</span>
+          <button type="button" class="ta-link mct-nopct" ng-if="!R.err.score" ng-click="noPct(true)" no-busy-guard>The sheet gives no percentage</button></div>
+      </div>
+
+      <div class="ta-field" ng-if="R.nopct" ng-class="{'ta-field--error': R.err.pass}"><span class="ta-label">What does the sheet say?</span>
+        <div class="ta-seg ta-seg--row mct-seg2" role="radiogroup">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': R.pass === true}" ng-click="setPass(true)" role="radio" aria-checked="{{ R.pass === true }}" no-busy-guard><i class="fas fa-check"></i><b>Passed</b></button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': R.pass === false}" ng-click="setPass(false)" role="radio" aria-checked="{{ R.pass === false }}" no-busy-guard><i class="fas fa-times"></i><b>Not passed</b></button>
+        </div>
+        <span class="ta-field__msg" ng-if="R.err.pass">Say whether it was a pass.</span></div>
+      <div class="ta-note" data-slot="verdict" ng-if="!R.nopct && scoreN() === null"><i class="fas fa-info-circle"></i><div>Type the score and ToAviate says pass or not passed: the pass mark<span ng-if="R.exam"> for {{ R.exam.title }}</span> is {{ mark() }}%.</div></div>
+      <div class="ta-note ta-note--good" data-slot="verdict" ng-if="!R.nopct && verdict() === true"><i class="fas fa-check-circle"></i><div><b>{{ scoreN() }}% is a pass.</b> It is ticked on {{ first() }}’s course requirements as soon as it is saved.</div></div>
+      <div class="ta-note ta-note--bad" data-slot="verdict" ng-if="!R.nopct && verdict() === false"><i class="fas fa-times-circle"></i><div><b>{{ scoreN() }}% is not a pass</b> (the pass mark is {{ mark() }}%). {{ first() }} can sit it again; the next sitting is sold on the Shop’s till.</div></div>
+
+      <div class="mct-r3">
+        <div class="ta-field"><span class="ta-label">Sitting</span><span class="ta-stepper ta-stepper--joined">
+          <button type="button" class="ta-stepper__b" ng-click="sit(-1)" aria-label="One fewer" ng-disabled="R.sitting <= 1" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ R.sitting }}</span>
+          <button type="button" class="ta-stepper__b" ng-click="sit(1)" aria-label="One more" no-busy-guard><i class="fas fa-plus"></i></button></span></div>
+        <div class="ta-field"><label class="ta-label" for="mct-r-set">Set <em>optional</em></label><input class="ta-input" id="mct-r-set" ng-model="R.set" placeholder="e.g. B" maxlength="10" autocomplete="off"></div>
+        <div class="ta-field"><label class="ta-label" for="mct-r-ex">Examiner <em>optional</em></label><input class="ta-input" id="mct-r-ex" ng-model="R.examiner" placeholder="e.g. UK CAA e-Exams" maxlength="255" autocomplete="off"></div>
+      </div>
+      <div class="ta-field"><label class="ta-label" for="mct-r-notes">Notes <em>optional</em></label><input class="ta-input" id="mct-r-notes" ng-model="R.notes" placeholder="Anything worth keeping about the sitting" maxlength="2000" autocomplete="off"></div>
+      <div class="ta-field" ng-if="R.edit"><label class="ta-label" for="mct-r-why">Why it is being changed <em>optional, kept in the history</em></label><input class="ta-input" id="mct-r-why" ng-model="R.why" placeholder="What was wrong?" maxlength="255" autocomplete="off"></div>
+
+      <!-- the certificate: kept encrypted (exam_record_files) -->
+      <div class="mct-file" data-slot="file" ng-repeat="f in R.files track by f.id"><span class="ta-ic"><i class="fas" ng-class="/pdf/.test(f.mime_type || '') ? 'fa-file-pdf' : 'fa-file-image'"></i></span>
+        <span><b>{{ f.original_name || f.file_name || 'Certificate' }}</b><small>Kept encrypted with the result</small></span>
+        <span class="mct-file__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="viewFile(f)" no-busy-guard>View</button><button type="button" class="ta-btn ta-btn--sm" ng-click="removeFile(f)" ng-disabled="f.busy">Remove</button></span></div>
+      <div class="mct-file" data-slot="newfile" ng-if="R.newFile"><span class="ta-ic"><i class="fas fa-file-upload"></i></span><span><b>{{ R.newFile.name }}</b><small>Added when the result is saved · kept encrypted</small></span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="dropFile()" no-busy-guard>Remove</button></div>
+      <button type="button" class="ta-drop ta-drop--row" ng-if="!R.newFile" ng-click="pickFile()" no-busy-guard><span class="ta-drop__ic"><i class="fas fa-file-upload"></i></span>
+        <span class="ta-drop__txt"><span class="ta-drop__t">{{ R.files.length ? 'Another certificate' : 'The certificate from the CAA portal, if there is one' }}</span><span class="ta-drop__s">Choose a file: PNG, JPG or PDF, up to 20 MB. Kept encrypted. It can be added later.</span></span></button>
+      <input type="file" id="mct-r-file" class="mct-hidden" accept="image/png,image/jpeg,application/pdf" mct-file="file(files)">
+      <span class="ta-field__msg" ng-if="R.err.file">{{ R.err.file }}</span>
+      <div class="ta-note ta-note--bad" ng-if="R.err.msg"><i class="fas fa-times-circle"></i><div>{{ R.err.msg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="!R.busy"><button type="button" class="ta-btn" ng-click="close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" id="mct-r-save" ng-click="save()"><i class="fas fa-check"></i>{{ R.edit ? 'Save the change' : 'Save the result' }}</button></div>
+  </div>
+</div>

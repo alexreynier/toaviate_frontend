@@ -324,8 +324,8 @@ function ProfileV2Util($timeout, $state, $window, ToastService, DesignRoutes, De
 
 /* ═══ Profile (My details → Profile) ═══ */
 app.controller('ProfileV2Controller', ProfileV2Controller);
-ProfileV2Controller.$inject = ['$rootScope', '$scope', '$q', '$state', '$window', 'UserService', 'NokService', 'PoidService', 'ToastService', 'ProfileV2Util'];
-function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserService, NokService, PoidService, ToastService, U) {
+ProfileV2Controller.$inject = ['$rootScope', '$scope', '$q', '$state', '$window', 'UserService', 'NokService', 'PoidService', 'ToastService', 'ProfileV2Util', 'SecurityV2Doubt'];
+function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserService, NokService, PoidService, ToastService, U, Doubt) {
     var vm = this;
     vm.me = $rootScope.globals.currentUser;
     vm.U = U;
@@ -362,6 +362,20 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
     vm.close = close;
     vm.scrim = function ($event) { if ($event.target === $event.currentTarget) { close(); } };
     vm.goSecurity = function () { U.go('dashboard.my_account.security'); };
+    vm.doubt = null;
+    /* "This address is right": only you can say so; the line goes (mail3) */
+    vm.doubtRight = function () {
+        var d = vm.doubt; if (!d || d.busy) { return; }
+        d.busy = true;
+        d.err = '';
+        Doubt.right(d.id).then(function (data) {
+            d.busy = false;
+            if (data && data.success) { ToastService.success('Marked as right', d.email); vm.doubt = null; return; }
+            // mail4: the mail service did not switch e-mail back on (or the press was refused): said in the line, which stays
+            ToastService.handledInline();
+            d.err = Doubt.failWords(data);
+        });
+    };
 
     U.onEscape($scope, close);
     // edit mode asks before typed changes are lost (Cancel, the tabs, the menu, back, switching design)
@@ -382,6 +396,8 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
             if (!r[0] || !r[0].success || !r[0].user) { vm.loadError = true; return; }
             vm.user = r[0].user;
             vm.user.dob = U.day(vm.user.dob);
+            // mail3, 24 Nov 2026: the mail service could not deliver to your address ("possibly incorrect"), or null
+            vm.doubt = r[0].email_doubt ? { id: r[0].email_doubt.address_id, email: r[0].email_doubt.address, text: Doubt.words(r[0].email_doubt), busy: false } : null;
             vm.noks = (r[1] && r[1].noks) || [];
             vm.poids = (r[2] && r[2].poids) || [];
             vm.todoList = todos();
@@ -964,6 +980,198 @@ app.directive('proDetailsBar', ['$state', 'ToastService', 'ProfileV2Util', funct
                 U.go(t.state);
             };
             scope.toAccount = function () { if (!scope.locked) { U.go('dashboard.my_account'); } };   // not "back": <design-back> (no isolate scope) puts its own back() on this scope
+        }
+    };
+}]);
+
+
+/* ═══ <pro-runway> — Profile › "Your runway" (owner, 23 Nov 2026: "a setting available to individual users to be able to
+   change the runway numbers on the loading system … he could press a switch and this be kept in his settings for all
+   future logged in sessions"). ONE number per person, the runway the loader's aircraft takes off from (01-36); the far end
+   is always its reciprocal, so "the other direction" is the other number ("Turn it round"). Default 03 / 21.
+   The card shows the real <ta-runway>, a stepper you can also type in, Turn it round and Back to 03 / 21. It SAVES AT ONCE
+   (a harmless personal preference: no dialog): every runway on screen follows each press (TaRunwayPref.preview), the save
+   goes SAVE_AFTER ms after the last one (so holding + sends one write, not thirty), a failed save puts the last saved
+   runway back and says so in the card. Server: GET / PUT my_account/v2/preferences (users.runway). While the server has
+   no such setting (the column not migrated) the card is not drawn. No club suggestions: the app holds no runway data. ═══ */
+app.directive('proRunway', function () {
+    return { restrict: 'E', scope: {}, templateUrl: 'views/v2/profile/_runway.html', controller: 'ProRunwayController', controllerAs: 'rw' };
+});
+
+app.controller('ProRunwayController', ProRunwayController);
+ProRunwayController.$inject = ['$scope', '$timeout', 'TaRunwayPref', 'ToastService'];
+function ProRunwayController($scope, $timeout, TaRunwayPref, ToastService) {
+    var rw = this;
+    var SAVE_AFTER = 600;      // ms after the last change before it is sent (longer than the stepper's hold delay, proRwyHold)
+    var SAVED_FOR = 2600;      // ms the "Saved" tick stays
+    var saveTimer = null, tickTimer = null, turnTimer = null, saves = 0;
+
+    rw.state = 'loading';      // loading | ready | failed (couldn't ask the server) | off (the server has no such setting)
+    rw.status = null;          // null | saving | saved | error
+    rw.err = null;
+    rw.fieldErr = null;
+    rw.tick = 0;               // <ta-runway replay>: one more take-off
+    rw.turning = false;
+    rw.std = TaRunwayPref.pair(TaRunwayPref.DEFAULT);
+
+    rw.step = step;
+    rw.turn = turn;
+    rw.reset = reset;
+    rw.typed = typed;
+    rw.commit = commit;
+    rw.key = key;
+    rw.focus = function ($event) { try { $event.target.select(); } catch (e) {} };
+    rw.reload = load;
+
+    show(TaRunwayPref.chosen());
+    load();
+
+    // the runway changed somewhere else (the page-load read landing, a failed save put back): follow it, unless a choice made here is waiting
+    $scope.$watch(TaRunwayPref.chosen, function (n) {
+        if (saveTimer || rw.status === 'saving' || n === rw.chosen) { return; }
+        show(n);
+    });
+    $scope.$on('$destroy', function () {
+        $timeout.cancel(tickTimer);
+        $timeout.cancel(turnTimer);
+        if (saveTimer) { $timeout.cancel(saveTimer); saveTimer = null; TaRunwayPref.set(rw.chosen); }   // leaving mid-choice: it is still saved
+    });
+
+    function load() {
+        rw.state = 'loading';
+        TaRunwayPref.load().then(function (d) {
+            if (!d || !d.success) { rw.state = 'failed'; return; }
+            if (!d.available) { rw.state = 'off'; return; }
+            rw.state = 'ready';
+            if (!saveTimer && rw.status !== 'saving') { show(TaRunwayPref.chosen()); }
+        });
+    }
+
+    // what the card shows: n = the person's own choice (1-36) or null = the standard one
+    function show(n, keepText) {
+        var p = TaRunwayPref.pair(n === null ? TaRunwayPref.DEFAULT : n);
+        rw.chosen = (n === null || n === undefined) ? null : p.n;
+        rw.n = p.n;
+        rw.near = p.near;
+        rw.far = p.far;
+        rw.isDefault = p.n === TaRunwayPref.DEFAULT;
+        if (!keepText) { rw.text = p.near; }
+    }
+
+    function choose(n, keepText) {
+        if (rw.state !== 'ready') { return; }
+        rw.fieldErr = null;
+        if (n === rw.chosen) { if (!keepText) { rw.text = rw.near; } return; }
+        show(n, keepText);
+        TaRunwayPref.preview(n);          // every runway on screen, now
+        rw.err = null;
+        rw.status = null;
+        $timeout.cancel(tickTimer);
+        if (saveTimer) { $timeout.cancel(saveTimer); }
+        saveTimer = $timeout(save, SAVE_AFTER);
+    }
+
+    function save() {
+        saveTimer = null;
+        var mine = ++saves, n = rw.chosen;
+        rw.tick++;                        // the choice has settled: one take-off from the new runway
+        rw.status = 'saving';
+        TaRunwayPref.set(n).then(function () {
+            if (mine !== saves || saveTimer) { return; }
+            rw.status = 'saved';
+            tickTimer = $timeout(function () { if (rw.status === 'saved') { rw.status = null; } }, SAVED_FOR);
+        }, function (e) {
+            ToastService.handledInline();   // said here, in the card: the write guard's generic toast stays quiet
+            if (mine !== saves || saveTimer) { return; }
+            show(TaRunwayPref.chosen());    // the service put the last saved runway back
+            rw.status = 'error';
+            rw.err = (e && e.error === 'NOT_AVAILABLE')
+                ? 'This setting is not available yet, so your runway is still ' + rw.near + ' / ' + rw.far + '.'
+                : 'That didn\'t save, so your runway is back to ' + rw.near + ' / ' + rw.far + '. Check your connection and try again.';
+        });
+    }
+
+    // − / + : 36 → 01 and 01 → 36
+    function step(d) {
+        var n = rw.n + d;
+        if (n > 36) { n = 1; }
+        if (n < 1) { n = 36; }
+        choose(n);
+    }
+
+    // the owner's switch: 24 / 06 becomes 06 / 24 (the numbers on every runway turn: <ta-runway> sees the reciprocal)
+    function turn() {
+        if (rw.state !== 'ready') { return; }
+        rw.turning = true;
+        $timeout.cancel(turnTimer);
+        turnTimer = $timeout(function () { rw.turning = false; }, 520);
+        choose(TaRunwayPref.recip(rw.n));
+    }
+
+    function reset() { choose(null); }
+
+    // typing: digits only; two digits that make a runway are taken at once, one digit waits for Enter / leaving the field
+    function typed() {
+        var t = String(rw.text === undefined || rw.text === null ? '' : rw.text).replace(/[^0-9]/g, '').slice(0, 2);
+        if (t !== rw.text) { rw.text = t; }
+        rw.fieldErr = null;
+        if (t.length < 2) { return; }
+        var n = TaRunwayPref.valid(t);
+        if (n === null) { rw.fieldErr = notOne(t); return; }
+        choose(n, true);
+    }
+
+    function commit() {
+        var t = String(rw.text === undefined || rw.text === null ? '' : rw.text);
+        if (t === '') { rw.text = rw.near; rw.fieldErr = null; return; }
+        var n = TaRunwayPref.valid(t);
+        if (n === null) { rw.fieldErr = notOne(t); rw.text = rw.near; return; }
+        choose(n);
+        rw.text = rw.near;
+    }
+
+    function notOne(t) { return t + ' is not a runway: they go from 01 to 36. Yours is still ' + rw.near + '.'; }
+
+    function key($event) {
+        var k = $event.key || '';
+        if (k === 'ArrowUp' || k === 'Up') { $event.preventDefault(); step(1); }
+        else if (k === 'ArrowDown' || k === 'Down') { $event.preventDefault(); step(-1); }
+        else if (k === 'Enter') { $event.preventDefault(); commit(); }
+        else if (k === 'Escape' || k === 'Esc') { rw.text = rw.near; rw.fieldErr = null; }
+    }
+}
+
+/* pro-rwy-hold="expr" — a stepper button that repeats while it is held: once on the press, then from HOLD_WAIT on every
+   HOLD_EVERY until it is let go (mouse, finger or pen: pointer events; the old touch / mouse pair where there are none).
+   The keyboard's Enter / Space (a click with no pointer) steps once; a held key repeats by itself. */
+app.directive('proRwyHold', ['$interval', '$timeout', function ($interval, $timeout) {
+    var HOLD_WAIT = 380, HOLD_EVERY = 110;   // both shorter than the card's SAVE_AFTER: a hold is one save
+    return {
+        restrict: 'A',
+        link: function (scope, el, attrs) {
+            var wait = null, every = null, pressedAt = 0;
+            function fire() { if (el[0].disabled) { stop(); return; } scope.$eval(attrs.proRwyHold); }
+            function stop() {
+                if (wait) { $timeout.cancel(wait); wait = null; }
+                if (every) { $interval.cancel(every); every = null; }
+            }
+            function down(e) {
+                if (e.button !== undefined && e.button > 0) { return; }
+                if (el[0].disabled) { return; }
+                if (!pointer && Date.now() - pressedAt < 350) { return; }   // the mouse event an old browser sends after a touch
+                stop();
+                pressedAt = Date.now();
+                scope.$apply(fire);
+                wait = $timeout(function () { wait = null; fire(); every = $interval(fire, HOLD_EVERY); }, HOLD_WAIT);
+            }
+            var pointer = !!window.PointerEvent;
+            el.on(pointer ? 'pointerdown' : 'mousedown touchstart', down);
+            el.on(pointer ? 'pointerup pointerleave pointercancel' : 'mouseup mouseleave touchend touchcancel', stop);
+            el.on('blur', stop);
+            el.on('contextmenu', function (e) { if (Date.now() - pressedAt < 1500) { e.preventDefault(); } });   // a long press on a phone
+            // a click that no press made (detail 0) = the keyboard's Enter / Space, or assistive tech: one step
+            el.on('click', function (e) { if (((e.originalEvent || e).detail || 0) === 0) { scope.$apply(fire); } });
+            scope.$on('$destroy', stop);
         }
     };
 }]);

@@ -1,0 +1,42 @@
+<!-- Manage Club v2 › Courses › Add a course (dashboard.v2.mc_course_add). McCrsAddController as vm. Design: courses.html vAdd + libDlg. -->
+<main class="ta-page crs-root">
+  <mc-bar icon="fa-plus" area="admin" title="Add a course" sub="Start from one ToAviate wrote, or from nothing" back-state="dashboard.v2.mc_courses" back-label="Courses"></mc-bar>
+
+  <div class="ta-cols ta-cols--rail">
+    <div class="crs-stack">
+      <section class="ta-card" data-card="library"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book"></i></span><div class="ta-card__ttl"><h3>Start from a ToAviate course</h3><p>A complete course, copied into {{ vm.title || 'the club' }}. It is yours to change afterwards; the original is not touched.</p></div></div>
+        <mc-skel n="3" ng-if="vm.loading"></mc-skel>
+        <div class="crs-el__empty" ng-if="!vm.loading && vm.libErr">{{ vm.libErr }}</div>
+        <div class="crs-el__empty" ng-if="!vm.loading && !vm.libErr && !vm.lib.length">ToAviate has no courses to copy just now.</div>
+        <div class="crs-lib" ng-if="vm.lib.length">
+          <div class="crs-lib__c" ng-repeat="L in vm.lib track by L.id"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span>
+            <div class="crs-lib__txt"><b>{{ L.title }}</b><span ng-if="L.description">{{ L.description }}</span>
+              <span class="crs-lib__n"><span class="ta-tag">{{ L.lessons }} lessons</span><span class="ta-tag">{{ L.objectives }} objectives</span><span class="ta-tag" ng-if="L.exams">{{ L.exams }} exams</span><span class="ta-tag" ng-if="L.questionnaires">{{ vm.K.plural(L.questionnaires, 'questionnaire') }}</span><span class="ta-tag crs-tag--good" ng-if="L.copied"><i class="fas fa-check"></i>Copied {{ L.copied.on | mcDate }}</span></span></div>
+            <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': !L.copied}" ng-click="vm.see(L)" no-busy-guard>See what you get</button></div>
+        </div>
+      </section>
+    </div>
+    <aside class="ta-rail"><div class="crs-stack">
+      <section class="ta-card" data-card="blank"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file"></i></span><div class="ta-card__ttl"><h3>Start with a blank course</h3><p>You add the lessons yourself</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.nb.err}"><label class="ta-label" for="nb-title">Title</label><input class="ta-input" id="nb-title" ng-model="vm.nb.title" ng-change="vm.nb.err = false" placeholder="Aerobatics introduction" maxlength="500"><span class="ta-hint" ng-if="vm.nb.err">A course needs a title</span></div>
+        <div class="ta-field"><label class="ta-label" for="nb-short">Short title <em>(optional)</em></label><input class="ta-input" id="nb-short" ng-model="vm.nb.short" placeholder="Aerobatics" maxlength="32"><span class="ta-hint">For bookings and lists</span></div>
+        <div class="crs-foot"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.create()" ng-disabled="vm.busy"><i class="fas fa-check"></i>Create it and add lessons</button></div>
+      </section>
+    </div></aside>
+  </div>
+
+  <!-- See what you get (libDlg) -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg" ng-click="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="crs-dlg-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-book"></i>ToAviate course</div><div class="ta-dlg__title" id="crs-dlg-t">{{ vm.dlg.L.title }}</div><div class="ta-dlg__sub">What is copied into {{ vm.title || 'the club' }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="crs-counts"><div ng-repeat="r in vm.counts(vm.dlg.L) track by $index"><b>{{ r[0] }}</b><span>{{ r[1] }}</span></div></div>
+        <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>Not copied, because they are the club’s own:</b> instruction prices, who teaches it, and the grades. Set those afterwards.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.dlg.L.copied"><i class="fas fa-clone"></i><div><b>You copied this<span ng-if="vm.dlg.L.copied.on"> on {{ vm.dlg.L.copied.on | mcDate }}</span>.</b> Copying it again makes a second, separate course.</div></div>
+      </div>
+      <div class="ta-dlg__ft"><span class="crs-line">It goes to the end of your courses.</span><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.copy()" ng-disabled="vm.busy"><i class="fas fa-copy"></i>{{ vm.dlg.L.copied ? 'Copy it again' : 'Copy it to ' + (vm.title || 'the club') }}</button></div>
+      <div class="crs-copybusy" ng-if="vm.busy"><ta-runway text="Copying {{ vm.dlg.L.title }}" compact="true"></ta-runway></div>
+    </div>
+  </div>
+</main>

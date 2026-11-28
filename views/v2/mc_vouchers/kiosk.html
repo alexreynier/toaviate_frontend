@@ -1,0 +1,98 @@
+<!-- The handed-over screen (state mc_voucher_kiosk, outside the app shell: no header, no menu). Design: mockups/manage-club/
+     vouchers.html vKiosk. McVoucherKioskController (js/v2/mc_vouchers/mc_vouchers_work.js). Only the person's form; "Staff" →
+     back to the office with the staff member's password and second step. -->
+<div class="v2-host vch-kioskhost">
+<main class="ta-page vch">
+  <div class="vch-kiosk">
+    <div class="vch-kiosk__top">
+      <span class="vch-kiosk__club"><span class="ta-ic ta-ic--brand vch-kiosk__logo" ng-class="{'vch-kiosk__logo--img': vm.rec.club.logo}"><img ng-if="vm.rec.club.logo" ng-src="{{ vm.rec.club.logo }}" alt=""><span ng-if="!vm.rec.club.logo">{{ vm.rec.club.mono || 'TA' }}</span></span>{{ vm.rec.club.title || 'ToAviate' }}</span>
+      <button type="button" class="vch-kiosk__staff" ng-if="vm.step !== 'lock'" ng-click="vm.lock()" id="vch-k-staff" no-busy-guard><i class="fas fa-lock"></i>Staff</button>
+    </div>
+
+    <!-- ═════ back to the office ═════ -->
+    <section class="ta-card vch-kiosk__lock" ng-if="vm.step === 'lock'">
+      <div class="ta-dlg__done"><span class="ta-dlg__check vch-kiosk__lockic"><i class="fas fa-lock"></i></span><h3>Back to the office</h3>
+        <p ng-if="vm.ready">{{ vm.finished ? vm.first() + ' has finished. ' : vm.first() + ' has not finished: going back now saves nothing. ' }}{{ vm.staff }}, this is still your login underneath, so prove it is you to use ToAviate again.</p>
+        <p ng-if="!vm.ready">This screen was handed over at the desk. {{ vm.staff }}, prove it is you to use ToAviate again.</p></div>
+      <form ng-if="vm.su.stage === 'password'" ng-submit="vm.suPw()" novalidate class="ta-form">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.su.err}"><label class="ta-label" for="vch-k-pw">Your password</label>
+          <input class="ta-input" id="vch-k-pw" type="password" ng-model="vm.su.pw" autocomplete="current-password">
+          <span class="ta-field__msg" ng-if="vm.su.err">{{ vm.su.err }}</span><span class="ta-hint" ng-if="!vm.su.err">Then your second step: a code, or your passkey.</span></div>
+        <button type="submit" class="ta-btn ta-btn--primary ta-btn--block" ng-disabled="vm.su.busy" id="vch-k-unlock"><span class="ta-spin" ng-if="vm.su.busy"></span><i class="fas fa-unlock" ng-if="!vm.su.busy"></i>Sign back in</button>
+      </form>
+      <form ng-if="vm.su.stage === 'factor'" ng-submit="vm.suCode()" novalidate class="ta-form">
+        <div ng-if="vm.su.method === 'passkey'" class="ta-form">
+          <button type="button" class="ta-btn ta-btn--primary ta-btn--block" ng-click="vm.suPasskey()" ng-disabled="vm.su.busy" id="vch-k-passkey"><i class="fas fa-fingerprint"></i>Use my passkey</button>
+          <span class="ta-field__msg" ng-if="vm.su.err">{{ vm.su.err }}</span>
+        </div>
+        <div ng-if="vm.su.method !== 'passkey'" class="ta-form">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.su.err}"><label class="ta-label" for="vch-k-code">{{ vm.su.rec ? 'One of your recovery codes' : vm.su.method === 'email_code' ? 'The 6-digit code we emailed' + (vm.su.sentTo ? ' to ' + vm.su.sentTo : '') : 'The 6-digit code from your authenticator app' }}</label>
+            <input class="ta-input vch-k-code" id="vch-k-code" ng-model="vm.su.code" inputmode="{{ vm.su.rec ? 'text' : 'numeric' }}" autocomplete="one-time-code" maxlength="{{ vm.su.rec ? 20 : 7 }}">
+            <span class="ta-field__msg" ng-if="vm.su.err">{{ vm.su.err }}</span></div>
+          <button type="submit" class="ta-btn ta-btn--primary ta-btn--block" ng-disabled="vm.su.busy"><span class="ta-spin" ng-if="vm.su.busy"></span><i class="fas fa-check" ng-if="!vm.su.busy"></i>Sign back in</button>
+          <button type="button" class="ta-link" ng-if="vm.su.method === 'totp'" ng-click="vm.su.rec = !vm.su.rec; vm.su.code = ''; vm.su.err = ''" no-busy-guard>{{ vm.su.rec ? 'Use the app’s code instead' : 'Use a recovery code instead' }}</button>
+          <button type="button" class="ta-link" ng-if="vm.su.method === 'email_code'" ng-click="vm.suResend()" ng-disabled="vm.su.wait > 0" no-busy-guard>{{ vm.su.wait > 0 ? 'Send a new code in ' + vm.su.wait + ' s' : 'Send a new code' }}</button>
+          <button type="button" class="ta-btn ta-btn--block" ng-if="vm.canPasskey() && vm.su.method !== 'passkey'" ng-click="vm.suPasskey()" ng-disabled="vm.su.busy" no-busy-guard><i class="fas fa-fingerprint"></i>Use my passkey instead</button>
+        </div>
+      </form>
+      <button type="button" class="ta-btn ta-btn--quiet ta-btn--block" ng-if="vm.ready" ng-click="vm.backToForm()" no-busy-guard>{{ vm.finished ? 'Back to the thank-you' : 'Back to ' + vm.first() + '’s form' }}</button>
+    </section>
+
+    <!-- ═════ thank you ═════ -->
+    <section class="ta-card" ng-if="vm.step === 'done'"><div class="ta-dlg__done vch-kiosk__thanks"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>Thank you, {{ vm.first() }}</h3><p>That is everything. <b>Please hand this back to the desk.</b></p></div></section>
+
+    <!-- ═════ the form ═════ -->
+    <div ng-if="vm.step === 'form'" class="ta-stack">
+      <div class="vch-kiosk__hello"><h1>Before you fly, {{ vm.first() }}</h1><p>{{ vm.flight().title }}{{ vm.when() }}. Two minutes: your details, and three things to read and agree. Then hand this back to the desk.</p></div>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user"></i></span><div class="ta-card__ttl"><h3>About you</h3><p>So the club knows who is flying</p></div></div>
+        <div class="ta-form">
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.name}"><label class="ta-label" for="vch-k-n">Your name</label><input class="ta-input" id="vch-k-n" ng-model="vm.Q.name" ng-change="vm.typed('name')" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.name">{{ vm.e.name === 1 ? 'Your name' : vm.e.name }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.email}"><label class="ta-label" for="vch-k-e">Email</label><input class="ta-input" id="vch-k-e" ng-model="vm.Q.email" ng-change="vm.typed('email')" placeholder="name@example.com" inputmode="email" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.email">{{ vm.e.email }}</span><span class="ta-hint" ng-if="!vm.e.email">For a copy of what you agree to.</span></div>
+          </div>
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.phone}"><label class="ta-label" for="vch-k-p">Mobile</label><input class="ta-input" id="vch-k-p" ng-model="vm.Q.phone" ng-change="vm.typed('phone')" placeholder="07…" inputmode="tel" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.phone">{{ vm.e.phone }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.dob}"><label class="ta-label" for="vch-k-b">Date of birth</label><input class="ta-input" id="vch-k-b" ng-model="vm.Q.dob" ng-change="vm.typed('dob')" placeholder="DD / MM / YYYY" inputmode="numeric" maxlength="14" autocomplete="off">
+              <span class="ta-field__msg" ng-if="vm.e.dob">{{ vm.e.dob }}</span><span class="ta-hint" ng-if="!vm.e.dob">{{ vm.age() != null && !vm.young() ? vm.first() + ' is ' + vm.age() + '.' : vm.flight().min_age ? 'This flight is for ages ' + vm.flight().min_age + ' and over.' : 'Day, month, year.' }}</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div id="vch-k-young" ng-if="vm.young()"><div class="ta-note ta-note--bad"><i class="fas fa-ban"></i><div><b>This flight is for people aged {{ vm.flight().min_age }} or over, and {{ vm.first() }} is {{ vm.age() }}.</b> Please hand this back to the desk: they will help.</div></div></div>
+
+      <section class="ta-card" ng-if="!vm.young() && vm.u18()">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-shield"></i></span><div class="ta-card__ttl"><h3>A parent or guardian</h3><p>{{ vm.first() }} is {{ vm.age() }}, so a parent or guardian fills in the rest</p></div></div>
+        <div class="ta-form" id="vch-k-guard">
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.e.gname}"><label class="ta-label" for="vch-k-gn">Parent or guardian’s name</label><input class="ta-input" id="vch-k-gn" ng-model="vm.Q.gname" ng-change="vm.typed('gname')" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.gname">{{ vm.e.gname }}</span></div>
+            <div class="ta-field"><span class="ta-label">You are {{ vm.first() }}’s</span><div class="ta-seg vch-seg2" role="radiogroup"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.Q.grel === 'parent'}" role="radio" aria-checked="{{ vm.Q.grel === 'parent' ? 'true' : 'false' }}" ng-click="vm.rel('parent')" no-busy-guard>Parent</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.Q.grel === 'guardian'}" role="radio" aria-checked="{{ vm.Q.grel === 'guardian' ? 'true' : 'false' }}" ng-click="vm.rel('guardian')" no-busy-guard>Legal guardian</button></div></div>
+          </div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.gphone}"><label class="ta-label" for="vch-k-gp">Your mobile</label><input class="ta-input" id="vch-k-gp" ng-model="vm.Q.gphone" ng-change="vm.typed('gphone')" placeholder="07…" inputmode="tel" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.gphone">{{ vm.e.gphone }}</span><span class="ta-hint" ng-if="!vm.e.gphone">The club calls this number in an emergency.</span></div>
+          <div class="ta-note"><i class="fas fa-info-circle"></i><div>No parent or guardian here today? Hand this back to the desk: they can sort it out another way.</div></div>
+        </div>
+      </section>
+      <section class="ta-card" ng-if="!vm.young() && !vm.u18()">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-phone-alt"></i></span><div class="ta-card__ttl"><h3>In an emergency</h3><p>Someone the club can call</p></div></div>
+        <div class="ta-form"><div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.kin}"><label class="ta-label" for="vch-k-k">Their name</label><input class="ta-input" id="vch-k-k" ng-model="vm.Q.kin" ng-change="vm.typed('kin')" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.kin">{{ vm.e.kin }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.e.kinp}"><label class="ta-label" for="vch-k-kp">Their phone</label><input class="ta-input" id="vch-k-kp" ng-model="vm.Q.kinp" ng-change="vm.typed('kinp')" placeholder="07…" inputmode="tel" autocomplete="off"><span class="ta-field__msg" ng-if="vm.e.kinp">{{ vm.e.kinp }}</span></div>
+        </div></div>
+      </section>
+
+      <section class="ta-card" ng-if="!vm.young()">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file-signature"></i></span><div class="ta-card__ttl"><h3>Read and agree</h3><p>{{ vm.u18() ? 'The parent or guardian agrees for ' + vm.first() : 'Tap “Read it” to see each in full' }}</p></div></div>
+        <div class="ta-form"><vch-agree m="vm.Q" flight="vm.rec.flight" voucher="vm.rec.voucher" wordings="vm.rec.wordings" for-who="{{ vm.u18() ? vm.first() : '' }}" err="vm.e" notice="vm.rec.notice"></vch-agree></div>
+      </section>
+      <section class="ta-card" ng-if="!vm.young()">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-signature"></i></span><div class="ta-card__ttl"><h3>Sign</h3><p>{{ vm.signer() }} signs here</p></div></div>
+        <vch-sign m="vm.Q" err="vm.e"></vch-sign>
+      </section>
+
+      <div class="ta-note ta-note--bad" ng-if="vm.sendErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sendErr }}</div></div>
+      <button type="button" class="ta-btn ta-btn--primary ta-btn--block vch-kiosk__go" ng-if="!vm.young()" ng-click="vm.go()" ng-disabled="vm.busy" id="vch-k-go"><span class="ta-spin" ng-if="vm.busy"></span><i class="fas fa-check" ng-if="!vm.busy"></i>I have finished</button>
+    </div>
+  </div>
+</main>
+</div>

@@ -1,0 +1,60 @@
+<!-- THE FORM: one row at a time, with how far it reaches written above it (instruction-prices.html editorHtml). In place of its
+     row on a computer; inside the sheet on a phone (_dialogs.html). Enter saves, Esc backs out. Scope: B (B.ed). -->
+<form class="ipr-ed" ng-class="{'ipr-ed--in': !B.ed.sheet, 'ipr-ed--sheet': B.ed.sheet}" id="ipr-ed" ng-submit="B.edSave()" novalidate ta-esc="B.edCancel()" no-busy-guard>
+  <!-- the reach sentence (a computer: here; a phone: pinned in the sheet's header) -->
+  <div ng-if="!B.ed.sheet" ng-include="'views/v2/mc_prices/_reach.html'" class="ipr-contents"></div>
+  <div class="ipr-ed__reachpick" ng-if="B.ed.kind === 'type' && B.ed.reachOpen">
+    <div class="ta-field"><label class="ta-label" for="ipr-ed-reach">Offered on</label>
+      <mc-pick ng-model="B.ed.reachV" list="B.reachList()" on-change="B.edReach(value)" pick-id="ipr-ed-reach" noun="course" icon="fa-layer-group" label="Offered on" wide></mc-pick></div>
+  </div>
+  <div class="ta-note ta-note--warn" ng-if="B.ed.note" role="alert"><i class="fas fa-exclamation-triangle"></i><div>{{ B.ed.note }}</div></div>
+
+  <div class="ipr-ed__grid" ng-class="{'ipr-ed__grid--one': B.ed.kind === 'exam'}">
+    <div class="ta-field" ng-if="B.ed.kind !== 'exam'" ng-class="{'ta-field--error': B.ed.err.t}">
+      <label class="ta-label" for="ipr-ed-t">{{ B.ed.kind === 'fee' ? 'Name of the fee' : 'Instruction type' }}</label>
+      <input class="ta-input" id="ipr-ed-t" ng-model="B.ed.d.t" ng-change="B.edTyped('t')" placeholder="{{ B.ed.kind === 'fee' ? 'Ground school' : 'Flight instruction' }}" maxlength="120" autocomplete="off">
+      <span class="ta-field__msg" ng-if="B.ed.err.t">{{ B.ed.err.t }}</span>
+      <span class="ta-hint" ng-if="!B.ed.err.t">{{ B.ed.kind === 'fee' ? 'On the student’s invoice, with the course’s name.' : 'What the instructor picks at book-in, and what the invoice line says.' }}</span>
+    </div>
+    <div class="ta-field" ng-class="{'ta-field--error': B.ed.err.p}">
+      <label class="ta-label" for="ipr-ed-p">{{ B.ed.kind === 'fee' ? 'Amount' : B.ed.kind === 'exam' ? 'Price of each exam' : 'Price' }}</label>
+      <label class="mc-money ipr-money"><b>£</b><input class="ta-input" id="ipr-ed-p" inputmode="decimal" autocomplete="off" ng-model="B.ed.d.p" ng-change="B.edTyped('p')" placeholder="{{ B.ed.kind === 'fee' ? '180.00' : '42.50' }}" maxlength="12"><span class="ipr-money__u">{{ B.ed.unit }}</span></label>
+      <span class="ta-field__msg" ng-if="B.ed.err.p">{{ B.ed.err.p }}</span>
+      <span class="ta-hint" ng-if="!B.ed.err.p && B.ed.vatHint">{{ B.ed.vatHint }}</span>
+    </div>
+  </div>
+
+  <div class="ta-field" ng-if="B.ed.kind === 'type'" ng-class="{'ta-field--error': B.ed.err.by}">
+    <span class="ta-label" id="ipr-ed-by-l">How it is charged</span><span class="ta-hint">On a flight from brakes off at 10:02 to brakes on at 11:08, a member pays:</span>
+    <div class="ipr-hows" role="radiogroup" aria-labelledby="ipr-ed-by-l">
+      <button type="button" class="ta-opt ipr-opt" ng-repeat="k in B.K.BY_ORDER" ng-class="{'ta-opt--on': B.ed.d.by === k}" role="radio" aria-checked="{{ B.ed.d.by === k ? 'true' : 'false' }}" ng-click="B.edBy(k)" no-busy-guard>
+        <span class="ta-opt__dot"></span><span><span class="ta-opt__t">{{ B.K.BY[k].t }}</span><span class="ta-opt__s">{{ B.K.BY[k].s }}</span></span>
+        <span class="ipr-opt__ex"><b>{{ B.ed.ex[k] }}</b><small>for {{ B.K.BY[k].exw }}</small></span></button>
+    </div>
+    <span class="ta-field__msg" ng-if="B.ed.err.by">{{ B.ed.err.by }}</span>
+  </div>
+
+  <div class="ta-field" ng-if="B.codes() && B.ed.kind !== 'exam'" ng-class="{'ta-field--error': B.ed.err.code}">
+    <label class="ta-label" for="ipr-ed-c">Accounting code <em>(optional)</em></label>
+    <input class="ta-input ipr-code" id="ipr-ed-c" ng-model="B.ed.d.code" ng-change="B.edTyped('code')" placeholder="{{ B.ed.kind === 'fee' ? (B.cl.fee_code || '4070') : (B.cl.default_code || '4010') }}" maxlength="50" autocomplete="off">
+    <span class="ta-field__msg" ng-if="B.ed.err.code">{{ B.ed.err.code }}</span>
+    <span class="ta-hint" ng-if="!B.ed.err.code && B.ed.kind === 'fee'">Left blank, the fee takes the club’s code for fees.</span>
+    <span class="ta-hint" ng-if="!B.ed.err.code && B.ed.kind === 'type' && B.cl.default_code">Left blank, its lines take the club’s instruction code, {{ B.cl.default_code }} (Accounting › Codes).</span>
+    <span class="ta-hint" ng-if="!B.ed.err.code && B.ed.kind === 'type' && !B.cl.default_code">Left blank, its lines have no code: Instruction has none in Accounting › Codes.</span>
+  </div>
+
+  <div class="ipr-when" ng-if="B.ed.kind === 'fee'"><i class="fas fa-calendar-check"></i><span><b>When it is charged:</b> enrolled by the club, the invoice is raised at once; enrolled by booking a first lesson, it is invoiced when that flight is booked in, and not at all if they never fly it. It is paid on their account, never by direct debit.</span></div>
+  <div class="ipr-when" ng-if="B.ed.kind === 'exam'"><i class="fas fa-info-circle"></i>
+    <span ng-if="B.ed.row.own.length"><span ng-repeat="z in B.ed.row.own">{{ z.title }} keeps its own price, {{ z.price | mcMoney }}{{ $last ? '. ' : '; ' }}</span>One exam’s own price is set on the course’s Requirements tab.</span>
+    <span ng-if="!B.ed.row.own.length">One exam can have a price of its own, on the course’s Requirements tab.</span></div>
+
+  <!-- a computer: Save · Cancel … Stop offering it. A phone: the sheet's own foot has Cancel and Save -->
+  <div class="ipr-ed__ft" ng-if="!B.ed.sheet">
+    <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="B.ed.asking" no-busy-guard><i class="fas fa-check"></i>{{ B.ed.isNew ? 'Add it' : 'Save' }}</button>
+    <button type="button" class="ta-btn" ng-click="B.edCancel()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--danger" ng-if="!B.ed.isNew && B.ed.kind !== 'exam'" ng-click="B.edRemove()" ng-disabled="B.ed.asking" no-busy-guard><i class="fas" ng-class="B.ed.kind === 'fee' ? 'fa-times' : 'fa-pause'"></i>{{ B.ed.kind === 'fee' ? 'Stop charging it' : 'Stop offering it' }}</button>
+  </div>
+  <div class="ipr-ed__del" ng-if="B.ed.sheet && !B.ed.isNew && B.ed.kind !== 'exam'">
+    <button type="button" class="ta-btn ta-btn--danger" ng-click="B.edRemove()" ng-disabled="B.ed.asking" no-busy-guard><i class="fas" ng-class="B.ed.kind === 'fee' ? 'fa-times' : 'fa-pause'"></i>{{ B.ed.kind === 'fee' ? 'Stop charging it' : 'Stop offering it' }}</button></div>
+  <button type="submit" class="ipr-hidden-submit" tabindex="-1" aria-hidden="true" ng-if="B.ed.sheet"></button>
+</form>

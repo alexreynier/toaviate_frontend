@@ -26,13 +26,66 @@
  *                   13:05?" with "Use 13:05" (one press) and "Keep 01:05". Only for a time typed or picked here — a
  *                   time that was already on the record (a tracker's, an import's) never asks.
  * `near` and `min` take a time in any of those shapes too.
+ *   not-after-now utc-day="vm.x.date"   (22 Nov 2026, owner: "all times are UTC … perhaps just a nice warning? … maybe a
+ *                   simple 'Is this local time?' then automatically switch it to UTC"). The time is a UTC time on that day
+ *                   ('YYYY-MM-DD', two-way). When a PERSON enters one that is later than now in UTC (+ 5 minutes, the
+ *                   server's allowance) but would not be later than now as UK local time (it is within the summer-time
+ *                   hour), the field asks under itself "15:10 is later than now (14:22 UTC). Is this local time?" with
+ *                   "Yes, change it to UTC" (the time becomes 14:10, and utc-day moves too when that crosses midnight) and
+ *                   "No, it is UTC" (then "That is later than now (14:22 UTC)."). Further ahead than that, only the plain
+ *                   words. In winter the UK clock IS UTC, so the question can never show. Off by default; the page and
+ *                   the server still refuse a time later than now on saving.
  * A value that is off the step (a tracker's 09:58 in a 5-minute field) is shown as it is and only rounded when a new
  * time is typed over it.
  * Owner's rule (11 Nov 2026): BRAKES off / on and logbook OFF / ON BLOCKS in 5-minute steps; TAKE-OFF and LANDING to the
  * minute. Used by: v2 book-in (all four 5 minutes — club times), the amend-times dialog (brakes 5, take-off / landing 1),
  * the logbook entry and the SkyDemon import cards (blocks, 5).
  */
-app.directive('taTime', ['$timeout', function ($timeout) {
+/* TaUtc: UTC "now" and the UK clock, for pages whose times are UTC (owner, 22 Nov 2026: "all times are UTC"). ES5; the UK
+   offset comes from the browser's Europe/London rules (Intl), so a device set to another zone still gets it right; no Intl
+   = no offset (the question never shows, the plain refusal still does). */
+app.factory('TaUtc', function TaUtcFactory() {
+    function p2(n) { return ('0' + n).slice(-2); }
+    function dayOf(d) { return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
+    function hm(d) { return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); }
+    /* now in UTC: {day: 'YYYY-MM-DD', time: 'HH:mm'} */
+    function now() { var d = new Date(); return { day: dayOf(d), time: hm(d) }; }
+    /* now in UTC, down to the 5 minutes before it ('HH:mm'): a default for a 5-minute field that is never later than now */
+    function now5() { var d = new Date(), m = d.getUTCMinutes(); return p2(d.getUTCHours()) + ':' + p2(m - m % 5); }
+    function ms(day, time) {
+        var a = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(day || '')), b = /^(\d{1,2}):(\d{2})/.exec(String(time || ''));
+        return (a && b) ? Date.UTC(+a[1], +a[2] - 1, +a[3], +b[1], +b[2]) : null;
+    }
+    function london(t) {
+        try {
+            var f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+            var o = {}; f.formatToParts(new Date(t)).forEach(function (x) { o[x.type] = x.value; });
+            return o.year + '-' + o.month + '-' + o.day + ' ' + (o.hour === '24' ? '00' : o.hour) + ':' + o.minute;
+        } catch (e) { return null; }
+    }
+    /* the minutes the UK clock was ahead of UTC at that UK wall-clock time: 60 in summer, 0 in winter */
+    function ukOffset(day, time) {
+        var t = ms(day, time); if (t === null) { return 0; }
+        var want = String(day).slice(0, 10) + ' ' + p2(+String(time).split(':')[0]) + ':' + String(time).split(':')[1].slice(0, 2);
+        return london(t - 3600000) === want ? 60 : 0;
+    }
+    /* a UK local time → the same moment in UTC: {day, time, offset} */
+    function fromUk(day, time) {
+        var off = ukOffset(day, time), t = ms(day, time); if (t === null) { return null; }
+        var d = new Date(t - off * 60000);
+        return { day: dayOf(d), time: hm(d), offset: off };
+    }
+    /* that UTC day + time is later than now (+ skew minutes) */
+    function later(day, time, skew) { var t = ms(day, time); return t !== null && t > Date.now() + (skew || 0) * 60000; }
+    /* null (not later than now), {kind: 'ask', utc} (later in UTC, but not as UK local time), or {kind: 'refuse'} */
+    function late(day, time, skew) {
+        if (!later(day, time, skew)) { return null; }
+        var u = fromUk(day, time);
+        return (u && u.offset > 0 && !later(u.day, u.time, skew)) ? { kind: 'ask', utc: u } : { kind: 'refuse' };
+    }
+    return { now: now, now5: now5, ukOffset: ukOffset, fromUk: fromUk, later: later, late: late };
+});
+app.directive('taTime', ['$timeout', 'TaUtc', function ($timeout, TaUtc) {
     var GRID = 5;      // the list is always the 5-minute times; `step` decides what a typed time is rounded to
     function pad(n) { return ('0' + n).slice(-2); }
     function optOf(m) { return { m: m, v: Math.floor(m / 60) + ':' + pad(m % 60), label: pad(Math.floor(m / 60)) + ':' + pad(m % 60), hh: pad(Math.floor(m / 60)), mm: pad(m % 60) }; }
@@ -88,7 +141,7 @@ app.directive('taTime', ['$timeout', function ($timeout) {
     return {
         restrict: 'E',
         require: 'ngModel',
-        scope: { inputId: '@', label: '@', near: '&', min: '&', step: '@', format: '@', early: '@', dis: '=?ngDisabled' },
+        scope: { inputId: '@', label: '@', near: '&', min: '&', step: '@', format: '@', early: '@', dis: '=?ngDisabled', utcDay: '=?' },
         template:
             '<div class="ta-time" ng-class="{\'ta-time--open\': open}">' +
             '  <div class="ta-time__box">' +   // the field, its button and its list: the question below must not move them
@@ -106,9 +159,15 @@ app.directive('taTime', ['$timeout', function ($timeout) {
             '    <span class="ta-time__askbtns"><button type="button" class="ta-time__askbtn" ng-click="useAlt()" no-busy-guard>Use {{ s.ask.alt }}</button>' +
             '    <button type="button" class="ta-time__askbtn ta-time__askbtn--quiet" ng-click="keepEarly()" no-busy-guard>Keep {{ s.ask.label }}</button></span>' +
             '  </div>' +
+            '  <div class="ta-time__ask" ng-if="s.late.kind === \'ask\' && !open && !dis" role="status" data-e2e="{{ inputId }}-local">' +
+            '    <span><i class="fas fa-globe-europe" aria-hidden="true"></i>{{ s.late.label }} is later than now ({{ s.late.now }} UTC). Is this local time?</span>' +
+            '    <span class="ta-time__askbtns"><button type="button" class="ta-time__askbtn" ng-click="toUtc()" no-busy-guard data-e2e="{{ inputId }}-to-utc">Yes, change it to UTC</button>' +
+            '    <button type="button" class="ta-time__askbtn ta-time__askbtn--quiet" ng-click="isUtc()" no-busy-guard>No, it is UTC</button></span>' +
+            '  </div>' +
+            '  <div class="ta-time__late" ng-if="s.late.kind === \'refuse\' && !open && !dis" role="alert" data-e2e="{{ inputId }}-late"><i class="fas fa-exclamation-circle" aria-hidden="true"></i>That is later than now ({{ s.late.now }} UTC).</div>' +
             '</div>',
         link: function (scope, el, attrs, ngModel) {
-            var s = scope.s = { text: '', hi: -1, nav: false, ask: null };   // nav: the arrows moved the highlight since the last keystroke; ask: the early-hours question
+            var s = scope.s = { text: '', hi: -1, nav: false, ask: null, late: null };   // nav: the arrows moved the highlight since the last keystroke; ask: the early-hours question; late: not-after-now
             var root = el[0];
             scope.open = false; scope.items = OPTIONS; scope.cur = null; scope.floor = null;
             function input() { return root.querySelector('.ta-time__in'); }
@@ -125,12 +184,27 @@ app.directive('taTime', ['$timeout', function ($timeout) {
                 return scope.format === 'HH:mm' ? optOf(m).label : optOf(m).v;
             });
             ngModel.$isEmpty = function (v) { return toMin(v) === null; };
-            ngModel.$render = function () { s.text = labelOf(ngModel.$viewValue); scope.cur = toMin(ngModel.$viewValue); if (!held) { s.ask = null; } };
+            ngModel.$render = function () { s.text = labelOf(ngModel.$viewValue); scope.cur = toMin(ngModel.$viewValue); if (!held) { s.ask = null; s.late = null; touched = false; } };
             // set() is only ever a PERSON's entry (typed and committed, or picked): the place to ask about the small hours.
             // A 12-hour-clock slip ("105" for five past one in the afternoon, "730" for half past seven in the evening)
             // lands before 08:00, and twelve hours later is the time that was meant.
             var held = false;      // our own write is in flight: its $render must not clear the question we just asked
+            var touched = false;   // a person entered the value shown (not-after-now judges only their entries)
+            var noLater = attrs.hasOwnProperty('notAfterNow');
             function earlyLimit() { var n = scope.early === undefined || scope.early === '' ? 8 : parseInt(scope.early, 10); return n > 0 && n <= 12 ? n * 60 : 0; }
+            // not-after-now: the UTC time on utc-day, judged against UTC now (+ 5 minutes, as the server). utc-day is
+            // 'YYYY-MM-DD', or a Date (an <input type="date">'s model: its own calendar day)
+            function dayStr(v) {
+                if (v instanceof Date) { return isNaN(v.getTime()) ? '' : v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate()); }
+                return /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '';
+            }
+            function judgeLate() {
+                var m = toMin(ngModel.$viewValue), day = dayStr(scope.utcDay);
+                if (!noLater || !touched || m === null || !day) { s.late = null; return; }
+                var r = TaUtc.late(day, optOf(m).label, 5);
+                s.late = r ? { kind: r.kind, label: optOf(m).label, now: TaUtc.now().time, utc: r.utc || null } : null;
+                if (s.late) { s.ask = null; }   // one question at a time: being later than now is the one that matters
+            }
             function set(v) {
                 var before = ngModel.$viewValue || '';
                 held = true;
@@ -138,11 +212,26 @@ app.directive('taTime', ['$timeout', function ($timeout) {
                 s.text = labelOf(v); scope.cur = toMin(v);
                 held = false;
                 if (before === v) { return; }
+                touched = true;
                 var m = toMin(v);
                 s.ask = (m !== null && m < earlyLimit()) ? { label: optOf(m).label, alt: optOf(m + 720).label, altV: optOf(m + 720).v, words: m < 300 ? 'in the middle of the night' : 'early in the morning' } : null;
+                judgeLate();
             }
             scope.useAlt = function () { if (s.ask) { set(s.ask.altV); s.ask = null; } };
             scope.keepEarly = function () { s.ask = null; };
+            // "Yes, change it to UTC": the same moment read as UK local time (15:10 BST -> 14:10), the day too past midnight
+            scope.toUtc = function () {
+                var u = s.late && s.late.utc; if (!u) { return; }
+                if (dayStr(scope.utcDay) !== u.day) {
+                    var p = u.day.split('-');
+                    scope.utcDay = (scope.utcDay instanceof Date) ? new Date(+p[0], +p[1] - 1, +p[2]) : u.day;
+                }
+                set(optOf(toMin(u.time)).v);
+                s.ask = null; s.late = null;
+            };
+            scope.isUtc = function () { if (s.late) { s.late = { kind: 'refuse', label: s.late.label, now: TaUtc.now().time, utc: null }; } };
+            // the day changes under a time a person entered: judge it again (it may no longer be later than now, or now be)
+            if (noLater) { scope.$watch('utcDay', function (n, o) { if (n !== o && touched) { judgeLate(); } }); }
             // put the highlighted row in view (centred when the list has just opened)
             // The list must be wholly visible where it opens: it is clipped by the window and by any scrolling ancestor
             // (a dialog's .ta-dlg scrolls). Room under the field -> it opens down, as tall as fits (262px at most);

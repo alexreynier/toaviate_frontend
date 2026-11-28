@@ -31,11 +31,16 @@
  * however long the page takes to appear. It used to give up after 60 frames, and the Scheduler's own route takes
  * longer than that, so the day stayed at its first hour. A change of the hours shown (settings.day_start / day_end)
  * scrolls again.
+ *
+ * 1.3.3 (2026-11-22): a booking flag. `booking.flag = {text, short?, tone?}` (optional; absent = nothing drawn) puts a small
+ * icon (`.tas-flag`, colour --tas-flag / --tas-flag-ink, tone class `tas-flag--<tone>`, default warn) before the chip's and
+ * the phone card's name, adds `text` to the chip's tooltip and the card's aria-label, and `short` to the card's time line,
+ * so it is never colour alone. The host decides who gets the field (ToAviate: "Booked outside currency", staff only).
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.3.2';
+    var VERSION = '1.3.3';
     var ROOT = 'tas';
     var STORAGE_KEY = 'tas.groups';
     var LIST_BREAKPOINT = 700;
@@ -804,7 +809,14 @@
         if (b.status === 'pending') { parts.push(L.pending); }
         if (+b.waiting_list > 0) { parts.push(L.onWaitingList); }
         if (b.editable === false) { parts.push(L.locked); }
+        if (b.flag && b.flag.text) { parts.push(String(b.flag.text)); }
         return parts.join(' · ');
+    };
+    // 1.3.3: the booking's flag icon ('' when none); its words ride the tooltip / aria-label (never colour alone)
+    Scheduler.prototype._flagHtml = function (b) {
+        if (!b.flag || !b.flag.text) { return ''; }
+        var tone = /^[a-z]{1,20}$/.test(String(b.flag.tone || '')) ? String(b.flag.tone) : 'warn', t = String(b.flag.text);
+        return '<span class="tas-flag tas-flag--' + tone + '" role="img" aria-label="' + esc(t) + '" data-tip="' + esc(t) + '"></span>';
     };
     Scheduler.prototype._chip = function (b, rowKind, thin, laneStyle) {
         var L = this.L, kind = this._kindOf(b);
@@ -814,7 +826,8 @@
         var acCol = ac ? safeColour(ac.colour, '') : '';
         var done = this.now && b._e <= this.now, mine = this._isMine(b), pending = b.status === 'pending', locked = b.editable === false;
         var px = (r - l) * (this._pxPerMin || 1), fit = px < 44 ? ' tas-chip--dot' : (px < 80 ? ' tas-chip--tiny' : (px < 150 ? ' tas-chip--narrow' : ''));
-        var cls = 'tas-chip tas-chip--' + kind + fit + (pending ? ' is-pending' : '') + (mine ? ' is-mine' : '') + (done ? ' is-done' : '') + (locked ? ' is-locked' : '') + (thin ? ' tas-chip--thin' : '') + (b.complete ? ' is-complete' : '') + (b.booked_out ? ' is-out' : '');
+        var flag = this._flagHtml(b);
+        var cls = 'tas-chip tas-chip--' + kind + fit + (pending ? ' is-pending' : '') + (mine ? ' is-mine' : '') + (done ? ' is-done' : '') + (locked ? ' is-locked' : '') + (thin ? ' tas-chip--thin' : '') + (b.complete ? ' is-complete' : '') + (b.booked_out ? ' is-out' : '') + (flag ? ' has-flag' : '');
         var badge = '';
         if (kind !== 'maint') {
             if (rowKind === 'ins') {
@@ -829,7 +842,7 @@
         // glyphs are CSS masks (see .tas-chip__ico in the stylesheet) so 800 chips don't carry 800 inline SVGs
         return '<button type="button" class="' + cls + '" style="' + style + '" data-id="' + esc(b.id) + '" data-tip="' + esc(this._chipTip(b, kind)) + '">' +
             '<span class="tas-chip__ico" data-tip="' + esc(L.kinds[kind] + (pending ? ' · ' + L.pending : '')) + '"></span>' +
-            '<span class="tas-chip__nm">' + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
+            '<span class="tas-chip__nm">' + flag + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
             '<span class="tas-chip__tm">' + hm(b._s) + ' – ' + hm(b._e) + '</span>' + badge +
             '</button>';
     };
@@ -975,9 +988,10 @@
             } else if (ac) { side = '<span class="tas-card__side tas-card__side--quiet">' + esc(ac.reg) + '</span>'; }
         }
         var name = this._chipName(b, kind), acCol = ac ? safeColour(ac.colour, '') : '';
-        return '<button type="button" class="' + cls + '"' + (acCol ? ' style="--tas-ac:' + acCol + '"' : '') + ' data-id="' + esc(b.id) + '" aria-label="' + esc(L.kinds[kind] + (name ? ' ' + name : '') + ' ' + hm(b._s) + ' – ' + hm(b._e)) + '">' +
-            '<span class="tas-card__ico"></span><span class="tas-card__nm">' + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
-            '<span class="tas-card__tm">' + hm(b._s) + ' – ' + hm(b._e) + (+b.waiting_list > 0 ? ' · ' + esc(L.waitingList) : '') + (b.lesson && kind !== 'maint' ? ' · ' + esc(b.lesson) : '') + '</span>' + side + '</button>';
+        var flag = this._flagHtml(b), flagText = flag ? String(b.flag.text) : '', flagShort = (flag && b.flag.short) ? String(b.flag.short) : '';
+        return '<button type="button" class="' + cls + (flag ? ' has-flag' : '') + '"' + (acCol ? ' style="--tas-ac:' + acCol + '"' : '') + ' data-id="' + esc(b.id) + '" aria-label="' + esc(L.kinds[kind] + (name ? ' ' + name : '') + ' ' + hm(b._s) + ' – ' + hm(b._e) + (flagText ? ' · ' + flagText : '')) + '">' +
+            '<span class="tas-card__ico"></span><span class="tas-card__nm">' + flag + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
+            '<span class="tas-card__tm">' + hm(b._s) + ' – ' + hm(b._e) + (+b.waiting_list > 0 ? ' · ' + esc(L.waitingList) : '') + (b.lesson && kind !== 'maint' ? ' · ' + esc(b.lesson) : '') + (flagShort ? ' · <span class="tas-card__flagtx">' + esc(flagShort) + '</span>' : '') + '</span>' + side + '</button>';
     };
 
     // ───────────────────────────── highlight ─────────────────────────────

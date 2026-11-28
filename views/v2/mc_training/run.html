@@ -1,0 +1,138 @@
+<!-- Manage Club v2 › Training › One import (dashboard.v2.mc_import_run). Design: mockups/manage-club/training-import.js runPage,
+     iRow, iDetail, fixBox, editBox and the red take-back overlay. McTrnRunController (js/v2/mc_training/mc_training_import.js). -->
+<main class="ta-page mct">
+  <mc-bar icon="fa-file-excel" area="admin" title="{{ vm.run ? vm.run.file_name : 'One import' }}" sub="{{ vm.run ? vm.runSub : (vm.none ? 'This import is not one of this club’s' : '') }}" back-state="dashboard.v2.mc_data_import" back-label="Imports">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.run && !vm.applying && !(vm.rev && vm.rev.busy) && (+vm.c.in || +vm.c.ready)"><span class="ta-sp"></span>
+      <span class="mc-baracts">
+        <button type="button" class="ta-btn" ng-if="+vm.c.in && vm.run.can_take_back" ng-click="vm.revAsk(true)" no-busy-guard><i class="fas fa-undo"></i><span>Take the import back</span></button>
+        <button type="button" class="ta-btn ta-btn--primary" id="mct-i-all" ng-if="+vm.c.ready" ng-click="vm.allAsk(true)" no-busy-guard><i class="fas fa-check-double"></i><span>Put {{ vm.nf(vm.c.ready) }} in</span></button>
+      </span></div>
+  </mc-bar>
+
+  <section class="ta-card" ng-if="vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ui-sref="dashboard.v2.mc_data_import" no-busy-guard>Back to Imports</button></mc-empty>
+  </section>
+  <section class="ta-card" ng-if="vm.none && !vm.err"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-file-excel"></i></span><h4>No import to open</h4><p>It was deleted, or it belongs to another club.</p><button type="button" class="ta-btn" ui-sref="dashboard.v2.mc_data_import" no-busy-guard>Back to Imports</button></div></section>
+
+  <div class="mct-contents" ng-if="vm.run && !vm.err">
+    <!-- going in · being taken back · being read · "put them in?" -->
+    <section class="ta-card" data-card="applying" ng-if="vm.applying"><div class="mct-work mct-work--wide"><ta-runway text="Putting the rows in{{ vm.applying.total ? ': ' + vm.applying.done + ' of ' + vm.applying.total : '…' }}" steps="['Fixing the hand-over time of split flights', 'Writing flights, people and records', 'Checking every row went in']" step="vm.applying.step"></ta-runway></div></section>
+    <section class="ta-card" data-card="reverting" ng-if="vm.rev && vm.rev.busy"><div class="mct-work mct-work--wide"><ta-runway text="Taking the import back…" steps="['Taking the records out', 'Putting each flight back as it was', 'Removing the flights this import made']" step="vm.rev.step"></ta-runway></div></section>
+    <section class="ta-card" ng-if="vm.reading && !vm.applying"><div class="mct-work mct-work--wide"><ta-runway text="The workbook is being read{{ vm.run.stage ? ': ' + vm.run.stage : '' }}…"></ta-runway></div></section>
+    <section class="ta-card ta-card--attn" data-card="allsure" ng-if="vm.all && !vm.applying">
+      <div class="mct-allsure"><span><b>Put {{ vm.plural(+vm.c.ready, 'row') }} in?</b> {{ vm.allWords }}<span ng-if="+vm.c.need"> The {{ vm.nf(vm.c.need) }} that need a look stay as they are until you have decided them.</span> It can be taken back afterwards.
+          <b class="mct-allsure__nolesson" data-slot="nolesson" ng-if="vm.noLessonReady">{{ vm.plural(vm.noLessonReady, 'flight') }} will go in with no training record because {{ vm.noLessonReady === 1 ? 'its lesson is' : 'their lesson is' }} not chosen.</b></span>
+        <span class="mct-res__btns">
+          <button type="button" class="ta-btn ta-btn--primary" id="mct-i-choosenow" ng-if="vm.noLessonReady" ng-click="vm.chooseNow()" no-busy-guard><i class="fas fa-book-open"></i>Choose them now</button>
+          <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': !vm.noLessonReady}" id="mct-i-allgo" ng-click="vm.allGo()"><i class="fas fa-check-double"></i>{{ vm.noLessonReady ? 'Put them in anyway' : 'Put them in' }}</button>
+          <button type="button" class="ta-btn" ng-click="vm.allAsk(false)" no-busy-guard>Not yet</button></span></div>
+    </section>
+    <div class="ta-note ta-note--bad" ng-if="vm.applyErr"><i class="fas fa-times-circle"></i><div>{{ vm.applyErr }}</div></div>
+    <!-- 22 Nov 2026: a club with no course the import files records under by itself is told before anything goes in -->
+    <div class="ta-note ta-note--warn" data-slot="nocourse" ng-if="vm.noCourse"><i class="fas fa-file-signature"></i><div><b ng-if="vm.rec.ready.no_course + vm.rec.need.no_course">{{ vm.plural(vm.rec.ready.no_course + vm.rec.need.no_course, 'row') }} still to go in will have no training record{{ vm.rec.in.no_course ? ', and ' + vm.plural(vm.rec.in.no_course, 'flight') + (vm.rec.in.no_course === 1 ? ' already in has none' : ' already in have none') : '' }}.</b><b ng-if="!(vm.rec.ready.no_course + vm.rec.need.no_course)">{{ vm.plural(vm.rec.in.no_course, 'flight') }} went in with no training record.</b>
+      The import files a record under a course called PPL, a course whose lessons are called Exercise 1, 2 and on or A1, A2 and on (like ToAviate’s PPL(A) course), or a course named after the exercise (CPL, IMC, night, tailwheel). This club has none of them, so those rows go in as flights only. To file their records, give the club such a course <button type="button" class="ta-link" ui-sref="dashboard.v2.mc_courses" no-busy-guard>in Courses</button> before putting the rows in.</div></div>
+
+    <!-- Choose the lesson (22 Nov 2026): the rows whose lesson could not be decided; suggestions are only used when pressed -->
+    <section class="ta-card mct-choose" data-card="choose" ng-if="+vm.cz.to_choose && !vm.applying && !vm.reading">
+      <div class="mct-choose__body"><span class="ta-ic ta-ic--warn"><i class="fas fa-book-open"></i></span>
+        <div><b>{{ vm.plural(+vm.cz.to_choose, 'row') }}: the lesson is to choose.</b> The workbook doesn’t say which lesson {{ +vm.cz.to_choose === 1 ? 'it was' : 'they were' }}, or says it in a way that fits several. Until you choose, they go in without that lesson<span ng-if="vm.noLessonReady">, and {{ vm.nf(vm.noLessonReady) }} of the ready ones with no training record at all</span>.<span ng-if="+vm.cz.suggested"> {{ vm.plural(+vm.cz.suggested, 'row has', 'rows have') }} a suggestion.</span></div></div>
+      <div class="mct-res__btns"><button type="button" class="ta-btn" id="mct-i-chooseshow" ng-if="vm.st !== 'choose'" ng-click="vm.setSt('choose')" no-busy-guard><i class="fas fa-filter"></i>Show them</button>
+        <button type="button" class="ta-btn ta-btn--primary" id="mct-i-sugopen" ng-if="+vm.cz.suggested" ng-click="vm.sgOpen()" no-busy-guard><i class="fas fa-lightbulb"></i>Use the {{ vm.nf(vm.cz.suggested) }} {{ +vm.cz.suggested === 1 ? 'suggestion' : 'suggestions' }}</button></div>
+    </section>
+
+    <mc-tiles items="vm.tiles" cls="mc-tiles--4" on-act="vm.tile(item)"></mc-tiles>
+
+    <section class="ta-list mct-list mct-list--rows" data-card="rows" ng-class="{'mc-busy': vm.busy}">
+      <div class="ta-list__tools mct-tools">
+        <div class="ta-chips" role="group" aria-label="Show">
+          <button type="button" class="ta-chip" ng-repeat="x in vm.chips track by x[0]" ng-class="{'ta-chip--on': vm.st === x[0], 'ta-chip--attn': x[3] && x[2]}" aria-pressed="{{ vm.st === x[0] ? 'true' : 'false' }}" ng-click="vm.setSt(x[0])" no-busy-guard>{{ x[1] }}<span class="ta-chip__n">{{ vm.nf(x[2]) }}</span></button>
+        </div>
+        <label class="ta-search"><i class="fas fa-search"></i><input id="mct-i-q" type="search" placeholder="A name, a registration, a row like 2026:208" ng-model="vm.q" ng-change="vm.typed()" autocomplete="off" aria-label="Search the rows"></label>
+        <div class="mct-tools__row" ng-if="vm.reasonChips.length"><div class="ta-chips" role="group" aria-label="What is wrong">
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': !vm.issue}" ng-click="vm.setIssue('')" no-busy-guard>Any reason</button>
+          <button type="button" class="ta-chip" ng-repeat="k in vm.reasonChips track by k.key" ng-class="{'ta-chip--on': vm.issue === k.key}" ng-click="vm.setIssue(k.key)" no-busy-guard><i class="fas {{ vm.ICON[k.key] || 'fa-ban' }}"></i>{{ k.label }}<span class="ta-chip__n">{{ vm.nf(k.count) }}</span></button>
+        </div></div>
+      </div>
+      <div class="mct-bulk" data-slot="ibulk" ng-if="vm.ticked().length"><span><b>{{ vm.plural(vm.ticked().length, 'row') }} ticked</b></span>
+        <span class="mct-res__btns"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.bulk('in')"><i class="fas fa-check"></i>Put them in</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.bulk('out')" ng-disabled="vm.bulkBusy">Leave them out</button><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.bulk('clear')" no-busy-guard>Clear</button></span></div>
+      <div class="ta-list__cols"><span></span><span>Student and what was taught</span><span>Flown</span><span class="mct-c-ac">Aircraft</span><span>Instructor</span><span></span><span class="ta-r">Row</span><span></span></div>
+
+      <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="6"></mc-skel></section>
+      <div class="ta-row mct-row mct-irow" ng-repeat="r in vm.rows track by r.id" ng-class="{'ta-row--open': vm.open === r.id, 'mct-row--off': r.state === 'out' || r.state === 'cant' || r.state === 'already'}" data-row="i{{ r.id }}" data-st="{{ r.state }}">
+        <label class="mct-tick" ng-if="r._tick" aria-label="Tick row {{ r.import_key }}"><input type="checkbox" ng-model="vm.sel[r.id]" no-busy-guard></label>
+        <span class="mct-tick" aria-hidden="true" ng-if="!r._tick"></span>
+        <button type="button" class="ta-row__main" ng-click="vm.toggle(r)" aria-expanded="{{ vm.open === r.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-ic {{ r._lead[0] }}"><i class="fas {{ r._lead[1] }}"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ r._who }}</span><span class="ta-row__sub">{{ r._ex }}<span ng-if="r._split"> · half {{ r._split.leg }} of 2</span></span></span>
+          <span class="ta-row__meta">
+            <span class="mct-when">{{ r._when }}<small>{{ r._times }}</small></span>
+            <span class="mct-c-ac"><span class="ta-ac" ng-if="r._ac" ng-attr-style="--ac:{{ r._ac }}">{{ r.registration }}</span><span class="ta-ref" ng-if="!r._ac">{{ r.registration || '—' }}</span></span>
+            <span class="mct-ins"><span>{{ r._ins }}</span></span>
+            <span class="mct-pills"><span class="ta-pill ta-pill--{{ r._pill[0] }}"><i class="fas {{ r._pill[2] }}"></i>{{ r._pill[1] }}</span><span class="ta-pill ta-pill--muted" ng-if="+r.edited"><i class="fas fa-pen"></i>Changed by hand</span><span class="ta-pill ta-pill--warn" ng-if="r._ch && !r._sug" data-slot="choosepill"><i class="fas fa-book-open"></i>Lesson to choose</span><span class="ta-pill ta-pill--info" ng-if="r._ch && r._sug" data-slot="sugpill"><i class="fas fa-lightbulb"></i>Suggested lesson</span><span class="ta-pill ta-pill--muted" ng-if="r._chosen" data-slot="chosenpill"><i class="fas fa-book-open"></i>Lesson chosen</span><span class="ta-pill ta-pill--muted" ng-if="!r._ch && (r.record_plan === 'no_course' || r.record_plan === 'lesson_ambiguous' || r.record_plan === 'lesson_unknown' || r.record_plan === 'none_chosen')" data-slot="norecord"><i class="fas fa-file-signature"></i>No training record</span></span>
+          </span>
+          <span class="ta-row__end"><span class="ta-ref mct-key">{{ r.import_key }}</span></span><span class="ta-row__acts"><span class="mct-cta"><i class="fas fa-chevron-down"></i></span></span><i class="fas fa-chevron-down ta-row__chev"></i>
+        </button>
+        <div class="ta-detail" ng-if="vm.open === r.id"><div class="mct-contents" ng-include="'views/v2/mc_training/_run_row.html'"></div></div>
+      </div>
+      <div class="ta-empty" ng-if="!vm.loading && !vm.rows.length">
+        <span class="ta-empty__ic"><i class="fas" ng-class="vm.q || vm.issue ? 'fa-search' : 'fa-check'"></i></span>
+        <h4>{{ vm.q || vm.issue ? 'No row matches' : vm.st === 'need' ? 'Nothing needs a look' : vm.st === 'ready' ? 'Nothing is waiting to go in' : 'No rows here' }}</h4>
+        <p>{{ vm.q || vm.issue ? 'Try another word, or show every row.' : vm.st === 'need' && +vm.c.ready ? vm.plural(+vm.c.ready, 'row') + ' can go in.' : 'Nothing to do.' }}</p>
+        <button type="button" class="ta-btn" ng-if="vm.q || vm.issue" ng-click="vm.reset()" no-busy-guard>Show every row</button>
+        <button type="button" class="ta-btn" ng-if="!vm.q && !vm.issue && vm.st === 'need' && +vm.c.ready" ng-click="vm.setSt('ready')" no-busy-guard>Show them</button>
+      </div>
+      <div class="mct-pager" ng-if="vm.pages() > 1">
+        <button type="button" class="ta-btn ta-btn--sm" ng-disabled="vm.page <= 1" ng-click="vm.goPage(vm.page - 1)" no-busy-guard><i class="fas fa-chevron-left"></i>Back</button>
+        <span>{{ vm.range() }}</span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-disabled="vm.page >= vm.pages()" ng-click="vm.goPage(vm.page + 1)" no-busy-guard>More<i class="fas fa-chevron-right"></i></button>
+      </div>
+    </section>
+    <p class="mct-hint"><i class="fas fa-info-circle"></i>Nothing is written until a row is put in. A row that went in can be opened as a flight; the whole import can be taken back at any time. Flights already in the club with nobody as the student wait under <button type="button" class="ta-link" ui-sref="dashboard.v2.mc_missing_students" data-slot="tostudents" no-busy-guard>Missing students</button>.</p>
+  </div>
+
+  <!-- "Use the N suggestions": each listed (student, day, the lesson, why), unticked ones are left to choose -->
+  <div class="ta-dlg-scrim" ng-if="vm.sg" ng-click="$event.target === $event.currentTarget && vm.sgClose()">
+    <div class="ta-dlg mct-sg" role="dialog" aria-modal="true" aria-labelledby="mct-sg-ttl" data-dlg="suggestions">
+      <div class="ta-dlg__hd"><span class="ta-dlg__ic"><i class="fas fa-lightbulb"></i></span><div><div class="ta-dlg__eyebrow">Choose the lesson</div><div class="ta-dlg__title" id="mct-sg-ttl">Use the suggested lessons?</div></div>
+        <button type="button" class="ta-dlg__x" ng-click="vm.sgClose()" aria-label="Close" no-busy-guard>×</button></div>
+      <div class="ta-dlg__body">
+        <span class="ta-muted" ng-if="vm.sg.loading">Reading the suggestions…</span>
+        <p class="mct-sg__lead" ng-if="!vm.sg.loading && vm.sg.rows.length">Each ticked row goes in on the lesson shown, with its training record, when the row is put in. Untick any you are not sure of: it stays to choose.</p>
+        <div class="mct-sg__list" ng-if="vm.sg.rows.length">
+          <label class="mct-sg__row" ng-repeat="x in vm.sg.rows track by x.row_id" data-row="sg{{ x.row_id }}" ng-class="{'mct-sg__row--off': !vm.sg.sel[x.row_id]}">
+            <input type="checkbox" ng-model="vm.sg.sel[x.row_id]" no-busy-guard>
+            <span class="mct-sg__txt"><b>{{ x.student || 'A student' }} · {{ x._when }} · {{ x._kind }}</b>
+              <span class="mct-sg__lesson"><i class="fas fa-book-open"></i>{{ x.suggestion.title }}</span>
+              <small>{{ x.suggestion.why }} Row {{ x.import_key }}, the workbook says “{{ x.exercise }}”.</small></span>
+          </label>
+        </div>
+        <div class="ta-note ta-note--bad" ng-if="vm.sg.err"><i class="fas fa-times-circle"></i><div>{{ vm.sg.err }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.sgClose()" no-busy-guard>Not now</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" id="mct-i-sggo" ng-disabled="!vm.sgTicked().length || vm.sg.busy" ng-click="vm.sgGo()"><i class="fas fa-check"></i>{{ vm.sgTicked().length ? 'Use ' + vm.plural(vm.sgTicked().length, 'suggestion') : 'Nothing ticked' }}</button></div>
+    </div>
+  </div>
+
+  <!-- take the whole import back: a red dialog, one large tick switches the button on -->
+  <div class="ta-dlg-scrim" ng-if="vm.rev && !vm.rev.busy" ng-click="$event.target === $event.currentTarget && vm.revAsk(false)">
+    <div class="ta-dlg mct-rev" role="alertdialog" aria-modal="true" aria-labelledby="mct-rev-ttl" data-dlg="revert">
+      <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><span class="ta-dlg__ic"><i class="fas fa-undo"></i></span><div><div class="ta-dlg__eyebrow">This undoes work</div><div class="ta-dlg__title" id="mct-rev-ttl">Take the whole import back?</div></div>
+        <button type="button" class="ta-dlg__x" ng-click="vm.revAsk(false)" aria-label="Close" no-busy-guard>×</button></div>
+      <div class="ta-dlg__body">
+        <span class="ta-muted" ng-if="vm.rev.loading">Counting what goes…</span>
+        <ul class="mc-effects" data-slot="revwhat" ng-if="vm.rev.p">
+          <li><i class="fas fa-times-circle mc-no"></i><span><b>{{ vm.plural(+vm.rev.p.records_removed, 'training record') }} {{ +vm.rev.p.records_removed === 1 ? 'is' : 'are' }} removed</b>, including any an instructor has confirmed since.</span></li>
+          <li ng-if="+vm.rev.p.flights_deleted"><i class="fas fa-times-circle mc-no"></i><span><b>{{ vm.plural(+vm.rev.p.flights_deleted, 'flight') }} the import made {{ +vm.rev.p.flights_deleted === 1 ? 'is' : 'are' }} deleted.</b></span></li>
+          <li ng-if="+vm.rev.p.flights_put_back"><i class="fas fa-undo mc-careful"></i><span><b>{{ vm.plural(+vm.rev.p.flights_put_back, 'flight') }} it matched {{ +vm.rev.p.flights_put_back === 1 ? 'goes' : 'go' }} back to how the tracker left {{ +vm.rev.p.flights_put_back === 1 ? 'it' : 'them' }}</b>: no student, no instructor, no record.</span></li>
+          <li><i class="fas fa-check-circle mc-ok"></i><span>The rows stay in this list, ready to be put in again. The workbook is not touched.</span></li>
+        </ul>
+        <div class="ta-note ta-note--warn" ng-if="vm.rev.isBusy"><i class="fas fa-hourglass-half"></i><div>This import is being read or put in right now. Wait until it has finished.</div></div>
+        <label class="mct-ack" data-slot="ack" ng-if="vm.rev.p" ng-class="{'mct-ack--on': vm.rev.ack}"><input type="checkbox" id="mct-i-ack" ng-model="vm.rev.ack" no-busy-guard><span class="mct-ack__box"><i class="fas fa-check"></i></span>
+          <span class="mct-ack__t"><b>{{ +vm.rev.p.rows === 1 ? 'Yes, take the row back' : 'Yes, take all ' + vm.plural(+vm.rev.p.rows, 'row') + ' back' }}</b><small>{{ vm.rev.ack ? 'The button below is on.' : 'Tick this box to switch the button on.' }}</small></span></label>
+        <div class="ta-note ta-note--bad" ng-if="vm.rev.err"><i class="fas fa-times-circle"></i><div>{{ vm.rev.err }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.revAsk(false)" no-busy-guard>Keep the import</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" id="mct-i-revgo" ng-disabled="!vm.rev.ack || vm.rev.isBusy" ng-click="vm.revGo()"><i class="fas" ng-class="vm.rev.ack ? 'fa-undo' : 'fa-lock'"></i>{{ vm.rev.ack ? 'Take ' + vm.plural(+(vm.rev.p && vm.rev.p.rows) || 0, 'row') + ' back' : 'Tick the box first' }}</button></div>
+    </div>
+  </div>
+</main>

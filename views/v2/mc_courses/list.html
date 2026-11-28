@@ -1,0 +1,51 @@
+<!-- Manage Club v2 › Courses › the list (hub tab "courses"). McCrsListController as vm. Design: courses.html vList. -->
+<main class="ta-page crs-root">
+  <mc-bar icon="fa-graduation-cap" area="admin" title="Courses" sub="{{ vm.sub() }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div ng-include="'views/v2/mc_courses/_hubtabs.html'" class="crs-contents"></div>
+      <span class="mc-baracts" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.add()" no-busy-guard><i class="fas fa-plus"></i><span>Add a course</span></button></span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.d && vm.list.length"><mc-needs items="vm.needs" ok-text="Every course is ready for students"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="fa-exclamation-triangle" title="The courses could not be read" text="{{ vm.K.err(vm.err) }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- a new club: no courses yet -->
+  <section class="ta-card" ng-if="vm.d && !vm.list.length">
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-graduation-cap"></i></span><h4>No courses yet</h4>
+      <p>A course is a run of lessons: what a student flies, what the instructor grades, and what to read and answer on the way. ToAviate has the PPL(A) and others written out for you to copy and make your own.</p>
+      <div class="crs-empty__btns" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.add()" no-busy-guard><i class="fas fa-book"></i>Start from a ToAviate course</button><button type="button" class="ta-btn" ng-click="vm.add()" no-busy-guard>Start with a blank course</button></div>
+    </div>
+  </section>
+
+  <section class="ta-list crs-courses" ng-class="{'crs-list--sort': vm.reorder}" aria-label="Courses" ng-if="vm.d && vm.list.length" crs-sort="vm.moveTo(from, to)">
+    <div class="ta-list__tools"><div class="crs-tools"><span class="crs-tools__t"><b>{{ vm.reorder ? 'Reordering' : 'The club’s courses' }}</b></span><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': vm.reorder}" ng-if="vm.can.manage && vm.list.length > 1" ng-click="vm.toggleReorder()" ng-disabled="vm.busy" title="Change the order courses appear in everywhere"><i class="fas" ng-class="vm.reorder ? 'fa-check' : 'fa-sort'"></i>{{ vm.reorder ? 'Done' : 'Reorder' }}</button></div></div>
+    <div class="ta-note ta-note--info mc-flush" ng-if="vm.reorder"><i class="fas fa-grip-vertical"></i><div>This is the order of the courses wherever one is chosen: bookings, briefings, the student’s Training page. <b>Drag a course by its handle</b> to where it should be, or use the arrows. <b>Done</b> saves it.</div></div>
+    <div class="ta-list__cols" ng-if="!vm.reorder"><span></span><span>Course</span><span>Lessons</span><span>On it</span><span>Taught by</span><span>For students</span><span></span></div>
+    <div class="crs-contents" ng-repeat="c in vm.list track by c.id">
+      <div class="ta-group crs-ph" ng-if="vm.firstOff(c, $index)"><span>No longer offered</span><span>Kept for the students who were on them</span></div>
+      <!-- reordering -->
+      <div class="ta-row crs-sortrow" ng-if="vm.reorder"><div class="ta-row__main"><span class="ta-row__lead crs-sortlead"><button type="button" class="crs-grip" aria-label="Drag {{ c.short }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button><span class="crs-mark">{{ $index + 1 }}</span></span>
+        <span class="ta-row__txt crs-nm"><b>{{ c.short }}</b><span class="crs-sub">{{ c.title }}</span></span>
+        <span class="ta-row__end crs-move"><button type="button" class="ta-ib" ng-click="vm.moveTo($index, $index - 1)" ng-disabled="$first" aria-label="Move {{ c.short }} up" no-busy-guard><i class="fas fa-arrow-up"></i></button><button type="button" class="ta-ib" ng-click="vm.moveTo($index, $index + 1)" ng-disabled="$last" aria-label="Move {{ c.short }} down" no-busy-guard><i class="fas fa-arrow-down"></i></button></span></div></div>
+      <!-- a course -->
+      <div class="ta-row" ng-class="{'crs-row--off': !c.offered}" ng-if="!vm.reorder"><button type="button" class="ta-row__main" ng-click="vm.open(c)" aria-label="{{ c.short }}, {{ c.status.label }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="crs-mark">{{ $index + 1 }}</span></span>
+        <span class="ta-row__txt crs-nm"><b>{{ c.short }}</b><span class="crs-sub" ng-if="vm.sub2(c)">{{ vm.sub2(c) }}</span></span>
+        <span class="ta-row__meta">
+          <span class="crs-cell"><b>{{ vm.lessonsWord(c) }}</b><span>{{ vm.lessonsSub(c) }}</span></span>
+          <span class="crs-cell"><b>{{ c.enrolled }} enrolled</b><span>{{ vm.onSub(c) }}</span></span>
+          <span class="crs-cell"><span class="crs-avs" ng-if="c.teach.length"><span class="ta-av ta-av--sm" ng-repeat="t in c.teach | limitTo: 4" ng-attr-style="{{ t.colour ? '--av:' + t.colour : undefined }}" title="{{ t.name }} (instructor)">{{ t.initials }}</span><em ng-if="c.teach.length > 4">+{{ c.teach.length - 4 }}</em></span><span class="crs-quiet" ng-if="!c.teach.length">Nobody yet</span></span>
+          <span class="ta-pill ta-pill--{{ c.status.tone }}"><i class="fas {{ c.status.icon }}"></i>{{ c.status.label }}</span>
+        </span>
+        <span class="ta-row__end"><i class="fas fa-chevron-right ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
+      </button></div>
+    </div>
+  </section>
+  <div class="ta-note" ng-if="vm.d && vm.list.length"><i class="fas fa-info-circle"></i><div><b>Enrolled</b> is the students on a course. Booking someone’s first lesson on a course enrols them, so a lesson is not flown without it; an admin or their instructor can enrol them ahead of it. A course is read by the students enrolled on it, unless it is opened to every member.</div></div>
+</main>

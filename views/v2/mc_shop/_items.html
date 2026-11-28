@@ -1,0 +1,49 @@
+<!-- SHOP ITEMS: the list, opening in place (what it costs and its VAT, its code, what it sold, its stock, its buttons) -->
+<div class="shp-undo" role="status" data-slot="undo" ng-if="vm.undo"><span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span><span><b>“{{ vm.undo.item.title }}” is deleted</b>Its past sales stay on their invoices.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.iUndo()" no-busy-guard><i class="fas fa-undo"></i>Undo</button><button type="button" class="ta-btn ta-btn--quiet ta-btn--sm" ng-click="vm.iUndoX()" aria-label="Dismiss" no-busy-guard><i class="fas fa-times"></i></button><span class="shp-undo__bar"></span></div>
+
+<section class="ta-card" data-card="noitems" ng-if="!vm.items.length">
+  <mc-empty icon="fa-tags" title="No shop items yet" text="An item is something the club sells again and again: a logbook, a chart, a landing fee, a coffee. Add it once and it is one tap on the till."><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.canItems" ng-click="vm.iNew()" no-busy-guard><i class="fas fa-plus"></i>Add the first item</button></mc-empty>
+  <div class="shp-starters" data-slot="starters" ng-if="vm.canItems"><span class="ta-sec-k">Things a flying club usually sells: tap one to start from it</span><div class="shp-starters__list"><button type="button" class="ta-chip" ng-repeat="s in vm.T.STARTERS track by $index" ng-click="vm.starter($index)" no-busy-guard><i class="fas {{ s[2] }}"></i>{{ s[0] }}</button></div></div>
+</section>
+
+<div ng-if="vm.items.length" class="ta-stack">
+  <section class="ta-list shp-list" data-card="items" ng-class="{'shp-list--nostock': !vm.v2cols}">
+    <div class="ta-list__tools shp-tools">
+      <div class="ta-chips" role="group" aria-label="Show"><button type="button" class="ta-chip" ng-repeat="c in vm.ichips track by c[0]" ng-class="{'ta-chip--on': vm.if === c[0], 'ta-chip--attn': c[3] && c[2]}" aria-pressed="{{ vm.if === c[0] }}" ng-click="vm.iFilter(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button></div>
+      <label class="ta-search"><i class="fas fa-search"></i><input id="shp-iq" placeholder="Find an item" ng-model="vm.iq" ng-change="vm.iSearch()" ng-model-options="{debounce: 150}" autocomplete="off" aria-label="Search the shop items"></label>
+      <div class="ta-chips shp-tools__cats" role="group" aria-label="Category" ng-if="vm.icats.length"><button type="button" class="ta-chip" ng-class="{'ta-chip--on': !vm.icat}" ng-click="vm.iCat('')" no-busy-guard>Every category</button><button type="button" class="ta-chip" ng-repeat="c in vm.icats track by c" ng-class="{'ta-chip--on': vm.icat === c}" ng-click="vm.iCat(c)" no-busy-guard><i class="fas fa-tag"></i>{{ c }}</button></div>
+    </div>
+    <div class="ta-list__cols"><span></span><span>Item</span><span class="shp-c-cat">Category</span><span class="shp-c-stock" ng-if="vm.v2cols">In stock</span><span class="shp-c-sold ta-r">Sold, 30 days</span><span class="shp-c-on">On the till</span><span class="ta-r">Price</span><span></span></div>
+    <div class="ta-row shp-row" ng-repeat="i in vm.ilist track by i.id" ng-class="{'ta-row--open': vm.iopen === i.id, 'shp-row--off': !i.on_sale, 'shp-row--new': vm.inew === i.id}" data-row="i{{ i.id }}">
+      <button type="button" class="ta-row__main" ng-click="vm.iOpen(i.id)" aria-expanded="{{ vm.iopen === i.id }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="shp-pic shp-pic--sm shp-pic--{{ i._tone }}" aria-hidden="true"><img ng-if="vm.pics[i.id]" ng-src="{{ vm.pics[i.id] }}" alt=""><i class="fas {{ i.icon || 'fa-tag' }}" ng-if="!vm.pics[i.id]"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ i.title }}</span><span class="ta-row__sub">{{ i.description || 'No description' }}</span></span>
+        <span class="ta-row__meta">
+          <span class="ta-tag shp-c-cat"><i class="fas fa-tag"></i>{{ i.category || 'Other' }}</span>
+          <span class="shp-c-stock" ng-if="vm.v2cols"><span class="ta-muted" ng-if="i._st === 'none'">Not counted</span><span class="ta-pill ta-pill--bad" ng-if="i._st === 'out'"><i class="fas fa-box-open"></i>None left</span><span class="ta-pill ta-pill--warn" ng-if="i._st === 'low'"><i class="fas fa-exclamation-triangle"></i>{{ i.stock }} left</span><span class="ta-num shp-instock" ng-if="i._st === 'ok'">{{ i.stock }}</span></span>
+          <span class="ta-row__date shp-c-sold shp-num">{{ i.sold30 || 0 }}</span>
+          <span class="shp-c-on"><span class="ta-pill ta-pill--good" ng-if="i.on_sale"><i class="fas fa-check"></i>On sale</span><span class="ta-pill ta-pill--muted" ng-if="!i.on_sale"><i class="fas fa-eye-slash"></i>Not on sale</span></span>
+        </span>
+        <span class="ta-row__end"><span class="ta-money">{{ i.price | mcMoney }}</span></span>
+        <span class="ta-row__acts"><i class="fas fa-chevron-down shp-row__go"></i></span><i class="fas fa-chevron-down ta-row__chev"></i>
+      </button>
+      <div class="ta-detail" ng-if="vm.iopen === i.id">
+        <dl class="ta-facts ta-facts--3">
+          <div class="ta-fact"><dt>Description</dt><dd><span ng-if="i.description">{{ i.description }}</span><small ng-if="!i.description">None</small></dd></div>
+          <div class="ta-fact"><dt>Price</dt><dd>{{ i.price | mcMoney }} <small>{{ vm.vatOn && i._v > 0 ? '= ' + vm.fmt.money(i._net) + ' + ' + vm.fmt.money(i.price - i._net) + ' VAT at ' + i._v + '%' : vm.vatOn ? 'no VAT on it' : 'the club is not VAT registered' }}</small></dd></div>
+          <div class="ta-fact"><dt>Accounting code</dt><dd><span class="ta-ref" ng-if="i.accounting_ref">{{ i.accounting_ref }}</span><small ng-if="!i.accounting_ref">None: filed under “other”</small></dd></div>
+          <div class="ta-fact"><dt>Sold in 30 days</dt><dd>{{ i.sold30 || 0 }} <small>{{ (i.sold30 || 0) * i.price | mcMoney }}</small></dd></div>
+          <div class="ta-fact"><dt>On the till</dt><dd>{{ i.on_sale ? 'Yes, under ' + (i.category || 'Other') : 'No: kept here, not offered' }}</dd></div>
+          <div class="ta-fact"><dt>Its picture</dt><dd>{{ i.has_picture ? 'A photo' : 'An icon' }}</dd></div>
+        </dl>
+        <div class="shp-count shp-count--off" data-slot="count" ng-if="vm.v2cols && i.stock == null"><span><b>Stock is not counted for this item</b>Right for a coffee or a fee. For things on a shelf, ToAviate can count down as they sell.</span><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.canItems" ng-click="vm.iCount(i)"><i class="fas fa-boxes"></i>Start counting</button></div>
+        <div class="shp-count" data-slot="count" ng-if="vm.v2cols && i.stock != null"><span><b>In stock</b>Counts down by itself with every paid sale. Put it right after a delivery or a stock-take.</span><span class="ta-num shp-instock" ng-if="!vm.canItems">{{ i.stock }}</span><span class="ta-stepper ta-stepper--joined" ng-if="vm.canItems"><button type="button" class="ta-stepper__b" ng-click="vm.iStock(i, -1)" ng-disabled="i.stock <= 0" aria-label="One fewer"><i class="fas fa-minus"></i></button><span class="ta-stepper__n" data-slot="stockn">{{ i.stock }}</span><button type="button" class="ta-stepper__b" ng-click="vm.iStock(i, 1)" aria-label="One more"><i class="fas fa-plus"></i></button></span><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.canItems" ng-click="vm.iStock(i, 10)">+10</button></div>
+        <div class="ta-confirm" data-slot="delsure" ng-if="vm.idel === i.id"><span><b>Delete “{{ i.title }}”?</b> It leaves the till and this list. Invoices that already have it keep it, and so do the sales figures.<span ng-if="i.on_sale && i.sold30"> To stop selling it for a while, take it off sale instead.</span></span><span class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.iDelGo(i)" no-busy-guard><i class="fas fa-trash-alt"></i>Delete it</button><button type="button" class="ta-btn" ng-click="vm.iDel(null)" no-busy-guard>Keep it</button></span></div>
+        <div class="ta-detail__foot" ng-if="vm.idel !== i.id && vm.canItems"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.iEdit(i.id)" no-busy-guard><i class="fas fa-pen"></i>Change it</button><button type="button" class="ta-btn" ng-click="vm.iDup(i.id)" no-busy-guard><i class="fas fa-copy"></i>Make a copy</button><button type="button" class="ta-btn" ng-click="vm.iOn(i)"><i class="fas" ng-class="i.on_sale ? 'fa-eye-slash' : 'fa-eye'"></i>{{ i.on_sale ? 'Take it off sale' : 'Put it back on sale' }}</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.iDel(i.id)" no-busy-guard><i class="fas fa-trash-alt"></i>Delete</button></div>
+        <span class="mc-rule" ng-if="!vm.canItems"><i class="fas fa-lock"></i><span>Admins and super admins add, change or delete items.</span></span>
+      </div>
+    </div>
+    <mc-empty ng-if="!vm.ilist.length" icon="fa-search" title="No item matches" text="Try another word, or show every item."><button type="button" class="ta-btn" ng-click="vm.iReset()" no-busy-guard>Show every item</button></mc-empty>
+  </section>
+  <p class="shp-hint shp-hint--page"><i class="fas fa-info-circle"></i>On the till, items are grouped by category with the ones that sell most first. Prices include VAT. Changing a price never changes an invoice already made.</p>
+</div>

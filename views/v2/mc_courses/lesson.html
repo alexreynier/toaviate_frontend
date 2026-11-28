@@ -1,0 +1,195 @@
+<!-- Manage Club v2 › Courses › ONE LESSON (dashboard.v2.mc_lesson, ?tab). McCrsLessonController as vm (js/v2/mc_courses/mc_courses_lesson.js).
+     Design: course-lessons.js vLesson + lDetails / lItems / lBrief / lFiles / lAround / lessonDlg('file'); a solo hirers' check: course-hirers.js hRecs. -->
+<main class="ta-page crs-root">
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="fa-list-ol" title="{{ vm.err.error === 'NOT_FOUND' ? 'This lesson was not found' : 'The lesson could not be read' }}" text="{{ vm.K.err(vm.err) }}"><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button></mc-empty>
+  </section>
+
+  <div class="crs-contents" ng-if="vm.l">
+    <section class="ta-card crs-lhd" aria-label="{{ vm.l.name }}">
+      <div class="crs-lhd__top">
+        <a class="ta-back" href="" ng-click="vm.back()" aria-label="Back to {{ vm.hire ? 'Solo hirers' : vm.course.short + ' lessons' }}"><i class="fas fa-arrow-left"></i><span class="ta-back__txt">{{ vm.hire ? 'Solo hirers' : vm.course.short + ' · Lessons' }}</span></a>
+        <mc-tag area="admin"></mc-tag><span class="ta-sp"></span>
+        <span class="crs-lhd__nav"><button type="button" class="ta-ib" ng-click="vm.go(vm.l.prev_id)" ng-disabled="!vm.l.prev_id" aria-label="The {{ vm.w.lesson }} before" no-busy-guard><i class="fas fa-chevron-left"></i></button><span>{{ vm.w.Lesson }} {{ vm.l.n }} of {{ vm.l.of }}</span><button type="button" class="ta-ib" ng-click="vm.go(vm.l.next_id)" ng-disabled="!vm.l.next_id" aria-label="The {{ vm.w.lesson }} after" no-busy-guard><i class="fas fa-chevron-right"></i></button></span>
+      </div>
+      <div class="crs-lhd__main"><span class="crs-mark crs-mark--lg" ng-class="{'crs-mark--solo': vm.l.kind === 'solo', 'crs-mark--ground': vm.l.kind === 'ground'}">{{ vm.l.n }}</span>
+        <div class="crs-lhd__ttl"><h2><span class="crs-code" ng-if="vm.l.code">{{ vm.l.code }}</span>{{ vm.l.title }}</h2>
+          <p><span class="ta-pill ta-pill--{{ vm.K.kindPill(vm.l)[0] }}" ng-if="vm.K.kindPill(vm.l)"><i class="fas {{ vm.K.kindPill(vm.l)[2] }}"></i>{{ vm.K.kindPill(vm.l)[1] }}</span><span class="ta-pill" ng-if="!vm.K.kindPill(vm.l)"><i class="fas fa-user-friends"></i>Dual</span><span ng-repeat="t in vm.headLine() track by $index">{{ t }}</span></p></div></div>
+    </section>
+    <div class="mc-tabsrow"><div class="ta-tabs" role="tablist" aria-label="{{ vm.l.name }}">
+      <button type="button" class="ta-tab" ng-repeat="t in vm.tabs() track by t[0]" ng-class="{'ta-tab--on': vm.tab === t[0]}" role="tab" aria-selected="{{ vm.tab === t[0] ? 'true' : 'false' }}" ng-click="vm.setTab(t[0])" no-busy-guard><i class="fas {{ t[1] }}"></i>{{ t[2] }}<span class="ta-tab__n" ng-if="t[3] !== undefined">{{ t[3] }}</span></button>
+    </div></div>
+
+    <!-- ═══ Details ═══ -->
+    <div class="ta-cols ta-cols--rail" ng-if="vm.tab === 'details' && vm.ld">
+      <div class="crs-stack">
+        <section class="ta-card" data-card="about">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sliders-h"></i></span><div class="ta-card__ttl"><h3>About this {{ vm.w.lesson }}</h3><p>What {{ vm.w.students }} and instructors read at the top of the {{ vm.w.lesson }}</p></div></div>
+          <div class="crs-form">
+            <div class="ta-field" ng-if="vm.hire" ng-class="{'ta-field--error': vm.lerr.field === 'title'}"><label class="ta-label" for="l-title">What it is called</label><input class="ta-input" id="l-title" ng-model="vm.ld.title" placeholder="Dual check" maxlength="500"><span class="ta-hint" ng-if="vm.lerr.field === 'title'">{{ vm.lerr.msg }}</span></div>
+            <div class="crs-form__row crs-form__row--code" ng-if="!vm.hire">
+              <div class="ta-field" ng-class="{'ta-field--error': vm.lerr.field === 'code'}"><label class="ta-label" for="l-code">Code <em>(optional)</em></label><input class="ta-input" id="l-code" ng-model="vm.ld.code" placeholder="A13" maxlength="16"><span class="ta-hint">{{ vm.lerr.field === 'code' ? vm.lerr.msg : 'As the syllabus numbers it' }}</span></div>
+              <div class="ta-field" ng-class="{'ta-field--error': vm.lerr.field === 'title'}"><label class="ta-label" for="l-title">Title</label><input class="ta-input" id="l-title" ng-model="vm.ld.title" placeholder="First solo" maxlength="500"><span class="ta-hint" ng-if="vm.lerr.field === 'title'">{{ vm.lerr.msg }}</span></div>
+            </div>
+            <div class="ta-field" ng-if="vm.hire"><span class="ta-label">When it is flown</span>
+              <div class="crs-kinds crs-kinds--2" role="radiogroup">
+                <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.ld.resets === 'timer'}" role="radio" aria-checked="{{ vm.ld.resets === 'timer' ? 'true' : 'false' }}" ng-click="vm.setResets('timer')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-redo"></i></span><span><span class="ta-opt__t">On a level’s timer</span><span class="ta-opt__s">A level names this check and says how often it is flown.</span></span><span class="ta-opt__dot"></span></button>
+                <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.ld.resets === 'recent'}" role="radio" aria-checked="{{ vm.ld.resets === 'recent' ? 'true' : 'false' }}" ng-click="vm.setResets('recent')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-history"></i></span><span><span class="ta-opt__t">After a break in flying</span><span class="ta-opt__s">Offered to a hirer who has not flown for longer than their level allows.</span></span><span class="ta-opt__dot"></span></button></div>
+              <span class="ta-hint">Always flown with an instructor and signed off in the debrief. Like any dual flight with one of the club’s instructors, it restarts the hirer’s clock.</span></div>
+            <div class="ta-field" ng-if="!vm.hire"><span class="ta-label">How it is flown</span>
+              <div class="crs-kinds" role="radiogroup"><button type="button" class="ta-opt" ng-repeat="k in ['dual', 'solo', 'ground']" ng-class="{'ta-opt--on': vm.ld.kind === k}" role="radio" aria-checked="{{ vm.ld.kind === k ? 'true' : 'false' }}" ng-click="vm.setKind(k)" no-busy-guard>
+                <span class="ta-opt__ic"><i class="fas {{ vm.K.KINDS[k][1] }}"></i></span><span><span class="ta-opt__t">{{ vm.K.KINDS[k][0] }}</span><span class="ta-opt__s">{{ vm.K.KINDS[k][2] }}</span></span><span class="ta-opt__dot"></span></button></div>
+              <span class="ta-hint" ng-if="vm.ld.kind === 'solo'"><b>A solo lesson.</b> Its bookings show in the solo colour, the book-out starts as a solo, and the first solo lesson in the course is where the pre-solo checks apply.</span></div>
+            <div class="crs-form__row">
+              <div class="ta-field" ng-class="{'ta-field--error': vm.lerr.field === 'dual'}"><span class="ta-label">{{ vm.ld.kind === 'solo' ? 'Planned dual time' : 'Planned time' }} <em>(optional)</em></span>
+                <div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.step('dual', -5)" ng-disabled="vm.ld.dual <= 0" aria-label="Five minutes less" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.ld.dual ? vm.K.hm(vm.ld.dual) : 'Not set' }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('dual', 5)" aria-label="Five minutes more" no-busy-guard><i class="fas fa-plus"></i></button></div></div>
+              <div class="ta-field" ng-if="vm.ld.kind === 'solo'"><span class="ta-label">Planned solo time <em>(optional)</em></span>
+                <div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.step('solo', -5)" ng-disabled="vm.ld.solo <= 0" aria-label="Five minutes less" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.ld.solo ? vm.K.hm(vm.ld.solo) : 'Not set' }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('solo', 5)" aria-label="Five minutes more" no-busy-guard><i class="fas fa-plus"></i></button></div></div>
+              <div class="ta-field" ng-if="!vm.hire" ng-class="{'ta-field--error': vm.lerr.field === 'phase'}"><label class="ta-label" for="l-phase">Phase</label>
+                <mc-pick ng-model="vm.ld.phase" list="vm.phaseOpts" pick-id="l-phase" none="No phase" placeholder="No phase" noun="phase" icon="fa-layer-group" wide></mc-pick>
+                <span class="ta-hint">{{ vm.lerr.field === 'phase' ? vm.lerr.msg : vm.ld.phase === '__new' ? '' : 'The heading this lesson sits under' }}</span></div>
+            </div>
+            <span class="crs-line">{{ vm.hire ? 'Planned time is how long the booking starts at. Left unset, no time is shown anywhere.' : 'Planned time is a guide for the diary, not a requirement: students learn at different rates. Left unset, no time is shown anywhere.' }}</span>
+            <div class="ta-field" ng-if="vm.ld.phase === '__new'"><label class="ta-label" for="l-newph">Name of the new phase</label><input class="ta-input" id="l-newph" ng-model="vm.ld.newph" placeholder="Phase 4 · Skill test preparation" maxlength="48"></div>
+            <div class="ta-field"><label class="ta-label" for="l-aim">Aim</label><input class="ta-input" id="l-aim" ng-model="vm.ld.aim" placeholder="What this {{ vm.w.lesson }} is for, in a line" maxlength="5000"></div>
+            <div class="ta-field" ng-if="!vm.hire"><label class="ta-label" for="l-ref">Course reference</label><input class="ta-input" id="l-ref" ng-model="vm.ld.ref" placeholder="Alt MoC1 Ex 14" maxlength="500"><span class="ta-hint">The syllabus or regulation reference, if there is one</span></div>
+            <div class="ta-field"><label class="ta-label" for="l-desc">Notes for the {{ vm.w.student }}</label><textarea class="ta-input ta-textarea crs-tall" id="l-desc" ng-model="vm.ld.desc" placeholder="Anything else to know before this {{ vm.w.lesson }}"></textarea><span class="ta-hint">Lines that start with a dash are shown to the {{ vm.w.student }} as a list, “Before this {{ vm.w.lesson }} you need”.</span></div>
+          </div>
+          <div class="crs-foot" ng-if="vm.dirty()"><span class="crs-line"><i class="fas fa-circle crs-dot"></i>Not saved yet</span><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.undo()" no-busy-guard>Undo</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.saveLesson()" ng-disabled="vm.busy"><i class="fas fa-check"></i>Save the {{ vm.w.lesson }}</button></div>
+          <div class="crs-foot" ng-if="!vm.dirty()"><span class="crs-line"><i class="fas fa-check ta-good"></i>Saved</span></div>
+        </section>
+      </div>
+      <aside class="ta-rail"><div class="crs-stack">
+        <section class="ta-card" data-card="where">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>Where this {{ vm.w.lesson }} shows</h3><p>The same {{ vm.w.lesson }}, read by three people</p></div></div>
+          <div class="crs-where" ng-if="!vm.hire">
+            <div><span class="ta-ic"><i class="fas fa-user-graduate"></i></span><div><b>The student</b><span>Training → {{ vm.course.short }}: the aim, the brief, what is graded, and anything to do before or after</span></div></div>
+            <div><span class="ta-ic"><i class="fas fa-chalkboard-teacher"></i></span><div><b>The instructor</b><span>The brief before the flight and the debrief after it, where the objectives are graded</span></div></div>
+            <div><span class="ta-ic"><i class="fas fa-calendar-alt"></i></span><div><b>The scheduler</b><span>On the booking: “{{ vm.l.name }}”<span ng-if="vm.l.kind === 'solo'">, in the solo colour</span></span></div></div></div>
+          <div class="crs-where" ng-if="vm.hire">
+            <div><span class="ta-ic"><i class="fas fa-key"></i></span><div><b>The hirer</b><span>My Account: their level, when this is next due, the brief, anything to read or answer first, and their past checks</span></div></div>
+            <div><span class="ta-ic"><i class="fas fa-chalkboard-teacher"></i></span><div><b>The instructor</b><span>The brief before the flight and the debrief after it. Signing it off is what moves the hirer’s dates</span></div></div>
+            <div><span class="ta-ic"><i class="fas fa-calendar-alt"></i></span><div><b>The scheduler</b><span>On the booking: “{{ vm.l.name }}”, offered first when a hirer who needs it books</span></div></div></div>
+        </section>
+        <section class="ta-card" data-card="delete">
+          <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--bad"><i class="fas fa-trash"></i></span><div class="ta-card__ttl"><h3>Delete this {{ vm.w.lesson }}</h3><p>It can’t be put back</p></div></div>
+          <span class="crs-line"><b ng-if="vm.imp.students_with_records">{{ vm.K.plural(vm.imp.students_with_records, vm.w.student) }} {{ vm.imp.students_with_records === 1 ? 'has' : 'have' }} a record on it.</b> <span ng-if="vm.imp.students_with_records">Their records stay as they are. </span><span ng-if="vm.imp.bookings_ahead"><b>{{ vm.K.plural(vm.imp.bookings_ahead, 'booking') }} ahead</b> were made for it: they keep it until someone changes them. </span><span ng-if="!vm.imp.bookings_ahead">Bookings made for this {{ vm.w.lesson }} keep it until someone changes them. </span>Nothing new can be filed against it. Its objectives and brief go with it.</span>
+          <div class="crs-confirm" ng-if="vm.ask === 'lesdel'"><div class="ta-confirm ta-confirm--inline"><span>Delete {{ vm.l.name }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.delLesson()" ng-disabled="vm.busy">Delete the {{ vm.w.lesson }}</button></div></div>
+          <div ng-if="vm.ask !== 'lesdel'"><button type="button" class="ta-btn ta-btn--danger" ng-click="vm.delLesson()" no-busy-guard><i class="fas fa-trash"></i>Delete the {{ vm.w.lesson }}</button></div>
+        </section>
+      </div></aside>
+    </div>
+
+    <!-- ═══ Objectives ═══ -->
+    <div class="ta-cols ta-cols--rail" ng-if="vm.tab === 'items'">
+      <div class="crs-stack">
+        <section class="ta-card" data-card="items">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-star"></i></span><div class="ta-card__ttl"><h3>{{ vm.hire ? 'What is looked at' : 'Objectives' }}</h3><p>What the instructor grades in the debrief, in this order</p></div><span class="ta-card__right"><span class="ta-tag">{{ vm.itemRows.length }}</span></span></div>
+          <crs-elist rows="vm.itemRows" opts="vm.L.items"></crs-elist>
+        </section>
+      </div>
+      <aside class="ta-rail"><div class="crs-stack">
+        <section class="ta-card" data-card="how">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sliders-h"></i></span><div class="ta-card__ttl"><h3>How they are graded</h3><p>The club’s grades, the same on every course</p></div>
+            <span class="ta-card__right"><button type="button" class="ta-btn ta-btn--sm" ui-sref="dashboard.v2.mc_courses({ tab: 'grades' })">Grades <i class="fas fa-arrow-right"></i></button></span></div>
+          <span class="crs-grades"><span class="crs-grade" ng-repeat="g in vm.grades" ng-attr-style="--g:{{ g.colour || '#94a3b8' }}"><i class="fas {{ g.icon || 'fa-minus' }}"></i>{{ g.title }}</span></span>
+          <span class="crs-line">The {{ vm.w.student }} sees their latest grade on each objective. An objective counts as done once it has any grade; “still to revise” are the ones whose latest grade is not the top one.</span>
+        </section>
+      </div></aside>
+    </div>
+
+    <!-- ═══ The brief ═══ -->
+    <section class="ta-card" data-card="brief" ng-if="vm.tab === 'brief'">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-list"></i></span><div class="ta-card__ttl"><h3>The brief</h3><p>What the instructor works through with the {{ vm.w.student }}. The {{ vm.w.student }} reads the same on their {{ vm.w.lesson }} page.</p></div></div>
+      <div class="ta-field"><span class="ta-label">How is this {{ vm.w.lesson }} briefed?</span>
+        <div class="crs-kinds crs-kinds--2 crs-brief__mode" role="radiogroup">
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.mode !== 'document'}" role="radio" aria-checked="{{ vm.mode !== 'document' ? 'true' : 'false' }}" ng-click="vm.setMode('written')"><span class="ta-opt__ic"><i class="fas fa-list-ul"></i></span><span><span class="ta-opt__t">Written here</span><span class="ta-opt__s">Pre-flight, air exercise, debrief points, and threats and errors, point by point</span></span><span class="ta-opt__dot"></span></button>
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.mode === 'document'}" role="radio" aria-checked="{{ vm.mode === 'document' ? 'true' : 'false' }}" ng-click="vm.setMode('document')"><span class="ta-opt__ic"><i class="fas fa-file-image"></i></span><span><span class="ta-opt__t">An uploaded document</span><span class="ta-opt__s">A picture, or one or two pages of a PDF, shown as it is</span></span><span class="ta-opt__dot"></span></button></div></div>
+      <div class="ta-note" ng-if="vm.mode === 'document' && vm.nWritten()"><i class="fas fa-archive"></i><div><b>{{ vm.K.plural(vm.nWritten(), 'written point') }} {{ vm.nWritten() === 1 ? 'is' : 'are' }} kept but not shown</b> while the brief is the uploaded document. Choose “Written here” to show them instead.</div></div>
+      <div class="ta-note" ng-if="vm.mode !== 'document' && vm.files.length"><i class="fas fa-archive"></i><div><b>{{ vm.K.plural(vm.files.length, 'file') }} {{ vm.files.length === 1 ? 'is' : 'are' }} kept but not shown</b> while the brief is written here. Choose “An uploaded document” to show {{ vm.files.length === 1 ? 'it' : 'them' }} instead.</div></div>
+      <!-- an uploaded document -->
+      <div class="crs-contents" ng-if="vm.mode === 'document'">
+        <div class="crs-bt__hd"><b>The document</b><span>Shown to the instructor in the brief and to the {{ vm.w.student }} on the {{ vm.w.lesson }} page, in this order</span></div>
+        <div class="crs-files" crs-sort="vm.fileMove(from, to)">
+          <div class="crs-file crs-sortrow" ng-repeat="f in vm.files track by f.id">
+            <button type="button" class="crs-grip" ng-if="vm.files.length > 1" aria-label="Drag {{ f.name }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button>
+            <span class="crs-file__thumb"><i class="fas" ng-class="f.type === 'pdf' ? 'fa-file-pdf' : 'fa-image'"></i></span>
+            <span class="crs-file__txt"><b>{{ f.name }}</b><span>{{ vm.fileSub(f) }}</span></span>
+            <span class="crs-el__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.fileView(f)" no-busy-guard>View</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.fileDlg(f)" no-busy-guard>Replace</button><button type="button" class="ta-ib" ng-click="vm.fileAsk(f)" aria-label="Remove" no-busy-guard><i class="fas fa-trash"></i></button></span>
+            <div class="crs-confirm" ng-if="vm.ask === 'file:' + f.id"><div class="ta-confirm ta-confirm--inline"><span>Remove {{ f.name }} from the brief?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.fileDel(f)" ng-disabled="vm.busy">Remove</button></div></div>
+          </div>
+          <div class="crs-el__empty" ng-if="!vm.files.length"><b>No document yet.</b> Until one is added, the instructor’s brief and the {{ vm.w.student }}’s {{ vm.w.lesson }} page have nothing to show for this {{ vm.w.lesson }}.</div>
+          <button type="button" class="ta-drop" ng-click="vm.fileDlg()" no-busy-guard><span class="ta-drop__ic"><i class="fas fa-cloud-upload-alt"></i></span><h4>Add a picture or a PDF</h4><p>PNG, JPG or PDF, up to 20 MB. From a PDF you choose one or two pages.</p></button>
+        </div>
+      </div>
+      <!-- written here -->
+      <div class="crs-contents" ng-if="vm.mode !== 'document'">
+        <div class="ta-chips crs-bt" role="tablist" aria-label="Part of the brief"><button type="button" class="ta-chip" ng-repeat="p in vm.parts() track by p[0]" ng-class="{'ta-chip--on': vm.bt === p[0]}" role="tab" aria-selected="{{ vm.bt === p[0] ? 'true' : 'false' }}" ng-click="vm.bt = p[0]" no-busy-guard>{{ p[1] }}<span class="ta-chip__n">{{ p[2] }}</span></button></div>
+        <div class="crs-bt__hd"><b>{{ vm.part()[1] }}</b><span>{{ vm.part()[3] }}</span></div>
+        <crs-elist rows="vm.bul.pre" opts="vm.L.pre" ng-if="vm.bt === 'pre'"></crs-elist>
+        <crs-elist rows="vm.bul.air" opts="vm.L.air" ng-if="vm.bt === 'air'"></crs-elist>
+        <crs-elist rows="vm.bul.deb" opts="vm.L.deb" ng-if="vm.bt === 'deb'"></crs-elist>
+        <crs-elist rows="vm.temRows" opts="vm.L.tem" ng-if="vm.bt === 'tem'"></crs-elist>
+      </div>
+    </section>
+
+    <!-- ═══ Before and after ═══ -->
+    <div class="crs-contents" ng-if="vm.tab === 'around'">
+      <div class="crs-two"><div class="crs-contents" ng-repeat="s in vm.slots" ng-include="'views/v2/mc_courses/_slot.html'"></div></div>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>Nothing is held back.</b> A {{ vm.w.student }} can open anything published at any time; “before” and “after” say where they find it. <b>For anything under Before, the instructor’s brief shows whether that {{ vm.w.student }} has done it</b>, so the instructor decides what to do about it. A draft is hidden from {{ vm.w.students }}. To put something in front of one {{ vm.w.student }} with a message and a date, share it with them.</div></div>
+    </div>
+
+    <!-- ═══ Records (a solo hirers' check) ═══ -->
+    <div class="ta-cols ta-cols--rail" ng-if="vm.tab === 'recs' && vm.hire">
+      <div class="crs-stack">
+        <section class="ta-card" data-card="hrecs">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-folder-open"></i></span><div class="ta-card__ttl"><h3>Every time it was flown</h3><p>{{ vm.recs.loading ? 'Reading…' : vm.K.plural(vm.recs.total, 'record') + ', newest first' }}</p></div></div>
+          <mc-skel n="3" ng-if="vm.recs.loading && !vm.recs.rows.length"></mc-skel>
+          <div class="ta-note ta-note--warn" ng-if="vm.recs.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.recs.err }}</div></div>
+          <div class="crs-chks" ng-if="vm.recs.rows.length">
+            <div class="crs-chk" ng-repeat="r in vm.recs.rows track by r.record_id"><span class="ta-ic"><i class="fas fa-user"></i></span>
+              <span class="crs-chk__txt"><b>{{ r.student.name }} · {{ r.on | mcDate }}</b><span>{{ vm.recLine(r) }}</span></span>
+              <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.recOpen(r, { check: vm.l })" no-busy-guard><i class="fas fa-folder-open"></i>Record</button><button type="button" class="ta-btn ta-btn--sm" ng-if="r.answers" ng-click="vm.recOpen(r, { check: vm.l, tab: 'ans' })" no-busy-guard><i class="fas fa-question-circle"></i>Answers</button></span></div>
+          </div>
+          <div class="crs-el__empty" ng-if="!vm.recs.loading && !vm.recs.err && !vm.recs.rows.length"><b>Not flown yet.</b> It appears here each time an instructor signs it off in the debrief.</div>
+          <div class="crs-foot" ng-if="vm.recs.rows.length < vm.recs.total"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.moreRecs()" no-busy-guard>Show more</button></div>
+        </section>
+      </div>
+      <aside class="ta-rail"><div class="crs-stack">
+        <section class="ta-card" data-card="kept">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-link"></i></span><div class="ta-card__ttl"><h3>What is kept each time</h3><p>Filed by the instructor in the debrief</p></div></div>
+          <ul class="crs-means"><li><i class="fas fa-star"></i><span><b>A record.</b> A grade for each thing looked at and the instructor’s remarks, as for any flight with an instructor.</span></li>
+            <li><i class="fas fa-question-circle"></i><span><b>The answers.</b> <span ng-if="vm.firstQ()">“{{ vm.firstQ().title }}” is answered before each one; the latest answers are shown with the record.</span><span ng-if="!vm.firstQ()">Nothing is asked before this one. Add a questionnaire under Before and after.</span></span></li>
+            <li><i class="fas fa-redo"></i><span><b>The dates.</b> Signing it off is what moves the hirer’s next due date. Nobody types it.</span></li>
+            <li><i class="fas fa-eye"></i><span><b>Where it shows.</b> On the hirer’s row under Solo hirers, on their member page, and to the hirer in My Account.</span></li></ul>
+          <div class="crs-foot" ng-if="vm.firstQ()"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openQ(vm.firstQ())" no-busy-guard>Questions and answers <i class="fas fa-arrow-right"></i></button></div>
+        </section>
+      </div></aside>
+    </div>
+  </div>
+
+  <!-- ═══ Add a file to the brief / Replace a file ═══ -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'file'" ng-click="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="crs-dlg-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-paperclip"></i>{{ vm.l.name }}</div><div class="ta-dlg__title" id="crs-dlg-t">{{ vm.dlg.replace ? 'Replace ' + vm.dlg.replace.name : 'Add a file to the brief' }}</div>
+        <div class="ta-dlg__sub">{{ vm.dlg.replace ? 'The new file takes its place in the brief' : 'A diagram or a handout the instructor and the ' + vm.w.student + ' both see' }}</div></div>
+      <div class="ta-dlg__body">
+        <input type="file" id="crs-brief-file" class="crs-hidden" accept=".png,.jpg,.jpeg,.pdf" crs-file="vm.fileChosen(files)">
+        <div class="crs-picked" ng-if="vm.x.file"><span class="crs-file__thumb"><i class="fas" ng-class="vm.x.pdf ? 'fa-file-pdf' : 'fa-image'"></i></span>
+          <span class="crs-file__txt"><b>{{ vm.x.file.name }}</b><span>{{ vm.x.pdf ? 'PDF' + (vm.x.total ? ' · ' + vm.K.plural(vm.x.total, 'page') : '') : 'Picture' }} · {{ vm.K.sizeOf(vm.x.file.size) }}</span></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.pickFile()" no-busy-guard>Choose another</button></div>
+        <button type="button" class="ta-drop ta-drop--lg" ng-if="!vm.x.file" ng-click="vm.pickFile()" crs-drop="vm.fileChosen(files)" no-busy-guard><span class="ta-drop__ic"><i class="fas fa-cloud-upload-alt"></i></span><h4>Drop a picture or a PDF here</h4><p>Or choose a file. PNG, JPG or PDF, up to 20 MB.</p></button>
+        <div class="ta-note ta-note--warn" ng-if="vm.x.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.x.err }}</div></div>
+        <div class="ta-field" ng-if="vm.x.pdf"><span class="ta-label">Which pages? <em>(one or two)</em></span>
+          <mc-skel n="2" ng-if="vm.x.loading"></mc-skel>
+          <div class="crs-pages"><button type="button" class="crs-page" ng-repeat="p in vm.x.thumbs" ng-class="{'crs-page--on': vm.x.pages.indexOf(p.n) > -1}" aria-pressed="{{ vm.x.pages.indexOf(p.n) > -1 ? 'true' : 'false' }}" ng-click="vm.togglePage(p.n)" no-busy-guard><span><img ng-src="{{ p.src }}" alt=""></span>Page {{ p.n }}</button></div>
+          <span class="ta-hint">{{ vm.pagesHint() }}</span></div>
+      </div>
+      <div class="ta-dlg__ft"><span class="crs-line" ng-if="vm.busy"><i class="fas fa-circle-notch fa-spin"></i> Uploading…</span><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addFile()" ng-disabled="!vm.x.file || (vm.x.pdf && !vm.x.pages.length) || vm.busy"><i class="fas fa-check"></i>{{ vm.dlg.replace ? 'Put it in its place' : 'Add to the brief' }}</button></div>
+    </div>
+  </div>
+  <div class="crs-contents" ng-if="vm.sl.dlg" ng-include="'views/v2/mc_courses/_slot_dialogs.html'"></div>
+  <div class="crs-contents" ng-if="vm.rec" ng-include="'views/v2/mc_courses/_rec_dialog.html'"></div>
+</main>

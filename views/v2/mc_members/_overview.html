@@ -1,0 +1,102 @@
+<!-- one member › Overview (members.html tOverview + readyRail + emailsCard) -->
+<div class="ta-cols ta-cols--rail">
+  <div class="mbr-cards">
+    <!-- membership -->
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-id-card"></i></span><div class="ta-card__ttl"><h3>Membership</h3><p>What they belong to, and until when</p></div>
+        <span class="ta-card__right" ng-if="!vm.ro"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openDlg('tier')" no-busy-guard><i class="fas fa-exchange-alt"></i>Change</button></span></div>
+      <div class="mbr-big">{{ vm.tier ? vm.tier.name : (vm.roles.pax ? 'Passenger' : 'No membership type') }}<small>{{ vm.M.tierPrice(vm.tier) }}</small></div>
+      <dl class="mc-kv"><div ng-repeat="r in vm.memKv"><dt>{{ r[0] }}</dt><dd ng-class="{'mc-kv__v--quiet': r[2]}">{{ r[1] }}<span class="mc-kv__s" ng-if="r[3]">{{ r[3] }}</span></dd></div></dl>
+      <div class="ta-note ta-note--warn" ng-if="vm.d.needs_end_date"><i class="fas fa-calendar-times"></i><div><b>No end date.</b> A paying membership needs one so it can renew.<span ng-if="vm.d.suggested_end"> Suggested: {{ vm.d.suggested_end | mcDate }}, the end of the current period.</span></div></div>
+      <span class="mbr-line" ng-if="!vm.d.needs_end_date && !vm.m.membership_ends && vm.M.isStaff(vm.m)">Staff memberships may stay open-ended.</span>
+      <div class="mbr-cardfoot" ng-if="!vm.ro">
+        <button type="button" class="ta-btn" ng-click="vm.openDlg('dates')" no-busy-guard><i class="fas fa-calendar-alt"></i>{{ vm.d.needs_end_date ? 'Set the end date' : 'Change the dates' }}</button>
+        <button type="button" class="ta-btn ta-btn--danger" ng-if="!vm.ended" ng-click="vm.openDlg('end')" no-busy-guard><i class="fas fa-flag-checkered"></i>End the membership</button>
+      </div>
+    </section>
+
+    <!-- what they can do -->
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-lock"></i></span><div class="ta-card__ttl"><h3>What {{ vm.first }} can do</h3><p>Each switch saves as you flip it</p></div></div>
+      <div class="mc-switches">
+        <div class="mbr-swrow" ng-repeat="sw in vm.switches">
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-checked="sw.on" ng-disabled="sw.lock" ng-click="$event.preventDefault(); vm.flip(sw)"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas {{ sw.ic }}"></i>{{ sw.t }}</span><span class="ta-toggle__s">{{ sw.s }}</span></span><span class="ta-switch"></span></label>
+          <div class="ta-confirm" ng-if="vm.roleConfirm && vm.roleConfirm.split(':')[0] === sw.k"><span><b>{{ vm.roleWords(vm.roleConfirm)[0] }}</b> {{ vm.roleWords(vm.roleConfirm)[1] }}</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.roleConfirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm" ng-class="vm.roleConfirm.indexOf(':off') > 0 ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="vm.roleYes(vm.roleConfirm)">{{ vm.roleWords(vm.roleConfirm)[2] }}</button></div></div>
+        </div>
+      </div>
+      <span class="mc-rule" ng-if="!vm.can.grant && !vm.ro"><i class="fas fa-info-circle"></i>Ops staff and Accounting staff are given by a club super admin.</span>
+      <div class="ta-note ta-note--bad" ng-if="vm.roleErr"><i class="fas fa-ban"></i><div><b>Set an end date first.</b> {{ vm.first }} has no end date, which is only allowed for staff. Give the membership an end date, then remove the last staff role.</div></div>
+    </section>
+
+    <!-- next of kin -->
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-phone-alt"></i></span><div class="ta-card__ttl"><h3>In an emergency</h3><p>The next of kin {{ vm.first }} gave. They change it in My Account.</p></div></div>
+      <span class="mbr-line" ng-if="!vm.nok.length">No next of kin on file yet.</span>
+      <div class="mbr-nok" ng-repeat="k in vm.nok"><span class="ta-ic"><i class="fas fa-user-friends"></i></span><div><b>{{ k.name }}</b><span>{{ k.line }}</span></div><a class="ta-btn ta-btn--sm" ng-if="k.phone" ng-href="tel:{{ k.phone }}"><i class="fas fa-phone-alt"></i>Call</a></div>
+    </section>
+
+    <!-- e-mails -->
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-envelope"></i></span><div class="ta-card__ttl"><h3>Emails {{ vm.first }} gets from the club</h3><p>Each switch saves as you flip it. The member can change the same things in My Account.</p></div></div>
+      <mc-skel n="2" ng-if="vm.em.loading"></mc-skel>
+      <div class="ta-note ta-note--bad" ng-if="vm.em.failed"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.em.why }}</div></div>
+      <span class="mc-rule" ng-if="vm.em.denied"><i class="fas fa-info-circle"></i>Ops staff, admins and super admins see these; admins and super admins change them.</span>      <div ng-if="vm.em.b">
+        <div class="mc-switches">
+          <label class="ta-toggle" ng-repeat="sw in vm.em.sw"><input type="checkbox" class="ta-toggle__input" ng-checked="sw.on" ng-disabled="vm.ro || vm.em.master" ng-click="$event.preventDefault(); vm.emFlip(sw)"><span class="ta-toggle__txt"><span class="ta-toggle__t">{{ sw.t }}</span><span class="ta-toggle__s">{{ sw.s }}</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-checked="vm.em.master" ng-disabled="!vm.isStaff" ng-click="$event.preventDefault(); vm.emMaster()"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-lock" ng-if="!vm.isStaff"></i>Switch off every email</span><span class="ta-toggle__s">{{ vm.em.master ? 'On: ' + vm.first + ' hears nothing from ToAviate, at any club.' : 'Only ToAviate staff can do this, for a member who asks to hear nothing.' }}</span></span><span class="ta-switch"></span></label>
+        </div>
+        <div class="ta-panel"><span class="ta-sec-k">Expiry reminders</span>
+          <dl class="mc-kv mc-kv--3"><div ng-repeat="r in vm.em.rem"><dt>{{ r[0] }}</dt><dd>{{ r[1] }}</dd></div></dl>
+          <div class="mbr-cardfoot">
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openDlg('rem')" ng-disabled="vm.ro" no-busy-guard>Change the reminders</button>
+            <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.openDlg('sent')" no-busy-guard>Emails sent ({{ vm.em.sent.length }})</button>
+            <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.openDlg('changes')" no-busy-guard>Changes ({{ vm.em.changes.length }})</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══ before they can book (the rail) ═══ -->
+  <aside class="ta-rail ta-ready-rail">
+    <div class="ta-card ta-ready" ng-class="{'ta-ready--done': vm.ok}">
+      <div class="ta-ready__hd">
+        <div class="ta-ring" ng-class="{'ta-ring--done': vm.ok}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle class="ta-ring__bg" cx="29" cy="29" r="23"/><circle class="ta-ring__fg" cx="29" cy="29" r="23" ng-attr-stroke-dasharray="{{ vm.rd.C }}" ng-attr-stroke-dashoffset="{{ vm.rd.off }}"/></svg><b><i class="fas fa-check" ng-if="vm.ok"></i><span ng-if="!vm.ok">{{ vm.rd.done }}/{{ vm.rd.tot }}</span></b></div>
+        <div class="ta-ready__ttl"><h3><i class="fas fa-check-circle" ng-if="vm.ok"></i>{{ vm.ok ? 'Can book' : vm.left.length ? 'Before ' + vm.first + ' can book' : 'Ready to approve' }}</h3>
+          <p ng-if="vm.byFlight">Approved by the check flight {{ vm.d.check_flight.by.name }} signed off on {{ vm.d.check_flight.flown_on | mcDate }}.</p>
+          <p ng-if="vm.ok && !vm.byFlight">Approved. The club has decided {{ vm.first }} may book aircraft.</p>
+          <p ng-if="!vm.ok">A new member can sign in but can’t make bookings until the club knows them: these five, then a check flight or your approval.</p></div>
+        <span class="ta-ready__count">{{ vm.ok ? 'Approved' : vm.rd.done + ' of ' + vm.rd.tot }}</span>
+      </div>
+      <div class="ta-meter ta-ready__meter"><div class="ta-meter__bar" ng-attr-style="{{ vm.rd.bar }}"></div></div>
+      <ul class="ta-cks"><li ng-repeat="i in vm.ready"><button type="button" class="ta-ck {{ i.cls }}" ng-click="vm.ck(i)" no-busy-guard><span class="ta-ck__ic"><i class="fas {{ i.ic }}"></i></span><span class="ta-ck__t">{{ i.t }}<small>{{ i.sub }}</small></span><i class="fas fa-chevron-right ta-ck__go"></i></button></li></ul>
+      <div class="mbr-then" ng-if="!vm.ok">
+        <span class="ta-sec-k">Then, approved by either</span>
+        <div class="mbr-then__row" ng-class="{'mbr-then__row--done': vm.d.check_flight}"><i class="fas" ng-class="vm.d.check_flight ? 'fa-check-circle' : 'fa-chalkboard-teacher'"></i>
+          <span ng-if="vm.d.check_flight"><b>A dual check flight</b>Flown {{ vm.d.check_flight.flown_on | mcDate }} with {{ vm.d.check_flight.by.name }}, signed off. {{ vm.first }} can book as soon as the {{ vm.left.length === 1 ? 'last thing is' : vm.left.length + ' things above are' }} in.</span>
+          <span ng-if="!vm.d.check_flight"><b>A dual check flight</b>The instructor who flies it signs it off when they book the flight in.<span ng-if="vm.d.one_dual_before_approval === 'one_dual'"> {{ vm.first }} can hold <b class="mbr-then__in">one booking with an instructor at a time</b> before being approved, so the check flight can go in the diary.</span></span></div>
+        <div class="mbr-then__or">or</div>
+        <div class="mbr-then__row"><i class="fas fa-user-shield"></i><span><b>An admin</b>You or another admin approves {{ vm.first }} with the button below.</span></div>
+        <button type="button" class="ta-link mbr-then__set" ng-if="vm.d.one_dual_before_approval" ng-click="vm.goSettings()" no-busy-guard><i class="fas fa-cog"></i>One booking at a time before approval: {{ vm.d.one_dual_before_approval === 'one_dual' ? 'on' : 'off' }} for your club</button>
+      </div>
+      <div class="ta-actionbar ta-ready__foot" ng-if="!vm.ro && !vm.temp">
+        <div class="ta-ready__row"><span>{{ vm.ok ? 'Approved to book' : vm.rd.done + ' of ' + vm.rd.tot + ' in place' }}</span><div class="ta-meter"><div class="ta-meter__bar" ng-attr-style="{{ vm.rd.bar }}"></div></div></div>
+        <!-- can book: stop it -->
+        <div class="ta-confirm" ng-if="vm.ok && vm.confirm === 'stop'"><span><b>Stop {{ vm.first }} booking?</b> Bookings already made stay; new ones are refused until you approve again.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.setApproved(false)">Stop bookings</button></div></div>
+        <button type="button" class="ta-btn ta-btn--quiet ta-ready__desk" ng-if="vm.ok && vm.confirm !== 'stop'" ng-click="vm.confirm = 'stop'" no-busy-guard>Stop {{ vm.first }} booking</button>
+        <button type="button" class="ta-btn ta-ready__phone" ng-if="vm.ok && vm.confirm !== 'stop'" ng-click="vm.confirm = 'stop'" no-busy-guard>Stop {{ vm.first }} booking</button>
+        <!-- things still missing -->
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__desk" ng-if="!vm.ok && vm.left.length && vm.mine.length" ng-click="vm.nextAct()" no-busy-guard><i class="fas fa-arrow-right"></i>{{ vm.nextWord() }}</button>
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__phone" ng-if="!vm.ok && vm.left.length && vm.mine.length" ng-click="vm.nextAct()" no-busy-guard><i class="fas fa-arrow-right"></i>{{ vm.nextWord() }}</button>
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__desk" ng-if="!vm.ok && vm.left.length && !vm.mine.length" ng-click="vm.remind()"><i class="fas fa-paper-plane"></i>Remind {{ vm.first }} what’s missing</button>
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__phone" ng-if="!vm.ok && vm.left.length && !vm.mine.length" ng-click="vm.remind()"><i class="fas fa-paper-plane"></i>Remind {{ vm.first }} what’s missing</button>
+        <div class="ta-confirm" ng-if="!vm.ok && vm.left.length && vm.confirm === 'anyway'"><span><b>Approve anyway?</b> Still missing: {{ vm.leftWords }}. {{ vm.first }} will be able to book straight away, solo as well as dual.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.setApproved(true)">Approve anyway</button></div></div>
+        <button type="button" class="ta-btn ta-btn--quiet ta-ready__desk" ng-if="!vm.ok && vm.left.length && vm.confirm !== 'anyway'" ng-click="vm.confirm = 'anyway'" no-busy-guard>Approve without the checks</button>
+        <!-- everything in -->
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__desk" ng-if="!vm.ok && !vm.left.length" ng-click="vm.setApproved(true)"><i class="fas fa-check"></i>Approve {{ vm.first }} to book</button>
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__phone" ng-if="!vm.ok && !vm.left.length" ng-click="vm.setApproved(true)"><i class="fas fa-check"></i>Approve {{ vm.first }} to book</button>
+      </div>
+      <span class="mbr-line" ng-if="vm.d.last_reminded_at && !vm.ok">Last reminded {{ vm.when(vm.d.last_reminded_at) }}.</span>
+    </div>
+  </aside>
+</div>

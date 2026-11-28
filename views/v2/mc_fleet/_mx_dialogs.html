@@ -1,0 +1,292 @@
+<!-- The maintenance dialogs (FltMx): take offline, back online, extension, report a defect, sign off a fix, a certificate,
+     correct a check, a workpack, replace / fit, change the limits. The aircraft: vm.mxP(). -->
+
+<!-- ── take offline ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'offline'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-off-t" ng-click="$event.stopPropagation()" data-e2e="flt-off-dlg">
+    <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><span class="ta-dlg__ic"><i class="fas fa-ban"></i></span><div><div class="ta-dlg__title" id="mx-off-t">Take {{ vm.mxP().reg }} offline</div><div class="ta-dlg__sub">Nobody can book it or book it out until it is back.</div></div>
+      <button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.until}"><span class="ta-label">Offline until the end of</span><ta-date-picker ng-model="vm.mx.x.until" ng-change="vm.mxPreview()" options="vm.futureOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker><span class="ta-hint">It comes back by itself at midnight that day. You can bring it back sooner.</span></div>
+      <div class="ta-field"><label class="ta-label" for="off-notes">Why <em>(shown to members on the scheduler)</em></label><textarea class="ta-textarea" id="off-notes" ng-model="vm.mx.x.notes" placeholder="50-hour check at Denham Aero"></textarea></div>
+      <div class="ta-panel"><span class="ta-sec-k">What happens now</span>
+        <mc-skel n="2" ng-if="vm.mx.preview.loading"></mc-skel>
+        <div class="ta-note ta-note--warn" ng-if="vm.mx.preview.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.mx.preview.err }}</div></div>
+        <mc-effects ng-if="vm.mx.preview && !vm.mx.preview.loading && !vm.mx.preview.err" items="[['fa-calendar-times', vm.mx.preview.count ? 'no' : 'ok', vm.mx.preview.count ? '<b>' + vm.fmt.plural(vm.mx.preview.count, 'booking') + '</b> between now and ' + vm.fmt.day(vm.mx.x.until) + ' move to the waiting list, and ' + (vm.mx.preview.people === 1 ? 'that member is' : 'those ' + vm.mx.preview.people + ' members are') + ' emailed.' : 'No booking between now and ' + vm.fmt.day(vm.mx.x.until) + ' is affected.'], ['fa-wrench', 'quiet', 'A maintenance block appears on the scheduler from now until ' + vm.fmt.day(vm.mx.x.until) + ', 23:59.'], ['fa-check', 'ok', 'Bookings after that day are not touched.']]"></mc-effects>
+        <ul class="flt-rmlist" ng-if="vm.mx.preview.bookings.length"><li ng-repeat="b in vm.mx.preview.bookings | limitTo: 5"><span class="flt-rmlist__when"><b>{{ b.start | mcDay }}</b>{{ vm.fmt.time(b.start) }} – {{ vm.fmt.time(b.end) }}</span><span class="flt-rmlist__who">{{ b.pilot ? b.pilot.name : 'Booked' }}<small>{{ b.instructor ? 'with ' + b.instructor.name : 'Solo hire' }}</small></span></li></ul>
+      </div>
+      <label class="ta-toggle ta-toggle--warn" ng-if="vm.mx.preview.count"><input type="checkbox" class="ta-toggle__input" ng-model="vm.mx.x.ack" data-e2e="flt-off-ack"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-exclamation-triangle"></i>Yes, move {{ vm.mx.preview.count === 1 ? 'that booking' : 'those ' + vm.mx.preview.count + ' bookings' }} and email the members</span><span class="ta-toggle__s">This can’t be taken back: the emails are sent straight away</span></span><span class="ta-switch"></span></label>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" ng-class="{'ta-btn--disabled': !vm.mx.x.until || vm.mx.preview.loading || (vm.mx.preview.count && !vm.mx.x.ack)}" ng-disabled="vm.mx.busy" ng-click="vm.mxOffline()" data-e2e="flt-off-yes"><i class="fas fa-ban"></i>Take it offline</button></div>
+  </div>
+</div>
+
+<!-- ── back online ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'online'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-on-t" ng-click="$event.stopPropagation()" data-e2e="flt-on-dlg">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-play"></i>Offline<span ng-if="vm.mxP().offline.since"> since {{ vm.mxP().offline.since | mcDay }}</span></div><div class="ta-dlg__title" id="mx-on-t">Bring {{ vm.mxP().reg }} back online</div>
+      <div class="ta-dlg__sub">It is due back at the end of {{ vm.mxP().offline.until | mcDayLong }}</div></div>
+    <div class="ta-dlg__body">
+      <mc-delta rows="[['The maintenance block on the scheduler', '', 'Ends now'], ['Booking and booking out', '', 'Open again'], ['Bookings on the waiting list', '', 'The freed time goes to them, as a cancelled booking’s would']]" title="What this changes"></mc-delta>
+      <div class="ta-note ta-note--warn" ng-if="vm.mxStillBad()"><i class="fas fa-exclamation-triangle"></i><div>It will still show <b>{{ vm.mxStillBad().label }}</b>. Record the check first if the work is done.</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxOnline()" ng-disabled="vm.mx.busy" data-e2e="flt-on-yes"><i class="fas fa-play"></i>Bring it back online</button></div>
+  </div>
+</div>
+
+<!-- ── grant an extension ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'ext'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-ext-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-hourglass-half"></i>Grant an extension</div><div class="ta-dlg__title" id="mx-ext-t">{{ vm.mxP().reg }}</div><div class="ta-dlg__sub">More time on top of the last check. It is not a check.</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && vm.mx.x.hours && !(vm.mx.x.hours > 0 && vm.mx.x.hours <= 100)}"><label class="ta-label" for="ext-h">Extra hours</label><span class="flt-unit"><input class="ta-input" id="ext-h" inputmode="decimal" ng-model="vm.mx.x.hours" placeholder="e.g. 5"><span>hours</span></span><span class="ta-hint">Up to 100. Usually 10% of the interval: 5 on a 50-hour check.</span></div>
+        <div class="ta-field"><span class="ta-label">Runs until</span><ta-date-picker ng-model="vm.mx.x.until" options="vm.futureOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker><span class="ta-hint">Usually up to one month.</span></div>
+      </div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.by}"><label class="ta-label" for="ext-by">Granted by <span class="ta-req">Required</span></label>
+        <mc-pick ng-model="vm.mx.x.by" list="vm.mx.engineers" noun="engineer" icon="fa-user" placeholder="The engineer or organisation" free="A new name: it is kept for next time" wide pick-id="ext-by" error="vm.mx.err && !vm.mx.x.by" on-change="vm.mxEngineerPicked(value, vm.mx.x)"></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.mx.err && !vm.mx.x.by">Add who granted it</span></div>
+      <div class="ta-field"><label class="ta-label" for="ext-lic">Licence or approval number <em>(optional)</em></label><input class="ta-input" id="ext-lic" ng-model="vm.mx.x.lic" placeholder="UK.145.01234"></div>
+      <div class="ta-field"><label class="ta-label" for="ext-notes">Reason <em>(optional)</em></label><textarea class="ta-textarea" id="ext-notes" ng-model="vm.mx.x.notes" placeholder="Hangar slot on 18 Nov. No defects outstanding."></textarea></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.err && !(vm.mx.x.hours > 0) && !vm.mx.x.until"><i class="fas fa-exclamation-circle"></i><div>Add extra hours, a date, or both.</div></div>
+      <mc-delta rows="vm.mxExtDelta()" title="What this changes"></mc-delta>
+      <span class="flt-suggest"><i class="fas fa-lightbulb"></i><span>UK CAA Part-ML allows up to <b>10 hours or 1 month</b> on the 100-hour and annual inspection; the next interval then counts from when the inspection is actually done. Your maintenance programme and your engineer decide what is allowed.</span></span>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxExt()" ng-disabled="vm.mx.busy"><i class="fas fa-hourglass-half"></i>Grant the extension</button></div>
+  </div>
+</div>
+
+<!-- ── report a defect ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'defect'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-def-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-exclamation-triangle"></i>Report a defect</div><div class="ta-dlg__title" id="mx-def-t">{{ vm.mxP().reg }}</div><div class="ta-dlg__sub">Members see it on Aircraft status before they book out</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.text}"><label class="ta-label" for="def-t">What is wrong? <span class="ta-req">Required</span></label><textarea class="ta-textarea" id="def-t" ng-model="vm.mx.x.text" placeholder="Left brake feels soft on the first press"></textarea><span class="ta-field__msg" ng-if="vm.mx.err && !vm.mx.x.text">Describe the defect in a sentence</span></div>
+      <span class="ta-sec-k">How serious is it?</span>
+      <button type="button" class="ta-opt" ng-repeat="s in vm.mxSevs" ng-class="{'ta-opt--on': vm.mx.x.sev === s.i}" ng-click="vm.mx.x.sev = s.i" role="radio" aria-checked="{{ vm.mx.x.sev === s.i }}" no-busy-guard><span class="ta-opt__ic"><i class="fas" ng-class="s.ic"></i></span><span><span class="ta-opt__t">{{ s.t }}</span><span class="ta-opt__s">{{ s.s }}</span></span><span class="ta-opt__dot"></span></button>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.x.sev === 0"><i class="fas fa-ban"></i><div><b>This emails the club’s admins and the maintenance organisation, and nothing more.</b> To stop it being booked, take {{ vm.mxP().reg }} offline as well. <label class="ta-check mc-gap-t"><input type="checkbox" ng-model="vm.mx.x.alsoOff"> Take it offline after reporting</label></div></div>
+      <input type="file" class="flt-file" id="mx-def-files" flt-file="vm.mxDefFiles(files)" accept="image/*,video/*" multiple>
+      <button type="button" class="ta-drop ta-drop--sm" ng-click="vm.mxChoose('mx-def-files')" no-busy-guard><i class="fas fa-camera"></i>{{ vm.mx.x.files.length ? vm.fmt.plural(vm.mx.x.files.length, 'photo or video', 'photos or videos') + ' added' : 'Add photos or a video' }}</button>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxDefect()" ng-disabled="vm.mx.busy"><i class="fas fa-paper-plane"></i>Report it</button></div>
+  </div>
+</div>
+
+<!-- ── sign off a fix ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'fix'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="mx-fix-t" ng-click="$event.stopPropagation()" data-e2e="flt-fix-dlg">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-check"></i>Sign off a fix · {{ vm.mxP().reg }}</div><div class="ta-dlg__title" id="mx-fix-t">{{ vm.mx.d.defect }}</div>
+      <div class="ta-dlg__sub">{{ vm.F.sev(vm.mx.d.severity).t }} · reported {{ vm.mx.d.created_at | mcDay }}<span ng-if="vm.mx.d.reported_by"> by {{ vm.mx.d.reported_by.name }}</span></div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note ta-note--warn" ng-if="!vm.signoffReady"><i class="fas fa-info-circle"></i><div>Signing off outside a check isn’t switched on for this club yet. Tick the defect in <b>Record a check</b> instead.</div></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.text}"><label class="ta-label" for="fix-t">What was done? <span class="ta-req">Required</span></label><textarea class="ta-textarea" id="fix-t" ng-model="vm.mx.x.text" placeholder="Lamp replaced and tested on the ground." data-e2e="flt-fix-text"></textarea>
+        <span class="ta-field__msg" ng-if="vm.mx.err && !vm.mx.x.text">Say what was done, as it should read in the logbook</span><span class="ta-hint" ng-if="!(vm.mx.err && !vm.mx.x.text)">This is the entry in the airframe logbook.</span></div>
+      <span class="ta-sec-k">The workpack</span>
+      <div class="ta-stack flt-wppick" role="radiogroup" aria-label="Workpack">
+        <button type="button" class="ta-opt" ng-repeat-start="w in vm.workpacks | filter: { status: 'open' }" ng-class="{'ta-opt--on': vm.mx.x.mode === 'open:' + w.id}" ng-click="vm.mxFixMode('open:' + w.id)" role="radio" aria-checked="{{ vm.mx.x.mode === 'open:' + w.id }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-folder-open"></i></span><span><span class="ta-opt__t">Add it to {{ w.number }}</span><span class="ta-opt__s">{{ w.description }}<span ng-if="w.created"> · open since {{ w.created | mcDate }}</span></span></span><span class="ta-opt__dot"></span></button>
+        <div class="flt-contents" ng-repeat-end><div class="ta-panel flt-wpdone" ng-if="vm.mx.x.mode === 'open:' + w.id"><label class="ta-check"><input type="checkbox" ng-model="vm.mx.x.wpDone" data-e2e="flt-fix-wp-done"> This completes workpack {{ w.number }}</label>
+          <span class="ta-hint">{{ vm.mx.x.wpDone ? 'It is marked as completed with this sign-off, with your name, and is no longer offered for the next job.' : 'Left off, ' + w.number + ' stays open for the next job.' }}</span></div></div>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.mx.x.mode === 'new'}" ng-click="vm.mxFixMode('new')" role="radio" aria-checked="{{ vm.mx.x.mode === 'new' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-folder-plus"></i></span><span><span class="ta-opt__t">A new workpack</span><span class="ta-opt__s">Its number, and the document if you have it</span></span><span class="ta-opt__dot"></span></button>
+        <div class="ta-panel" ng-if="vm.mx.x.mode === 'new'"><div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.wpNo}"><label class="ta-label" for="wp-no">Workpack number <span class="ta-req">Required</span></label><input class="ta-input" id="wp-no" ng-model="vm.mx.x.wpNo" placeholder="{{ vm.mxWpNext() }}">
+            <span class="ta-field__msg" ng-if="vm.mx.err && !vm.mx.x.wpNo">Add the number on the workpack, or choose “No workpack”</span><span class="ta-hint" ng-if="!(vm.mx.err && !vm.mx.x.wpNo)">As printed on the engineer’s paperwork.</span></div>
+          <div class="ta-field"><label class="ta-label" for="wp-about">What it covers</label><input class="ta-input" id="wp-about" ng-model="vm.mx.x.wpAbout"></div></div>
+          <input type="file" class="flt-file" id="mx-fix-wpdoc" flt-file="vm.mxFile('wpDoc', files)" accept="application/pdf,image/*">
+          <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.mx.x.wpDoc}" ng-click="vm.mx.x.wpDoc ? (vm.mx.x.wpDoc = null) : vm.mxChoose('mx-fix-wpdoc')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.mx.up.wpDoc ? 'fa-spinner fa-spin' : vm.mx.x.wpDoc ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.mx.x.wpDoc ? vm.mx.x.wpDoc.name + ' attached' : 'Upload the workpack' }}</b><small>{{ vm.mx.x.wpDoc ? 'Tap to remove' : 'A PDF or photos of the pages · you can add it later' }}</small></span></button></div>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.mx.x.mode === 'none'}" ng-click="vm.mxFixMode('none')" role="radio" aria-checked="{{ vm.mx.x.mode === 'none' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-ban"></i></span><span><span class="ta-opt__t">No workpack</span><span class="ta-opt__s">A small job with no paperwork. Who signed it off is still recorded.</span></span><span class="ta-opt__dot"></span></button>
+      </div>
+      <span class="ta-sec-k">Who signed it off, and when</span>
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.by}"><label class="ta-label" for="fix-by">Signed off by <span class="ta-req">Required</span></label>
+          <mc-pick ng-model="vm.mx.x.by" list="vm.mx.engineers" noun="engineer" icon="fa-user" placeholder="R. Hale (Denham Aero)" free="A new name: it is kept for next time" wide pick-id="fix-by" error="vm.mx.err && !vm.mx.x.by" on-change="vm.mxEngineerPicked(value, vm.mx.x)"></mc-pick>
+          <span class="ta-field__msg" ng-if="vm.mx.err && !vm.mx.x.by">Add the engineer who signed it off</span></div>
+        <div class="ta-field"><label class="ta-label" for="fix-lic">Licence or approval number <em>(optional)</em></label><input class="ta-input" id="fix-lic" ng-model="vm.mx.x.lic" placeholder="UK.66.412345A"></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.fieldErr.field === 'signed_at'}"><span class="ta-label">Date signed off</span><ta-date-picker ng-model="vm.mx.x.date" options="vm.pastOpts" block="true" format="short"></ta-date-picker><span class="ta-hint">Not in the future.</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.fieldErr.field === 'signed_at'}"><label class="ta-label" for="fix-time">Time <em>UTC</em></label><ta-time ng-model="vm.mx.x.time" input-id="fix-time" label="Time signed off, UTC" step="5" format="HH:mm" not-after-now utc-day="vm.mx.x.date"></ta-time></div>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.fieldErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.mx.fieldErr.message }}</div></div>
+      <mc-delta rows="vm.mxFixDelta()" title="What this changes"></mc-delta>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxFix()" ng-disabled="vm.mx.busy || !vm.signoffReady" data-e2e="flt-fix-yes"><i class="fas fa-check"></i>Sign it off</button></div>
+  </div>
+</div>
+
+<!-- ── a certificate: add / renew / update ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'doc'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-doc-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.mx.doc.ic"></i>{{ vm.mx.doc.tone === 'none' ? 'Add a certificate' : 'Update a certificate' }}</div><div class="ta-dlg__title" id="mx-doc-t">{{ vm.mx.doc.t.split(' (')[0] }}</div><div class="ta-dlg__sub">{{ vm.mx.doc.tone === 'none' ? 'Nothing on file yet' : vm.mx.doc.s }}</div></div>
+    <div class="ta-dlg__body">
+      <input type="file" class="flt-file" id="mx-doc-file" flt-file="vm.mxFile('file', files)" accept="application/pdf,image/*">
+      <button type="button" class="ta-drop" ng-class="{'ta-drop--done': vm.mx.x.file, 'ta-drop--over': vm.mx.err && !vm.mx.x.file}" ng-click="vm.mxChoose('mx-doc-file')" no-busy-guard data-e2e="flt-doc-file"><span class="ta-drop__ic"><i class="fas" ng-class="vm.mx.up.file ? 'fa-spinner fa-spin' : vm.mx.x.file ? 'fa-check' : 'fa-cloud-upload-alt'"></i></span><span class="ta-drop__t">{{ vm.mx.x.file ? vm.mx.x.file.name : 'Upload the new certificate' }}</span><span class="ta-drop__s">{{ vm.mx.x.file ? 'Tap to choose another' : 'A photo or a PDF · required' }}</span></button>
+      <div class="ta-grid-2 ta-cols--2" ng-if="vm.mx.doc.k === 'crs'">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.release}"><span class="ta-label">Released on</span><ta-date-picker ng-model="vm.mx.x.release" options="vm.pastOpts" block="true" format="short"></ta-date-picker></div>
+        <div class="ta-field"><label class="ta-label" for="doc-time">At <em>UTC</em></label><ta-time ng-model="vm.mx.x.time" input-id="doc-time" label="Released at, UTC" step="5" format="HH:mm" not-after-now utc-day="vm.mx.x.release"></ta-time></div>
+      </div>
+      <div class="ta-grid-2 ta-cols--2" ng-if="vm.mx.doc.k !== 'crs'">
+        <div class="ta-field"><span class="ta-label">Issued on <em>(optional)</em></span><ta-date-picker ng-model="vm.mx.x.issued" options="vm.pastOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+        <div class="ta-field" ng-if="vm.mxDocHasExp()" ng-class="{'ta-field--error': vm.mx.err && vm.mxDocNeedsExp() && !vm.mx.x.until}"><span class="ta-label">Expires on <span class="ta-req" ng-if="vm.mxDocNeedsExp()">Required</span><em ng-if="!vm.mxDocNeedsExp()">(optional)</em></span><ta-date-picker ng-model="vm.mx.x.until" block="true" format="short" placeholder="Pick a date"></ta-date-picker>
+          <span class="ta-hint" ng-if="vm.mx.doc.k === 'radio'">Leave empty if the licence has no expiry date.</span><span class="ta-hint" ng-if="vm.mx.doc.k === 'arc'">An ARC lasts 12 months. Renewed up to 90 days early, it keeps the same anniversary.</span></div>
+        <div class="ta-field" ng-if="vm.mx.doc.k === 'noise'"><label class="ta-label" for="doc-noise">Noise level <em>(optional)</em></label><span class="flt-unit"><input class="ta-input" id="doc-noise" inputmode="decimal" ng-model="vm.mx.x.noise"><span>dB</span></span></div>
+      </div>
+      <div class="ta-note" ng-if="vm.mx.doc.k === 'cofa' || vm.mx.doc.k === 'permit'"><i class="fas fa-info-circle"></i><div>This document has no expiry date of its own. The date ToAviate counts down is on the <b>{{ vm.mx.doc.k === 'cofa' ? 'airworthiness review certificate (ARC)' : 'certificate of validity' }}</b>, the row {{ vm.mx.doc.k === 'cofa' ? 'above' : 'below' }} it.</div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.mx.noValidity"><i class="fas fa-exclamation-triangle"></i><div><b>Record the certificate of validity first.</b> A permit to fly is only valid with one, and its date is not on file yet.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.err && vm.mxDocNeedsExp() && !vm.mx.x.until"><i class="fas fa-exclamation-circle"></i><div>Add the expiry date printed on the certificate.</div></div>
+      <mc-delta ng-if="vm.mxDocHasExp() && vm.mx.x.until" rows="[[vm.mx.doc.t.split(' (')[0], vm.mx.doc.expiry ? vm.fmt.date(vm.mx.doc.expiry) : '', vm.fmt.date(vm.mx.x.until)], ['The earlier certificate', '', 'Kept in the history']]" title="What this changes"></mc-delta>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxDoc()" ng-disabled="vm.mx.busy" data-e2e="flt-doc-save"><i class="fas fa-check"></i>Save the certificate</button></div>
+  </div>
+</div>
+
+<!-- ── correct a check / an extension ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'ev'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-ev-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.F.check(vm.mx.ev.maintenance_type).ic"></i>{{ vm.mx.ev.maintenance_type === 'extension' ? 'An extension' : 'A check on record' }}</div>
+      <div class="ta-dlg__title" id="mx-ev-t">{{ vm.F.check(vm.mx.ev.maintenance_type).t }}</div><div class="ta-dlg__sub">{{ vm.mx.ev.check_date | mcDayLong }} · {{ vm.evWho(vm.mx.ev) }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>Correct a mistake here. Every change is logged with your name, and the logbooks are recalculated when you save.<span ng-if="vm.mx.ev.maintenance_type === 'extension'"> An extension can’t be turned into a check.</span></div></div>
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-if="vm.mx.ev.maintenance_type !== 'extension'"><span class="ta-label">Check</span><mc-pick ng-model="vm.mx.x.type" list="vm.checkListAll" icon="fa-wrench" noun="check" wide label="Check"></mc-pick></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.date}"><span class="ta-label">{{ vm.mx.ev.maintenance_type === 'extension' ? 'Date granted' : 'Date released' }}</span><ta-date-picker ng-model="vm.mx.x.date" options="vm.pastOpts" block="true" format="short"></ta-date-picker></div>
+        <div class="ta-field"><label class="ta-label" for="ev-time">Time <em>UTC</em></label><ta-time ng-model="vm.mx.x.time" input-id="ev-time" label="Time, UTC" step="1" format="HH:mm" not-after-now utc-day="vm.mx.x.date"></ta-time></div>
+        <div class="ta-field"><label class="ta-label" for="ev-h">{{ vm.mx.ev.maintenance_type === 'extension' ? 'Hours granted' : 'Hours to the next check' }}</label><span class="flt-unit"><input class="ta-input" id="ev-h" ng-model="vm.mx.x.hours" inputmode="decimal"><span>hours</span></span></div>
+        <div class="ta-field"><span class="ta-label">{{ vm.mx.ev.maintenance_type === 'extension' ? 'Runs until' : 'Next check due by' }}</span><ta-date-picker ng-model="vm.mx.x.expiry" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+        <div class="ta-field ta-span-2"><span class="ta-label">{{ vm.mx.ev.maintenance_type === 'extension' ? 'Granted by' : 'Released by' }}</span>
+          <mc-pick ng-model="vm.mx.x.by" list="vm.mx.engineers" noun="engineer" icon="fa-user" placeholder="The engineer’s name and organisation" free="A new name: it is kept for next time" wide pick-id="ev-by" on-change="vm.mxEngineerPicked(value, vm.mx.x)"></mc-pick></div>
+        <div class="ta-field"><label class="ta-label" for="ev-lic">Licence or approval number</label><input class="ta-input" id="ev-lic" ng-model="vm.mx.x.lic"></div>
+        <div class="ta-field ta-span-2"><label class="ta-label" for="ev-notes">Notes</label><textarea class="ta-textarea" id="ev-notes" ng-model="vm.mx.x.notes"></textarea></div>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.fieldErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.mx.fieldErr.message }}</div></div>
+      <div class="ta-note ta-note--warn"><i class="fas fa-lock"></i><div>A check or extension <b>can’t be deleted</b>, only corrected, so the record stays complete.</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxEvSave()" ng-disabled="vm.mx.busy || !vm.can.manage"><i class="fas fa-check"></i>Save the correction</button></div>
+  </div>
+</div>
+
+<!-- ── a workpack (new / one) ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'wp'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-wp-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.mx.w ? 'fa-folder' : 'fa-folder-plus'"></i>{{ vm.mx.w ? 'Workpack' : 'New workpack' }}</div>
+      <div class="ta-dlg__title" id="mx-wp-t">{{ vm.mx.w ? vm.mx.w.number : vm.mxP().reg }}</div><div class="ta-dlg__sub">{{ vm.mx.w ? (vm.mx.w.description || 'No description') + (vm.mx.w.signatory ? ' · signed by ' + vm.mx.w.signatory : '') : 'The paperwork for one job' }}</div></div>
+    <div class="ta-dlg__body" ng-if="!vm.mx.w">
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.no}"><label class="ta-label" for="wpn-no">Workpack number <span class="ta-req">Required</span></label><input class="ta-input" id="wpn-no" ng-model="vm.mx.x.no"></div>
+        <div class="ta-field"><span class="ta-label">Signatory</span><mc-pick ng-model="vm.mx.x.sig" list="vm.mx.engineers" noun="engineer" icon="fa-user" placeholder="R. Hale" free="A new name" wide pick-id="wpn-sig"></mc-pick></div>
+        <div class="ta-field ta-span-2"><label class="ta-label" for="wpn-about">What it covers</label><input class="ta-input" id="wpn-about" ng-model="vm.mx.x.about" placeholder="Annual inspection {{ vm.fmt.today().slice(0, 4) }}"></div>
+      </div>
+      <input type="file" class="flt-file" id="mx-wpn-doc" flt-file="vm.mxFile('doc', files)" accept="application/pdf,image/*">
+      <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.mx.x.doc}" ng-click="vm.mx.x.doc ? (vm.mx.x.doc = null) : vm.mxChoose('mx-wpn-doc')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.mx.up.doc ? 'fa-spinner fa-spin' : vm.mx.x.doc ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.mx.x.doc ? vm.mx.x.doc.name : 'Attach the workpack document' }}</b><small>{{ vm.mx.x.doc ? 'Tap to remove' : 'Optional · a PDF' }}</small></span></button>
+    </div>
+    <div class="ta-dlg__body" ng-if="vm.mx.w">
+      <dl class="mc-kv mc-kv--3"><div><dt>Status</dt><dd>{{ vm.mx.w.status === 'open' ? 'Open' : 'Completed' }}<span class="mc-kv__s" ng-if="vm.mx.w.status !== 'open' && (vm.mx.w.completed || vm.mx.w.completed_by)">{{ vm.mx.w.completed ? vm.fmt.date(vm.mx.w.completed) : '' }}{{ vm.mx.w.completed && vm.mx.w.completed_by ? ' · ' : '' }}{{ vm.mx.w.completed_by ? 'by ' + vm.mx.w.completed_by : '' }}</span></dd></div><div><dt>Created</dt><dd>{{ vm.mx.w.created ? vm.fmt.date(vm.mx.w.created) : '—' }}</dd></div>
+        <div><dt>Document</dt><dd ng-class="{'mc-kv__v--quiet': !vm.mx.w.document}"><button type="button" class="ta-link" ng-if="vm.mx.w.document" ng-click="vm.wpDoc(vm.mx.w)" no-busy-guard>{{ vm.mx.w.document_name || vm.mx.w.number + '.pdf' }}</button><span ng-if="!vm.mx.w.document">Not attached</span></dd></div></dl>
+      <div class="ta-panel"><span class="ta-sec-k">Checks it covers</span><span class="flt-line" ng-repeat="e in vm.wpChecks(vm.mx.w)"><b>{{ vm.F.check(e.maintenance_type).t }}</b> · {{ e.check_date | mcDate }}</span><span class="flt-line" ng-if="!vm.wpChecks(vm.mx.w).length">None linked yet.</span></div>
+      <div class="ta-panel"><span class="ta-sec-k">Defects it fixed</span><span class="flt-line" ng-repeat="d in vm.wpDefects(vm.mx.w)"><b>{{ d.defect }}</b></span><span class="flt-line" ng-if="!vm.wpDefects(vm.mx.w).length">None linked yet.</span></div>
+      <div class="ta-note" ng-if="vm.mx.w.status !== 'open'"><i class="fas fa-lock"></i><div>A completed workpack can’t be changed. Reopen it to link or unlink anything.</div></div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="!vm.mx.w"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxWpNew()" ng-disabled="vm.mx.busy"><i class="fas fa-check"></i>Create the workpack</button></div>
+    <div class="ta-dlg__ft" ng-if="vm.mx.w"><button type="button" class="ta-btn ta-btn--danger" ng-if="vm.can.manage" ng-click="vm.mxWpAct('archive')" ng-disabled="vm.mx.busy">Archive</button><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Close</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.mxWpAct(vm.mx.w.status === 'open' ? 'complete' : 'reopen')" ng-disabled="vm.mx.busy"><i class="fas fa-check" ng-if="vm.mx.w.status === 'open'"></i>{{ vm.mx.w.status === 'open' ? 'Mark as completed' : 'Reopen' }}</button></div>
+  </div>
+</div>
+
+<!-- ── replace an engine / propeller (or fit one into an empty slot): the swap first ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'replace'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="mx-rp-t" ng-click="$event.stopPropagation()" data-e2e="flt-rp-dlg">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.mx.kind === 'engine' ? 'fa-cog' : 'fa-fan'"></i>{{ vm.mx.part ? 'Replace the ' + vm.mx.kind : 'Fit the ' + vm.mx.kind }}<span ng-if="vm.mx.pos > 1"> {{ vm.mx.pos }}</span></div>
+      <div class="ta-dlg__title" id="mx-rp-t">{{ vm.mxP().reg }}</div><div class="ta-dlg__sub">{{ vm.mx.part ? 'One ' + vm.mx.kind + ' comes off and another goes on. Both logbooks are kept.' : 'Its logbook starts from the hours you enter.' }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="flt-swap" role="group" aria-label="The {{ vm.mx.kind }} coming off, and the one going on" ng-if="vm.mx.part">
+        <div class="flt-swap__side flt-swap__side--off"><span class="flt-swap__k"><i class="fas fa-minus-circle"></i>Coming off</span>
+          <span class="flt-swap__what"><span class="flt-swap__ic"><i class="fas" ng-class="vm.mx.kind === 'engine' ? 'fa-cog' : 'fa-fan'"></i></span><span class="flt-swap__txt"><b>{{ vm.mx.part.name }}</b><span>Serial {{ vm.mx.part.serial_no }}</span><span>{{ vm.F.h1(vm.mx.part.hours) }} h in total · fitted {{ vm.mx.part.fittedWords || 'on a day not recorded' }}</span></span></span>
+          <span class="flt-swap__foot"><i class="fas fa-archive"></i>Its logbook is closed and kept</span></div>
+        <span class="flt-swap__arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+        <div class="flt-swap__side flt-swap__side--on"><span class="flt-swap__k"><i class="fas fa-plus-circle"></i>Going on</span>
+          <span class="flt-swap__what"><span class="flt-swap__ic"><i class="fas" ng-class="vm.mx.kind === 'engine' ? 'fa-cog' : 'fa-fan'"></i></span><span class="flt-swap__txt"><b><span ng-if="(vm.mx.x.make + ' ' + vm.mx.x.model).trim()">{{ (vm.mx.x.make + ' ' + vm.mx.x.model).trim() }}</span><em ng-if="!(vm.mx.x.make + ' ' + vm.mx.x.model).trim()">Make and model not entered yet</em></b>
+            <span><span ng-if="vm.mx.x.serial">Serial {{ vm.mx.x.serial }}</span><em ng-if="!vm.mx.x.serial">Serial number not entered yet</em></span><span>Starts at {{ vm.mx.x.hours || '0' }} h · fitted {{ vm.mx.x.fitted | mcDate }}<span ng-if="vm.mx.x.fittedT"> at {{ vm.mx.x.fittedT }}</span></span></span></span>
+          <span class="flt-swap__foot"><i class="fas fa-book-open"></i>A new logbook starts</span></div>
+      </div>
+      <section class="flt-swapsec flt-swapsec--off" ng-if="vm.mx.part"><span class="flt-swapsec__k"><i class="fas fa-minus-circle"></i>Coming off<em>{{ vm.mx.part.name }} · serial {{ vm.mx.part.serial_no }}</em></span>
+        <div class="ta-grid-2 ta-cols--2 flt-swaptime">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.removed || vm.mx.fieldErr.field === 'date_removed'}"><span class="ta-label">Date removed <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.mx.x.removed" options="vm.pastOpts" block="true" format="short"></ta-date-picker></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.removedT || vm.mx.fieldErr.field === 'removed_time'}" data-e2e="flt-rp-rtime"><label class="ta-label" for="rp-rtime">Time it came off <em>UTC</em> <span class="ta-req">Required</span></label><ta-time ng-model="vm.mx.x.removedT" input-id="rp-rtime" label="Time it came off, UTC" step="5" format="HH:mm" not-after-now utc-day="vm.mx.x.removed"></ta-time></div>
+        </div>
+        <span class="ta-hint">Its logbook closes at this moment and is kept. A flight that took off before it stays in this {{ vm.mx.kind }}’s logbook, even if it landed after.</span></section>
+      <section class="flt-swapsec flt-swapsec--on"><span class="flt-swapsec__k"><i class="fas fa-plus-circle"></i>Going on<em>the {{ vm.mx.kind }} being fitted</em></span>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.make}"><label class="ta-label" for="rp-make">Make <span class="ta-req">Required</span></label><input class="ta-input" id="rp-make" ng-model="vm.mx.x.make"></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.model}"><label class="ta-label" for="rp-model">Model <span class="ta-req">Required</span></label><input class="ta-input" id="rp-model" ng-model="vm.mx.x.model"></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.serial}"><label class="ta-label" for="rp-serial">Serial number <span class="ta-req">Required</span></label><input class="ta-input" id="rp-serial" ng-model="vm.mx.x.serial" data-e2e="flt-rp-serial"><span class="ta-field__msg" ng-if="vm.mx.err && !vm.mx.x.serial">Add the serial number from the data plate</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.fieldErr.field === 'part.date_fitted'}"><span class="ta-label">Date fitted <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.mx.x.fitted" options="vm.pastOpts" block="true" format="short"></ta-date-picker></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.fittedT || vm.mx.fieldErr.field === 'part.fitted_time'}" data-e2e="flt-rp-ftime"><label class="ta-label" for="rp-ftime">Time fitted <em>UTC</em> <span class="ta-req">Required</span></label><ta-time ng-model="vm.mx.x.fittedT" input-id="rp-ftime" label="Time fitted, UTC" step="5" format="HH:mm" not-after-now utc-day="vm.mx.x.fitted"></ta-time><span class="ta-hint">Flights taking off from this time are the new {{ vm.mx.kind }}’s.</span></div>
+          <div class="ta-field"><label class="ta-label" for="rp-hours">Total hours when fitted</label><span class="flt-unit"><input class="ta-input" id="rp-hours" ng-model="vm.mx.x.hours" inputmode="decimal"><span>hours</span></span><span class="ta-hint">0 for a new one.</span></div>
+          <div class="ta-field"><label class="ta-label" for="rp-tso">Hours since its last overhaul</label><span class="flt-unit"><input class="ta-input" id="rp-tso" ng-model="vm.mx.x.tso" inputmode="decimal" placeholder="Same as total"><span>hours</span></span><span class="ta-hint">0 if it is new or has just been overhauled.</span></div>
+          <div class="ta-field" ng-if="vm.mx.kind === 'engine'"><label class="ta-label" for="rp-cyc">Engine cycles <em>(optional)</em></label><input class="ta-input" id="rp-cyc" ng-model="vm.mx.x.cycles" inputmode="numeric"><span class="ta-hint">Turbine engines only.</span></div>
+        </div>
+        <span class="ta-sec-k">Overhaul due, whichever comes first</span>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><label class="ta-label" for="rp-tbo">After</label><span class="flt-unit"><input class="ta-input" id="rp-tbo" ng-model="vm.mx.x.tbo" inputmode="numeric"><span>hours</span></span><span class="ta-hint">Hours since overhaul.</span></div>
+          <div class="ta-field"><span class="ta-label">Or by</span><ta-date-picker ng-model="vm.mx.x.by" block="true" format="short" placeholder="Pick a date"></ta-date-picker><span class="ta-hint">12 years after the date fitted. Change it if the manufacturer says otherwise.</span></div>
+        </div>
+        <label class="ta-check"><input type="checkbox" ng-model="vm.mx.x.oc"> Run on condition, past the hours or the date</label></section>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.fieldErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.mx.fieldErr.message }}</div></div>
+      <mc-delta rows="vm.mxReplaceDelta()" title="What this changes"></mc-delta>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxReplace()" ng-disabled="vm.mx.busy" data-e2e="flt-rp-yes"><i class="fas fa-exchange-alt"></i>Fit the new {{ vm.mx.kind }}</button></div>
+  </div>
+</div>
+
+<!-- ── change the overhaul limits ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'limits'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-lim-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.mx.kind === 'engine' ? 'fa-cog' : 'fa-fan'"></i>Overhaul limits · {{ vm.mx.kind }}</div><div class="ta-dlg__title" id="mx-lim-t">{{ vm.mx.part.name }}</div>
+      <div class="ta-dlg__sub">Serial {{ vm.mx.part.serial_no }} · fitted {{ vm.mx.part.date_fitted | mcDate }} · {{ vm.F.h1(vm.mx.part.tso) }} h since overhaul</div></div>
+    <div class="ta-dlg__body">
+      <span class="ta-sec-k">Overhaul due, whichever comes first</span>
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err}"><label class="ta-label" for="lim-tbo">After</label><span class="flt-unit"><input class="ta-input" id="lim-tbo" ng-model="vm.mx.x.tbo" inputmode="numeric"><span>hours</span></span><span class="ta-hint">Hours since overhaul. It has done {{ vm.F.h1(vm.mx.part.tso) }}.</span></div>
+        <div class="ta-field"><span class="ta-label">Or by</span><ta-date-picker ng-model="vm.mx.x.by" block="true" format="short" placeholder="Pick a date"></ta-date-picker>
+          <span class="ta-hint" ng-if="vm.mx.x.by">{{ vm.mx.x.by === vm.mxSug12() ? '12 years after it was fitted.' : 'It was fitted on ' + vm.fmt.date(vm.mx.part.date_fitted) + '.' }}</span>
+          <span class="ta-hint" ng-if="!vm.mx.x.by && vm.mxSug12()">Not set. <button type="button" class="ta-link" ng-click="vm.mx.x.by = vm.mxSug12()" no-busy-guard>Use {{ vm.mxSug12() | mcDate }}</button>, 12 years after it was fitted.</span></div>
+      </div>
+      <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.mx.x.oc"><span class="ta-toggle__txt"><span class="ta-toggle__t">Run on condition</span><span class="ta-toggle__s">No fixed limit: the engineer decides at each check. The two figures stay as a reference.</span></span><span class="ta-switch"></span></label>
+      <span class="flt-suggest"><i class="fas fa-lightbulb"></i><span>Most piston engines and propellers have both limits: a number of hours since overhaul and a number of years. The figures are in the manufacturer’s service documents, and your engineer will know them.</span></span>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.fieldErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.mx.fieldErr.message }}</div></div>
+      <mc-delta rows="vm.mxLimDelta()" title="What this changes"></mc-delta>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxLimits()" ng-disabled="vm.mx.busy" data-e2e="flt-lim-save"><i class="fas fa-check"></i>Save the limits</button></div>
+  </div>
+</div>
+
+<!-- ── "details not recorded": the real details of an engine / propeller (owner, 22 Nov 2026) ── -->
+<div class="ta-dlg-scrim" ng-if="vm.mx.dlg === 'details'" ng-click="vm.mxClose()" ta-esc="vm.mxClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mx-det-t" ng-click="$event.stopPropagation()" data-e2e="flt-det-dlg">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.mxP().c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mxClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.mx.kind === 'engine' ? 'fa-cog' : 'fa-fan'"></i>{{ vm.mx.part.label }} details · {{ vm.mxP().reg }}</div><div class="ta-dlg__title" id="mx-det-t">Check and correct</div>
+      <div class="ta-dlg__sub">From the data plate or the {{ vm.mx.kind }}’s own logbook. Its flights stay in its logbook; nothing about the airframe changes.</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note ta-note--warn" ng-if="vm.mx.part.placeholder"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.mx.part.placeholder.note }}</div></div>
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.make || vm.mx.fieldErr.field === 'make'}"><label class="ta-label" for="det-make">Make <span class="ta-req">Required</span></label><input class="ta-input" id="det-make" ng-model="vm.mx.x.make" data-e2e="flt-det-make"></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.model || vm.mx.fieldErr.field === 'model'}"><label class="ta-label" for="det-model">Model <span class="ta-req">Required</span></label><input class="ta-input" id="det-model" ng-model="vm.mx.x.model" data-e2e="flt-det-model"></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.err && !vm.mx.x.serial || vm.mx.fieldErr.field === 'serial_no'}"><label class="ta-label" for="det-serial">Serial number <span class="ta-req">Required</span></label><input class="ta-input" id="det-serial" ng-model="vm.mx.x.serial" data-e2e="flt-det-serial"></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.fieldErr.field === 'date_fitted'}"><span class="ta-label">Date fitted</span><ta-date-picker ng-model="vm.mx.x.fitted" options="vm.pastOpts" block="true" format="short"></ta-date-picker><span class="ta-hint" ng-if="vm.mx.part.placeholder">Set by ToAviate to the day {{ vm.mxP().reg }}’s logbook began. Change it if you know the real day.</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mx.fieldErr.field === 'total_hours_at_start'}"><label class="ta-label" for="det-hours">Total hours when fitted <em>(if known)</em></label><span class="flt-unit"><input class="ta-input" id="det-hours" ng-model="vm.mx.x.hours" inputmode="decimal" placeholder="Not recorded"><span>hours</span></span><span class="ta-hint">Its hours since new on the day it was fitted.</span></div>
+        <div class="ta-field" ng-if="vm.mx.kind === 'engine'"><label class="ta-label" for="det-tso">Hours since its last overhaul then <em>(if known)</em></label><span class="flt-unit"><input class="ta-input" id="det-tso" ng-model="vm.mx.x.tso" inputmode="decimal" placeholder="Same as total"><span>hours</span></span></div>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.mx.fieldErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.mx.fieldErr.message }}</div></div>
+      <mc-delta rows="vm.mxDetailsDelta()" title="What this changes"></mc-delta>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.mxClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mxDetails()" ng-disabled="vm.mx.busy" data-e2e="flt-det-save"><i class="fas fa-check"></i>Save the details</button></div>
+  </div>
+</div>

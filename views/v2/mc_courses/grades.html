@@ -1,0 +1,49 @@
+<!-- Manage Club v2 › Courses hub › Grades (hub tab "grades"). McCrsGradesController as vm. Design: course-rules.js vGrades. -->
+<main class="ta-page crs-root">
+  <mc-bar icon="fa-star-half-alt" area="admin" title="Grades" sub="How instructors grade each objective in a debrief, on every course">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><div ng-include="'views/v2/mc_courses/_hubtabs.html'" class="crs-contents"></div></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="fa-exclamation-triangle" title="The grades could not be read" text="{{ vm.K.err(vm.err) }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="vm.d">
+    <div class="crs-stack">
+      <section class="ta-card" data-card="scale" crs-sort="vm.move(from, to)">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-star-half-alt"></i></span><div class="ta-card__ttl"><h3>The scale</h3><p>{{ vm.own ? 'Lowest first. Drag to reorder.' : vm.set === 'other' ? 'Read-only: the club uses another set of grades' : 'Read-only: this is ToAviate’s set' }}</p></div>
+          <span class="ta-card__right" ng-if="vm.own"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.add()" ng-disabled="vm.busy"><i class="fas fa-plus"></i>Add a grade</button></span></div>
+        <div class="crs-chks">
+          <div class="crs-g crs-sortrow" ng-repeat="g in vm.list track by g.id" ng-class="{'crs-g--edit': vm.ge.id === g.id}">
+            <button type="button" class="crs-grip" ng-if="vm.own && vm.list.length > 1" aria-label="Drag {{ g.title }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button>
+            <span class="crs-grade" ng-attr-style="--g:{{ (vm.ge.id === g.id ? vm.ge.colour : g.colour) || '#94a3b8' }}"><i class="fas {{ (vm.ge.id === g.id ? vm.ge.icon : g.icon) || 'fa-minus' }}"></i>{{ vm.ge.id === g.id ? vm.ge.title : g.title }}</span>
+            <span class="crs-chk__txt"><span>{{ vm.meaning(g, $index) }}<span ng-if="g.used"> · given {{ vm.K.plural(g.used, 'time') }}</span></span></span>
+            <span class="crs-chk__acts" ng-if="vm.own"><button type="button" class="ta-ib" ng-click="vm.edit(g)" aria-label="Change {{ g.title }}" no-busy-guard><i class="fas fa-pen"></i></button><button type="button" class="ta-ib" ng-click="vm.del(g)" ng-disabled="vm.list.length <= 2" aria-label="Delete {{ g.title }}" no-busy-guard><i class="fas fa-trash"></i></button></span>
+            <div class="crs-g__form" ng-if="vm.ge.id === g.id">
+              <div class="ta-field" ng-class="{'ta-field--error': vm.ge.err}"><label class="ta-label" for="g-t">Name</label><input class="ta-input" id="g-t" ng-model="vm.ge.title" maxlength="40"><span class="ta-hint" ng-if="vm.ge.err">{{ vm.ge.err }}</span></div>
+              <div class="ta-field"><span class="ta-label">Icon</span><div class="crs-sws"><button type="button" class="crs-sw" ng-repeat="ic in vm.K.G_ICONS" ng-class="{'crs-sw--on': vm.ge.icon === ic}" ng-click="vm.ge.icon = ic" aria-label="{{ ic.slice(3) }}" aria-pressed="{{ vm.ge.icon === ic ? 'true' : 'false' }}" no-busy-guard><i class="fas {{ ic }}"></i></button></div></div>
+              <div class="ta-field"><span class="ta-label">Colour</span><div class="crs-sws"><button type="button" class="crs-sw crs-sw--col" ng-repeat="col in vm.K.G_COLS" ng-class="{'crs-sw--on': vm.ge.colour === col}" ng-attr-style="--g:{{ col }}" ng-click="vm.ge.colour = col" aria-label="Colour {{ col }}" aria-pressed="{{ vm.ge.colour === col ? 'true' : 'false' }}" no-busy-guard></button></div></div>
+              <label class="ta-check"><input type="checkbox" ng-model="vm.ge.not_covered" ng-true-value="1" ng-false-value="0">This grade means “not covered on that flight”</label>
+              <div class="crs-q__row"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ge = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.done()" ng-disabled="vm.busy"><i class="fas fa-check"></i>Done</button></div>
+            </div>
+            <div class="crs-confirm" ng-if="vm.ask === g.id"><div class="ta-confirm ta-confirm--inline"><span>Delete the grade {{ g.title }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.del(g)">Delete</button></div>
+              <span class="crs-line">{{ g.used ? 'It has been given ' + vm.K.plural(g.used, 'time') + ', so it can’t be deleted: change its name instead.' : 'Nobody has been given it yet.' }}</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <aside class="ta-rail"><div class="crs-stack">
+      <section class="ta-card" data-card="which">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sliders-h"></i></span><div class="ta-card__ttl"><h3>Which grades</h3><p>One scale for the whole club</p></div></div>
+        <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="Which grades">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !vm.own}" role="radio" aria-checked="{{ !vm.own ? 'true' : 'false' }}" ng-click="vm.setSet('toaviate')" ng-disabled="vm.busy"><i class="fas fa-star"></i>ToAviate’s four</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.own}" role="radio" aria-checked="{{ vm.own ? 'true' : 'false' }}" ng-click="vm.setSet('own')" ng-disabled="vm.busy"><i class="fas fa-pen"></i>The club’s own</button></div>
+        <span class="crs-line">{{ vm.own ? 'Your own grades, lowest first. The last one means “meets the standard”; the first one that is not “not covered” means “teach it again”.' : 'N/A, Re-Teach, Revise and Competent. Choose “The club’s own” to rename them or add steps in between.' }}</span>
+      </section>
+      <section class="ta-card" data-card="preview">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>How it looks</h3><p>In the instructor’s debrief</p></div></div>
+        <div class="crs-gprev"><div><b>Standard stall recovery</b><span>Technique</span></div><span class="crs-grades"><span class="crs-grade" ng-repeat="g in vm.list" ng-attr-style="--g:{{ g.colour || '#94a3b8' }}"><i class="fas {{ g.icon || 'fa-minus' }}"></i>{{ g.title }}</span></span></div>
+        <span class="crs-line">The student sees the same names and colours on their lesson page, as their latest grade on each objective.</span>
+      </section>
+    </div></aside>
+  </div>
+</main>

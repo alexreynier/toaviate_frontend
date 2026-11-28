@@ -637,7 +637,7 @@ function LogbookV2Controller(PersonalLogbookService, LogbookEndorsementsService,
         vm.RANGES = [['all', 'All time'], ['90', 'Last 90 days'], ['12m', 'Last 12 months'], ['year', 'This year'], ['custom', 'Choose dates']];
         vm.f = { range: 'all', from: F.addMonths(vm.T, -3), to: '', src: 'all', ac: 'all', signed: false };
         restoreFilters();   // the list filters last for the visit: Add / Edit → Cancel or Back finds them as they were
-        vm.dateOpts = { max: vm.T, shortcuts: false, dots: false };
+        vm.dateOpts = { max: vm.T, shortcuts: false, dots: false, dimPast: false };
         vm.open = null; vm.del = null; vm.menu = null; vm.dlg = null; vm.dlgBusy = false;
         vm.limit = 400;
         vm.acQ = ''; vm.cbVer = 0;
@@ -1146,7 +1146,7 @@ function LogbookV2Controller(PersonalLogbookService, LogbookEndorsementsService,
         if (!vm.isEdit) { vm.form.date = vm.T; }   // owner, 9 Nov: a new flight starts on today (the usual case is "I just flew")
         vm.ferr = {};
         vm.classes = CLASSES.slice();
-        vm.dateOpts = { max: vm.T, shortcuts: false, dots: false };
+        vm.dateOpts = { max: vm.T, shortcuts: false, dots: false, dimPast: false };
         vm.af = { dep: { list: [], busy: false }, arr: { list: [], busy: false } };
         vm.regQ = ''; vm.cbVer = 0; vm.regBusy = false;
         vm.rs = { q: null, res: null, busy: false, seq: 0, flown: null, failed: false, rows: {} };
@@ -1731,7 +1731,7 @@ function LogbookV2Controller(PersonalLogbookService, LogbookEndorsementsService,
     // ════════════════════════════════════════════
     // IMPORT — spreadsheet (CSV): upload → check & match → added
     // ════════════════════════════════════════════
-    function initImport() { vm.imp = { step: 'pick', file: '', rows: [], filter: 'all', open: null, busy: false, drag: false, result: null }; vm.dateOpts = { max: vm.T, shortcuts: false, dots: false }; }
+    function initImport() { vm.imp = { step: 'pick', file: '', rows: [], filter: 'all', open: null, busy: false, drag: false, result: null }; vm.dateOpts = { max: vm.T, shortcuts: false, dots: false, dimPast: false }; }
     vm.COLNAMES = ['Date', 'From / Departure', 'To / Arrival', 'Off blocks', 'On blocks', 'Registration', 'Type', 'Total', 'PIC', 'PICUS', 'Co-pilot', 'Dual', 'Instructor', 'Night', 'IFR', 'XC', 'Day landings', 'Night landings', 'Capacity', 'Remarks'];
     function matchNote(notes, word) {
         var re = new RegExp('^' + word + " '.*' → (\\S+) \\((.*)\\)$");
@@ -1802,7 +1802,7 @@ function LogbookV2Controller(PersonalLogbookService, LogbookEndorsementsService,
     // SKYDEMON — .flightlog files: upload → check → added (the GPS track stays for replay)
     // ════════════════════════════════════════════
     var SD_MAX_FILES = 20, SD_MAX_BYTES = 20 * 1024 * 1024;
-    function initSkydemon() { vm.sd = { step: 'pick', cards: [], busy: false, drag: false, result: 0 }; vm.dateOpts = { max: vm.T, shortcuts: false, dots: false }; }
+    function initSkydemon() { vm.sd = { step: 'pick', cards: [], busy: false, drag: false, result: 0 }; vm.dateOpts = { max: vm.T, shortcuts: false, dots: false, dimPast: false }; }
     vm.onSdFiles = function (files) {
         if (!files || !files.length || vm.sd.busy) { return; }
         if (files.length > SD_MAX_FILES) { ToastService.warning('Too many files', 'Upload at most ' + SD_MAX_FILES + ' log files at a time.'); return; }

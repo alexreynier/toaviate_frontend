@@ -1,0 +1,24 @@
+<!-- Settings › Changed recently (settings-ui.js vHistory): who changed what, newest first, with "Put it back" -->
+<section class="ta-list" ng-if="vm.loading || (vm.read && !vm.ch.list)" aria-busy="true"><mc-skel n="5"></mc-skel></section>
+
+<div class="cst-inc" ng-if="vm.read && vm.ch.list">
+  <div class="ta-note ta-note--bad" ng-if="vm.ch.err" role="alert"><i class="fas fa-exclamation-circle"></i><div><b>The changes didn’t load.</b> {{ vm.ch.err }}</div></div>
+  <section class="ta-list" ng-if="!vm.ch.err && !vm.ch.ready"><mc-empty icon="fa-history" title="Not kept yet" text="Changes are listed here once ToAviate has updated the club’s database. Settings still save as usual."></mc-empty></section>
+  <section class="ta-list" ng-if="!vm.ch.err && vm.ch.ready && !vm.ch.total"><mc-empty icon="fa-history" title="Nothing has been changed yet" text="Every change to a setting is listed here from now on: who, when, and what it was before."><button type="button" class="ta-btn" ng-click="vm.goTab('all')" no-busy-guard><i class="fas fa-sliders-h"></i>Go to the settings</button></mc-empty></section>
+
+  <div class="cst-inc" ng-if="!vm.ch.err && vm.ch.ready && vm.ch.total">
+    <div class="ta-sh cst-hhead"><div><h3>Who changed what</h3><p>The newest first. Each line keeps what the setting was before, so a change can be put back.</p></div>
+      <div class="cst-hwho"><mc-pick pick-id="cst-hf" ng-model="vm.ch.by" list="vm.ch.who" noun="person" icon="fa-user" none="{{ vm.ch.none }}" placeholder="Everyone" bar label="Whose changes" on-change="vm.chBy()"></mc-pick></div></div>
+    <section class="ta-list cst-hist">
+      <div class="cst-h" ng-repeat="h in vm.ch.list track by h.id"><span class="cst-h__when"><b>{{ h.when }}</b><small><i class="fas fa-lock" ng-if="h.toaviate"></i>{{ h.by }}</small></span>
+        <span class="cst-h__what"><button type="button" class="ta-link cst-h__set" ng-click="vm.chOpen(h)" ng-disabled="!h.sid" no-busy-guard><i class="fas {{ h.ic }}"></i>{{ h.name }}</button>
+          <span class="cst-h__d" ng-if="h.seen"><s ng-if="h.from && h.from !== 'Not set'">{{ h.from }}</s><i class="fas fa-arrow-right" ng-if="h.from && h.from !== 'Not set'"></i><b>{{ h.to }}</b></span>
+          <span class="cst-h__d cst-h__d--quiet" ng-if="!h.seen">Changed for the club by ToAviate</span>
+          <span class="cst-h__note" ng-if="h.note">{{ h.note }}</span></span>
+        <span class="cst-h__act"><button type="button" class="ta-btn ta-btn--sm" ng-if="h.canUndo && h.row" ng-click="vm.chUndo(h)" no-busy-guard><i class="fas fa-undo"></i>Put it back</button><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="!(h.canUndo && h.row) && h.sid" ng-click="vm.chOpen(h)" no-busy-guard>Open it<i class="fas fa-arrow-right"></i></button></span></div>
+      <div class="cst-h cst-h--none" ng-if="!vm.ch.list.length"><span class="ta-muted">No changes by them yet.</span></div>
+    </section>
+    <div class="cst-more" ng-if="vm.ch.more"><button type="button" class="ta-btn" ng-click="vm.chMore()" no-busy-guard><i class="fas fa-chevron-down"></i>Show earlier changes</button></div>
+    <div class="mc-rule"><i class="fas fa-info-circle"></i><span>Kept for good, and nobody can edit it. Changes ToAviate makes for the club are listed too.</span></div>
+  </div>
+</div>

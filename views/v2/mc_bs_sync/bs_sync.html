@@ -1,0 +1,76 @@
+<!-- Manage Club v2 › BookedScheduler sync (dashboard.v2.mc_bs_sync). Design: mockups/manage-club/bs-sync.html + bs-sync.js.
+     McBsSyncController (js/v2/mc_bs_sync/mc_bs_sync.js). Prefix bsy-. Five tabs; not connected = the set-up is the whole page. -->
+<main class="ta-page bsy">
+  <mc-bar icon="fa-calendar-alt" area="admin" title="BookedScheduler sync" sub="{{ !vm.allowed ? 'Bookings made in BookedScheduler, brought into ToAviate' : !vm.connected || vm.first ? 'Not connected yet. Four steps bring your BookedScheduler bookings into ToAviate.' : vm.tab === 'match' ? 'What each thing you can book in BookedScheduler is in ToAviate' : vm.tab === 'people' ? 'Who each BookedScheduler sign-in is in ToAviate' : vm.tab === 'setup' ? 'Bring in a newer people file, or set the whole thing up again' : 'Bookings made in BookedScheduler, brought into ToAviate every ' + (vm.conf.sync_interval_minutes || 30) + ' minutes' }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.allowed && vm.connected && !vm.first">
+      <div class="bsy-tabs"><div class="ta-tabs" role="tablist" aria-label="BookedScheduler sync">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'status'}" role="tab" aria-selected="{{ vm.tab === 'status' }}" ng-click="vm.go('status')" no-busy-guard><i class="fas fa-tachometer-alt"></i>Overview</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'match'}" role="tab" aria-selected="{{ vm.tab === 'match' }}" ng-click="vm.go('match')" no-busy-guard><i class="fas fa-plane"></i>Aircraft and instructors<span class="ta-tab__n" ng-if="vm.tabN.match">{{ vm.tabN.match }}</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'people'}" role="tab" aria-selected="{{ vm.tab === 'people' }}" ng-click="vm.go('people')" no-busy-guard><i class="fas fa-users"></i>People<span class="ta-tab__n" ng-if="vm.tabN.people">{{ vm.nf(vm.tabN.people) }}</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'sync'}" role="tab" aria-selected="{{ vm.tab === 'sync' }}" ng-click="vm.go('sync')" no-busy-guard><i class="fas fa-sync-alt"></i>Syncs</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'setup'}" role="tab" aria-selected="{{ vm.tab === 'setup' }}" ng-click="vm.go('setup')" no-busy-guard><i class="fas fa-magic"></i>Set-up</button>
+      </div></div>
+      <span class="mc-baracts">
+        <span class="bsy-contents" ng-if="vm.tab === 'match'">
+          <button type="button" class="ta-btn" ng-click="vm.find('aircraft')" ng-disabled="vm.found.busy" title="Look for new aircraft in BookedScheduler"><i class="fas fa-plane"></i><span>Look for new aircraft</span></button>
+          <button type="button" class="ta-btn" ng-click="vm.find('instructors')" ng-disabled="vm.found.busy" title="Look for new instructors in BookedScheduler"><i class="fas fa-chalkboard-teacher"></i><span>Look for new instructors</span></button></span>
+        <span class="bsy-contents" ng-if="vm.tab === 'people'">
+          <button type="button" class="ta-btn" ng-click="vm.find('people')" ng-disabled="vm.found.busy" title="Reads BookedScheduler’s list of people. Needs a BookedScheduler administrator’s sign-in."><i class="fas fa-users"></i><span>Look for new people</span></button>
+          <button type="button" class="ta-btn" ng-click="vm.find('people_from_bookings')" ng-disabled="vm.found.busy" title="Finds people from the bookings themselves. Works with any sign-in."><i class="fas fa-calendar-check"></i><span>Find people from bookings</span></button></span>
+        <button type="button" class="ta-btn ta-btn--primary" id="bsy-now" ng-if="vm.tab === 'status' || vm.tab === 'sync'" ng-click="vm.syncNow()" ng-disabled="vm.running || vm.starting"><i class="fas fa-sync-alt" ng-class="{'fa-spin': vm.running}"></i><span>{{ vm.running ? 'Syncing…' : 'Sync now' }}</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.allowed && vm.connected && !vm.first && vm.tab === 'status'"><mc-needs items="vm.needs" ok-text="Everything in BookedScheduler has a place here" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+
+  <!-- someone in the Admin area who is not an admin (an old grant): the refusal line, not the tabs -->
+  <section class="ta-card" ng-if="vm.allowed === false">
+    <mc-empty icon="fa-lock" title="Admins and super admins look after BookedScheduler" text="The connection, the matches and the syncs are changed by the club’s admins and super admins. Ask one of them, or ToAviate."></mc-empty>
+  </section>
+  <mc-who rows="vm.who" ng-if="vm.allowed && vm.connected && !vm.first && vm.tab === 'status'"></mc-who>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.loadOverview()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- a sync running (every tab shows it) -->
+  <section class="ta-card" data-card="running" ng-if="vm.allowed && vm.running">
+    <div class="bsy-work"><ta-runway text="{{ vm.runWords() }}" steps="['Reading BookedScheduler', 'Filing the bookings', 'Removing what was cancelled']" step="vm.runStep()"></ta-runway>
+      <mc-tiles items="vm.runTiles" cls="mc-tiles--5 bsy-count"></mc-tiles>
+      <p class="bsy-hint"><i class="fas fa-info-circle"></i>You can leave this page: the sync carries on. {{ vm.running.kind === 'full' ? 'Everything in the dates takes a few minutes.' : 'Changes only takes a few seconds.' }}</p></div>
+  </section>
+  <div class="ta-note ta-note--bad" ng-if="vm.runErr"><i class="fas fa-times-circle"></i><div>{{ vm.runErr }}</div></div>
+
+  <div class="bsy-contents" ng-if="vm.allowed && !vm.loading && !vm.err && vm.connected && !vm.first && vm.tab === 'status'"><div class="bsy-contents" ng-include="'views/v2/mc_bs_sync/_overview.html'"></div></div>
+  <div class="bsy-contents" ng-if="vm.allowed && !vm.loading && !vm.err && vm.connected && !vm.first && vm.tab === 'match'"><div class="bsy-contents" ng-include="'views/v2/mc_bs_sync/_match.html'"></div></div>
+  <div class="bsy-contents" ng-if="vm.allowed && !vm.loading && !vm.err && vm.connected && !vm.first && vm.tab === 'people'"><div class="bsy-contents" ng-include="'views/v2/mc_bs_sync/_people.html'"></div></div>
+  <div class="bsy-contents" ng-if="vm.allowed && !vm.loading && !vm.err && vm.connected && !vm.first && vm.tab === 'sync'"><div class="bsy-contents" ng-include="'views/v2/mc_bs_sync/_syncs.html'"></div></div>
+  <div class="bsy-contents" ng-if="vm.allowed && !vm.loading && !vm.err && (!vm.connected || vm.first || vm.tab === 'setup') && vm.wz"><div class="bsy-contents" ng-include="'views/v2/mc_bs_sync/_setup.html'"></div></div>
+
+  <!-- "Remove everything…": type PURGE (owner, 18 Nov) -->
+  <div class="ta-dlg-scrim" ng-if="vm.purge" ng-click="$event.target === $event.currentTarget && vm.purgeClose()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="bsy-dlg-t" data-dlg="purge">
+      <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><span class="ta-dlg__ic"><i class="fas fa-trash-alt"></i></span>
+        <div><div class="ta-dlg__title" id="bsy-dlg-t">{{ vm.purge.busy ? 'Removing everything…' : 'Remove everything that was brought in?' }}</div><div class="ta-dlg__sub">{{ vm.purge.busy ? 'Keep this open until it has finished' : 'This can’t be undone' }}</div></div>
+        <button type="button" class="ta-dlg__x" ng-if="!vm.purge.busy" ng-click="vm.purgeClose()" aria-label="Close" no-busy-guard>×</button></div>
+      <div class="ta-dlg__body" ng-if="vm.purge.busy"><ta-runway text="Removing what BookedScheduler brought in…" steps="['The bookings', 'The matches and the history', 'The temporary members']" step="vm.purge.step"></ta-runway></div>
+      <div class="ta-dlg__body" ng-if="!vm.purge.busy">
+        <div class="ta-panel"><span class="ta-sec-k">What is deleted</span><ul class="mc-effects">
+          <li><i class="fas fa-trash-alt mc-no"></i><span><b>{{ vm.plural(+vm.pp.bookings.go || 0, 'booking') }}</b> that came from BookedScheduler, {{ vm.nf(vm.pp.bookings.ahead) }} of them still to come.</span></li>
+          <li><i class="fas fa-trash-alt mc-no"></i><span><b>{{ vm.nf(vm.pp.matches.resources) }} aircraft and instructor matches and {{ vm.nf(vm.pp.matches.people) }} people matches.</b></span></li>
+          <li><i class="fas fa-trash-alt mc-no"></i><span><b>{{ vm.plural(+vm.pp.temp.go || 0, 'temporary member') }} that nothing names</b>: no flight, no training record, no invoice, no invitation.</span></li>
+          <li><i class="fas fa-trash-alt mc-no"></i><span>The sync history ({{ vm.nf(vm.pp.syncs) }} syncs).</span></li></ul></div>
+        <div class="ta-panel"><span class="ta-sec-k">What is kept</span><ul class="mc-effects">
+          <li><i class="fas fa-shield-alt mc-ok"></i><span><b>{{ vm.plural(+vm.pp.temp.kept || 0, 'temporary member') }}</b> who have a flight, a training record, an invoice or an invitation still open, and <b>{{ vm.plural(+vm.pp.bookings.kept || 0, 'booking') }}</b> that have been flown or invoiced. No record is left naming a person or a booking that is gone.</span></li>
+          <li><i class="fas fa-check mc-ok"></i><span>The connection, and every member with an account of their own.</span></li></ul></div>
+        <div class="ta-field bsy-purge" data-slot="type"><label class="ta-label" for="bsy-purge">Type PURGE to switch the button on</label>
+          <input class="ta-input" id="bsy-purge" ng-model="vm.purge.typed" placeholder="PURGE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <span class="ta-hint">{{ vm.purge.typed === 'PURGE' ? 'The button below is on.' : 'In capitals. This can’t be undone.' }}</span></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.purge.err"><i class="fas fa-times-circle"></i><div>{{ vm.purge.err }}</div></div>
+      </div>
+      <div class="ta-dlg__ft" ng-if="!vm.purge.busy"><button type="button" class="ta-btn" ng-click="vm.purgeClose()" no-busy-guard>Keep everything</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" ng-disabled="vm.purge.typed !== 'PURGE'" ng-click="vm.purgeGo()"><i class="fas fa-trash-alt"></i>{{ vm.purge.typed === 'PURGE' ? 'Remove everything' : 'Type PURGE first' }}</button></div>
+    </div>
+  </div>
+</main>

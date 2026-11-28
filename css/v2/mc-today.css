@@ -1,0 +1,363 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   Manage Club v2 — Ops → Today (who is out, who goes next, today so far) · package `today`, built 20 Nov 2026
+   Design: mockups/manage-club/booked-out.html + css/club-booked-out.css (copied below, section 1–8, verbatim except
+   --bko-on → the shared --mc-on). Section 9 = the app's own rules. Prefix bko-. Tokens only, on css/ta-base.css +
+   css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here). The only fixed colour is an aircraft's own
+   (--ac, set on the element as a custom property).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ═════ 1. the page bar's second row: "is this screen alive?" and the three places on the page ═════ */
+/* own: a live pill with a pulse (it answers "is this screen alive?"; a .ta-pill is a status word) */
+.bko-tools { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-width: 0; }
+.bko-live { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 12px 5px 10px; border-radius: var(--ta-r-pill); background: var(--ta-good-wash); border: 1px solid var(--ta-good-line); color: var(--ta-good-ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bko-live b { font-weight: 800; color: var(--ta-ink); }
+.bko-live__dot { position: relative; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ta-good); }
+.bko-live__dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--ta-good); opacity: 0; animation: bko-ping 2.4s ease-out infinite; }
+.bko-live--busy .bko-live__dot { animation: bko-blink 0.5s ease-in-out infinite alternate; }
+.bko-live--lost { background: var(--ta-bad-wash); border-color: var(--ta-bad-line); color: var(--ta-bad-ink); }
+.bko-live--lost .bko-live__dot { background: var(--ta-bad); } .bko-live--lost .bko-live__dot::after { display: none; }
+.bko-live--wait { background: var(--ta-paper-2); border-color: var(--ta-line); color: var(--ta-muted); }
+.bko-live--wait .bko-live__dot { background: var(--ta-faint); } .bko-live--wait .bko-live__dot::after { display: none; }
+/* own: links that scroll to the three lists, with their counts (they look like .ta-tabs, but nothing is switched) */
+.bko-jump { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); }
+.bko-jump a { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 4px 12px; border-radius: var(--ta-r-pill); font-size: 12.5px; font-weight: 700; color: var(--ta-ink-2); text-decoration: none; white-space: nowrap; }
+.bko-jump a:hover, .bko-jump a:focus { background: var(--ta-paper); color: var(--ta-ink); text-decoration: none; }
+.bko-jump b { min-width: 20px; padding: 1px 6px; border-radius: var(--ta-r-pill); background: var(--ta-paper); color: var(--ta-ink); font-size: 11.5px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.bko-jump a:hover b { background: var(--ta-paper-3); }
+.bko-jump b.is-bad { background: var(--ta-bad); color: var(--mc-on); } .bko-jump b.is-warn { background: var(--ta-warn-bg); color: var(--ta-warn-ink); }
+.bko-chime--on i { color: var(--ta-good); }
+
+/* the connection dropped: a band under the bar that says what you are looking at and what it is doing about it
+   (own: a headline, a sentence and a button; a .ta-note is one line. Its icon is the shared .ta-ic) */
+.bko-lost { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 16px; border-radius: var(--ta-r-card); background: var(--ta-warn-wash); border: 1px solid var(--ta-warn-line); color: var(--ta-warn-ink); }
+.bko-lost b { display: block; font-size: 14.5px; font-weight: 800; color: var(--ta-ink); }
+.bko-lost span { font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.bko-lost--back { background: var(--ta-good-wash); border-color: var(--ta-good-line); color: var(--ta-good-ink); }
+.bko-lost--in { animation: ta-open 0.3s ease-out backwards; }
+.bko-stale { opacity: 0.72; }
+
+/* ═════ 2. OVERDUE: impossible to miss, and it says what to do, in order ═════ */
+.bko-alarm { position: relative; display: grid; gap: 14px; padding: 16px; border-radius: var(--ta-r-card); background: var(--ta-paper); border: 2px solid var(--ta-bad); box-shadow: 0 0 0 5px var(--ta-bad-bg), var(--ta-shadow-2); overflow: hidden; }
+.bko-alarm::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--ta-grad-bad); }
+.bko-alarm--in { animation: ta-open 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.bko-alarm__hd { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding-top: 4px; }
+.bko-alarm__ic { position: relative; width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--ta-r-card); background: var(--ta-grad-bad); color: var(--mc-on); font-size: 21px; }
+.bko-alarm__ic::after { content: ""; position: absolute; inset: -5px; border-radius: calc(var(--ta-r-card) + 5px); border: 2px solid var(--ta-bad); opacity: 0; animation: bko-ping 1.8s ease-out infinite; }
+.bko-alarm__k { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ta-bad-ink); }
+.bko-alarm__t { margin: 1px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; color: var(--ta-ink); }
+.bko-alarm__t em { font-style: normal; color: var(--ta-bad-ink); font-variant-numeric: tabular-nums; }
+.bko-alarm__s { margin: 3px 0 0; font-size: 13.5px; color: var(--ta-ink-2); }
+.bko-alarm__acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.bko-alarm__steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: bko-step; }
+.bko-step { position: relative; display: grid; gap: 8px; align-content: start; padding: 12px 12px 12px 46px; border-radius: var(--ta-r-tile); background: var(--ta-bad-wash); border: 1px solid var(--ta-bad-line); min-width: 0; counter-increment: bko-step; }
+.bko-step::before { content: counter(bko-step); position: absolute; left: 12px; top: 12px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--ta-bad); color: var(--mc-on); font-size: 12.5px; font-weight: 800; }
+.bko-step__t { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.bko-step__s { font-size: 12px; line-height: 1.4; color: var(--ta-ink-2); }
+.bko-alarm__src { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.bko-alarm__src > i { margin-top: 2px; color: var(--ta-muted); }
+.bko-alarm__src b { color: var(--ta-ink); }
+
+/* a phone number you can read across a room, with what it is */
+.bko-tel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-width: 0; }
+.bko-tel__who { font-size: 12.5px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bko-tel__who small { font-weight: 500; color: var(--ta-muted); font-size: 12px; }
+.bko-tel__n { grid-column: 1; font-family: var(--ta-mono); font-size: 15px; font-weight: 700; letter-spacing: 0.02em; color: var(--ta-ink); white-space: nowrap; }
+.bko-tel__n--none { font-family: inherit; font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--ta-warn-ink); }
+.bko-tel .ta-ib { grid-column: 2; grid-row: 1 / span 2; }
+.bko-tel + .bko-tel { padding-top: 8px; border-top: 1px dashed var(--ta-line); }
+.bko-step .bko-tel + .bko-tel { border-top-color: var(--ta-bad-line); }
+
+/* ═════ 3. the fleet right now: one tile per aircraft, the ones that are out lifted off the ground ═════
+   (own: the fleet strip is this page's picture of the airfield, not a figure tile and not a chooser) */
+.bko-fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.bko-ac { position: relative; display: grid; gap: 3px; align-content: start; min-width: 0; padding: 10px 10px 9px 13px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); text-align: left; color: inherit; font: inherit; cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.15s ease; }
+.bko-ac::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--ac, var(--ta-line-2)); }
+.bko-ac:hover { border-color: var(--ta-line-2); box-shadow: var(--ta-shadow-1); }
+.bko-ac__reg { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; }
+.bko-ac__reg small { font-size: 11px; font-weight: 600; color: var(--ta-faint); }
+.bko-ac__st { display: flex; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 700; line-height: 1.25; color: var(--c, var(--ta-ink-2)); }
+.bko-ac__st i { font-size: 10.5px; }
+.bko-ac__s { font-size: 11.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bko-ac--out { background: var(--ta-paper); box-shadow: var(--ta-shadow-1); transform: translateY(-3px); }
+.bko-ac--out .bko-ac__st { --c: var(--ta-info-ink); }
+.bko-ac--pend .bko-ac__st { --c: var(--ta-accent); }
+.bko-ac--warn { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); } .bko-ac--warn .bko-ac__st { --c: var(--ta-warn-ink); }
+.bko-ac--bad { background: var(--ta-bad-wash); border-color: var(--ta-bad-line); } .bko-ac--bad .bko-ac__st { --c: var(--ta-bad-ink); }
+.bko-ac--good .bko-ac__st { --c: var(--ta-good-ink); }
+.bko-ac--overdue { border-color: var(--ta-bad); box-shadow: 0 0 0 3px var(--ta-bad-bg); }
+.bko-fleet__sum { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ta-muted); }
+.bko-fleet__sum b { color: var(--ta-ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* ═════ 4. the lists ═════ */
+/* a list's header is the card header's own pieces (.ta-card__icon + .ta-card__ttl) inside .ta-list__tools */
+.bko-legend { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
+.bko-anchor { scroll-margin-top: 70px; }
+
+/* who said it: the tracker's record (after the flight ended), ADS-B (a ground station heard it), or only what the pilot entered */
+.bko-src { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 11.5px; font-weight: 600; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bko-src i { flex: none; font-size: 10.5px; }
+.bko-src--trk { color: var(--ta-good-ink); } .bko-src--trk i { color: var(--ta-good); }
+.bko-src--adsb { color: var(--ta-accent); }
+.bko-src--typed { color: var(--ta-muted); }
+.bko-src--wrap { white-space: normal; align-items: flex-start; } .bko-src--wrap i { margin-top: 3px; }
+
+/* own: a row's title, the registration with its colour square (.ta-ac is the bordered tag, for use inside a sentence) */
+.bko-reg { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; }
+.bko-reg > i { width: 9px; height: 9px; border-radius: 3px; background: var(--ac, var(--ta-line-2)); }
+.bko-reg small { font-size: 11.5px; font-weight: 600; color: var(--ta-faint); }
+/* people on board: a plain .ta-pill */
+.bko-pob i { color: var(--ta-muted); }
+
+/* the route: home, the line, where to */
+.bko-route { display: grid; grid-template-columns: minmax(0, auto) minmax(28px, 1fr) minmax(0, auto); align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.bko-route__end { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--ta-muted); }
+.bko-route__end b { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: var(--ta-ink); white-space: nowrap; }
+.bko-route__end span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bko-route__line { position: relative; height: 18px; display: grid; place-items: center; }
+.bko-route__line::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--ta-line-2); }
+.bko-route__line i { position: relative; font-size: 11.5px; color: var(--ta-zone-ink, var(--ta-accent)); }
+
+/* a flight that is out: due back first, because that is the question */
+.bko-outlist { --ta-row-cols: 104px minmax(210px, 1.35fr) minmax(190px, 1.1fr) minmax(190px, 1.3fr) 150px 14px; }
+.bko-due { display: grid; gap: 1px; min-width: 0; width: 100%; }
+.bko-due__t { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.bko-due__s { font-size: 11.5px; font-weight: 700; color: var(--ta-muted); white-space: nowrap; }
+/* how far through its time out: the shared .ta-meter (its --warn / --bad tones) */
+.bko-due__bar { margin-top: 4px; }
+.bko-due__bar > .ta-meter__bar { display: block; }
+.bko-due--pend .bko-due__s { color: var(--ta-accent); }
+.bko-due--warn .bko-due__s { color: var(--ta-warn-ink); }
+.bko-due--bad .bko-due__t, .bko-due--bad .bko-due__s { color: var(--ta-bad-ink); }
+.bko-who { display: grid; gap: 2px; min-width: 0; width: 100%; }
+.bko-who__top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bko-who__crew { font-size: 12.5px; color: var(--ta-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bko-who__crew em { font-style: normal; font-weight: 700; color: var(--ta-muted); }
+.bko-where { display: grid; gap: 2px; min-width: 0; width: 100%; }
+.bko-where__t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ta-ink); }
+/* own: the chevron that stays on a computer too (.ta-row__chev is hidden from 769px, where a row's last column is its actions) */
+.bko-chev { font-size: 11px; color: var(--ta-faint); transition: transform 0.18s ease; justify-self: end; }
+:is(.bko-outlist, .bko-mini) .ta-row--open > .ta-row__main .bko-chev { transform: rotate(180deg); }
+.bko-row--bad > .ta-row__main { box-shadow: inset 4px 0 0 var(--ta-bad); background: var(--ta-bad-wash); }
+.bko-row--warn > .ta-row__main { box-shadow: inset 4px 0 0 var(--ta-warn); }
+.bko-row--flash > .ta-row__main { animation: bko-flash 1.6s ease-out; }
+
+/* an opened flight */
+.bko-outlist .ta-detail, .bko-mini .ta-detail { padding: 6px 16px 16px; }
+.bko-det { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.bko-det--3 { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(230px, 0.8fr); }
+.bko-det--one { grid-template-columns: minmax(0, 1fr); }
+.bko-say { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.bko-say > i { margin-top: 3px; color: var(--ta-muted); }
+.bko-say b { color: var(--ta-ink); }
+.bko-ppl { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.bko-ppl > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--ta-paper-3); }
+.bko-ppl > li:first-child { border-top: 0; padding-top: 2px; }
+.bko-ppl__n { font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.bko-ppl__r { display: block; font-size: 12px; color: var(--ta-muted); }
+.bko-ppl__tel { grid-column: 2; font-family: var(--ta-mono); font-size: 13.5px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; }
+.bko-ppl__tel--none { font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--ta-warn-ink); }
+.bko-ppl > li > .ta-ib { grid-column: 3; grid-row: 1 / span 2; }
+.bko-nok { grid-column: 2 / -1; display: grid; gap: 1px; margin-top: 4px; padding: 7px 10px; border-radius: 9px; background: var(--ta-paper-2); font-size: 12.5px; color: var(--ta-ink-2); }
+.bko-nok--in { animation: ta-open 0.2s ease-out backwards; }
+.bko-nok b { font-family: var(--ta-mono); font-weight: 700; color: var(--ta-ink); white-space: nowrap; }
+.bko-nok--none { background: var(--ta-warn-wash); color: var(--ta-warn-ink); }
+/* own: "what has happened" is kept small here on purpose (approved 18 Nov): a time and a line, no dots */
+.bko-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 12.5px; color: var(--ta-ink-2); }
+.bko-log li { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; }
+.bko-log time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ta-muted); }
+.bko-foothint { flex: 1 1 100%; }   /* a .ta-hint that takes the whole row of the foot */
+
+/* where it is, drawn simply (own: a drawing. Its labels are sized in the SVG's own 220-unit box, so they are not CSS pixels) */
+.bko-scope { display: grid; gap: 8px; margin: 0; min-width: 0; }
+.bko-scope svg { width: 100%; max-width: 210px; height: auto; margin: 0 auto; display: block; border-radius: 50%; background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.bko-scope figcaption { display: grid; gap: 3px; font-size: 12.5px; line-height: 1.4; color: var(--ta-ink-2); }
+.bko-scope figcaption b { color: var(--ta-ink); }
+.bko-scope__ring { fill: none; stroke: var(--ta-line); stroke-width: 1; }
+.bko-scope__nm { font-size: 7.5px; font-weight: 700; fill: var(--ta-faint); }
+.bko-scope__n { font-size: 9px; font-weight: 800; fill: var(--ta-muted); }
+.bko-scope__axis { stroke: var(--ta-line-2); stroke-width: 1.5; }
+.bko-scope__plan { stroke: var(--ta-line-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.bko-scope__dest { fill: var(--ta-paper); stroke: var(--ta-muted); stroke-width: 1.8; }
+.bko-scope__arrow { fill: var(--ta-muted); }
+.bko-scope__home { fill: var(--ta-zone, var(--ta-brand)); }
+.bko-scope__lbl { font-size: 8.5px; font-weight: 800; letter-spacing: 0.03em; fill: var(--ta-ink-2); }
+.bko-scope__ac path { fill: var(--ta-accent); stroke: var(--ta-paper); stroke-width: 1.5; }
+.bko-scope__ac--old path { fill: var(--ta-muted); }
+.bko-scope__pulse { fill: none; stroke: var(--ta-accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: bko-radar 2.4s ease-out infinite; }
+.bko-scope figcaption span { color: var(--ta-muted); font-size: 12px; }
+.bko-scope__warn { font-style: italic; }
+.bko-adsbline { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.bko-adsbline > i { color: var(--ta-accent); }
+.bko-adsbline > span { flex: 1 1 260px; min-width: 0; }
+.bko-adsbline b { color: var(--ta-ink-2); }
+.bko-adsbacts { display: inline-flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.bko-find__rows .bko-adsbacts { margin-left: 4px; vertical-align: baseline; }
+.bko-credit, .bko-scope figcaption .bko-credit, .bko-find__rows li.is-good > span .bko-credit { font-size: 11px; font-weight: 500; color: var(--ta-faint); }
+.bko-looked { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 12px; color: var(--ta-muted); }
+/* "Looking…": three dots that take turns (only while the look-up is out) */
+.bko-dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: 1px; }
+.bko-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--ta-accent); animation: bko-dot 1s ease-in-out infinite; }
+.bko-dots i:nth-child(2) { animation-delay: 0.15s; } .bko-dots i:nth-child(3) { animation-delay: 0.3s; }
+.bko-seen--in { animation: ta-open 0.25s ease-out backwards; }
+/* who can press, said to someone who can't: a .ta-note in the place of the buttons */
+.bko-find__foot > .bko-whocan { flex: 1 1 240px; }
+
+/* the facts of an open flight: short, label over value, nothing the row already says. The pairs are the shared .mc-kv;
+   what is added here is the quiet line under a value */
+.bko-kv { margin: 0; }
+.bko-kv dd { font-variant-numeric: tabular-nums; }
+.bko-kv dd small { display: block; margin-top: 1px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--ta-muted); }
+.bko-kv dd .ta-pill { vertical-align: 1px; }
+.bko-kv__wide { grid-column: 1 / -1; }
+/* own: "estimate" is dashed on purpose (a figure that was worked out, not entered); a .ta-tag is a plain grey label */
+.bko-est { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: var(--ta-r-pill); border: 1px dashed var(--ta-line-2); font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ta-muted); vertical-align: 2px; }
+.bko-log--sm { font-size: 12px; gap: 3px; padding-top: 8px; border-top: 1px solid var(--ta-paper-3); }
+
+/* past its due-back time: first find out where it is (calm), then two presses to the overdue actions */
+.bko-find { display: grid; gap: 12px; padding: 14px; border-radius: var(--ta-r-tile); background: var(--ta-paper); border: 1px solid var(--ta-warn-line); }
+.bko-find--in { animation: ta-open 0.22s ease-out backwards; }
+.bko-find__hd { display: flex; align-items: center; gap: 10px; }
+.bko-find__hd > div { min-width: 0; }
+.bko-find__hd h4 { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.bko-find__hd span { font-size: 12.5px; color: var(--ta-muted); }
+.bko-find__rows { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.bko-find__rows li { display: grid; grid-template-columns: 22px 118px minmax(0, 1fr); gap: 4px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--ta-paper-3); font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.bko-find__rows li > i { color: var(--ta-muted); font-size: 12px; text-align: center; }
+.bko-find__rows li > b { font-weight: 800; color: var(--ta-ink); }
+.bko-find__rows li.is-good > i { color: var(--ta-good); } .bko-find__rows li.is-good > span { color: var(--ta-ink); font-weight: 600; }
+.bko-find__foot { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding-top: 2px; }
+.bko-find__foot > span { flex: 1 1 240px; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.bko-find--s1 { border-color: var(--ta-bad-line); }
+.bko-known { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.bko-known__k { display: block; margin-bottom: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.bko-known p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ta-ink-2); }
+.bko-known p b { color: var(--ta-ink); }
+.bko-fuelbig { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.bko-fuelbig b { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.bko-fuelbig span { font-size: 12.5px; font-weight: 700; color: var(--ta-muted); }
+
+/* the two half-width lists: who goes next, and today so far */
+.bko-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.bko-mini .ta-row__main { grid-template-areas: none; grid-template-columns: 62px minmax(0, 1fr) auto 14px; gap: 4px 12px; align-items: center; padding: 11px 14px; }
+.bko-mini .ta-row__main > * { justify-self: start; min-width: 0; }
+.bko-mini .ta-row__main > .bko-chev { justify-self: end; }
+.bko-mini .ta-row__main > .bko-who { justify-self: stretch; }
+.bko-when { display: grid; gap: 0; font-size: 14.5px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.bko-when small { font-size: 11px; font-weight: 600; color: var(--ta-faint); }
+/* group headers are the shared .ta-group; here the right-hand side is a sentence, so it is not set in capitals */
+.bko-group > span:last-child { font-weight: 700; letter-spacing: 0; text-transform: none; font-size: 12px; color: var(--ta-muted); }
+/* own: one quiet line for a short list with nothing in it (.ta-empty is the full-size empty state of a page or a card) */
+.bko-none { display: flex; align-items: center; gap: 10px; padding: 16px; font-size: 13px; color: var(--ta-muted); }
+.bko-none i { color: var(--ta-good); }
+/* own: a list's last line, with a link (ta-base has no list footer) */
+.bko-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--ta-line); font-size: 12.5px; color: var(--ta-muted); }
+
+/* ═════ 5. dialogs ═════ */
+/* .ta-chips that wrap instead of scrolling sideways: these are choices inside a dialog or a half-width list */
+.bko-chips { flex-wrap: wrap; overflow: visible; }
+.bko-newtime { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.bko-newtime b { font-size: 30px; font-weight: 800; letter-spacing: -0.01em; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.bko-newtime s { font-size: 15px; color: var(--ta-faint); }
+.bko-newtime span { font-size: 12.5px; color: var(--ta-muted); }
+.bko-duewhat { display: grid; gap: 10px; }
+.bko-clash { display: grid; gap: 8px; }
+.bko-clash__one { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-warn-wash); border: 1px solid var(--ta-warn-line); }
+.bko-clash__t { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.bko-clash__t > i { margin-top: 3px; color: var(--ta-warn-ink); }
+.bko-clash__t b { color: var(--ta-ink); }
+.bko-msg { min-height: 86px; }
+.bko-working { padding: 18px 20px 22px; }
+
+/* ═════ 6. loading, and a brand-new club ═════ */
+/* the list's grey rows are MC.skel; the fleet strip keeps its own, the size of a tile */
+.bko-skelac { height: 66px; }
+.bko-first { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 6px; text-align: left; }
+.bko-first > div { display: grid; gap: 4px; align-content: start; padding: 12px; border-radius: var(--ta-r-tile); border: 1px solid var(--ta-line); background: var(--ta-paper-2); font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.bko-first b { font-size: 13.5px; color: var(--ta-ink); }
+.bko-first i { color: var(--ta-zone-ink); }
+
+/* ═════ 7. motion (each entrance is switched on for ONE render by the page and uses ta-base's ta-open; what is left here are
+   the slow, small loops that say something is live, and the one-off flash of a row that was just changed) ═════ */
+@keyframes bko-ping { 0% { opacity: 0.55; transform: scale(0.7); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes bko-blink { from { opacity: 1; } to { opacity: 0.35; } }
+@keyframes bko-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@keyframes bko-radar { 0% { opacity: 0.6; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes bko-flash { 0% { background: var(--ta-tint); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .bko-live__dot::after, .bko-live--busy .bko-live__dot, .bko-alarm__ic::after, .bko-scope__pulse, .bko-find--in, .bko-dots i, .bko-seen--in,
+  .bko-alarm--in, .bko-row--flash > .ta-row__main, .bko-nok--in, .bko-lost--in { animation: none; }
+  .bko-ac { transition: none; }
+}
+
+/* ═════ 8. phones ═════ */
+@media (max-width: 1080px) and (min-width: 769px) {
+  .bko-outlist { --ta-row-cols: 96px minmax(170px, 1.3fr) minmax(150px, 1fr) minmax(150px, 1.2fr) 146px 14px; }
+  .bko-alarm__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .bko-tools { width: 100%; }
+  .bko-live { flex: 1 1 auto; min-height: 40px; }
+  .bko-jump { width: 100%; }
+  .bko-jump a { flex: 1 1 0; justify-content: center; min-height: 40px; padding-inline: 6px; }
+  .bko-lost { grid-template-columns: auto minmax(0, 1fr); }
+  .bko-lost .ta-btn { grid-column: 1 / -1; min-height: 44px; }
+  .bko-alarm { padding: 14px 12px; }
+  .bko-alarm__hd { grid-template-columns: auto minmax(0, 1fr); }
+  .bko-alarm__ic { width: 44px; height: 44px; font-size: 18px; border-radius: var(--ta-r-tile); }
+  .bko-alarm__t { font-size: 20px; }
+  .bko-alarm__acts { grid-column: 1 / -1; justify-content: stretch; }
+  .bko-alarm__acts .ta-btn { flex: 1 1 100%; min-height: 46px; }
+  .bko-alarm__steps { grid-template-columns: minmax(0, 1fr); }
+  .bko-tel__n { font-size: 16px; }
+  /* the fleet becomes one row you swipe: every aircraft is still one tap away */
+  .bko-fleet { display: flex; overflow-x: auto; margin-inline: -16px; padding: 4px 16px 6px; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .bko-fleet::-webkit-scrollbar { display: none; }
+  .bko-ac { flex: 0 0 136px; min-height: 68px; scroll-snap-align: start; }
+  .bko-ac--out { transform: none; }
+  .bko-legend { display: none; }
+  .bko-fleet__sum { flex: 1 1 100%; gap: 4px 12px; }
+  .bko-fleetcard .ta-card__hd { flex-wrap: wrap; }
+  .bko-fleetcard .ta-card__ttl p { display: none; }
+  /* a flight that is out, on a phone: when + who on line one, the route and the status under it */
+  .bko-outlist .ta-row__main { grid-template-areas: "due who chev" "route route route" "where where where" "pill pill pill"; grid-template-columns: 84px minmax(0, 1fr) 14px; gap: 8px 12px; padding: 13px 14px; }
+  .bko-outlist .bko-due { grid-area: due; } .bko-outlist .bko-who { grid-area: who; } .bko-outlist .bko-route { grid-area: route; }
+  .bko-outlist .bko-where { grid-area: where; } .bko-outlist .ta-row__main > .ta-pill { grid-area: pill; justify-self: start; } .bko-outlist .bko-chev { grid-area: chev; align-self: start; margin-top: 6px; }
+  .bko-where__t { white-space: normal; }
+  .bko-outlist .bko-who__crew { white-space: normal; }
+  .bko-outlist .bko-reg small { display: none; }
+  .bko-det, .bko-det--3, .bko-known { grid-template-columns: minmax(0, 1fr); }
+  .bko-find { padding: 12px; }
+  .bko-find__rows li { grid-template-columns: 22px minmax(0, 1fr); }
+  .bko-find__rows li > span { grid-column: 2; }
+  .bko-find__foot .ta-btn { flex: 1 1 100%; min-height: 46px; }
+  .bko-kv { gap: 10px 12px; }
+  .bko-scope svg { max-width: 220px; }
+  .bko-cols { grid-template-columns: minmax(0, 1fr); }
+  .bko-mini .ta-row__main { grid-template-columns: 58px minmax(0, 1fr) 14px; padding: 12px 14px; }
+  .bko-mini .ta-row__main > .ta-pill { grid-column: 2 / -1; grid-row: 2; }
+  .bko-mini .ta-row__main > .bko-chev { grid-column: 3; grid-row: 1; }
+  .bko-ppl > li > .ta-ib, .bko-tel .ta-ib { width: 44px; height: 44px; }
+  .bko-ppl__tel { font-size: 15px; }
+  .bko-first { grid-template-columns: minmax(0, 1fr); }
+  .bko-newtime b { font-size: 26px; }
+}
+
+/* ═════ 9. the app's own rules (not in the mockup) ═════ */
+/* directive hosts draw nothing themselves: the markup inside is the mockup's */
+bko-scope { display: contents; }
+/* a ring button is a tel: link in the app (the mockup's is a button): keep the .ta-ib look on hover / focus */
+a.ta-ib, a.ta-ib:hover, a.ta-ib:focus { text-decoration: none; }
+a.ta-ib:hover, a.ta-ib:focus { color: var(--ta-ink); }
+/* the ADS-B Exchange link is a real link that opens a new tab */
+a.ta-link.bko-xlink:hover, a.ta-link.bko-xlink:focus { color: var(--ta-accent); }
+/* the jump links are <a href=""> (no hash navigation): no underline from the app's link rules */
+.bko-jump a, .bko-jump a:hover, .bko-jump a:focus { text-decoration: none; }
+/* a place with no number on file (the airfields carry none yet) */
+.bko-tel--place .bko-tel__n--none { color: var(--ta-muted); }
+/* a refusal said inside a dialog or a row's foot */
+.bko-err { flex: 1 1 100%; }
+/* the list is being read again (Refresh, after a change): the rows stay, a little dimmed */
+.bko-busy { opacity: 0.86; transition: opacity 0.15s ease; }
+/* the phone action bar is drawn by the mockup on phones only; on a computer the row itself has the buttons */
+@media (min-width: 769px) { .bko-actionbar { display: none !important; } }
+@media (max-width: 768px) { .ta-page.bko--bar { padding-bottom: 96px; } }

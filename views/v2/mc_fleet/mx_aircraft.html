@@ -1,0 +1,223 @@
+<!-- Manage Club v2 › Maintenance › one aircraft (mockup maintenance.html "One aircraft") — McFleetMxAircraftController as vm -->
+<main class="ta-page flt-page" data-e2e="flt-mx-aircraft">
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="fa-wrench" title="{{ vm.err === 'notfound' ? 'This aircraft is not in your fleet' : 'This aircraft could not be loaded' }}" text="{{ vm.err === 'notfound' ? 'It may have been removed from the club, or it belongs to another club.' : vm.err }}">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.toPlanner()" no-busy-guard><i class="fas fa-arrow-left"></i>All maintenance</button></mc-empty>
+  </section>
+
+  <div class="flt-contents" ng-if="vm.p">
+    <section class="ta-hero mc-hero" aria-label="{{ vm.p.reg }} maintenance">
+      <div class="ta-hero__top"><a class="ta-hero__back" ui-sref="dashboard.v2.mc_maintenance"><i class="fas fa-arrow-left"></i>All maintenance</a>
+        <flt-switch planes="vm.planes" current="vm.planeId" mx="true" on-go="vm.hopTo(id)"></flt-switch><mc-tag area="ops"></mc-tag></div>
+      <div class="mc-hero__row"><div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas fa-wrench"></i></span><div><div class="ta-hero__title">{{ vm.p.reg }}</div>
+        <div class="mc-hero__sub"><span>{{ vm.p.model }} · {{ vm.p.org ? 'maintained by ' + vm.p.org.title : 'no maintenance organisation' }}</span><span class="mc-hero__st" ng-class="'mc-hero__st--' + vm.p.st.tone"><i></i>{{ vm.p.st.label }}</span></div></div></div>
+        <div class="mc-hero__btns" ng-if="vm.can.manage || vm.can.offline"><button type="button" class="ta-hero__btn" ng-if="vm.can.manage" ng-click="vm.record()" no-busy-guard data-e2e="flt-record"><i class="fas fa-clipboard-check"></i>Record a check</button>
+          <button type="button" class="ta-hero__btn" ng-if="vm.can.offline && vm.p.offline" ng-click="vm.mxOpen('online')" no-busy-guard data-e2e="flt-online"><i class="fas fa-play"></i>Back online</button>
+          <button type="button" class="ta-hero__btn" ng-if="vm.can.offline && !vm.p.offline" ng-click="vm.mxOpen('offline')" no-busy-guard data-e2e="flt-offline"><i class="fas fa-ban"></i>Take offline</button></div></div>
+    </section>
+
+    <section class="ta-tiles flt-band" aria-label="{{ vm.p.reg }} at a glance">
+      <div class="ta-tile" ng-class="{'ta-tile--bad': vm.F.hoursTone(vm.p.m.hours_remaining) === 'bad', 'ta-tile--attn': vm.F.hoursTone(vm.p.m.hours_remaining) === 'warn'}"><span class="ta-tile__k"><i class="fas fa-hourglass-half"></i>Hours to next check</span>
+        <span class="ta-tile__v">{{ vm.p.m.next_maintenance ? vm.fmt.hm(vm.hoursLeft() > 0 ? vm.hoursLeft() : 0) : '—' }}</span><span class="ta-tile__s">{{ vm.p.m.next_check_type ? vm.chk(vm.p.m.next_check_type).short + ' check next' : 'The next check' }}<span ng-if="vm.p.m.extension"> · +{{ vm.p.m.extension.hours }} h extension</span></span>
+        <div class="ta-meter" ng-class="vm.F.hoursTone(vm.p.m.hours_remaining) ? 'ta-meter--' + vm.F.hoursTone(vm.p.m.hours_remaining) : ''"><div class="ta-meter__bar" style="--v: {{ vm.F.pct(vm.p.m.hours_remaining, 50) }}%"></div></div></div>
+      <div class="ta-tile" ng-class="{'ta-tile--bad': vm.F.daysTone(vm.p.m.days_remaining) === 'bad', 'ta-tile--attn': vm.F.daysTone(vm.p.m.days_remaining) === 'warn'}"><span class="ta-tile__k"><i class="fas fa-calendar-alt"></i>Days to next check</span>
+        <span class="ta-tile__v">{{ vm.p.m.next_maintenance ? (vm.daysLeft() > 0 ? vm.daysLeft() : 0) : '—' }}</span><span class="ta-tile__s">{{ vm.p.m.next_maintenance ? 'by ' + vm.fmt.date(vm.p.m.next_maintenance) : 'No check on record' }}</span>
+        <div class="ta-meter" ng-class="vm.F.daysTone(vm.p.m.days_remaining) ? 'ta-meter--' + vm.F.daysTone(vm.p.m.days_remaining) : ''"><div class="ta-meter__bar" style="--v: {{ vm.F.pct(vm.p.m.days_remaining, 182) }}%"></div></div></div>
+      <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-tachometer-alt"></i>Tacho</span><span class="ta-tile__v">{{ vm.tacho !== null && vm.tacho !== undefined ? vm.F.h1(vm.tacho) : '—' }}</span><span class="ta-tile__s">{{ vm.tacho !== null && vm.tacho !== undefined ? 'at the last book-in' : 'No reading recorded yet' }}</span></div>
+      <button type="button" class="ta-tile" ng-class="{'ta-tile--bad': vm.p.badDocs.length, 'ta-tile--attn': !vm.p.badDocs.length && vm.p.soonDocs.length}" ng-click="vm.setTab('certs')" no-busy-guard><i class="fas fa-chevron-right flt-tilechev"></i><span class="ta-tile__k"><i class="fas fa-file-alt"></i>Certificates</span>
+        <span class="ta-tile__v">{{ vm.p.withExp.length - vm.p.badDocs.length }}<small>of {{ vm.p.withExp.length }} valid</small></span><span class="ta-tile__s flt-1line">{{ vm.p.badDocs.length ? vm.p.badDocs[0].t + ' expired' : vm.p.soonDocs.length ? vm.p.soonDocs[0].t.split(' (')[0] + ': ' + vm.fmt.plural(vm.p.soonDocs[0].days, 'day') + ' left' : 'All in date' }}</span></button>
+      <button type="button" class="ta-tile" ng-class="{'ta-tile--bad': vm.openNoFly().length, 'ta-tile--attn': !vm.openNoFly().length && vm.p.defects.open > 0}" ng-click="vm.setTab('defects')" no-busy-guard><i class="fas fa-chevron-right flt-tilechev"></i><span class="ta-tile__k"><i class="fas fa-tools"></i>Reported defects</span>
+        <span class="ta-tile__v">{{ vm.p.defects.open || 'None' }}<small ng-if="vm.p.defects.open">open</small><small ng-if="!vm.p.defects.open && vm.p.defects.deferred">open · {{ vm.p.defects.deferred }} deferred</small></span>
+        <span class="ta-tile__s flt-1line">{{ vm.liveText() || 'Nothing reported' }}</span></button>
+    </section>
+
+    <div class="mc-tabsrow"><div class="ta-tabs" role="tablist" aria-label="{{ vm.p.reg }} maintenance">
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'overview'}" role="tab" aria-selected="{{ vm.tab === 'overview' }}" ng-click="vm.setTab('overview')" no-busy-guard><i class="fas fa-th-large"></i>Next check</button>
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'defects'}" role="tab" aria-selected="{{ vm.tab === 'defects' }}" ng-click="vm.setTab('defects')" no-busy-guard data-e2e="flt-tab-defects"><i class="fas fa-tools"></i>Defects<span class="ta-tab__n" ng-if="vm.p.defects.open">{{ vm.p.defects.open }}</span></button>
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'certs'}" role="tab" aria-selected="{{ vm.tab === 'certs' }}" ng-click="vm.setTab('certs')" no-busy-guard data-e2e="flt-tab-certs"><i class="fas fa-certificate"></i>Certificates</button>
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'parts'}" role="tab" aria-selected="{{ vm.tab === 'parts' }}" ng-click="vm.setTab('parts')" no-busy-guard data-e2e="flt-tab-parts"><i class="fas fa-cogs"></i>Engine &amp; propeller<span class="ta-tab__n" ng-if="vm.partsDue">{{ vm.partsDue }}</span></button>
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'history'}" role="tab" aria-selected="{{ vm.tab === 'history' }}" ng-click="vm.setTab('history')" no-busy-guard data-e2e="flt-tab-history"><i class="fas fa-history"></i>History</button>
+      <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'books'}" role="tab" aria-selected="{{ vm.tab === 'books' }}" ng-click="vm.setTab('books')" no-busy-guard data-e2e="flt-tab-books"><i class="fas fa-book"></i>Logbooks &amp; checks</button>
+    </div></div>
+    <div class="ta-note ta-note--bad" ng-if="vm.p.offline"><i class="fas fa-ban"></i><div><b>Offline until the end of {{ vm.p.offline.until | mcDayLong }}.</b> Nobody can book it or book it out.<span ng-if="vm.p.offline.notes"> {{ vm.p.offline.notes }}</span><span ng-if="vm.p.offline.by"> Taken offline by {{ vm.p.offline.by.name }}.</span>
+      <button type="button" class="ta-link" ng-if="vm.can.offline" ng-click="vm.mxOpen('online')" no-busy-guard>Bring it back online <i class="fas fa-arrow-right"></i></button></div></div>
+    <div class="ta-note" ng-if="!vm.p.offline && vm.p.st.tone !== 'good'" ng-class="vm.p.st.tone === 'bad' ? 'ta-note--bad' : 'ta-note--warn'"><i class="fas" ng-class="vm.p.st.ic"></i><div><b>{{ vm.p.st.label }}.</b> {{ vm.p.st.why }}</div></div>
+    <span class="mc-rule" ng-if="!vm.can.manage && vm.can.offline"><i class="fas fa-lock"></i><span>You can see this aircraft’s maintenance, take it offline or put it back online<span ng-if="vm.can.correct_hours">, and correct its logbook hours</span>. Recording checks, signing off defects and every other change is for the club’s admins and super admins.</span></span>
+    <span class="mc-rule" ng-if="!vm.can.manage && !vm.can.offline"><i class="fas fa-lock"></i>You can see this aircraft’s maintenance. Recording checks and changing it is for the club’s admins and super admins.</span>
+
+    <!-- ═════ Next check ═════ -->
+    <div ng-if="vm.tab === 'overview'" class="ta-stack">
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-wrench"></i></span><div class="ta-card__ttl"><h3>{{ vm.p.m.next_check_type ? 'Next: ' + vm.chk(vm.p.m.next_check_type).t.toLowerCase() : 'The next check' }}</h3><p>Due by hours flown or by date, whichever comes first</p></div>
+          <span class="ta-card__right" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mxOpen('ext')" no-busy-guard data-e2e="flt-ext"><i class="fas fa-hourglass-half"></i>Grant an extension</button></span></div>
+        <div class="ta-note ta-note--bad" ng-if="!vm.p.m.next_maintenance"><i class="fas fa-question-circle"></i><div><b>No check on record.</b> Record the last one and the countdown starts.</div></div>
+        <div class="flt-mgrid" ng-if="vm.p.m.next_maintenance">
+          <div class="ta-panel"><span class="ta-sec-k">By hours</span><div class="flt-big" ng-class="vm.F.hoursTone(vm.p.m.hours_remaining) ? 'flt-' + vm.F.hoursTone(vm.p.m.hours_remaining) : ''">{{ vm.fmt.hm(vm.hoursLeft() > 0 ? vm.hoursLeft() : 0) }}<small>left</small></div>
+            <div class="ta-meter" ng-class="vm.F.hoursTone(vm.p.m.hours_remaining) ? 'ta-meter--' + vm.F.hoursTone(vm.p.m.hours_remaining) : ''"><div class="ta-meter__bar" style="--v: {{ vm.F.pct(vm.p.m.hours_remaining, 50) }}%"></div></div>
+            <span class="flt-line"><b>{{ vm.fmt.hm(vm.p.m.hours_flown_since_check || 0) }}</b> flown since the {{ vm.last ? vm.chk(vm.last.maintenance_type).t.toLowerCase() + ' on ' + vm.fmt.date(vm.last.check_date) : 'last check' }}<span ng-if="vm.allowed() !== null">, which allowed {{ vm.allowed() }} hours</span><span ng-if="vm.p.m.extension && vm.p.m.extension.hours">, plus {{ vm.p.m.extension.hours }} from the extension</span>.<span ng-if="vm.ro"> At {{ vm.ro.rate }} hours a day it runs out around <b>{{ vm.ro.date | mcDayLong }}</b>.</span></span></div>
+          <div class="ta-panel"><span class="ta-sec-k">By date</span><div class="flt-big" ng-class="vm.F.daysTone(vm.p.m.days_remaining) ? 'flt-' + vm.F.daysTone(vm.p.m.days_remaining) : ''">{{ vm.daysLeft() > 0 ? vm.daysLeft() : 0 }}<small>days</small></div>
+            <div class="ta-meter" ng-class="vm.F.daysTone(vm.p.m.days_remaining) ? 'ta-meter--' + vm.F.daysTone(vm.p.m.days_remaining) : ''"><div class="ta-meter__bar" style="--v: {{ vm.F.pct(vm.p.m.days_remaining, 182) }}%"></div></div>
+            <span class="flt-line">Due by <b>{{ vm.p.m.next_maintenance | mcDayLong }}</b><span ng-if="vm.p.m.extension">, with the extension.</span><span ng-if="!vm.p.m.extension && vm.p.m.next_check_reason === 'certificate'">, the day the {{ vm.arcWord() }} expires.</span><span ng-if="!vm.p.m.extension && vm.p.m.next_check_reason !== 'certificate'">, the date set at the last check.</span></span></div>
+        </div>
+        <div class="ta-note ta-note--info flt-ext" ng-if="vm.p.m.extension"><i class="fas fa-hourglass-half"></i><span><b>Extension in force<span ng-if="vm.p.m.extension.until"> until {{ vm.p.m.extension.until | mcDate }}</span></b><span ng-if="vm.p.m.extension.until"> ({{ vm.fmt.plural(vm.extDays(vm.p.m.extension) || 0, 'day') }} left)</span><span ng-if="vm.p.m.extension.hours"><span ng-if="vm.p.m.extension.until"> and</span><span ng-if="!vm.p.m.extension.until">:</span> <b>+{{ vm.p.m.extension.hours }} hours</b> to the next check</span>.<span ng-if="vm.p.m.extension.granted_by"> Granted by {{ vm.p.m.extension.granted_by }}</span><span ng-if="vm.p.m.extension.recorded_at">, recorded {{ vm.p.m.extension.recorded_at | mcDate }}</span>.<span ng-if="vm.p.m.extension.until && vm.p.airworthiness_type !== 'ptf'"> It extends the ARC date with it.</span> It does not extend the <span ng-if="vm.p.airworthiness_type === 'ptf'">permit’s certificate of validity, the </span>radio licence or the insurance.</span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage && vm.p.m.extension.id" ng-click="vm.mxOpen('ev', vm.evById(vm.p.m.extension.id))" no-busy-guard>View or change</button></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.p.m.next_check_reason === 'certificate'"><i class="fas fa-certificate"></i><div><b>The date is set by the {{ vm.arcWord() }}, not by the check.</b> The {{ vm.arcWord() }} expires on {{ vm.p.m.next_maintenance | mcDate }}. Renew the {{ vm.arcWord() }} in the annual and the date moves.</div></div>
+        <div class="flt-cardfoot" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.record()" no-busy-guard><i class="fas fa-clipboard-check"></i>Record a check</button><button type="button" class="ta-btn" ng-click="vm.hangar()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book the hangar slot</button></div>
+      </section>
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>The last check</h3><p>Everything is counted from here</p></div>
+          <span class="ta-card__right" ng-if="vm.last && vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mxOpen('ev', vm.last)" no-busy-guard><i class="fas fa-pen"></i>Correct it</button></span></div>
+        <dl class="mc-kv mc-kv--3" ng-if="vm.last">
+          <div><dt>Check</dt><dd>{{ vm.chk(vm.last.maintenance_type).t }}</dd></div><div><dt>Released</dt><dd>{{ vm.last.check_date | mcDate }}<span ng-if="vm.timeOf(vm.last.check_date)"> at {{ vm.timeOf(vm.last.check_date) }}</span></dd></div>
+          <div><dt>By</dt><dd ng-class="{'mc-kv__v--quiet': !vm.last.checked_by}">{{ vm.last.checked_by || 'Not recorded' }}<span class="mc-kv__s" ng-if="vm.last.checked_by_licence">{{ vm.last.checked_by_licence }}</span></dd></div>
+          <div><dt>Hours it allowed</dt><dd>{{ vm.last.hours_remaining !== null ? vm.last.hours_remaining + ' h' : '—' }}</dd></div><div><dt>Next due date it set</dt><dd>{{ vm.last.expiry_date ? vm.fmt.date(vm.last.expiry_date) : '—' }}</dd></div>
+          <div><dt>Workpack</dt><dd ng-class="{'mc-kv__v--quiet': !vm.last.linked_workpack_number}"><button type="button" class="ta-ref flt-wpref" ng-if="vm.last.workpack_id" ng-click="vm.wpOpen(vm.last.workpack_id)" no-busy-guard><i class="fas fa-folder"></i>{{ vm.last.linked_workpack_number }}</button><span ng-if="!vm.last.workpack_id">None</span></dd></div>
+        </dl>
+        <span class="flt-line" ng-if="vm.last.description">{{ vm.last.description }}</span>
+        <div class="ta-note ta-note--bad" ng-if="!vm.last"><i class="fas fa-question-circle"></i><div><b>No check on record.</b> Record the last one and the countdown starts.</div></div>
+      </section>
+    </div>
+
+    <!-- ═════ Defects ═════ -->
+    <div ng-if="vm.tab === 'defects'" class="ta-stack">
+      <div class="ta-note ta-note--bad" ng-if="vm.openNoFly().length && !vm.p.offline"><i class="fas fa-ban"></i><div><b>Reported as “no fly”. It is yours to assess.</b> That is the reporter’s view: it emails the club’s admins and {{ vm.p.org ? vm.p.org.title : 'the maintenance organisation' }}, and stops no bookings. If you judge {{ vm.p.reg }} fit to fly, there is nothing to do. If not, press “Take offline” on the defect.</div></div>
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tools"></i></span><div class="ta-card__ttl"><h3>Reported defects</h3><p>From pilots at book-in, from instructors, or from you</p></div>
+          <span class="ta-card__right"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.mxOpen('defect')" no-busy-guard data-e2e="flt-def-new"><i class="fas fa-plus"></i>Report a defect</button></span></div>
+        <div class="flt-defs" ng-if="vm.live().length">
+          <div class="flt-def" ng-repeat="d in vm.live()" style="--sev: {{ vm.sev(d).c }}" data-e2e="flt-def">
+            <div class="flt-def__t">{{ d.defect }}</div>
+            <div class="flt-def__meta"><span class="ta-pill ta-pill--info" ng-if="d.status === 'deferred'"><i class="fas fa-calendar-alt"></i>Deferred to the next check</span><span class="ta-pill" ng-if="d.status !== 'deferred'" ng-class="'ta-pill--' + vm.sev(d).tone"><i class="fas" ng-class="vm.sev(d).ic"></i>{{ vm.sev(d).t }}</span>
+              <span><i class="far fa-clock"></i> {{ d.created_at | mcDay }}, {{ vm.fmt.time(d.created_at) }}<span ng-if="d.reported_by"> · {{ d.reported_by.name }}</span></span>
+              <button type="button" class="ta-link" ng-if="d.media_count" ng-click="d._media = !d._media" no-busy-guard><i class="fas fa-camera"></i>{{ vm.fmt.plural(d.media_count, 'photo') }}</button>
+              <button type="button" class="ta-ref flt-wpref" ng-if="d.workpack && d.workpack.id" ng-click="vm.wpOpen(d.workpack.id)" no-busy-guard><i class="fas fa-folder"></i>{{ d.workpack.number }}</button></div>
+            <div ng-if="d._media"><defect-media-gallery defect-id="d.id" club-id="vm.clubId" media-count="d.media_count" read-only="true"></defect-media-gallery></div>
+            <div class="flt-def__acts" ng-if="vm.can.manage || (vm.can.offline && d.no_fly && !vm.p.offline)"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.mxOpen('fix', d)" no-busy-guard data-e2e="flt-fix"><i class="fas fa-check"></i>It’s fixed</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage" ng-click="vm.defer(d)"><i class="fas fa-calendar-alt" ng-if="d.status === 'open'"></i>{{ d.status === 'open' ? 'Defer to the next check' : 'Reopen' }}</button>
+              <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.can.offline && d.no_fly && !vm.p.offline" ng-click="vm.mxOpen('offline')" no-busy-guard data-e2e="flt-def-off"><i class="fas fa-ban"></i>Take {{ vm.p.reg }} offline</button></div>
+          </div>
+        </div>
+        <mc-empty ng-if="!vm.live().length" icon="fa-check" title="No open defects" text="When a pilot reports one at book-in it appears here, and you get an email."></mc-empty>
+        <label class="ta-toggle" ng-if="vm.fixed().length"><input type="checkbox" class="ta-toggle__input" ng-model="vm.showOld"><span class="ta-toggle__txt"><span class="ta-toggle__t">Show fixed defects too</span><span class="ta-toggle__s">{{ vm.fmt.plural(vm.fixed().length, 'older defect') }} on record for {{ vm.p.reg }}</span></span><span class="ta-switch"></span></label>
+        <div class="flt-defs" ng-if="vm.showOld">
+          <div class="flt-def flt-def--done" ng-repeat="d in vm.fixed()" style="--sev: var(--ta-good)">
+            <div class="flt-def__t">{{ d.defect }}</div>
+            <div class="flt-def__meta"><span class="ta-pill ta-pill--good"><i class="fas fa-check"></i>Fixed</span><span><i class="far fa-clock"></i> {{ d.created_at | mcDay }}, {{ vm.fmt.time(d.created_at) }}<span ng-if="d.reported_by"> · {{ d.reported_by.name }}</span></span>
+              <button type="button" class="ta-ref flt-wpref" ng-if="d.workpack && d.workpack.id" ng-click="vm.wpOpen(d.workpack.id)" no-busy-guard><i class="fas fa-folder"></i>{{ d.workpack.number }}</button>
+              <span class="ta-ref" ng-if="d.workpack && !d.workpack.id">{{ d.workpack.number }}</span>
+              <button type="button" class="ta-link" ng-if="d.workpack && d.workpack.document" ng-click="vm.defDoc(d)" no-busy-guard><i class="fas fa-file-alt"></i>The workpack document</button></div>
+            <div class="flt-def__fix" ng-if="d.fix"><span class="flt-def__fixt">{{ d.fix.work_done }}</span><span class="flt-def__fixby"><i class="fas fa-user-check"></i>Signed off by <b>{{ d.fix.signed_by }}</b><span ng-if="d.fix.licence_no"> · {{ d.fix.licence_no }}</span><span ng-if="d.fix.signed_at"> · {{ d.fix.signed_at | mcDate }} at {{ vm.fmt.time(d.fix.signed_at) }}</span></span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ═════ Certificates ═════ -->
+    <div ng-if="vm.tab === 'certs'" class="ta-stack">
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-certificate"></i></span><div class="ta-card__ttl"><h3>Certificates and insurance</h3><p>What the aircraft must carry. Warnings start 30 days before a date.</p></div></div>
+        <div class="flt-docs">
+          <div class="flt-doc" ng-repeat="x in vm.p.docs" data-e2e="flt-cert">
+            <span class="ta-ic flt-doc__ic" ng-class="{'ta-ic--bad': x.tone === 'bad', 'ta-ic--warn': x.tone === 'warn'}"><i class="fas" ng-class="x.ic"></i></span>
+            <div class="flt-doc__txt"><span class="flt-doc__t">{{ x.t }}</span><span class="flt-doc__s">{{ x.s }}<span ng-if="x.extended && vm.p.m.extension"> · extended to {{ x.extended | mcDate }}<span ng-if="vm.p.m.extension.granted_by"> by {{ vm.p.m.extension.granted_by }}</span></span></span></div>
+            <span class="flt-doc__pill"><span class="ta-pill" ng-class="'ta-pill--' + x.pill.tone"><i class="fas" ng-class="x.pill.ic" ng-if="x.pill.ic"></i>{{ x.pill.label }}</span></span>
+            <span class="flt-doc__act"><button type="button" class="ta-ib" ng-if="x.file" ng-click="vm.viewDoc(x)" title="Open the {{ x.t }}" aria-label="Open the {{ x.t }}" no-busy-guard><i class="fas fa-external-link-alt"></i></button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage" ng-class="{'ta-btn--primary': x.tone === 'bad' || x.tone === 'none'}" ng-click="vm.mxOpen('doc', x)" no-busy-guard>{{ vm.docAction(x) }}</button></span>
+          </div>
+        </div>
+        <div class="ta-note"><i class="fas fa-info-circle"></i><div>Each update keeps the earlier certificate in the history. Whether an expired certificate <b>blocks</b> a booking or only warns is a club setting.</div></div>
+      </section>
+    </div>
+
+    <!-- ═════ Engine & propeller ═════ -->
+    <div ng-if="vm.tab === 'parts'" class="ta-stack">
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-cogs"></i></span><div class="ta-card__ttl"><h3>Engine and propeller</h3><p>What is fitted, and when each is due for overhaul: by hours or by date, whichever comes first</p></div></div>
+        <div class="flt-parts">
+          <div class="ta-panel flt-part" ng-repeat="x in vm.parts.engines.concat(vm.parts.props) track by x.id" data-e2e="flt-part">
+            <div class="flt-part__hd"><span class="ta-sec-k flt-part__k"><i class="fas" ng-class="x.icon"></i> {{ x.label }}</span>
+              <span class="ta-pill" ng-class="'ta-pill--' + vm.F.partPill(x, vm.p.rate14).tone" data-e2e="flt-part-pill"><i class="fas" ng-class="vm.F.partPill(x, vm.p.rate14).ic"></i>{{ vm.F.partPill(x, vm.p.rate14).label }}</span></div>
+            <div class="flt-part__t">{{ x.name }}</div><div class="flt-part__s">Serial {{ x.serial_no || '—' }} · fitted {{ x.fittedWords || 'on a day not recorded' }} · <span ng-if="x.hours_since_new_known !== false">{{ vm.F.h1(x.hours) }} h in total</span><span ng-if="x.hours_since_new_known === false">{{ vm.F.h1(x.flown) }} h flown since then, hours since new not recorded</span></div>
+            <div class="ta-note ta-note--warn flt-part__missing" ng-if="x.details_missing" data-e2e="flt-part-missing"><i class="fas fa-exclamation-triangle"></i><div><b>{{ x.label }} details not recorded: check and correct.</b>
+              <span ng-if="x.placeholder">ToAviate added this {{ x.kind }} on {{ x.placeholder.created_at | mcDate }} because {{ vm.p.reg }} had no {{ x.kind }} record. Its make, model and serial number are placeholders, and its hours count only the flights since {{ x.fittedWords || 'it was added' }}.</span>
+              <span ng-if="!x.placeholder">This {{ x.kind }} has no make, model or serial number on record.</span>
+              <button type="button" class="ta-link" ng-if="vm.can.manage" ng-click="vm.mxOpen('details', x)" no-busy-guard data-e2e="flt-part-details">Enter the details <i class="fas fa-arrow-right"></i></button>
+              <span ng-if="!vm.can.manage">An admin can enter them.</span></div></div>
+            <flt-limits part="x" rate="vm.p.rate14"></flt-limits>
+            <div class="flt-cardfoot"><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage" ng-click="vm.mxOpen('limits', x)" no-busy-guard data-e2e="flt-limits"><i class="fas fa-sliders-h"></i>Change the limits</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage" ng-click="vm.mxOpen('replace', { part: x, kind: x.kind, position: x.position || 1 })" no-busy-guard data-e2e="flt-replace"><i class="fas fa-exchange-alt"></i>Replace</button><span class="ta-sp"></span>
+              <button type="button" class="ta-link" ng-click="vm.book(x.kind, x)" no-busy-guard>Its logbook <i class="fas fa-arrow-right"></i></button></div>
+          </div>
+          <div class="ta-panel flt-part" ng-repeat="slot in vm.emptySlots track by slot.key">
+            <div class="flt-part__hd"><span class="ta-sec-k flt-part__k"><i class="fas" ng-class="slot.kind === 'engine' ? 'fa-cog' : 'fa-fan'"></i> {{ slot.kind === 'engine' ? 'Engine' : 'Propeller' }}<span ng-if="slot.pos > 1"> {{ slot.pos }}</span></span><span class="ta-pill ta-pill--muted"><i class="fas fa-clock"></i>Not entered yet</span></div>
+            <span class="flt-line">Until it is entered its logbook doesn’t start and no overhaul is counted down.</span>
+            <div class="flt-cardfoot" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.mxOpen('replace', { part: null, kind: slot.kind, position: slot.pos })" no-busy-guard data-e2e="flt-fit"><i class="fas fa-plus"></i>Enter the {{ slot.kind }}</button></div>
+          </div>
+        </div>
+        <div class="ta-note"><i class="fas fa-info-circle"></i><div>An overhaul limit never stops a booking by itself. It is shown here, and on <b>What’s due</b> once it is within 100 hours or 6 months, so the work can be planned.</div></div>
+      </section>
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-archive"></i></span><div class="ta-card__ttl"><h3>Earlier engines and propellers</h3><p>Taken off {{ vm.p.reg }}. Their logbooks are closed and kept.</p></div></div>
+        <div class="flt-docs" ng-if="vm.parts.earlier.length">
+          <div class="flt-doc" ng-repeat="x in vm.parts.earlier"><span class="ta-ic flt-doc__ic"><i class="fas" ng-class="x.icon"></i></span>
+            <div class="flt-doc__txt"><span class="flt-doc__t">{{ x.name }}</span><span class="flt-doc__s">Serial {{ x.serial_no || '—' }} · fitted {{ x.fittedWords || 'on a day not recorded' }} · removed {{ x.removedWords }} · {{ vm.F.h1(x.hours) }} h</span></div>
+            <span class="flt-doc__pill"><span class="ta-pill ta-pill--muted">Removed</span></span><span class="flt-doc__act"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.book(x.kind, x)" no-busy-guard>Its logbook</button></span></div>
+        </div>
+        <span class="flt-line" ng-if="!vm.parts.earlier.length">None yet. When an engine or propeller is replaced, the one that came off is listed here with its logbook.</span>
+      </section>
+    </div>
+
+    <!-- ═════ History ═════ -->
+    <div ng-if="vm.tab === 'history'" class="ta-stack">
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>Maintenance history</h3><p>Every check and extension, newest first. Open one to correct it.</p></div></div>
+        <div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="k in vm.evTypes" ng-class="{'ta-chip--on': vm.evType === k}" ng-click="vm.evType = k" no-busy-guard>{{ k === 'all' ? 'All' : vm.chk(k).short }}</button></div>
+        <ul class="flt-tl"><li ng-repeat="e in vm.evShown()"><button type="button" class="flt-ev" ng-click="vm.can.manage ? vm.mxOpen('ev', e) : null" no-busy-guard>
+          <span class="ta-ic ta-ic--sm" ng-class="e.maintenance_type === 'extension' ? 'ta-ic--info' : 'ta-ic--brand'"><i class="fas" ng-class="vm.chk(e.maintenance_type).ic"></i></span>
+          <span><span class="flt-ev__t">{{ vm.chk(e.maintenance_type).t }}</span>
+            <span class="flt-ev__s" ng-if="e.maintenance_type === 'extension'">+{{ e.hours_remaining || 0 }} hours<span ng-if="e.expiry_date">, until {{ e.expiry_date | mcDate }}</span> · {{ vm.evWho(e) }}</span>
+            <span class="flt-ev__s" ng-if="e.maintenance_type !== 'extension'">{{ e.hours_remaining !== null ? e.hours_remaining + ' hours to the next check' : 'Hours not recorded' }}<span ng-if="e.expiry_date">, due by {{ e.expiry_date | mcDate }}</span><span ng-if="e.next_check_type"> · next: {{ vm.chk(e.next_check_type).short.toLowerCase() }}</span> · {{ vm.evWho(e) }}</span>
+            <span class="flt-ev__s" ng-if="e.description">{{ e.description }}</span>
+            <span class="flt-ev__tags"><span class="ta-tag" ng-if="e.checked_by_licence"><i class="fas fa-id-badge"></i>{{ e.checked_by_licence }}</span><span class="ta-tag" ng-if="e.linked_workpack_number"><i class="fas fa-folder"></i>{{ e.linked_workpack_number }}</span></span></span>
+          <span class="flt-ev__d">{{ e.check_date | mcDate }}</span></button></li></ul>
+        <span class="flt-line" ng-if="!vm.events.length">Nothing on record yet.</span>
+      </section>
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-folder"></i></span><div class="ta-card__ttl"><h3>Workpacks</h3><p>The engineer’s job paperwork</p></div>
+          <span class="ta-card__right" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mxOpen('wp', null)" no-busy-guard><i class="fas fa-plus"></i>New workpack</button></span></div>
+        <div class="flt-docs" ng-if="vm.workpacks.length">
+          <div class="flt-doc" ng-repeat="w in vm.workpacks"><span class="ta-ic flt-doc__ic"><i class="fas fa-folder"></i></span>
+            <div class="flt-doc__txt"><span class="flt-doc__t"><span class="ta-ref">{{ w.number }}</span> {{ w.description }}</span><span class="flt-doc__s"><span ng-if="w.signatory">Signed by {{ w.signatory }} · </span>created {{ w.created ? vm.fmt.date(w.created) : '—' }}</span></div>
+            <span class="flt-doc__pill"><span class="ta-pill" ng-class="w.status === 'open' ? 'ta-pill--warn' : 'ta-pill--good'"><i class="fas" ng-class="w.status === 'open' ? 'fa-folder-open' : 'fa-check'"></i>{{ w.status === 'open' ? 'Open' : 'Completed' }}</span></span>
+            <span class="flt-doc__act"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mxOpen('wp', w)" no-busy-guard>Open</button></span></div>
+        </div>
+        <span class="flt-line" ng-if="!vm.workpacks.length">No workpacks yet. A workpack groups the paperwork of one job: the checks it covered and the defects it fixed.</span>
+      </section>
+    </div>
+
+    <!-- ═════ Logbooks & checks ═════ -->
+    <div ng-if="vm.tab === 'books'" class="ta-stack">
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book"></i></span><div class="ta-card__ttl"><h3>Logbooks</h3><p>Kept up to date from every flight and check</p></div></div>
+        <div class="ta-ovboxes">
+          <button type="button" class="ta-ovbox" ng-click="vm.book('airframe')" no-busy-guard><span class="mc-rowline"><span class="ta-ic"><i class="fas fa-plane"></i></span><b>Airframe</b><span class="ta-sp"></span><i class="fas fa-chevron-right ta-muted"></i></span><span class="flt-big">{{ vm.p.airframe_hours === null ? '—' : vm.F.h1(vm.p.airframe_hours) }}<small ng-if="vm.p.airframe_hours !== null">hours</small></span><span class="flt-line">Total time on the airframe</span></button>
+          <button type="button" class="ta-ovbox" ng-click="vm.engine() ? vm.book('engine', vm.engine()) : vm.setTab('parts')" no-busy-guard><span class="mc-rowline"><span class="ta-ic"><i class="fas fa-cog"></i></span><b>Engine</b><span class="ta-sp"></span><i class="fas fa-chevron-right ta-muted"></i></span>
+            <span class="flt-big">{{ vm.engine() ? vm.F.h1(vm.engine().hours) : '—' }}<small ng-if="vm.engine()">hours</small></span><span class="flt-line">{{ vm.engine() ? vm.engine().name + ' · ' + vm.F.partLeftWords(vm.engine(), true) : 'Not entered yet' }}</span></button>
+          <button type="button" class="ta-ovbox" ng-click="vm.prop() ? vm.book('propeller', vm.prop()) : vm.setTab('parts')" no-busy-guard><span class="mc-rowline"><span class="ta-ic"><i class="fas fa-fan"></i></span><b>Propeller</b><span class="ta-sp"></span><i class="fas fa-chevron-right ta-muted"></i></span>
+            <span class="flt-big">{{ vm.prop() ? vm.F.h1(vm.prop().hours) : '—' }}<small ng-if="vm.prop()">hours</small></span><span class="flt-line">{{ vm.prop() ? vm.prop().name : 'Not entered yet' }}</span></button>
+          <button type="button" class="ta-ovbox" ng-click="vm.book('journey')" no-busy-guard><span class="mc-rowline"><span class="ta-ic"><i class="fas fa-route"></i></span><b>Journey log</b><span class="ta-sp"></span><i class="fas fa-chevron-right ta-muted"></i></span><span class="flt-big">Flights</span><span class="flt-line">Every flight, as the pilots see it</span></button>
+        </div>
+      </section>
+      <section class="ta-card" ng-if="vm.p.requires_check_a"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-list"></i></span><div class="ta-card__ttl"><h3>Pilots’ pre-flight checks</h3><p>The Check A and transit checks done in the app before booking out</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.checks.length"><table class="ta-table"><thead><tr><th>When</th><th>Check</th><th>By</th><th class="ta-r">Fuel</th><th class="ta-r">Oil</th><th>Notes</th></tr></thead>
+          <tbody><tr ng-repeat="c in vm.checks"><td class="ta-nowrap">{{ c.checked_at | mcDay }}, {{ vm.fmt.time(c.checked_at) }}</td><td class="ta-nowrap">{{ c.check_type_name || c.check_type }}</td><td class="ta-nowrap">{{ c.first_name }} {{ c.last_name }}</td>
+            <td class="ta-r">{{ c.fuel_us_gallons !== null && c.fuel_us_gallons !== undefined ? (c.fuel_us_gallons | number:1) + ' US gal' : '—' }}</td><td class="ta-r">{{ c.oil_quarts !== null && c.oil_quarts !== undefined ? (c.oil_quarts | number:1) + ' qt' : '—' }}</td><td>{{ c.notes || '—' }}</td></tr></tbody></table></div>
+        <span class="flt-line" ng-if="vm.checks && !vm.checks.length">No pre-flight checks recorded yet.</span>
+      </section>
+      <section class="ta-card" ng-if="vm.can.manage">
+        <button type="button" class="mc-who__hd" ng-click="vm.toggleAdv()" aria-expanded="{{ vm.adv }}" no-busy-guard><i class="fas fa-sliders-h"></i><span class="mc-who__t">Advanced logbook tools</span><span class="mc-who__sum">Only when the logbooks look wrong</span><i class="fas fa-chevron-down mc-who__chev"></i></button>
+        <div ng-if="vm.adv">
+          <ta-runway ng-if="vm.toolBusy" compact="true" text="{{ vm.toolBusy === 'rebuild' ? 'Rebuilding ' + vm.p.reg + '’s logbooks…' : 'Rebuilding the tracker placeholders…' }}"></ta-runway>
+          <div class="ta-confirm" ng-if="vm.confirm && !vm.toolBusy" ta-esc="vm.confirm = null"><span><b>{{ vm.confirm === 'rebuild' ? 'Rebuild ' + vm.p.reg + '’s logbooks?' : 'Rebuild the tracker placeholders for ' + vm.p.reg + '?' }}</b> {{ vm.confirm === 'rebuild' ? 'They are recalculated from the flights and checks on record. Nothing is deleted.' : 'Unclaimed tracker flights are rebuilt from the tracker’s recordings. Claimed flights are not touched.' }}</span>
+            <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.runTool(vm.confirm)">Rebuild</button></div></div>
+          <div class="flt-cardfoot" ng-if="!vm.confirm && !vm.toolBusy"><button type="button" class="ta-btn" ng-click="vm.confirm = 'rebuild'" no-busy-guard><i class="fas fa-sync-alt"></i>Rebuild logbooks</button><button type="button" class="ta-btn" ng-click="vm.confirm = 'placeholders'" no-busy-guard><i class="fas fa-satellite-dish"></i>Rebuild tracker placeholders</button></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div ng-include="'views/v2/mc_fleet/_mx_dialogs.html'"></div>
+  <div ng-include="'views/v2/mc_fleet/_doc_dialog.html'"></div>
+</main>

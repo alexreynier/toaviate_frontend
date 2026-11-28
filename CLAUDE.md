@@ -278,6 +278,9 @@ Page-specific blocks follow the same convention: `members-page__*`, `member-deta
 | Focus ring | `0 0 0 3px rgba(59,130,246,0.12)` |
 
 ### Rules for new/redesigned UI
+- **No gendered pronouns in anything a person reads** (owner, 27 Nov 2026: "switch to non-gender with "they" just so that we
+  dont need to ask them what their pronouns are"): a student, member, instructor, passenger or anyone else is "they / them /
+  their", or named ("Laura has done everything…"). Applies to screens, toasts, e-mails, sample data and mockups alike.
 - Use the snazzy BEM classes; **no inline `style=""`**, no new `.panel`/`.table` screens.
 - Reuse existing component classes before adding new ones.
 - Put new page CSS in a dedicated `css/<feature>.css` file **and register it in both
@@ -705,7 +708,7 @@ per-browser switch. Nothing v1 changes when the switch is off. Build log, owners
   value already off the step (a tracker's 09:58 in a 5-minute field) is shown as it is and never changed by looking at it.
   **Owner's rule (11 Nov): BRAKES off / on and logbook OFF / ON BLOCKS = 5-minute steps; TAKE-OFF and LANDING = the minute.**
   `format` = the model: 'H:mm' (default, v1's), `HH:mm` (logbook), `date` (a Date on 1 Jan 1970 / null — what `type="time"`
-  gave; the amend dialog). **Where:** v2 book-in's four manual times (all step 5 — club times; the gap since the time before
+  gave; the amend dialog). **Where:** v2 book-in's four manual times (brakes off / on step 5, take-off / landing `step="1"`: owner, 22 Nov 2026, E10; the gap since the time before
   is a `.ta-hint` under the field — `vm.bk_time_gap`, list start `vm.bk_time_near`), the amend-times dialog
   `<claim-times-dialog>` (Claim a Flight + book-in; brakes 5, take-off / landing 1; date), the logbook entry's Off / On blocks
   and the SkyDemon import cards (step 5, HH:mm, `ng-disabled` on a skipped card), and the CLASSIC "Add flight" dialog
@@ -876,6 +879,330 @@ per-browser switch. Nothing v1 changes when the switch is off. Build log, owners
   stored label stays verbatim; Manage Club → Settings "Members Can Pay at the Card Machine" (`clubs.card_machine_members`,
   be-alex-3e C10; pay facts `machine.members_allowed` / `can_use`; v2 book-in + invoices honour it); SMS bulletins take
   `valid_from` / `valid_until` (C11; admin form sends plain YYYY-MM-DD, members see validity / Upcoming / Expired).
+
+## Manage Club v2 (built 19–20 Nov 2026; behind the v2 switch; not committed)
+
+Every Manage Club mockup + the v2 CAA form page, built by 21 packages beside v1 (owner, 19 Nov: "its time to build it all").
+**Master board, contracts, migrations, how to check:** `../mockups/v2-build/manage-club/README.md` (per-package reports
+`<pkg>-be|fe|review|fix.md`, shared rules `FACTS.md`, the owner's open questions `QUESTIONS.md`). The mockup sections below
+describe WHAT each page is; this section is how the build is put together.
+- **Files:** `js/v2/mc_<pkg>/` (+ `caa_form/`, `voucher_public/`), `views/v2/mc_<pkg>/`, `css/v2/mc-<pkg>.css` (one page prefix
+  per package, table in FACTS (b); renamed where the app already used the mockup's: `mci-`, `mtk-`, `mct-`). No native
+  `<select>`, `alert` / `confirm` / `prompt` in any of them (pickers below; confirmations are ta-dlg dialogs).
+- **Routing:** `dashboard.v2.mc_<page>` at `/dashboard/v2/manage_club/…` with the v1 state's param names; EVERY v1 Manage Club
+  state with a v2 page is `DesignRoutesProvider.map`ped (100 maps, dotted children and `:id` pages included; a merged page
+  takes the v1 path param as a query param); v2-only pages use `.classic()`. Public v2 pages: `<v1>_v2` at `/v2/…`
+  (`caa_form_confirm_v2`, `airfield_bookout_form_v2`, `airfield_bookout_display_v2`) and `voucher_claim[_code]` / `voucher_desk`
+  / `voucher_parent` (`/voucher[/:code]`); all in publicStates / publicPages, the kiosk-type ones in `idleExemptStates`.
+  Still classic (no v2): rental items, instructor charges, reminders, e-mail log, `payments_to`, `questionnaire_review`.
+- **Roles model (ONE admin tier, owner 21 Nov 2026: "admins are below super-admins and above all other staff roles"):**
+  club super admin (everything + grant / revoke roles, connect Xero / QuickBooks / Stripe, club details, the two-step rule) >
+  **admin** (= the Administrator switch, `members.is_manager`: every area AND the `accounting_staff` capability: void, fees,
+  Collect now, close a month, export, statistics costs, voucher refunds) > Ops staff (`ops`), Accounting staff (`accounting`
+  + `accounting_staff`). ToAviate STAFF hold every capability at every club, `super_admin` included (they manage CAA forms but
+  never sign; they can't sign off a check flight they didn't fly). Table `club_roles` (grants `ops` | `accounting`, never
+  deleted, revoke stamps); the grant `admin` ("Admin staff") is RETIRED: a new one is refused `ROLE_RETIRED`, an old row
+  still works and can be taken back, `<mc-who>` prints an `admin` row as "Admins". A grant keeps a membership with no end
+  date live for its roles only; ending a membership on purpose takes every grant back (the super admin flag stays); no
+  e-mail on grant / revoke. The word on every page is "admins", never "managers" / "Admin staff" (safety post names keep
+  "manager"). Backend: `AccessControl::clubRoles` / `holdsArea` / `isAccountingStaff`, `Models\McAccess::gate($auth, $club,
+  $need)` at the top of every v2 branch (FORBIDDEN /
+  NOT_A_MEMBER / NOT_FOUND). Frontend: `McRoles.load(club)` → `.can(area)` / `.is(flag)`; draw only what the person may do,
+  with a quiet line saying who can. The guard reads each state's `data.mcArea` (lowest area that opens it) + `mcOpen`
+  (`['sms_post']`, `['instructor']`, other areas). Grants are switched on the v2 member page ("What they can do").
+  ⚠️ v1 endpoints don't know the roles: a v2 page reusing one widens it ADDITIVELY (`|| McAccess::allows($auth, $club,
+  ['ops'])`, `@design both`) with a test on `api_tests/fixtures/McRoleFixtures.php` (a person in every role, clubs A + B).
+- **Shared club pieces** (`js/v2/mc_core/`, live demo `dashboard.v2.mc_pieces`, ToAviate staff): `<mc-bar>` (rows 2–3
+  transcluded; tag menu + Search, `/` and Ctrl+K from the home package), `<mc-tag>`, `<mc-needs>`, `<mc-who>`, `<mc-tiles>`,
+  `<mc-view>`, `<mc-steps>`, `<mc-delta>`, `<mc-effects>`, `<mc-skel>`, `<mc-empty>`; pickers `<mc-ac-pick>` (aircraft: types,
+  multi, free) and `<mc-pick>` (anything: people, airfields, times, server search `on-search`); `McClub` (which club),
+  `McFmt` + filters `mcMoney` / `mcDay` (+ `McFmt.card` = "Visa debit •••• 4242"; every card payment keeps `payments.brand /
+  last4 / method_used`, the money answers carry `card {brand, last4, funding, how}`), `McFleet` (one status per aircraft), `McPay.take()` / `.record()` (Take payment +
+  card machine dialogs on the money package's v2 endpoints). Extend a piece in its own file, backward-compatibly; never re-make one.
+- **Backend:** `manage_club/v2/{pkg}/{club}/{thing}[/{id}[/{action}]]` → `controllers/v2/mc_{pkg}.controller.php` →
+  `models/mc_{pkg}.model.php` (no routes.php edit); public `pub/v2/{pkg}/…` (no login, no Api-Key; each controller checks its
+  token and rate limit); My Account v2 reads keep their domain (`packages/v2/…`, `lubricant_receipts/v2/…`, `sms/v2/…`).
+  Contract stubs every package calls: `ClubSettingChanges::record` (settings history), `InvoiceLineKinds` (12 line kinds +
+  accounting codes), `AccountingPeriods::change_mode` (a closed month → credit note), `McNeeds::all` (each package's
+  `needs()` → the home's "Needs the club"). 109 migrations with the 21 Nov answers, all publish-before-migrate safe.
+- **Endpoint design marks** (owner: "mark the v1 design endpoints vs the v2 design endpoints"): a `@design v1 | v2 | both`
+  comment on every controller branch added or touched, one row per endpoint in `../backend/ops/design_endpoints/<pkg>.md`,
+  all gathered in `INDEX.md` there (729 rows: 525 v2, 137 both, 66 v1 — the v1 rows are what retires with v1).
+- **Write guard:** codes the v2 pages say themselves are in `HANDLED_V2_CODES`, honoured only on `/api/v1/(manage_club|pub|
+  caa_forms)/v2/` URLs (so a v1 screen keeps its generic toast); codes that arrive on other URLs go in `HANDLED_CODES`
+  (`KIOSK_LOCKED`, the book-out's `BRIEFING_REQUIRED` …); background v2 writes are in `SILENT_URL_PATTERNS`.
+- **Traps met:** a `*/` inside a `/* */` header comment (e.g. a `js/v2/*/*.js` glob) stops the whole app at boot — run
+  `node --check` on every v2 file; Grunt concatenates `js/v2/*/*.js`, so no top-level names outside your package prefix;
+  the 11 Nov My Account / Instructor v2 pages still hold 10 native selects (left, listed on the board).
+- **The owner's answers (21 Nov 2026; QUESTIONS.md section A, each with its `answers-*.md` on the board; not committed):**
+  - *Who may do what:* any instructor of the club books in / cancels a flight they are not on (the due-back time stays the
+    crew's and the office's); Ops staff take an aircraft offline / back online and correct an aircraft's logbook hours
+    (Q47; `can.correct_hours`), nothing else on the fleet pages; `clubs.claim_times_edit` now means off = nobody · `admins` =
+    Ops staff, admins, super admins, ToAviate staff (Claim a Flight list + book-in) · `staff` = the same PLUS instructors only
+    from that flight's v2 book-in (the page sends `book_in` = its sheet; else FORBIDDEN `detail: BOOK_IN_ONLY`; an instructor's
+    list rows carry `can_amend_times: false`); Ops staff also open, move and cancel bookings with
+    an admin's edit window (`Bookings::holds_ops_grant` → `edit_admission()`; never an override: the conflict answers carry
+    `can_currency_override` / `admin_can_override`); the Instructors page is read-only for Ops staff; Instructor / Free
+    booking / free flights / invite / import = admins + super admins; a check flight is signed off ONLY by its instructor
+    (`check_flight_offer/{pls}` → a dialog after the v2 book-in finish, js/v2/bookin/bookin_check_flight.js); fuel receipts
+    are checked by Ops + Accounting staff; "Save this card" = anyone who takes payments.
+  - *Account credit is used first* (`Models\AccountCredit`, tables `account_credit_uses`): every v2 payment, card renewals and
+    every direct debit ask only for the rest; credit beside a card is HELD and taken when the card succeeds; the screen asks
+    the server right before confirming (`CREDIT_CHANGED` → the new amount, Pay again) and a hold is only dropped after its
+    PaymentIntent is cancelled at Stripe; a failed / cancelled / charged-back bank payment gives the credit back once. Cash
+    taken FOR a sale pays exactly that sale (more = credit); "Add credit" pays the oldest first. Refunds return to source
+    (`McMoney::refund`, `refund_plan`; a part refund of a mixed payment is proportional). A failed direct debit ends the same
+    way on every path (failed + the bank's reason, the member e-mailed once, "Needs the club"; a GoCardless retry stays "with
+    the bank"). Classic pay screens do not use credit.
+  - *Walk-ins pay by card* (voucher desk, shop till): money endpoints by invoice id, access by club + role, McPay guest mode
+    (`GET …/money/{club}/buyer`); no credit / saved card / direct debit for them. The server finishes a paid sale itself.
+  - *Vouchers:* dual only (`VoucherStatus::instructor_refusal` → `VOUCHER_NEEDS_INSTRUCTOR` on every booking path; £0 at
+    book-in only with an instructor who is not the person flying; the charges end "Voucher CODE · worth £N"); on a voucher
+    flight brakes on may be up to 10 min before the landing (airborne never moves); a billing code per voucher flight
+    (`McVoucherSetup::sale_code`: flight → Setup › Rules → Accounting → none); reminders only for vouchers sold after
+    migration `…_vouchers_expiry_reminders`; the widget has a flight detail step (gallery + full description as TEXT) and
+    "Buy Voucher" is the default button.
+  - *Courses:* a booking that enrols someone records the fee `pending` and e-mails them; the first booked-in flight invoices
+    it (always Pay Now, never direct debit); club switch `clubs.members_book_enrolled_only` (off) → `NOT_ENROLLED_ON_COURSE`.
+  - *Flights / packages:* a free flight put back to "the member pays" uses the package first (`v2_packages_again`); making a
+    flight free on v2 Flights needs an admin.
+  - *Today / airfield:* ADS-B decides NOTHING ("flew" = the tracker's record only, classic too); club "Ops desk phone number"
+    + an airfield phone (ToAviate staff); the home-base departure is sent as briefing accepted, a destination PPR needs the
+    v2 tick; moving home turns off the tower links this club made and re-makes them at the new airfield; AirfieldHub
+    environment / stage = ToAviate staff only.
+  - *Safety:* "tell the safety manager about a new report" on by default (NULL = default); new hazard references end in a
+    random part (`HAZ-2026-0042-K7QD`, the whole reference needed for someone else's anonymous hazard); a step back clears a
+    change's approval.
+  - *Other:* a permit and its certificate of validity have two files (`plane_certificate.validity_certificate`); a
+    maintenance organisation sets its own airfield; placeholders for students with no account are per club
+    (`Models\PlaceholderPeople`); statistics split every flights / hours figure into claimed · not claimed yet; home "Now"
+    shows 5 then "and N more"; classic Invoices shows flight details again (`!(membership_id > 0)`).
+  - *For the owner:* `OWNER_SETUP.md` (what only he can do, release-day list), `EMAIL_WORDINGS.md`, `ACCOUNTANT_CHECK.md`.
+- **Lead checks** (scratchpad `mcbuild/lead/`): `di_check.js`, `map_walk.js` (every mapped v1 state → its v2 page, switch on
+  at 1440 + 390, and stays v1 with it off), `states_walk.js`, `suite3/run.py` (the API suite, resumable), `migcheck.php`.
+- **End-to-end night (21–22 Nov 2026; not committed; no migration):** ten groups walked every v2 Manage Club page on the real
+  local backend (every role, 1440 + 390, light + night); about 85 defects fixed. The owner's file is the board's
+  `MORNING_22NOV.md` (questions E1–E47); per-group reports `e2e-<group>.md`, shared-file fixes `e2e-shared-*.md`, the suite
+  `e2e-closing.md` (445 files, 3 failing, the same 3 as before: ClubStatsEndpoint, HideAircraftFromBooking, MemberDates).
+  Walk scripts: scratchpad `e2e/<group>/`; the shared defect list `e2e/SHARED.md`. Rules that changed and matter to a builder:
+  - `McRoles`: `STAFF_HOLDS` sits ABOVE `return service` (it was after it: `McRoles.is()` threw for ToAviate staff).
+  - Trackers: "nobody's placeholder" = `COALESCE(user_id,0) = 0 AND COALESCE(booking_id,0) = 0` in `fox_trackers.model.php`
+    (the combine path writes 0, not NULL); a move / take out / swap carries those flights and removes only the placeholders of
+    the recordings it floated. A moved waiting flight is rebuilt, so an amend / "Not me" on it is lost (E20).
+  - Book-in payers: `book_in_payers_allowed` follows `caller_may_work_any_flight` (Ops staff charge the flight's own payer);
+    v2 `staff_here()` also answers true when the context's `payer_options` lists someone else.
+  - `plane_crs`: a certificate linked to a check is never archived by a later one; a former maintenance organisation reads a
+    superseded certificate only for the time it was current (`AircraftDocumentAccess::window_span`).
+    `maintenance_workpacks/show_file/{name}` answers like `file/{name}` (what `<ta-doc-view>` asks).
+  - Flight edits: moving a PAID flight to another member invoices the new member at their own rates (server-calculated);
+    Cancel claim takes a declined fuel claim's take-back invoice with it; shop VAT must be a whole number (12.5 refused).
+  - Money: `take/drop` releases held credit when Take payment closes; McPay never preselects "Another card"; `NOT_SET_UP` for a
+    club with no Stripe account; a direct-debit shop package stays on hold until collected; `members.balance` never `-0`.
+  - Scheduler v2: a booking's `editable` (card Edit / Cancel, dragging) is ANDed with `Bookings::may_change_booking` once it has
+    ended. `bookings2Controller` reads the member's own rows with `MemberService.GetUserMemberships` (it asked `for_user` with a
+    user id: always FORBIDDEN), so `free_booking = 0` now gives the built read-only "Find a slot" state in both designs (E47).
+  - Accounting: `McAccountingExport::cell()` guards formula cells; "Last 30 days" = today and the 29 days before; a first code
+    with re-code on re-codes unexported lines in open months. Instruction prices are whole pounds (the column is an integer).
+  - Words: the classic Reminders page is the club's AIRCRAFT and paperwork reminders (home + Settings say so); the members list
+    rows say "Ops staff" / "Accounting staff"; the TV's public screens no longer say "a club manager".
+  - The three points left open that night (E21, E32, E10) were settled on 22 Nov: see the next bullet.
+- **22 Nov 2026 (the owner's answers to E1–E47 and N1–N11, built the same day; not committed; 9 migrations `2026_11_22_*`):**
+  the owner's file is the board's `DAY_22NOV.md` (questions N1–N34), his answers word for word `answers-22nov.md`, reports
+  `day22-<piece>.md` (prices, import, staff, decimals, money, people, fleet, flying, courses, small, home, trackers, sqlsweep,
+  bookoutwho). Rules a builder must know:
+  - **ToAviate staff = a club super admin of EVERY club, for their own requests** (owner: "so that they can help them").
+    Server: `AccessControl::clubMembership()` widens only the person signed in to the request (`actingUser`, set in routes.php;
+    `actsAsStaff`); checks about anyone else, crons and CLIs stay strict, so lists, counts and "who gets told" never gain
+    staff. Personal acts and signing use the strict `clubMembershipOwn / isClubMemberOwn / isClubManagerOwn` (never sign a CAA
+    form, countersign, sign off a solo, file a training record; never an instructor row; never offered Book out). Frontend:
+    `<mc-staff-club>` ("Change club", fed by the staff-only `GET manage_club/v2/roles/all_clubs`: id, name, town, airfield
+    only) in every `<mc-bar>` and on the home; the choice lives in `current_club_admin` (Rehydrate keeps it for staff only);
+    the v2 scheduler shows it as a chip "as ToAviate staff" (`scheduler/v2/day?club_id=`, honoured only for staff). Never
+    fake `access.*` arrays. **The flag `users.toaviate_staff` is database-only** (owner, 22 Nov: no switch): the tripwire test
+    `ToAviateStaffFlagLockTest::testNothingButTheMigrationWritesTheFlag` fails if any code names the column outside the
+    known reads.
+  - **Database helpers refuse unsafe ids and names** (`Database::sql_id` = a whole number, `sql_name` = a plain name, in
+    `insert / my_update* / update / delete / where() / prepared_*`): a refusal returns false / 0 like a failed query and logs
+    `[Database] … refused (called from file:line)`. Never paste a request value into SQL; a request key never becomes a
+    column name without a fixed list (`BOOKOUT_COLUMNS`, `PROFILE_FIELDS`, `InstructorCharges::WRITABLE` …). Tests
+    `SqlIdentifierSafetyTest`, `SqlSweepCallersTest`. Rental items, airfield writes, global settings and AirfieldHub
+    environments are access-gated now.
+  - **Money is DECIMAL** (56 columns; invoice lines (16,6), the rest (12,2), VAT rates (5,2), instruction prices (10,2)):
+    `database.class.php` hands each converted column back with its OLD PHP / JSON type, so pages see numbers as before; a new
+    `SUM(...)` sent raw to a screen is a string: add `+ 0E0` or cast. VAT rates go through `Database::rate_value()`, never
+    `intval()`; the shop takes 12.5%. Instruction prices and rental items hold pence.
+  - **A membership's end day is a member's day** (`MembershipLive`, UK day, used by every gate); "No end date" for an end 25
+    years or more ahead (`MembershipLive::far_future / end_words`, `McMbrModel.noEnd`). Never hand-write
+    `membership_ends > CURDATE()`.
+  - **Aircraft hours = one rule, `Models\LogbookHours`:** a correction is a RESET at its date and time (total = its hours +
+    every flight that took off after it); it never moves the starting figure; one dated later than now is refused (existing
+    ones can be moved with "Change the date"). `plane.airframe_total` is today's figure, `airframe_hours` the start.
+    `const AIRFRAME_START` ('logbook_start' | 'every_flight') is the owner's pending choice (N30): do not change it.
+  - **Booking outside currency (warn policy):** ONE shared dialog `<currency-ack-dialog>` (js/directives/currencyAckDialog.js,
+    css/currency-ack.css) for the v2 panel and Find a slot; stored in `booking_currency_acks`; staff and the pilot get
+    `booking.flag` (scheduler library 1.3.3 draws it); `CURRENCY_ACK_REQUIRED` is a handled code. The panel's "I am current"
+    tick shows only when the server says the pilot is not.
+  - **Trackers:** periods cannot overlap (`TRACKER_PERIOD_OVERLAP`, `TRACKER_OUT_BEFORE_IN`); the staff fit dialog's earliest
+    time = when the last tracker came out ("Use that time"). Short numbers (`fox_id`) are left alone on purpose (N1).
+  - **Workbook import:** rows unique per club; offered only where `clubs.workbook_import = 1` (The Pilot Centre; database
+    only; `NOT_AVAILABLE` elsewhere, staff included; the home index hides it through `feat`). Lesson names "12,13 - Circuits"
+    are read as exercise numbers only for rows the older rules gave no course.
+  - **Also:** package refunds are account credit only (`CREDIT_ONLY`) and `McCreditOff` takes credit off by hand; the
+    "payment taken" e-mail names what was paid for and the credit part; v2 book-in keeps the minute for take-off / landing;
+    My Account v2 has "Start this course" and Instructor Dashboard v2 "Enrol on a course" (same `enrol_one`); the examiner's
+    `/caa_form_confirm/:token` always opens v2; BookedScheduler sync = admins + super admins; dialog footers stay in view
+    (`.ta-dlg`, opt out `.ta-dlg--ft-flow`); date pickers take `dimPast` / `dayOff`; another club's instructor time off is
+    read-only (`OTHER_CLUB_TIME_OFF`).
+  - **Evening of 22 Nov (N12–N46, 15 migrations in all):** hand-entered aircraft times are UTC on v2 (`<ta-time not-after-now
+    utc-day>` asks "Is this local time?" when a time is an hour ahead in summer; classic check / correction times are still
+    stored UK-local, old rows not moved); an engine / propeller swap stores its time (`fitted_time` / `removed_time`; a flight
+    belongs to the part fitted at take-off); 25 aircraft got placeholder engine / propeller rows ("details not recorded") and
+    the deploy rebuilds every logbook once (`…_fleet_rebuild_logbooks`, after the two before it); **who may book out = the
+    booking's own pilot or instructor only, server-enforced** (`bookout_caller_is_booking_crew`, `bookout_named_refusal`;
+    admins and ToAviate staff refused; book-in / cancel / switch unchanged); `clubs.renewal_take_days` (1–60, default 14;
+    v2 Settings › Members; saved by McSettings' own UPDATE, never by `PUT clubs/{id}`) with caps 14 days for monthly and 45
+    for quarterly tiers; `PUT clubs/{id}` writes only `Clubs::SETTINGS_COLUMNS` (a new setting needs one edit there, or its
+    own save path), and vouchers / voucher flights / discount codes / engines / tracker uploads keep only their listed
+    columns; another club's staff see only the DATES of a shared instructor's time off and "Busy 10:00–11:00 at another
+    club" (`busy_for_viewer`, `InstructorHoliday::reason_hidden`); seven of The Pilot Centre's lessons are solo lessons and
+    the import's review has a "Lesson to choose" step (suggestions never applied without a press; "None of these" =
+    `course_id -1` on the row); no voucher page offers a slot shorter than the flight's "At the airfield" time
+    (`VoucherClaim::windows` always fits); Esc on a v2 dialog = `ta-esc="<the ×'s expression>"` on its scrim
+    (js/v2/core/esc.js), never a per-page handler; every screen reads an invoice's total from `Invoices::screen_total` (the
+    exact line sum rounded half up once; the PDF and the export still round per line: open question N47);
+    `Database::determine_type` binds true / false as 1 / 0 (before, a boolean lost the whole write silently).
+
+## Manage Club v2: the last classic pages (mockups of 23 Nov 2026; rental-items, instruction-prices and the two Settings tabs APPROVED and BUILT 23 Nov: see the section below; questionnaire-review APPROVED 25 Nov and instructor-dashboard/brief-to-book-out.html APPROVED 27 Nov, neither built yet)
+
+The classic Manage Club pages that still had no v2 page (checked against the route list on 23 Nov): rental items, the
+questionnaire review (for EVERY questionnaire, not only pre-solo; both v2 pages that list attempts still send the instructor
+to the classic page, so it must exist before v1 is retired), the aircraft reminders page and the e-mail log (in v2 Settings
+each is only a row that links to the classic page). Instruction prices are in v2 inside each course's "Instruction types and
+prices" card, with no page showing them all and no way to ADD an "every course" type. Mockups, on the index under "The last
+pieces": `manage-club/rental-items.html` (`rnt-`), `questionnaire-review.html` (`qrv-`; also "Is Sam ready for this lesson?"
+and a table of what v2 has for reading before and after), `instruction-prices.html` (`ipr-`), and two new tabs INSIDE the
+approved `settings.html` (Reminders · Emails sent; `settings-reminders.js`, `settings-emails.js`, section 11 of
+`club-settings.css`; its approved pages unchanged). The owner's file with what mapping found and the questions P1–P6:
+`../mockups/v2-build/manage-club/DAY_23NOV.md`. Found, not fixed: a rental item is never charged; written answers never reach
+a questionnaire's score and nothing can record "Not passed"; `InstructorCharges::get_all_for_course` leaves out the
+every-course prices at book-out; no reminder recipient can be added (the classic member list is always empty) so aircraft
+reminders go to the club's creator; e-mails for invoices / bookings / invitations are logged with no club.
+
+## Built on 23 Nov 2026 (three approved mockups + the runway preference; reviewed; not committed; 12 migrations `2026_11_23_*`)
+
+The owner's file: `../mockups/v2-build/manage-club/DAY_23NOV.md`; reports `prices23-*`, `rental-*`, `settings23-*`,
+`runway-*` on the board (`-be`, `-fe`, `-review`). Still classic-only afterwards: the questionnaire review (mockup awaiting
+review), `payments_to` (dead).
+- **Instruction prices** (`js/v2/mc_prices/`, `ipr-`): `dashboard.v2.mc_prices` (`/manage_club/courses/prices`), the Courses
+  hub's second tab; the three classic `instructor_charges` states map to it. ONE board `<ipr-course-prices>` draws both this
+  page and a course's own "Teaching and prices" card. Server `manage_club/v2/prices/{club}/…` (`McPrices`, `PriceChanges`);
+  types are written only through `InstructorCharges`. Rules: a type with `course_id` 0 / NULL is the club's own and is
+  offered on EVERY course at book-out and book-in (it was not, before 23 Nov); a used type is "no longer offered", never
+  deleted; the same name twice on a course = `DUPLICATE_NAME`; a save after someone else's change = `PRICE_CHANGED`;
+  `plane_log_sheets.tuition_price` (+ charge type) is stamped at book-in so a corrected flight keeps its price; choosing a
+  course at book-out takes the course's OWN type (never leaves an every-course one selected). The Pilot Centre has one
+  every-course price, "Flight instruction" £60 (migration); its lesson bookings almost never carry a course (BookedScheduler),
+  so what is pre-selected with no course is an open owner decision (B7).
+- **Rental items** (`js/v2/mc_rental/`, `rnt-`): `dashboard.v2.mc_rental` (Items · Who has what); `mc_rental_add` /
+  `mc_rental_item` are ALIASES that land on the list with a row open (a page walk "landing elsewhere" there is by design).
+  `Models\RentalHire` is the ONE place that counts availability by quantity (booking form read, conflict check, the page,
+  needs), with a per-club lock around check + write; a booking keeps what it already holds for the time it holds it.
+  Charged for the first time, on the v2 book-in only (`BookInCalculator`, `RentalHire::charge_block`): at the price stored on
+  the booking's item row; a booking once, an hour per started hour booked, a day per day touched, × quantity taken; never on
+  free, voucher or split flights; classic book-in still charges nothing (v1 frozen, owner: fine). Remove is soft ("Put it
+  back"; a 10 s Undo before members are e-mailed). Counting back is optional and never blocks (`<ta-rental-count>`,
+  js/v2/core/rentalcount.js: Items page, the v2 booking card, v2 book-in): Ops staff, admins and any instructor of the club.
+- **Settings › Reminders and Emails sent** (in `js/v2/mc_settings/`): two tabs and two in-place rows; `#reminders`,
+  `#email-log`; the classic `reminders` / `email_log` states map to them. `Reminders::club_recipient_plan` is the one rule
+  for the cron, the dry run and the page (never to someone who left; a muted person logged "not sent"; the club's creator as
+  the named fallback). **Every `send_email` call passes `$meta` as its 5th argument** (`club_id`, `source`, `kind`): a new
+  sender must too, or the club's log cannot show it (`ModelLoadOrderTest` and the capture hook in tests guard the mailer).
+  One-time links and account e-mails are never shown to a club. Delivery statuses come from `POST pub/v2/mail/postmark`
+  (secret in `mail_webhook_secret.php` above the web root via `\ServerSecrets`; unset = 503 and the page says "Sent", never
+  "Delivered"); never tested against a real Postmark account (owner's set-up).
+- **Your runway** (`TaRunwayPref` in js/v2/core/runway.js; card on v2 Profile): `users.runway` 1–36 or NULL (= 03 / 21, the
+  default for everyone and for signed-out visitors); `GET` / `PUT my_account/v2/preferences`; arrives in
+  `GET users/{id}/access`; the boot splash reads it from the slim `globals` cookie, so it goes at sign-out.
+
+## Built on 23–24 Nov 2026 (the owner's answers to B7, R1–R4, S1–S5, N39, N41–N47, P10; reviewed; not committed; 9 migrations)
+
+Reports on the board: `day23b-<name>.md` (course, rental2, mail2, mail3, mail4, video, renewals, totals, fleet, vouchers);
+the owner's words in `DAY_23NOV.md` sections 13–16. Rules a builder must know:
+- **A lesson is always on a course** (owner: "it isn't possible to have a lesson which is not on a course"): the v2 book-out and
+  v2 book-in refuse a training flight (lesson or supervised solo) with no course, `COURSE_REQUIRED` (field `course_id`), only when
+  the v2 page sends its key; never asked: voucher, maintenance, hire, a club with no courses, classic. Pre-chosen in order: the
+  book-out's, the booking's, the one live enrolment, the student's last lesson's course; the instruction type follows the course.
+  "<instructor> is on this flight as: The instructor | A passenger" (member PIC): a passenger-marked flight is a hire and is never
+  counted as that instructor's lesson (Hours Instructed, Records to File, debrief list, logbooks, statistics).
+- **Placeholder addresses** (`classes/placeholder_address.class.php`, the ONE definition: `bs<digits>@`, `tpc-import-…@`,
+  `a<digits>@toaviate.com`): the mailer never sends to one ("Not sent: no real address yet"); reminders treat it as no address.
+- **Reminders** (all three passes: clubs' aircraft, members' own expiry, maintenance organisations): one run at a time per club
+  (`GET_LOCK` on the run's connection), a failed send recorded as failed and tried three times in all (a bounced address once).
+- **"Possibly incorrect" address** (`UndeliverableAddress`): marked by a Postmark permanent bounce through the feed or the
+  mailer's 406 (never by a spam complaint); cleared by the person's "This address is right" (which first reactivates the address
+  at Postmark through `Models\PostmarkBounces`: lists by `emailFilter` WITHOUT `inactive=true`, which lags on the live account;
+  never called on local or in tests), an address change, or a later delivery. Staff never clear it.
+- **Lesson videos** (`CourseVideos`, `api/v1/cli/video_worker.php` every minute): uploaded in 2 MiB parts, converted with ffmpeg
+  (fixed argument lists, plain files only) to one H.264/AAC MP4 + a phone copy + a poster; played only through a session-tied
+  ticket checked on every byte range; originals removed after a good conversion (`KEEP_ORIGINALS`).
+- **Renew now** (v2 My Account › Memberships): from the reminder day to the end day, same ledger claim and price as the job, credit
+  first; NOT tied to `MEMBERSHIP_RENEWALS_DISABLED` (that stops only the job); no direct debit while `DD_COLLECTION_DISABLED`
+  (`DIRECT_DEBIT_OFF`). A renewal's direct debit that finally fails puts the old end date back (only while the end is the one that
+  renewal set); paying the invoice later restores it.
+- **Invoice pennies: ONE rule** `Models\InvoicePennies::split($lines)` for every PDF, export (Sage 50, Xero incl. `TaxAmount`,
+  QuickBooks, plain), the books, v2 screens and anything summing invoices: lines add up to the charged total; VAT rounded once per
+  rate per invoice (nearest penny). No "as closed" exception remains. Every amount sent to Stripe is whole pence. Membership lines
+  carry the club's VAT rate.
+- **Voucher times** (`VoucherClaim::slot_minutes`: "At the airfield", else the older length, else 2 hours): a holder / parent /
+  widget buyer picks only the club's booking times, nothing sooner than max(club notice, 24 h) (`TOO_SOON`, with "Ring the club on
+  …"), moves only to booking times for the full length (`VOUCHER_TIME_NOT_OFFERED`, scheduler too); staff place anything by hand.
+  A member cannot attach someone else's voucher (`VOUCHER_FROM_MY_VOUCHERS`); a move onto the instructor's other booking is refused.
+- **Rental:** v2 Flights › Change a flight › "Rental items" corrects a flight's rental charge (server price; paid or closed month =
+  credit note to account credit or a new invoice); counting back open to every Manage Club staff role and any instructor of the
+  club; a booking never booked out reads "Not taken".
+- **Fleet:** two or more aircraft with placeholder parts = ONE need "N aircraft need their engine and propeller details"
+  (`McFleet::part_details_needs`, the fleet page honours `?needs=part_details`); a part with no limit reads "No limit set"
+  (`FltCore.partPill`); `parts_of` returns engine 1 first, twins label "Engine 1 / Engine 2". G-DAKK is a twin (MEP, migration).
+- `Database::standard_query($sql, array())` binds nothing (an empty array raised "Wrong parameter count" before; same result).
+- Lead scratch helpers were lost on 24 Nov and re-made (`mcbuild/mint.py q | mint | off`, `mcbuild/env.sh`,
+  `mcbuild/lead/di_check.js`); a stopped builder is taken over with `build23b/CONTINUE.md` (recover its edits from its record).
+
+## Approved on 27 Nov 2026 (mockups only; nothing built; the owner's words in the board's `DAY_23NOV.md` sections 20–21)
+
+- `instructor-dashboard/brief-to-book-out.html`: ONE box "Before this lesson and a first solo" (the question "Might Laura go
+  solo today?" · "Yes, a potential solo" / "No, dual only", the course's first-solo checks, the REQUIRED authorisation as the
+  last row, then the lesson's reading); elsewhere one line whose missing items jump to the row and highlight it. Every solo
+  is a "potential solo" (the app's own term), never "will go solo".
+- **Examiners live in Instructors** (`manage-club/instructors.html`, third team view "Examiners"; shared sample
+  `manage-club/examiner-world.js` `EXW`): instructors who examine + visiting examiners in one grid of what each may examine
+  (PPL(A), LAPL(A), NPPL(A), SEP, IR(R), IR, CPL(A)); NO certificate dates are held; the examiner number is optional (typed on
+  the first CAA form, remembered). Any club staff (super admins, admins, Ops, Accounting, the Head of Training) changes who
+  examines. Taking an examiner away CANCELS their arranged skill tests (student + instructor told). The 25 % rule (FCL.1005,
+  to check) warns, never blocks. A member who examines but doesn't instruct is invited as a visiting examiner.
+- **Courses** (`manage-club/courses.html`): the 24 Nov "Before the first solo" additions and the "Skill test" card (reads
+  examiners from Instructors; "Arrange a skill test": the aircraft booked 4:00 by default, free aircraft first, a booked one
+  choosable with a "needs moving" line; admins, Ops staff and the student's own instructor arrange; paper result = admins).
+- **The examiner's page** (`instructor-dashboard/examiner.html`, NEW, prefix `exm-`): a visiting examiner signs in with an
+  e-mailed 6-digit code (no password), sees only the aircraft of their test and the student they examine (+ club documents)
+  until 14 days after the last test and its paperwork are done (retests included), records Pass / Partial pass / Fail with
+  sections and a report, and gets SRG2128 prepared (SRG2129 on partial / fail) to sign here, print or e-mail; an instructor
+  who examines sees the same page inside the Instructor Dashboard. Never anything flight-related (the student books out).
+- **No gendered pronouns** in anything a person reads (rule above); swept through every mockup on 27 Nov.
+- The "where it is" card (`.cff-now`) has no coloured left bar any more: removed from the mockups AND the built
+  `css/v2/caa-form.css` (owner: "lets remove the colour bar there too").
+- Kit fix: `_kit/kit.js` restores the caret in a `type="email"` field after a re-render (letters went in backwards before).
+- **The owner's answers, 28 Nov** (board section 22; drawn into the same three mockups; `EXW` in examiner-world.js carries
+  them): the aircraft is booked for 4:00 unless an admin sets another length in the course's skill test section
+  (`EXW.AIRCRAFT_MINUTES`); a visiting examiner sees the test, its aircraft and the student's WHOLE record from the moment
+  they are put on the test until 2 weeks after its paperwork (they are e-mailed the signed form); a saved signature stays
+  with the visiting examiner's account (later: ask them to become regular users); the result is entered on the day or the
+  next day (`EXW.RESULT_DAYS_AFTER`); a PASS marks the course complete and tells nobody; the Head of Training signs the
+  training organisation's section; the examiner is e-mailed when their test is cancelled; a partial pass carries over
+  (usually the same examiner; another examiner reads the earlier SRG2129); LAPL(A) = SRG2127 and NPPL(A) get forms of their
+  own (no templates yet; the NPPL(A) form number is to confirm).
+  All three re-APPROVED by the owner with these answers on 28 Nov (indexes "Approved · 28 Nov"); the small points left
+  take what is drawn (a Pass completes the course even with another requirement open; admins + super admins set the
+  aircraft length; a kept signature is offered switched off).
 
 ## Manage Club v2 mockups — stage 3 (12 Nov 2026; aircraft, maintenance, instructors, members, lubricant-receipts APPROVED 16 Nov, memberships 14 Nov; courses + invoices-payments awaiting review; nothing built)
 
@@ -1448,10 +1775,13 @@ desktop|phone` (122 each), `tv_walk.js` (86) · `uniform/admin/walk/settings_wal
 
 **Approvals on 18 Nov 2026 (owner; usual terms, nothing built):** booked-out, settings, safety, statistics, home (the Manage Club
 dashboard), invoices-payments, `my-account/packages.html`, and two mockups drawn by ANOTHER session, `manage-club/shop.html` and
-`manage-club/flights.html` (their notes are not in this file: read each mockup's own notes before building). Still awaiting the
-owner's word: trackers (redrawn in two stages), `instructor-dashboard/caa-form.html`, courses, training,
-`manage-club/packages.html`, (the aircraft switcher in aircraft / maintenance was re-approved on 19 Nov).
+`manage-club/flights.html` (their notes are not in this file: read each mockup's own notes before building). Nothing in the
+Manage Club set still awaits the owner's word: courses, training and `manage-club/packages.html` were approved on 19 Nov (the
+index says so), the aircraft switcher in aircraft / maintenance was re-approved on 19 Nov, and trackers (the v2 "now" stage, its
+"to confirm" readings taken as drawn) and `instructor-dashboard/caa-form.html` were approved on 21 Nov (QUESTIONS.md Q96).
 Approved on 19 Nov: the voucher set (five), accounting, club-documents, the airfield set (three), bs-sync. The mockup index shows "Approved · 18 Nov".
+**After this release (owner, 21 Nov; `../mockups/v2-build/manage-club/PLAN.md`, last section):** mock first, then build: several
+airfields per club (start from a base airfield per aircraft), the engineer's view, the engineering companies pages.
 
 **Round 4 (owner, 18 Nov 2026: "build the remaining mockups for Manage Club"; drawn by eight agents from ONE shared brief, scratchpad
 `round4/BRIEF.md`; all awaiting review, nothing built):** `instructor-dashboard/caa-form.html` (the CAA form page itself), and in
@@ -1522,7 +1852,7 @@ cancel (reason; not once the record or ADS-B shows it flew), ring or message. No
 or the book-in says so). Roles: "Signed in as" Ops staff · Admin staff · club manager · club super admin · instructor. **"The aircraft has not returned",
 "Start the overdue actions" and "Stand down" are the office's only (owner, 18 Nov, for now):** an instructor sees the late flight
 and "Where is G-…?", can ring and look it up, gets "Only the office can mark it as not returned: managers, Ops staff, Admin staff and
-super admins" in place of the button, and sees the office's press 1 and press 2 read only; otherwise an instructor changes only
+super admins" in place of the button, and sees the office's press 1 and press 2 read only; (since 21 Nov any instructor of the club may book in / cancel a flight they are not on) otherwise an instructor changes only
 flights they are on. **ADS-B is free and ASKED FOR (owner, 18 Nov 2026):** adsb.lol, looked up only on demand and kept 60 s, plus the link to ADS-B
 Exchange's own map (new tab, always there). Viewer setting "ADS-B" = `ask` (default: an opened flight has "Look for G-… on ADS-B" →
 "Looking…" → the scope + its age + "Looked up at 14:20. Kept for a minute." + "Look again" + the credit "Position from adsb.lol

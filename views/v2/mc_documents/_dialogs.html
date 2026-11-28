@@ -1,0 +1,221 @@
+<!-- Club documents dialogs (McDocumentsController): Add documents · Replace the file (a document or a set of terms) · Edit details ·
+     a section · who has opened it · ask them to confirm · See it as. ta-base .ta-dlg-scrim > .ta-dlg (a sheet on phones). -->
+
+<!-- ══ Add documents ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'add'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="cdo-ad-t" ng-click="$event.stopPropagation()" data-e2e="cdo-add-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard ng-if="!vm.ad.busy">×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-cloud-upload-alt"></i>Add documents</div>
+      <div class="ta-dlg__title" id="cdo-ad-t">{{ vm.ad.busy ? 'Adding ' + vm.adGood().length + (vm.adGood().length === 1 ? ' document' : ' documents') : vm.ad.files.length ? vm.adGood().length + (vm.adGood().length === 1 ? ' document' : ' documents') + ' to add' : 'What are you adding?' }}</div>
+      <div class="ta-dlg__sub">{{ vm.ad.files.length ? 'Check the titles: they are what members read' : 'To ' + vm.club + '’s shelf' }}</div></div>
+    <div class="ta-dlg__body" ng-if="vm.ad.busy"><div class="cdo-flying"><ta-runway text="Keep this page open until they are on the shelf." steps="vm.ad.steps" step="vm.ad.step"></ta-runway></div></div>
+    <div class="ta-dlg__body" ng-if="!vm.ad.busy">
+      <label class="ta-drop" ng-if="!vm.ad.files.length"><input type="file" multiple class="cdo-fileinput" cdo-files="vm.addFiles($files)" data-e2e="cdo-add-input"><span class="ta-drop__ic"><i class="fas fa-cloud-upload-alt"></i></span>
+        <span class="mc-block"><span class="ta-drop__t mc-block">Drop files here, or choose them</span> <span class="ta-drop__s">PDF, Word, Excel, pictures, video or zip. Several at once is fine.</span></span></label>
+      <div class="cdo-files" ng-if="vm.ad.files.length">
+        <div class="cdo-file" ng-repeat="f in vm.ad.files track by $index" ng-class="{'cdo-file--up': f.ok && f.fresh, 'cdo-file--bad': !f.ok}" style="--t: {{ (0.7 + $index * 0.35).toFixed(2) }}s">
+          <cdo-cover doc="f" n="34" club="{{ vm.club }}" pic="f.cover"></cdo-cover>
+          <div class="cdo-file__body">
+            <input class="ta-input" ng-if="f.ok" id="cdo-ad-t{{ $index }}" ng-model="f.title" maxlength="120" placeholder="A title members will recognise" aria-label="Title for {{ f.name }}" data-e2e="cdo-ad-title">
+            <b ng-if="!f.ok">{{ f.name }}</b>
+            <div class="cdo-file__nm"><i class="fas fa-check-circle cdo-file__ok" ng-if="f.ok"></i><span ng-if="f.ok">{{ f.name }} · {{ vm.size(f.bytes) }}</span>
+              <span ng-if="!f.ok"><i class="fas fa-times-circle"></i> Can’t be added: .{{ f.ext || '?' }} files are not accepted</span></div>
+            <div class="cdo-file__bar" ng-if="f.ok"><i></i></div>
+          </div>
+          <button type="button" class="ta-ib" ng-click="vm.adRm($index)" aria-label="Leave out {{ f.name }}" no-busy-guard><i class="fas fa-times"></i></button>
+        </div>
+      </div>
+      <label class="ta-drop ta-drop--row" ng-if="vm.ad.files.length"><input type="file" multiple class="cdo-fileinput" cdo-files="vm.addFiles($files)"><span class="ta-drop__ic"><i class="fas fa-cloud-upload-alt"></i></span><span><span class="ta-drop__t">Add more</span> <span class="ta-drop__s">Drop them here, or choose them</span></span></label>
+      <div class="ta-note ta-note--bad" ng-if="vm.ad.err"><i class="fas fa-exclamation-circle"></i><div ng-bind-html="vm.ad.err"></div></div>
+      <div class="ta-field" ng-if="vm.ad.files.length && vm.secs.length"><label class="ta-label" for="cdo-ad-s">Put {{ vm.adGood().length === 1 ? 'it' : 'them' }} in</label>
+        <mc-pick ng-model="vm.ad.sec" list="vm.secOptsOther" noun="section" icon="fa-folder" pick-id="cdo-ad-s"></mc-pick><span class="ta-hint">You can move any of them afterwards.</span></div>
+      <span class="ta-hint" ng-if="vm.ad.files.length && !vm.secs.length"><i class="fas fa-info-circle"></i> No sections yet: they go on the shelf as they are, and you can group them later.</span>
+      <div class="ta-field" ng-if="vm.ad.files.length"><span class="ta-label">Who can see {{ vm.adGood().length === 1 ? 'it' : 'them' }}</span>
+        <div class="cdo-aud"><div class="ta-seg" style="--seg-n: 4" role="radiogroup" aria-label="Who can see them">
+          <button type="button" class="ta-seg__opt" ng-repeat="a in vm.AUDS track by a" ng-class="{'ta-seg__opt--on': vm.ad.aud === a}" role="radio" aria-checked="{{ vm.ad.aud === a }}" ng-click="vm.adAud(a)" no-busy-guard>
+            <i class="fas {{ vm.AUD[a].ic }}"></i>{{ vm.AUD[a].t }}<small>{{ a === 'hidden' ? 'you only' : (vm.people[a] || 0) + ' people' }}</small></button></div></div></div>
+      <mc-effects ng-if="vm.ad.files.length" items="vm.ad.effects"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft" ng-if="!vm.ad.busy"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.adGo()" ng-disabled="!vm.adGood().length" no-busy-guard data-e2e="cdo-add-go"><i class="fas fa-plus"></i>{{ vm.adGood().length ? 'Add ' + vm.adGood().length + (vm.adGood().length === 1 ? ' document' : ' documents') : 'Add' }}</button></div>
+  </div>
+</div>
+
+<!-- ══ Replace the file (a document, or one of the three terms) ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'replace'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cdo-rp-t" ng-click="$event.stopPropagation()" data-e2e="cdo-replace-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-brand-2)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard ng-if="!vm.rp.busy">×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-sync-alt"></i>{{ vm.rp.oldName ? 'Replace the file' : 'Add the file' }}</div>
+      <div class="ta-dlg__title" id="cdo-rp-t">{{ vm.rp.name }}</div>
+      <div class="ta-dlg__sub">{{ vm.rp.busy ? vm.rp.picked.name : vm.rp.terms ? vm.rp.terms.sub : 'The title, the section and who can see it all stay' }}</div></div>
+    <div class="ta-dlg__body" ng-if="vm.rp.busy"><div class="cdo-flying"><ta-runway steps="vm.rp.steps" step="vm.rp.step"></ta-runway></div></div>
+    <div class="ta-dlg__body" ng-if="!vm.rp.busy">
+      <div ng-if="!vm.rp.picked">
+        <div class="ta-panel" ng-if="vm.rp.oldName"><div class="mc-rowline"><cdo-cover doc="vm.rp.oldDoc" n="34" club="{{ vm.club }}" pic="vm.rp.x ? vm.covers[vm.rp.x.id] : null"></cdo-cover><span><b>{{ vm.rp.oldName }}</b><span class="mc-block ta-hint">{{ vm.size(vm.rp.oldBytes) }}<span ng-if="vm.rp.oldAt"> · {{ vm.rp.oldAt | mcDate }}</span></span></span></div></div>
+        <label class="ta-drop"><input type="file" class="cdo-fileinput" cdo-files="vm.rpPicked($files)" data-e2e="cdo-rp-input"><span class="ta-drop__ic"><i class="fas fa-cloud-upload-alt"></i></span>
+          <span class="mc-block"><span class="ta-drop__t mc-block">{{ vm.rp.oldName ? 'Choose the new file' : 'Choose the file' }}</span> <span class="ta-drop__s">{{ vm.rp.terms ? 'A PDF reads best on a phone.' : 'It can be any type: the title and everything else stay.' }}</span></span></label>
+      </div>
+      <div ng-if="vm.rp.picked">
+        <mc-delta rows="vm.rp.rows"></mc-delta>
+        <div class="ta-note ta-note--bad" ng-if="vm.rp.bad"><i class="fas fa-exclamation-circle"></i><div ng-bind-html="vm.rp.bad"></div></div>
+        <div class="ta-field" ng-if="!vm.rp.terms"><label class="ta-label" for="cdo-rp-note">What changed <em>optional</em></label>
+          <input class="ta-input" id="cdo-rp-note" maxlength="140" placeholder="For example: Issue 20, the new circuit height" ng-model="vm.rp.note">
+          <span class="ta-hint">Kept beside the version{{ vm.rp.email ? ', and it goes in the e-mail.' : '.' }}</span></div>
+        <div class="mc-switches" ng-if="!vm.rp.terms && vm.rp.x.audience !== 'hidden'">
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-checked="vm.rp.email" ng-click="vm.rpEmail()" no-busy-guard data-e2e="cdo-rp-email">
+            <span class="ta-toggle__txt"><span class="ta-toggle__t">E-mail the {{ vm.rp.n }} {{ vm.rp.n === 1 ? 'person' : 'people' }} who can see it</span><span class="ta-toggle__s">{{ vm.rp.email ? 'They get one short e-mail with a link to the new version.' : 'Off: they see “New version” beside it next time they look.' }}</span></span><span class="ta-switch"></span></label></div>
+        <mc-effects items="vm.rp.effects"></mc-effects>
+      </div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="!vm.rp.busy"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button>
+      <button type="button" class="ta-btn" ng-if="vm.rp.picked" ng-click="vm.rpClear()" no-busy-guard><i class="fas fa-undo"></i>Choose another</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.rpGo()" ng-disabled="!vm.rp.picked || vm.rp.bad" no-busy-guard data-e2e="cdo-rp-go"><i class="fas fa-check"></i>{{ vm.rp.oldName ? 'Replace the file' : 'Add it' }}</button></div>
+  </div>
+</div>
+
+<!-- ══ Edit details ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'edit'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cdo-ed-tt" ng-click="$event.stopPropagation()" data-e2e="cdo-edit-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-pen"></i>Edit details</div><div class="ta-dlg__title" id="cdo-ed-tt">{{ vm.ed.x.title }}</div><div class="ta-dlg__sub">{{ vm.ed.x._file }} · the file does not change here</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.ed.err}"><label class="ta-label" for="cdo-ed-t">Title <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="cdo-ed-t" maxlength="120" ng-model="vm.ed.title" ng-change="vm.edChanged()" data-e2e="cdo-ed-title"><span class="ta-field__msg" ng-if="vm.ed.err">Give it a title: it is what members read</span></div>
+      <div class="ta-field"><label class="ta-label" for="cdo-ed-d">One line about it <em>optional</em></label>
+        <input class="ta-input" id="cdo-ed-d" maxlength="160" placeholder="For example: A4, to print and fill in by hand" ng-model="vm.ed.desc" ng-change="vm.edChanged()"></div>
+      <div class="ta-field" ng-if="vm.secs.length"><label class="ta-label" for="cdo-ed-s">Section</label>
+        <mc-pick ng-model="vm.ed.sec" list="vm.ed.x.section_id ? vm.secOpts : vm.secOptsOther" noun="section" icon="fa-folder" pick-id="cdo-ed-s" on-change="vm.edChanged()"></mc-pick></div>
+      <div class="ta-field"><span class="ta-label">Check it again on</span>
+        <div class="cdo-where">
+          <button type="button" class="ta-chip" ng-if="vm.ed.x.review_on" ng-class="{'ta-chip--on': vm.ed.review === 'keep'}" ng-click="vm.edRv('keep')" no-busy-guard>{{ vm.ed.x.review_on | mcDate }}</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.ed.review === '6'}" ng-click="vm.edRv('6')" no-busy-guard>In 6 months</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.ed.review === '12'}" ng-click="vm.edRv('12')" no-busy-guard data-e2e="cdo-ed-12">In a year</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.ed.review === 'none'}" ng-click="vm.edRv('none')" no-busy-guard>No date</button>
+        </div><span class="ta-hint">{{ vm.ed.rvHint }}</span></div>
+      <mc-delta rows="vm.ed.rows" ng-if="vm.ed.rows.length"></mc-delta>
+      <div class="ta-note ta-note--bad" ng-if="vm.ed.errMsg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.ed.errMsg }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.edGo()" ng-disabled="!vm.ed.rows.length || vm.ed.busy" data-e2e="cdo-ed-go"><i class="fas fa-check"></i>Save</button></div>
+  </div>
+</div>
+
+<!-- ══ A section: new, rename, remove ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'sec'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cdo-sc-t" ng-click="$event.stopPropagation()" data-e2e="cdo-sec-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.sc.s ? 'fa-folder' : 'fa-folder-plus'"></i>{{ vm.sc.s ? 'This section' : 'A new section' }}</div>
+      <div class="ta-dlg__title" id="cdo-sc-t">{{ vm.sc.s ? vm.sc.s.name : 'What goes in it?' }}</div>
+      <div class="ta-dlg__sub">{{ vm.sc.s ? vm.sc.n + (vm.sc.n === 1 ? ' document' : ' documents') : 'Members see sections as headings, in your order' }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.sc.err}"><label class="ta-label" for="cdo-sc-n">Name <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="cdo-sc-n" maxlength="40" placeholder="For example: Forms" ng-model="vm.sc.name" ng-change="vm.sc.err = null" data-e2e="cdo-sc-name"><span class="ta-field__msg" ng-if="vm.sc.err">{{ vm.sc.err }}</span></div>
+      <div class="ta-field"><span class="ta-label">Its picture</span>
+        <div class="cdo-where"><button type="button" class="ta-chip" ng-repeat="ic in vm.icons track by ic" ng-class="{'ta-chip--on': vm.sc.icon === ic}" ng-click="vm.sc.icon = ic" aria-label="{{ ic.replace('fa-', '') }}" aria-pressed="{{ vm.sc.icon === ic }}" no-busy-guard><i class="fas {{ ic }}"></i></button></div></div>
+      <div class="ta-confirm" ng-if="vm.sc.s && vm.sc.sure"><span><b>Remove the section “{{ vm.sc.s.name }}”?</b> {{ vm.sc.n ? 'Its ' + vm.sc.n + (vm.sc.n === 1 ? ' document moves' : ' documents move') + ' to “Other documents”. No document is removed and members can still open them.' : 'It is empty, so nothing else changes.' }}</span>
+        <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.sc.sure = false" no-busy-guard>Keep it</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.scRemove()" ng-disabled="vm.sc.busy" data-e2e="cdo-sc-rm"><i class="fas fa-trash-alt"></i>Remove the section</button></div></div>
+      <button type="button" class="ta-btn ta-btn--danger mc-narrow" ng-if="vm.sc.s && !vm.sc.sure" ng-click="vm.sc.sure = true" no-busy-guard><i class="fas fa-trash-alt"></i>Remove this section</button>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.scGo()" ng-disabled="vm.sc.busy" data-e2e="cdo-sc-go"><i class="fas fa-check"></i>{{ vm.sc.s ? 'Save' : 'Add the section' }}</button></div>
+  </div>
+</div>
+
+<!-- ══ Who has opened it / confirmed it ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'who'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cdo-wh-t" ng-click="$event.stopPropagation()" data-e2e="cdo-who-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-users"></i>{{ vm.wh.x.ack ? 'Who has confirmed it' : 'Who has opened it' }}</div>
+      <div class="ta-dlg__title" id="cdo-wh-t">{{ vm.wh.x.title }}</div>
+      <div class="ta-dlg__sub">{{ vm.wh.x.version > 1 ? 'Since it was replaced on ' + (vm.wh.x.last_at | mcDate) : 'Since it was added' }} · {{ vm.wh.n || vm.wh.x._n }} {{ (vm.wh.n || vm.wh.x._n) === 1 ? 'person' : 'people' }} can see it</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-seg ta-seg--row" style="--seg-n: {{ vm.wh.tabList.length }}" role="radiogroup" aria-label="Show">
+        <button type="button" class="ta-seg__opt" ng-repeat="t in vm.wh.tabList track by t[0]" ng-class="{'ta-seg__opt--on': vm.wh.show === t[0]}" role="radio" aria-checked="{{ vm.wh.show === t[0] }}" ng-click="vm.whoTab(t[0])" no-busy-guard>{{ t[1] }}<span ng-if="t[2] !== undefined"> · {{ t[2] }}</span></button></div>
+      <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="cdo-wh-q" placeholder="Find a name" ng-model="vm.wh.q" ng-change="vm.whoSearch()" aria-label="Find a name"></label>
+      <ul class="cdo-folk" ng-if="vm.wh.rows.length"><li ng-repeat="r in vm.wh.rows track by $index"><span class="ta-av ta-av--member" aria-hidden="true"><i class="fas fa-user"></i></span><span><b>{{ r.name }}</b><small>{{ r.s }}</small></span></li></ul>
+      <div class="cdo-who__pager" ng-if="vm.wh.more"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.whoMore()" ng-disabled="vm.wh.busy" no-busy-guard><i class="fas fa-chevron-down"></i>Show more</button></div>
+      <mc-skel n="3" ng-if="vm.wh.busy && !vm.wh.rows.length"></mc-skel>
+      <mc-empty ng-if="!vm.wh.busy && !vm.wh.rows.length" icon="{{ vm.wh.q ? 'fa-search' : 'fa-check' }}" title="{{ vm.wh.q ? 'Nobody by that name here' : 'Nobody' }}"></mc-empty>
+      <span class="ta-hint" ng-if="vm.wh.counted === false">Counting starts the day this page goes live.</span>
+      <span class="ta-hint" ng-if="vm.wh.office" data-e2e="cdo-who-office">The {{ vm.wh.office }} who look after this page (Ops staff, admins and super admins) are not in these lists.</span>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-if="vm.wh.x.ack && vm.wh.x.ack.left && vm.can.manage" ng-click="vm.remind(vm.wh.x)" ng-disabled="vm.wh.x._reminding"><i class="fas fa-bell"></i>Remind the {{ vm.wh.x.ack.left }} who haven’t</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Done</button></div>
+  </div>
+</div>
+
+<!-- ══ Ask them to confirm they have read it (Safety's "To acknowledge") ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'ack'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cdo-ak-t" ng-click="$event.stopPropagation()" data-e2e="cdo-ack-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-signature"></i>Ask them to confirm</div><div class="ta-dlg__title" id="cdo-ak-t">{{ vm.ak.x.title }}</div>
+      <div class="ta-dlg__sub">{{ vm.ak.x._n }} {{ vm.ak.x._n === 1 ? 'person' : 'people' }} can see it: {{ vm.ak.x._aud.long.toLowerCase() }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field"><span class="ta-label">By when</span>
+        <div class="cdo-where"><button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.ak.due === '14'}" ng-click="vm.ak.due = '14'" no-busy-guard>In two weeks</button><button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.ak.due === '30'}" ng-click="vm.ak.due = '30'" no-busy-guard>In a month</button><button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.ak.due === 'none'}" ng-click="vm.ak.due = 'none'" no-busy-guard>No date</button></div>
+        <span class="ta-hint">{{ vm.ackDue() ? 'By ' + (vm.ackDue() | mcDayLong) + '. After that, whoever is left is under “Needs you”.' : 'There is no date to chase.' }}</span></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.ak.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.ak.err }}</div></div>
+      <ul class="mc-effects">
+        <li><i class="fas fa-signature mc-ok" aria-hidden="true"></i><span><b>It joins each person’s “To acknowledge” list</b>: in Safety, and as a reminder on their My Account page.</span></li>
+        <li><i class="fas fa-pen mc-quiet" aria-hidden="true"></i><span>They open it and confirm with their name, exactly as they do for a safety bulletin.</span></li>
+        <li><i class="fas fa-users mc-quiet" aria-hidden="true"></i><span>You see who has confirmed and who hasn’t, and can remind the rest.</span></li>
+        <li><i class="fas fa-sync-alt mc-quiet" aria-hidden="true"></i><span>Replace the file and everyone is asked again, for the new version.</span></li>
+      </ul>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ackGo()" ng-disabled="vm.ak.busy" data-e2e="cdo-ack-go"><i class="fas fa-paper-plane"></i>Ask {{ vm.ak.x._n }} {{ vm.ak.x._n === 1 ? 'person' : 'people' }}</button></div>
+  </div>
+</div>
+
+<!-- ══ Hide a document members confirm (E40, owner 22 Nov 2026): asked first; hiding also stops asking ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'hide' && vm.hd" ng-click="vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cdo-hd-t" ng-click="$event.stopPropagation()" data-e2e="cdo-hide-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-warn)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-eye-slash"></i>Hide it</div><div class="ta-dlg__title" id="cdo-hd-t">{{ vm.hd.x.title }}</div>
+      <div class="ta-dlg__sub">Members are asked to confirm they have read it</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note ta-note--warn"><i class="fas fa-signature"></i><div><b>Hiding it also stops asking members to confirm.</b> {{ vm.hdKept(vm.hd.done) }}</div></div>
+      <ul class="mc-effects">
+        <li><i class="fas fa-eye-slash mc-quiet" aria-hidden="true"></i><span><b>Only the people who look after this page see it</b>, until you choose who it is for again.</span></li>
+        <li><i class="fas fa-signature mc-quiet" aria-hidden="true"></i><span>It leaves everyone’s “To acknowledge” list{{ vm.hd.x.ack.left ? ': the ' + vm.hd.x.ack.left + ' who haven’t confirmed are not asked any more' : '' }}.</span></li>
+        <li><i class="fas fa-undo mc-quiet" aria-hidden="true"></i><span>Showing it again does not ask them again: switch “Members confirm they have read it” back on if you want that.</span></li>
+      </ul>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Keep it showing</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.hideGo()" ng-disabled="vm.hd.busy" data-e2e="cdo-hide-go"><i class="fas" ng-class="vm.hd.busy ? 'fa-circle-notch fa-spin' : 'fa-eye-slash'"></i>Hide it</button></div>
+  </div>
+</div>
+
+<!-- ══ See it as … (their own page, for a kind of person) ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'see'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="cdo-see-t" ng-click="$event.stopPropagation()" data-e2e="cdo-see-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-brand-2)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-eye"></i>See it as</div><div class="ta-dlg__title" id="cdo-see-t">{{ vm.AS[vm.see.as][0] }}</div><div class="ta-dlg__sub">My Account → Club documents, exactly as they have it now</div></div>
+    <div class="ta-dlg__body"><div class="cdo-prev">
+      <div class="cdo-device"><div class="cdo-device__screen v2-host">
+        <div class="cdo-device__bar"><b>Club documents</b><span>{{ vm.club }}</span></div>
+        <mc-skel n="4" ng-if="vm.see.busy"></mc-skel>
+        <div class="ta-note ta-note--bad" ng-if="vm.see.err && !vm.see.busy"><i class="fas fa-exclamation-circle"></i><div>{{ vm.see.err }}</div></div>
+        <section class="ta-list vd-club" ng-if="!vm.see.busy && !vm.see.err">
+          <div ng-if="vm.see.terms.length"><div class="ta-group"><span><i class="fas fa-file-contract" aria-hidden="true"></i>Terms and policies</span><span>{{ vm.see.terms.length }}</span></div>
+            <div class="vd-doc" ng-repeat="d in vm.see.terms track by $index" ng-include="'views/v2/mc_documents/_see_row.html'"></div></div>
+          <div ng-repeat="g in vm.see.groups track by $index">
+            <div class="cdo-msec" ng-if="g.name"><i class="fas {{ g.icon }}"></i>{{ g.name }}<span>{{ g.rows.length }}</span></div>
+            <div class="vd-doc" ng-repeat="d in g.rows track by $index" ng-include="'views/v2/mc_documents/_see_row.html'"></div>
+          </div>
+          <div class="ta-empty vd-club__empty" ng-if="!vm.see.total"><span class="ta-empty__ic"><i class="fas fa-folder-open"></i></span><h4>No documents yet</h4><p>When the club adds documents, they appear here.</p></div>
+        </section>
+      </div></div>
+      <div class="cdo-prev__side">
+        <div class="ta-seg ta-seg--row" style="--seg-n: 3" role="radiogroup" aria-label="Seen by">
+          <button type="button" class="ta-seg__opt" ng-repeat="a in ['member', 'pax', 'staff'] track by a" ng-class="{'ta-seg__opt--on': vm.see.as === a}" role="radio" aria-checked="{{ vm.see.as === a }}" ng-click="vm.seeAs(a)" no-busy-guard data-e2e="cdo-see-{{ a }}"><i class="fas {{ vm.AS[a][2] }}"></i>{{ vm.AS[a][0] }}</button></div>
+        <div class="ta-panel ta-panel--white" ng-if="!vm.see.busy"><div class="ta-panel__hd"><i class="fas fa-check-circle mc-ok"></i>{{ vm.AS[vm.see.as][0] }} can open {{ vm.see.can }} of {{ vm.docs.length }} {{ vm.docs.length === 1 ? 'document' : 'documents' }}</div><span class="ta-hint">{{ vm.AS[vm.see.as][1] }}. The terms are always there.</span></div>
+        <div class="ta-panel" ng-if="!vm.see.busy && vm.see.notShown.length"><div class="ta-panel__hd"><i class="fas fa-eye-slash"></i>Not shown to them</div>
+          <ul class="cdo-prev__list"><li ng-repeat="y in vm.see.notShown track by $index"><i class="fas {{ y.ic }}"></i><span><b>{{ y.t }}</b> · {{ y.a }}</span></li></ul></div>
+        <div class="ta-note ta-note--good" ng-if="!vm.see.busy && !vm.see.notShown.length"><i class="fas fa-check-circle"></i><div>Nothing is kept from them.</div></div>
+      </div>
+    </div></div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Done</button></div>
+  </div>
+</div>

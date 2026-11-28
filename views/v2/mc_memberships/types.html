@@ -1,0 +1,65 @@
+<!-- Manage Club v2 › Membership types (dashboard.v2.mc_memberships). Design: mockups/manage-club/memberships.html, page "Membership
+     types". McMembershipTypesController (js/v2/mc_memberships). Prefix mst-. -->
+<main class="ta-page mst" data-e2e="mst-types">
+  <mc-bar icon="fa-id-card" area="admin" title="Membership types" sub="{{ vm.sub() }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Memberships">
+        <button type="button" class="ta-tab ta-tab--on" role="tab" aria-selected="true" no-busy-guard><i class="fas fa-id-card"></i>Membership types</button>
+        <button type="button" class="ta-tab" role="tab" aria-selected="false" ng-click="vm.renewals()" no-busy-guard data-e2e="mst-tab-renewals"><i class="fas fa-sync-alt"></i>Renewals &amp; terms</button>
+      </div>
+      <span class="mc-baracts"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.add()" no-busy-guard data-e2e="mst-add"><i class="fas fa-plus"></i><span>Add a type</span></button></span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.needs"><mc-needs items="vm.needs" ok-text="Nothing is waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+
+  <!-- loading · could not load -->
+  <section class="ta-card" ng-if="vm.loading" aria-label="Loading the membership types"><mc-skel n="3"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- a new club: no types yet -->
+  <div class="mst-contents" ng-if="!vm.loading && !vm.err && !vm.types.length">
+    <section class="ta-card">
+      <mc-empty icon="fa-id-card" title="No membership types yet" text="A type is what someone joins: its name, its price and how often it is paid. Most clubs start with one flying membership and one for passengers.">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.add()" no-busy-guard><i class="fas fa-plus"></i>Add your first type</button></mc-empty>
+    </section>
+    <div class="ta-note ta-note--warn" ng-if="!vm.d.direct_debit_ready"><i class="fas fa-university"></i><div><b>People can only ask to join once the club can take direct debits.</b> Set that up in Accounting → Payments. Until then you can still invite people.</div></div>
+    <mc-who rows="vm.who"></mc-who>
+  </div>
+
+  <!-- the types, one card each -->
+  <div class="mst-contents" ng-if="!vm.loading && !vm.err && vm.types.length">
+    <mc-who rows="vm.who"></mc-who>
+    <div class="mst-grid">
+      <article class="mst-type" ng-repeat="t in vm.types track by t.id" ng-class="{'mst-type--off': t.stopped}" aria-label="{{ t.name }}" data-e2e="mst-type">
+        <div class="mst-type__hd"><span class="mst-type__n">{{ t.name }}</span><span class="ta-pill ta-pill--muted" ng-if="t.stopped">No longer offered</span></div>
+        <div class="mst-type__p">{{ t._price }}<small>{{ t._per }}</small></div>
+        <div class="mst-type__tags"><span class="ta-tag" ng-repeat="g in t._tags track by $index"><i class="fas {{ g.ic }}"></i>{{ g.t }}</span></div>
+        <!-- the bin, asked in place: stop offering a type with members on it, delete an empty one -->
+        <div class="ta-confirm" ng-if="vm.confirm === t.id && t.members > 0 && !t.stopped" role="alertdialog" data-e2e="mst-confirm">
+          <span><b>{{ t._members }} {{ t.members === 1 ? 'is' : 'are' }} on {{ t.name }}.</b> If it is deleted they keep flying until their end date, then their renewal is skipped and they drop out without anyone being told. Move them to another type first, or just stop offering it.</span>
+          <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.keep()" no-busy-guard>Keep it</button>
+            <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.stop(t)" ng-disabled="vm.busy === t.id" data-e2e="mst-stop">Stop offering it</button></div>
+        </div>
+        <div class="ta-confirm" ng-if="vm.confirm === t.id && t.members > 0 && t.stopped" role="alertdialog" data-e2e="mst-confirm">
+          <span><b>{{ t._members }} {{ t.members === 1 ? 'is' : 'are' }} still on {{ t.name }}.</b> It is no longer offered: they keep it and renew as before. It can only be deleted once nobody is on it.</span>
+          <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.keep()" no-busy-guard>Keep it</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.offerAgain(t)" ng-disabled="vm.busy === t.id" data-e2e="mst-offer">Offer it again</button></div>
+        </div>
+        <div class="ta-confirm" ng-if="vm.confirm === t.id && !(t.members > 0)" role="alertdialog" data-e2e="mst-confirm">
+          <span><b>Delete {{ t.name }}?</b> Nobody is on it. It disappears from this list and from what people can join.</span>
+          <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.keep()" no-busy-guard>Keep it</button>
+            <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.del(t)" ng-disabled="vm.busy === t.id" data-e2e="mst-del">Delete</button></div>
+        </div>
+        <div class="mst-type__ft" ng-if="vm.confirm !== t.id">
+          <span class="mst-type__m"><b>{{ t.members }}</b> {{ t.members === 1 ? 'member' : 'members' }}</span><span class="ta-sp"></span>
+          <span class="ta-ib" ng-if="t.locked" title="{{ t.locked }}" aria-label="{{ t.locked }}"><i class="fas fa-lock"></i></span>
+          <button type="button" class="ta-ib" ng-if="!t.locked" ng-click="vm.ask(t)" title="Delete or stop offering" aria-label="Delete {{ t.name }}" no-busy-guard data-e2e="mst-bin"><i class="fas fa-trash-alt"></i></button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.edit(t)" no-busy-guard data-e2e="mst-edit"><i class="fas fa-pen"></i>Edit</button>
+        </div>
+      </article>
+    </div>
+    <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>How a member pays is their choice, not the type’s.</b> A new member picks direct debit or card when they join; the type only sets the price and how often.</div></div>
+  </div>
+</main>

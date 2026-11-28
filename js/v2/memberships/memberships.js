@@ -73,8 +73,8 @@ app.directive('memPortal', function () {
 
 /* ═════ shared words, helpers and reads ═════ */
 app.factory('MembershipsV2Data', MembershipsV2Data);
-MembershipsV2Data.$inject = ['$http', '$location', '$q', '$timeout', '$cookies', 'MemberService', 'MembershipService', 'PaymentService', 'GoCardService', 'ToastService'];
-function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberService, MembershipService, PaymentService, GoCardService, ToastService) {
+MembershipsV2Data.$inject = ['$http', '$location', '$q', '$timeout', '$cookies', 'MemberService', 'MembershipService', 'PaymentService', 'GoCardService', 'ToastService', 'McMbrModel'];
+function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberService, MembershipService, PaymentService, GoCardService, ToastService, McMbrModel) {
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var SYM = { GBP: '£', EUR: '€', USD: '$' };
@@ -113,6 +113,9 @@ function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberServi
     S.daysTo = function (s) { var d = S.pd(s); return d ? Math.round((d - S.today()) / 86400000) : null; };
     S.daysTxt = function (d) { return d === 0 ? 'Ends today' : d === 1 ? '1 day left' : d >= 730 ? Math.floor(d / 365) + ' years left' : d + ' days left'; };
     S.agoTxt = function (d) { d = -d; return d === 1 ? 'yesterday' : d + ' days ago'; };
+    // the end date a page shows: null for none or a far-future stand-in (a free / lifetime membership stored ~100 years
+    // ahead), which reads "No end date" (E7, 22 Nov 2026; the one rule is Manage Club's McMbrModel.noEnd)
+    S.shownEnd = function (s) { return McMbrModel.noEnd(s) ? null : s; };
     // the club monogram: the initials of its name (The Pilot Centre → TPC); one word → its capitals (ToAviate → TA)
     S.mono = function (title) {
         var w = S.trim(title).split(' ').filter(function (x) { return x && !/^(of|and|&)$/i.test(x); });
@@ -203,7 +206,7 @@ function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberServi
     // membership status: Starts … · Active · Renewal due (ends, auto-renew off) · Card expiring / Card expired / Add a card / Direct debit to sort / Payment to sort (auto-renew, payment problem) · Ended
     S.memStatus = function (m, cc) {
         if (m.membership_start && S.daysTo(m.membership_start) > 0) { return { t: 'info', l: 'Starts ' + S.fDay(m.membership_start), ic: 'fa-hourglass-start', future: true }; }
-        if (!m.membership_ends) { return { t: 'good', l: 'Active', ic: 'fa-check' }; }
+        if (!S.shownEnd(m.membership_ends)) { return { t: 'good', l: 'Active', ic: 'fa-check' }; }
         var d = S.daysTo(m.membership_ends);
         if (d < 0) { return { t: 'bad', l: 'Ended', ic: 'fa-calendar-times' }; }
         if (d <= 30 && m.auto_renew != 1) { return { t: 'warn', l: 'Renewal due', ic: 'fa-exclamation-circle', why: 'ends' }; }
@@ -293,13 +296,181 @@ function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberServi
         });
     };
 
+    /* ── "Renew now" (owner, 23 Nov 2026, N45): the server's offer for each membership row, and the renewal itself.
+       The page never sends an amount or a date: only which membership, how to pay, the offer it showed (hash) and its own key. ── */
+    S.renewOffers = function () {
+        return $http.get('/api/v1/my_account/v2/renewal').then(function (res) { return res.data; }, function (res) { return { success: false, status: res.status }; });
+    };
+    S.renewNow = function (memberRowId, body) {
+        return $http.post('/api/v1/my_account/v2/renewal/' + parseInt(memberRowId, 10), body).then(function (res) { return res.data; },
+            function (res) { return (res.data && typeof res.data === 'object' && res.data.error && res.status >= 400 && res.status < 500) ? res.data : { success: false, lost: true, status: res.status }; });
+    };
+
     return S;
+}
+
+/* ═════ "Renew now" (owner, 23 Nov 2026, N45): one dialog for the Memberships page and the Membership page ═════
+   make(host) → R, kept on the page's vm as vm.rn. host: { userId, onDone(result) }.
+     R.load()            the offers (my_account/v2/renewal), keyed by the member row id; R.of(id) → one offer or null
+     R.start(id, title, clubId)   opens the dialog on that membership's offer (asks first: before and after, the amount, how)
+     R.go()              renews: the runway while the one request runs, then what happened, in the server's own words
+   The figures, the dates and what the account credit covers are the server's (the offer); a changed offer comes back as
+   RENEWAL_CHANGED and is shown again before anything is taken. The request key is kept when the answer is lost (the same
+   key again is answered with what the first one did: nothing is taken twice) and renewed after every real answer. */
+app.factory('MembershipRenewV2', MembershipRenewV2);
+MembershipRenewV2.$inject = ['$timeout', '$state', 'MembershipsV2Data', 'ToastService'];
+function MembershipRenewV2($timeout, $state, D, ToastService) {
+    var MIN_SHOW = 900;      // the runway is seen, even when the server answers at once
+    function newKey() {
+        var s = 'rn', abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        for (var i = 0; i < 30; i++) { s += abc.charAt(Math.floor(Math.random() * abc.length)); }
+        return s;
+    }
+    function make(host) {
+        var R = { offers: {}, loaded: false, dlg: null };
+
+        R.load = function () {
+            return D.renewOffers().then(function (d) {
+                R.offers = (d && d.success && d.offers) || {};
+                R.loaded = true;
+                return R.offers;
+            });
+        };
+        R.of = function (id) { return R.offers[String(id)] || null; };
+        // the word on the button, wherever it is drawn
+        R.label = function (o) { return !o ? '' : o.state === 'undone' ? 'Renew now by card' : o.state === 'to_pay' ? 'Pay and renew now' : 'Renew now'; };
+
+        function ways(G) {
+            var o = G.o, out = [], cc = D.cardCache[G.clubId] || null;
+            (o.ways || []).forEach(function (w) {
+                if (w.key === 'credit') {
+                    out.push({ id: 'credit', key: 'credit', ic: 'fas fa-coins', t: 'Account credit', s: w.words, w: w });
+                } else if (w.key === 'direct_debit') {
+                    out.push({ id: 'direct_debit', key: 'direct_debit', ic: 'fas fa-university', t: 'Direct debit', s: G.ddLine || 'The direct debit you set up with ' + o.club, w: w });
+                } else if (w.key === 'card') {
+                    var cards = (cc && !cc.loading && !cc.error && cc.cards) ? cc.cards.filter(function (c) { return !D.cardExp(c).expired || c.stripe_id === cc.default_card; }) : [];
+                    cards.sort(function (a, b) { return (b.stripe_id === cc.default_card ? 1 : 0) - (a.stripe_id === cc.default_card ? 1 : 0); });
+                    if (!cards.length) {
+                        out.push({ id: 'card', key: 'card', cardId: '', ic: 'far fa-credit-card', t: 'Your default card', s: 'The card saved with ' + o.club, w: w });
+                    }
+                    cards.forEach(function (c) {
+                        var def = c.stripe_id === cc.default_card;
+                        out.push({ id: 'card:' + c.stripe_id, key: 'card', cardId: def ? '' : c.stripe_id, ic: D.brand(c.brand)[0], t: D.cardName(c),
+                            s: (def ? 'Your default card · ' : '') + D.expTxt(c), w: w });
+                    });
+                }
+            });
+            return out;
+        }
+        function fill(G, offer) {
+            G.o = offer;
+            G.opts = ways(G);
+            var keep = G.pick ? G.opts.filter(function (x) { return x.id === G.pick.id; })[0] : null;
+            G.pick = keep || G.opts[0] || null;
+            G.ended = !!(offer.ends && D.daysTo(offer.ends) < 0);
+            G.endsTxt = D.fDate(offer.ends);
+            G.newTxt = D.fDate(offer.new_end);
+            G.amountTxt = offer.free ? 'Free' : D.money(D.num(offer.amount), offer.currency || 'GBP');
+            words(G);
+        }
+        function words(G) {
+            var o = G.o, p = G.pick, cur = o.currency || 'GBP';
+            if (o.free) { G.cta = 'Renew now'; G.how = 'This membership is free: nothing is charged.'; return; }
+            if (!p) { G.cta = 'Renew now'; G.how = ''; return; }
+            var pay = D.money(D.num(p.w.to_pay), cur), credit = D.num(p.w.from_credit) > 0.004 ? p.w.words + '. ' : '';
+            if (p.key === 'credit') {
+                G.cta = 'Renew from my credit';
+                G.how = 'Paid from your account credit now. Nothing else to pay, and the membership renews at once.';
+            } else if (p.key === 'card') {
+                G.cta = 'Pay ' + pay + ' and renew';
+                G.how = credit + 'Your card is charged ' + pay + ' now and the membership renews at once.';
+            } else {
+                G.cta = 'Ask my bank for ' + pay;
+                G.how = credit + 'Your bank is asked for ' + pay + ' now (GoCardless emails you first) and the membership renews today. If your bank does not pay it, the renewal is undone and your membership goes back to ending on ' + G.endsTxt + '.';
+            }
+        }
+
+        R.start = function (id, title, clubId, ddLine) {
+            var offer = R.of(id);
+            if (!offer || !offer.can) { return; }
+            var G = R.dlg = { id: id, title: title, clubId: clubId, ddLine: ddLine || '', stage: 'ask', key: newKey(), note: '', err: '', res: null, pick: null, step: 0,
+                steps: ['Checking the renewal', 'Taking the payment', 'Updating your membership'] };
+            fill(G, offer);
+            $timeout(function () { var el = document.querySelector('[data-e2e=mem-rn-dlg] .ta-btn--primary'); if (el) { el.focus(); } }, 80);
+        };
+        R.choose = function (x) { var G = R.dlg; if (!G || G.stage !== 'ask') { return; } G.pick = x; G.err = ''; words(G); };
+        R.close = function () {
+            var G = R.dlg;
+            if (!G || G.stage === 'busy') { return; }
+            R.dlg = null;
+            if (G.changed && host.onDone) { host.onDone(G.res); }
+        };
+        R.toInvoices = function () { var G = R.dlg; R.dlg = null; if (G && G.changed && host.onDone) { host.onDone(G.res); } $state.go('dashboard.my_account.invoices'); };
+        R.again = function () { var G = R.dlg; if (!G || !G.res || !G.res.offer || !G.res.offer.can) { return; } G.stage = 'ask'; G.err = ''; G.note = ''; G.key = newKey(); fill(G, G.res.offer); };
+
+        R.go = function () {
+            var G = R.dlg;
+            if (!G || G.stage !== 'ask' || (!G.o.free && !G.pick)) { return; }
+            var body = { hash: G.o.hash, idempotency_key: G.key };
+            if (!G.o.free) { body.method = G.pick.key; if (G.pick.key === 'card' && G.pick.cardId) { body.card_id = G.pick.cardId; } }
+            G.stage = 'busy'; G.err = ''; G.note = ''; G.step = 0;
+            G.steps = ['Checking the renewal', G.o.free ? 'Renewing it' : (G.pick.key === 'direct_debit' ? 'Asking your bank' : G.pick.key === 'credit' ? 'Using your credit' : 'Taking the payment'), 'Updating your membership'];
+            var t0 = Date.now(), tick = $timeout(function () { if (G.stage === 'busy' && G.step < 1) { G.step = 1; } }, 450);
+            D.renewNow(G.id, body).then(function (d) {
+                $timeout.cancel(tick);
+                var wait = Math.max(0, MIN_SHOW - (Date.now() - t0));
+                if (d && d.success) { G.step = 2; }
+                $timeout(function () { answer(G, d); }, d && d.success ? wait + 350 : wait);
+            });
+        };
+        function answer(G, d) {
+            if (R.dlg !== G) { return; }
+            if (d && d.success) {
+                G.res = d; G.changed = true; G.key = newKey();
+                G.stage = 'done';
+                G.tone = d.outcome === 'renewed' ? 'good' : d.outcome === 'with_bank' ? 'pend' : (d.outcome === 'declined' || d.outcome === 'action_required' || d.outcome === 'paid_not_extended') ? 'warn' : d.outcome === 'refused' ? 'bad' : 'info';
+                G.head = { renewed: 'Renewed', with_bank: 'With your bank', declined: 'Card declined', action_required: 'Your bank wants you to confirm', checking: 'Being checked',
+                    in_progress: 'Being handled', refused: 'Not renewed', paid_not_extended: 'Paid, dates to check' }[d.outcome] || 'Done';
+                G.icon = { good: 'fa-check', pend: 'fa-university', warn: 'fa-exclamation', bad: 'fa-times', info: 'fa-hourglass-half' }[G.tone];
+                var paid = d.paid || {}, cur = d.currency || 'GBP', parts = [];
+                if (+paid.from_credit > 0.004) { parts.push(D.money(+paid.from_credit, cur) + ' from your credit'); }
+                if (+paid.by_card > 0.004) { parts.push(D.money(+paid.by_card, cur) + ' by card'); }
+                if (+paid.by_bank > 0.004) { parts.push(D.money(+paid.by_bank, cur) + ' by direct debit'); }
+                G.paidTxt = parts.join(', ');
+                G.resEnds = D.fDate(d.ends);
+                $timeout(function () { var el = document.querySelector('[data-e2e=mem-rn-dlg] [data-e2e=mem-rn-done]'); if (el) { el.focus(); } }, 80);
+                return;
+            }
+            ToastService.handledInline();   // said here, in the dialog
+            G.stage = 'ask';
+            if (d && d.lost) {
+                // no answer: the SAME key is kept, so pressing again is answered with what the first request did
+                G.err = 'We could not reach ToAviate just now, so we do not know if the renewal went through. Press the button again: it is never taken twice.';
+                return;
+            }
+            G.key = newKey();
+            var msg = memWhy(d) || 'This membership could not be renewed just now. Nothing was taken.';
+            if (d && d.offer && d.offer.success !== false) {
+                if (d.offer.can) {
+                    fill(G, d.offer);
+                    if (d.error === 'RENEWAL_CHANGED') { G.note = 'The figures changed while this was open. Check them, then press the button again. Nothing was taken.'; }
+                    else { G.err = msg; }
+                    R.offers[String(G.id)] = d.offer;
+                    return;
+                }
+                R.offers[String(G.id)] = d.offer;
+            }
+            G.stage = 'stop'; G.err = msg; G.changed = true;
+        }
+        return R;
+    }
+    return { make: make };
 }
 
 /* ═════ page: memberships ═════ */
 app.controller('MembershipsV2Controller', MembershipsV2Controller);
-MembershipsV2Controller.$inject = ['$rootScope', '$scope', '$state', '$q', '$timeout', '$document', 'MembershipsV2Data', 'MemberService', 'MembershipService', 'ToastService'];
-function MembershipsV2Controller($rootScope, $scope, $state, $q, $timeout, $document, D, MemberService, MembershipService, ToastService) {
+MembershipsV2Controller.$inject = ['$rootScope', '$scope', '$state', '$q', '$timeout', '$document', 'MembershipsV2Data', 'MemberService', 'MembershipService', 'ToastService', 'MembershipRenewV2'];
+function MembershipsV2Controller($rootScope, $scope, $state, $q, $timeout, $document, D, MemberService, MembershipService, ToastService, MembershipRenewV2) {
     var vm = this;
     vm.user = $rootScope.globals.currentUser;
     vm.D = D;
@@ -309,6 +480,15 @@ function MembershipsV2Controller($rootScope, $scope, $state, $q, $timeout, $docu
     vm.requests = [];
     vm.reqArm = null;
     vm.dlg = null;
+    // "Renew now" (owner, 23 Nov 2026): the server's offer per membership, one dialog; afterwards the page is read again in place
+    vm.rn = MembershipRenewV2.make({ onDone: function (res) {
+        vm.flash = res && res.success && (res.outcome === 'renewed' || res.outcome === 'with_bank') ? String(res.member_id) : null;
+        load();
+        if (vm.flash) { $timeout(function () { vm.flash = null; }, 2600); }
+    } });
+    vm.renewNow = function (m) {
+        vm.rn.start(m.id, m.title, m.club_id, D.hasDD(m.raw) ? (D.trim(m.raw.account_bank) || 'Your bank') + ' · account ending ' + (m.raw.account_ending || '—') : '');
+    };
 
     function load() {
         $q.all({ m: MemberService.GetUserMemberships(vm.user.id), r: MembershipService.GetRequestsByUser(vm.user.id) }).then(function (res) {
@@ -333,6 +513,8 @@ function MembershipsV2Controller($rootScope, $scope, $state, $q, $timeout, $docu
                 });
             });
             refresh();
+            // which of them can be renewed now, and what happened to a renewal (the server's offer for each row)
+            vm.rn.load().then(refresh);
         });
     }
 
@@ -365,7 +547,7 @@ function MembershipsV2Controller($rootScope, $scope, $state, $q, $timeout, $docu
             m.pricePer = (m.priceMoney && !D.isFree(raw)) ? ((D.term(raw.payment_term) || {}).per || '') : '';
             m.free = D.isFree(raw);
             m.hasDD = D.hasDD(raw);
-            var ends = raw.membership_ends, d = ends ? D.daysTo(ends) : null;
+            var ends = D.shownEnd(raw.membership_ends), d = ends ? D.daysTo(ends) : null;
             m.ends = ends; m.endsTxt = D.fDate(ends); m.days = d;
             m.daysTxt = d === null ? '' : d < 0 ? D.agoTxt(d) : D.daysTxt(d);
             if (ends && raw.membership_start) {
@@ -376,6 +558,12 @@ function MembershipsV2Controller($rootScope, $scope, $state, $q, $timeout, $docu
             m.startTxt = D.fDate(raw.membership_start);
             m.autoRenew = raw.auto_renew == 1;
             m.attn = m.st.t === 'warn' || m.st.t === 'bad';
+            // "Renew now": the offer; an invoice for the renewal still to pay (after a card problem, or a direct debit that failed)
+            m.rn = vm.rn.of(m.id);
+            m.rnOpen = !!(m.rn && (m.rn.state === 'undone' || m.rn.state === 'to_pay'));
+            if (m.rnOpen) { m.attn = true; }
+            // the club does not take a renewal that waits on an unpaid invoice again by itself: never "Renews" for it
+            m.renews = m.autoRenew && !m.rnOpen;
         });
         var rank = { bad: 0, warn: 1, info: 2, good: 2 };
         vm.sorted = vm.memberships.slice().sort(function (a, b) {
@@ -392,9 +580,9 @@ function MembershipsV2Controller($rootScope, $scope, $state, $q, $timeout, $docu
         var next = paid.filter(function (m) { return m.ends && m.days >= 0; }).sort(function (a, b) { return a.ends < b.ends ? -1 : 1; })[0];
         vm.t2 = null;
         if (next) {
-            var due = next.days <= 30 && !next.autoRenew;
-            vm.t2 = { due: due, k: next.autoRenew ? 'Next renewal' : 'Ends next', v: next.endsTxt,
-                s: next.title + ' · ' + (due ? 'in ' + next.days + ' days, won\'t renew on its own' : next.autoRenew ? 'renews automatically' : 'in ' + next.days + ' days') };
+            var due = next.days <= 30 && !next.renews;
+            vm.t2 = { due: due, k: next.renews ? 'Next renewal' : 'Ends next', v: next.endsTxt,
+                s: next.title + ' · ' + (due ? 'in ' + next.days + ' days, won\'t renew on its own' : next.renews ? 'renews automatically' : 'in ' + next.days + ' days') };
         }
         var inv = vm.requests.filter(function (r) { return r.invite; });
         if (inv.length) {
@@ -720,8 +908,8 @@ function MembershipDDV2Controller($rootScope, $scope, $state, $stateParams, $loc
 
 /* ═════ page: one membership (edit) ═════ */
 app.controller('MembershipDetailV2Controller', MembershipDetailV2Controller);
-MembershipDetailV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$document', 'MembershipsV2Data', 'MemberService', 'InstructorService', 'ToastService'];
-function MembershipDetailV2Controller($rootScope, $scope, $state, $stateParams, $timeout, $document, D, MemberService, InstructorService, ToastService) {
+MembershipDetailV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$document', 'MembershipsV2Data', 'MemberService', 'InstructorService', 'ToastService', 'MembershipRenewV2'];
+function MembershipDetailV2Controller($rootScope, $scope, $state, $stateParams, $timeout, $document, D, MemberService, InstructorService, ToastService, MembershipRenewV2) {
     var vm = this;
     vm.user = $rootScope.globals.currentUser;
     vm.D = D;
@@ -729,6 +917,16 @@ function MembershipDetailV2Controller($rootScope, $scope, $state, $stateParams, 
     vm.loading = true;
     vm.dlg = null;
     vm.pref = {};
+    // "Renew now" (owner, 23 Nov 2026): the same dialog as the Memberships page; afterwards this page is read again in place
+    vm.rno = null;
+    vm.rn = MembershipRenewV2.make({ onDone: function (res) {
+        vm.flash = !!(res && res.success && (res.outcome === 'renewed' || res.outcome === 'with_bank'));
+        load();
+        if (vm.flash) { $timeout(function () { vm.flash = false; }, 2600); }
+    } });
+    vm.renewNow = function () {
+        vm.rn.start(vm.id, vm.title, vm.clubId, vm.hasDD ? (D.trim(vm.m.account_bank) || 'Your bank') + ' · account ending ' + (vm.m.account_ending || '—') : '');
+    };
 
     function load() {
         MemberService.GetOneForUser(vm.id).then(function (data) {
@@ -750,6 +948,14 @@ function MembershipDetailV2Controller($rootScope, $scope, $state, $stateParams, 
                 });
             }
             refresh();
+            vm.rn.load().then(function () {
+                vm.rno = vm.rn.of(vm.id);
+                // what the page says under the switch when "Renew now" is there (the server's figures)
+                var o = vm.rno;
+                vm.rnoLine = o && o.can && o.state === 'open' ? (o.free ? 'It is free' : D.money(D.num(o.amount), o.currency || 'GBP')) + ', and it then runs to ' + D.fDate(o.new_end)
+                    + '. The new period starts on ' + D.fDate(o.ends) + ', the day this one ends, so renewing early costs you no days.' : '';
+                refresh();   // the renewal's state changes what the page says about the end date (refresh: vm.rnHeld)
+            });
         });
     }
     function refresh() {
@@ -763,7 +969,7 @@ function MembershipDetailV2Controller($rootScope, $scope, $state, $stateParams, 
         vm.takesCards = !!m.club_stripe_id;
         vm.free = D.isFree(m);
         vm.priceTxt = m.membership_id > 0 ? D.priceTxt(m) : 'No fee';
-        vm.ends = m.membership_ends; vm.days = vm.ends ? D.daysTo(vm.ends) : null;
+        vm.ends = D.shownEnd(m.membership_ends); vm.days = vm.ends ? D.daysTo(vm.ends) : null;
         vm.endsTxt = D.fDate(vm.ends);
         vm.renewSub = vm.ends ? (vm.days < 0 ? 'Ended ' + vm.endsTxt : (vm.auto ? 'Renews ' : 'Ends ') + vm.endsTxt + ' · ' + D.daysTxt(vm.days)) : 'No end date';
         vm.endsK = vm.ends ? (vm.days < 0 ? 'Ended' : vm.auto ? 'Renews' : 'Ends') : 'Ends';
@@ -772,12 +978,30 @@ function MembershipDetailV2Controller($rootScope, $scope, $state, $stateParams, 
         vm.cardsSummary = vm.cc.loading ? 'Loading your cards…' : vm.cc.error ? 'Your saved cards couldn\'t be loaded just now.'
             : vm.cc.cards.length ? vm.cc.cards.length + ' card' + (vm.cc.cards.length > 1 ? 's' : '') + ' saved with ' + vm.title + (vm.dcard ? ' — ' + D.cardName(vm.dcard) + ' is the default.' : ' — none is the default.')
             : 'No cards saved with ' + vm.title + '.';
-        vm.renewText = vm.auto
-            ? 'On ' + vm.endsTxt + ' the club charges ' + (D.priceKnown(m) && !vm.free ? D.money(D.num(m.price), m.currency) : 'the renewal') + ' using your default payment method' + (vm.pay.kind === 'dd' ? ' — direct debit' : vm.pay.card ? ' — ' + D.cardName(vm.pay.card) : '') + '.'
-            : 'Your membership ends on ' + vm.endsTxt + '. You\'ll get a reminder email before then.';
+        // when the club takes the renewal (members/{id}/for_user: renewal_from = end − the club's renewal_take_days, 22 Nov 2026)
+        // and what it runs to (renewal_new_end: one period after the current end, never after the payment day)
+        var takeN = +m.renewal_take_days || 0, fromTxt = m.renewal_from ? D.fDate(m.renewal_from) : '', toEnd = m.renewal_new_end ? D.shownEnd(m.renewal_new_end) : null;
+        var thenTo = toEnd ? ' It then runs to ' + D.fDate(toEnd) + ': paying early costs you no days.' : '';
+        var when = !fromTxt ? '' : D.daysTo(m.renewal_from) <= 0 ? 'Any day now, before it ends on ' + vm.endsTxt + ','
+            : 'From ' + fromTxt + ', ' + (takeN === 1 ? 'the day' : takeN + ' days') + ' before it ends,';
+        vm.renewText = !vm.auto ? 'Your membership ends on ' + vm.endsTxt + '. You\'ll get a reminder email before then.'
+            : vm.free ? 'It renews by itself, at no charge.' + thenTo
+            : !fromTxt ? 'On ' + vm.endsTxt + ' the club charges ' + (D.priceKnown(m) ? D.money(D.num(m.price), m.currency) : 'the renewal') + ' using your default payment method' + (vm.pay.kind === 'dd' ? ' — direct debit' : vm.pay.card ? ' — ' + D.cardName(vm.pay.card) : '') + '.'
+            : when + ' the club takes ' + (D.priceKnown(m) ? D.money(D.num(m.price), m.currency) : 'the renewal') + ' using your default payment method'
+                + (vm.pay.kind === 'dd' ? ' (direct debit)' : vm.pay.card ? ' (' + D.cardName(vm.pay.card) + ')' : '') + ', after any account credit.' + thenTo;
         vm.payWarn = !vm.auto || !vm.pay.problem ? '' : vm.pay.kind === 'dd' ? 'Auto-renew is on but there\'s no working direct debit — set one up below or the renewal will fail.'
             : vm.pay.card ? 'Your default card ' + D.expTxt(vm.pay.card) + (D.cardExp(vm.pay.card).expired ? '' : ', before this renews') + ' — add a new card or switch to direct debit below.'
             : 'Auto-renew is on but you have no saved card — add one below or the renewal will fail.';
+        // N45 (23 Nov 2026): this period's renewal waits on an unpaid invoice (its direct debit failed, or a card was declined).
+        // The club does not take it again by itself, so the page never says "Renews" or promises a payment it will not take
+        vm.rnHeld = !!(vm.rno && (vm.rno.state === 'undone' || vm.rno.state === 'to_pay'));
+        if (vm.rnHeld && vm.ends) {
+            vm.renewSub = (vm.days < 0 ? 'Ended ' + vm.endsTxt : 'Ends ' + vm.endsTxt + ' · ' + D.daysTxt(vm.days));
+            vm.endsK = vm.days < 0 ? 'Ended' : 'Ends';
+            vm.renewText = vm.auto ? 'Automatic renewal is on, but this renewal is not paid, so the club does not take it again by itself. Pay it below to renew.'
+                : 'This renewal is not paid. Pay it below to renew.';
+            vm.payWarn = '';
+        }
     }
     $scope.$watch(function () { return vm.cc ? (vm.cc.loading ? 'l' : '') + (vm.cc.error ? 'e' : '') + vm.cc.cards.length + vm.cc.default_card : ''; }, refresh);
 

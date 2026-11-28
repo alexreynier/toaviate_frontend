@@ -1,0 +1,36 @@
+<!-- Manage Club v2 › money — a payment opened in place (invoices-payments.html payOpen). Included inside the row's .ta-detail
+     with ng-init="X = vm.det[p.id]": `p` = the list row, X = {loading, err, d}, X.d = GET manage_club/v2/money/{club}/payments/{id}
+     (+ the controller's _note, _invs, _steps, _facts, _money). Fees appear only when the server sent them (accounting staff). -->
+<div class="acc-skel" ng-if="X.loading" aria-busy="true"><span class="ta-skel"></span><span class="ta-skel"></span></div>
+<div class="ta-note ta-note--bad" ng-if="X.err" role="alert"><i class="fas fa-times-circle"></i><div>{{ X.err }} <button type="button" class="ta-link" ng-click="vm.retryDetail(p.id)" no-busy-guard>Try again</button></div></div>
+
+<div class="ta-note" ng-if="X.d && X.d._note" ng-class="X.d._note[0] ? 'ta-note--' + X.d._note[0] : ''" data-e2e="acc-note"><i class="fas {{ X.d._note[1] }}"></i><div ng-bind-html="X.d._note[2]"></div></div>
+<div class="acc-dgrid" ng-if="X.d">
+  <div class="ta-panel ta-panel--white"><div class="ta-panel__hd">{{ p.group === 'failed' ? 'What it was for' : 'What it paid' }}</div>
+    <div class="acc-links" ng-if="X.d._invs.length">
+      <button type="button" class="acc-link" ng-repeat="x in X.d._invs track by x.i.id" ng-click="vm.openInv(x)" no-busy-guard data-e2e="acc-invlink">
+        <span class="ta-kind ta-kind--sm ta-kind--{{ x.k.cls }}" title="{{ x.k.t }}"><i class="fas {{ x.k.ic }}"></i></span><span><span class="acc-link__t">{{ x.i.number }} · {{ x.i.what }}</span><span class="acc-link__s">Raised {{ x.i.raised | mcDate }} · {{ vm.money(x.i.amount) }}</span></span><span class="ta-pill ta-pill--{{ x.w.tone }}"><i class="fas {{ x.w.ic }}"></i>{{ x.w.t }}</span><i class="fas fa-chevron-right"></i></button>
+    </div>
+    <span class="acc-nolink" ng-if="!X.d._invs.length">No invoice yet. It sits on {{ vm.first(p.member) }}’s account as credit and pays the next invoices, oldest first.</span>
+  </div>
+  <div class="ta-panel ta-panel--white"><div class="ta-panel__hd"><span class="ta-ic ta-ic--sm"><i class="{{ X.d._m.ic }}"></i></span><span>{{ X.d._m.t }}</span></div>
+    <ol class="acc-steps" aria-label="The direct debit so far" ng-if="X.d._steps"><li class="acc-step" ng-repeat="s in X.d._steps track by $index" ng-class="s.cls ? 'acc-step--' + s.cls : ''"><b>{{ s.t }}</b><span>{{ s.s }}</span></li></ol>
+    <dl class="ta-facts">
+      <div class="ta-fact" ng-repeat="f in X.d._facts track by $index"><dt>{{ f[0] }}</dt><dd><span class="ta-ref" ng-if="f[2]">{{ f[2] }}</span>{{ f[1] }}</dd></div>
+    </dl>
+    <dl class="acc-fees" data-e2e="acc-fees">
+      <div ng-repeat="r in X.d._money track by $index" ng-class="{'acc-fees__sum': r[2] === 'sum'}"><dt>{{ r[0] }}</dt><dd ng-class="{'acc-quiet': r[2] === 'quiet'}">{{ r[1] }}</dd></div>
+    </dl>
+    <div class="acc-links" ng-if="X.d._refunds.length > 1 || (X.d._refunds.length && X.d._refunds[0].ref)">
+      <div class="acc-nolink" ng-repeat="r in X.d._refunds track by $index"><b>{{ vm.money(r.amount) }} refunded{{ r.on ? ' on ' + vm.date(r.on) : '' }}</b>{{ r.by && r.by.name ? ' by ' + r.by.name : '' }}{{ r.why ? ': “' + r.why + '”' : '' }}<span ng-if="r.ref"> · <span class="ta-ref">{{ r.ref }}</span></span></div>
+    </div>
+    <span class="acc-nolink" ng-if="p.method === 'dd' && p.group === 'in'">A direct debit is refunded from the club’s GoCardless account, not from here.</span>
+  </div>
+</div>
+<div class="ta-detail__foot" ng-if="X.d">
+  <button type="button" class="ta-btn" ng-if="p.ref" ng-click="vm.copyRef(p)" no-busy-guard><i class="fas fa-copy"></i>Copy the reference</button>
+  <button type="button" class="ta-btn" ng-if="!p.member.guest" ng-click="vm.memberPage(p.member)" ng-disabled="vm.memberBusy" no-busy-guard data-e2e="acc-member"><i class="fas fa-user"></i>{{ vm.first(p.member) }}’s page</button>
+  <span class="ta-sp"></span>
+  <button type="button" class="ta-btn" ng-if="X.d.can.refund_this" ng-click="vm.refundOpen(X.d)" no-busy-guard data-e2e="acc-refund-open"><i class="fas fa-undo"></i>Refund{{ p.refunded > 0 ? ' more' : '' }}</button>
+  <button type="button" class="ta-btn ta-btn--primary" ng-if="X.d.can.take_another_way" ng-click="vm.takeOther(X.d)" no-busy-guard data-e2e="acc-take-other"><i class="fas fa-hand-holding-usd"></i>Take {{ vm.money(p.amount) }} another way</button>
+</div>

@@ -1,0 +1,66 @@
+<!-- One instructor › Availability: how students book them, weekly hours, extra dates | what students see (14 days) -->
+<div class="ta-note ta-note--info"><i class="fas fa-user-edit"></i><div><b>These are {{ vm.first }}’s own hours.</b> {{ vm.first }} sets them in the Instructor Dashboard.<span ng-if="vm.can.diary"> You can change them here on their behalf: {{ vm.first }} is told by email what changed and who changed it.</span></div></div>
+<div class="mc-rule" ng-if="!vm.can.diary"><i class="fas fa-lock"></i><span>You can see {{ vm.first }}’s hours and dates. Only the club’s admins and super admins change them here, on {{ vm.first }}’s behalf.</span></div>
+<div class="ta-cols ta-cols--rail">
+  <div class="mci-cards">
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-route"></i></span><div class="ta-card__ttl"><h3>How students book {{ vm.first }}</h3><p>At {{ vm.clubTitle }}. Another club {{ vm.first }} teaches at has its own.</p></div></div>
+      <div class="ta-seg mci-mode" style="--seg-n:2" role="radiogroup" aria-label="How students book {{ vm.first }}">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.shownMode() === 'weekly'}" ng-click="vm.chooseMode('weekly')" ng-disabled="!vm.can.diary" role="radio" aria-checked="{{ vm.shownMode() === 'weekly' ? 'true' : 'false' }}"><i class="fas fa-redo"></i><span>Every week<small>The weekly hours below, plus extra dates</small></span></button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.shownMode() === 'dates'}" ng-click="vm.chooseMode('dates')" ng-disabled="!vm.can.diary" role="radio" aria-checked="{{ vm.shownMode() === 'dates' ? 'true' : 'false' }}"><i class="fas fa-calendar-day"></i><span>Only dates added<small>For someone who teaches now and then</small></span></button>
+      </div>
+      <div class="ta-note ta-note--warn" ng-if="vm.mode === 'none'"><i class="fas fa-clock"></i><div><b>Not set up, so nobody can book {{ vm.first }}.</b> Choose one. For “Every week”, weekdays 09:00 to 17:00 are suggested below: check them and save.</div></div>
+    </section>
+
+    <section class="ta-card" ng-if="vm.shownMode() !== 'dates'">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clock"></i></span><div class="ta-card__ttl"><h3>Weekly hours</h3><p>The hours a lesson can start and finish in. {{ vm.wkTotal }} a week.</p></div></div>
+      <div class="mci-week">
+        <div class="mci-axis"><span></span><span>Day</span><span>From → to</span><span class="mci-axis__t"><span>06</span><span>10</span><span>14</span><span>18</span><span>22</span></span><span></span></div>
+        <div class="mci-wday" ng-repeat="r in vm.wk" ng-class="{'mci-wday--off': !r.on}">
+          <label class="mci-swt"><input type="checkbox" class="ta-toggle__input" ng-model="r.on" ng-change="vm.wkOn()" ng-disabled="!vm.can.diary" aria-label="{{ r.name }}"><span class="ta-switch"></span></label>
+          <span class="mci-wday__nm">{{ r.name }}</span>
+          <span class="mci-wday__times" ng-if="r.on">
+            <mc-pick pick-id="mci-wk-{{ r.n }}-1" ng-model="r.from" list="vm.times" noun="time" icon="fa-clock" placeholder="Time" bar label="{{ r.name }} from" on-change="vm.wkT(r, 'from')" disabled="!vm.can.diary"></mc-pick>
+            <i class="fas fa-arrow-right"></i>
+            <mc-pick pick-id="mci-wk-{{ r.n }}-2" ng-model="r.to" list="vm.times" noun="time" icon="fa-clock" placeholder="Time" bar label="{{ r.name }} to" on-change="vm.wkT(r, 'to')" disabled="!vm.can.diary"></mc-pick>
+          </span>
+          <span class="mci-track" ng-if="r.on" ng-attr-style="--av:{{ vm.i._c }}"><i class="bk" ng-attr-style="{{ r._tr }}"></i></span>
+          <span class="mci-wday__len" ng-if="r.on">{{ r._len }}</span>
+          <span class="mci-wday__off" ng-if="!r.on">Not teaching</span><span class="mci-track" ng-if="!r.on"></span><span class="mci-wday__len" ng-if="!r.on">—</span>
+        </div>
+      </div>
+      <div class="mci-wkft" ng-if="vm.can.diary">
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.wkCopy()" no-busy-guard><i class="fas fa-copy"></i>Copy Monday to Tue–Fri</button><span class="ta-sp"></span>
+        <span class="mci-line" ng-if="vm.wkDirty"><b>Not saved yet.</b></span><button type="button" class="ta-btn ta-btn--quiet" ng-if="vm.wkDirty" ng-click="vm.wkUndo()" no-busy-guard>Undo</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.wkSave()" ng-disabled="!vm.wkCanSave() || vm.hoursSaving"><i class="fas fa-check"></i>Save {{ vm.first }}’s hours</button>
+      </div>
+    </section>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-plus"></i></span><div class="ta-card__ttl"><h3>{{ vm.shownMode() === 'dates' ? 'The dates ' + vm.first + ' teaches' : 'Extra dates' }}</h3><p>{{ vm.shownMode() === 'dates' ? 'Students can book ' + vm.first + ' only on these' : 'A day outside the weekly hours, such as a Saturday' }}</p></div>
+        <span class="ta-card__right" ng-if="vm.can.diary"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openExtra()" no-busy-guard><i class="fas fa-plus"></i>Add a date</button></span></div>
+      <div class="mci-slots" ng-if="vm.extras.length">
+        <div class="mci-slot" ng-repeat="e in vm.extras track by e.id">
+          <span class="mci-date"><small>{{ e._b.dow }}</small><b>{{ e._b.n }}</b><span>{{ e._b.mon }}</span></span>
+          <span class="mci-slot__txt"><span class="mci-slot__t">{{ e.from }}–{{ e.to }}<small>{{ e._len }}</small></span><span class="mci-slot__n">{{ e.notes || 'No note' }}{{ e.on_time_off ? ' · on time off, so not bookable' : '' }}</span></span>
+          <div class="ta-confirm ta-confirm--inline" ng-if="vm.confirm === 'ex' + e.id"><span>Remove {{ e._day }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setConfirm(null)" no-busy-guard>Keep</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.delExtra(e)">Remove</button></div>
+          <span class="mci-slot__acts" ng-if="vm.can.diary && vm.confirm !== 'ex' + e.id"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openExtra(e)" no-busy-guard>Change</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setConfirm('ex' + e.id)" no-busy-guard>Remove</button></span>
+        </div>
+      </div>
+      <span class="mci-line" ng-if="!vm.extras.length">{{ vm.shownMode() === 'dates' ? 'No dates ahead, so ' + vm.first + ' can’t be booked.' : 'None. The weekly hours are all there is.' }}</span>
+    </section>
+  </div>
+
+  <aside class="ta-rail">
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>What students see</h3><p>The next 14 days, from what is saved: hours, extra dates and time off together</p></div></div>
+      <div class="mci-pv">
+        <div class="mci-pv__r" ng-repeat="p in vm.preview" ng-class="{'mci-pv__r--off': p.off}">
+          <span class="mci-pv__d"><small>{{ p.d }}</small>{{ p.n }}</span>
+          <span class="mci-pv__h"><span ng-if="p.whole">Time off{{ p.offTitle }}</span><span ng-if="!p.whole && p.h"><b>{{ p.h }}</b>{{ p.extra ? ' · extra date' : '' }}{{ p.ls ? ' · ' + p.ls + (p.ls === 1 ? ' lesson' : ' lessons') + ' booked' : ' · free' }}</span><span ng-if="!p.whole && !p.h">Can’t be booked</span>
+            <span class="mci-track" ng-if="p.drawn" ng-attr-style="--av:{{ vm.i._c }}"><i class="av" ng-repeat="s in p.tr.av track by $index" ng-attr-style="{{ s }}"></i><i class="bk" ng-repeat="s in p.tr.bk track by $index" ng-attr-style="{{ s }}"></i><i class="off" ng-if="p.tr.off" ng-attr-style="{{ p.tr.off }}"></i></span></span>
+        </div>
+      </div>
+    </section>
+  </aside>
+</div>

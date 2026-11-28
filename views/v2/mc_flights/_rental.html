@@ -1,0 +1,65 @@
+<!-- Manage Club v2 › Flights › Change a flight › Rental items (R2, the owner 23 Nov 2026: a wrong rental charge is put right here).
+     <mc-flight-rental> (js/v2/mc_flights/mc_flights_rental.js). What was charged, as charged; how many of each thing to charge for;
+     the server's before and after and what happens to the money; a required reason; its own Save. Prefix fl-rn. -->
+<section class="ta-card fl-rn" data-card="rental" ng-if="block">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-headset"></i></span><div class="ta-card__ttl"><h3>Rental items</h3><p>What this flight was charged for them, and putting it right</p></div></div>
+  <div class="ta-form">
+    <div class="ta-note ta-note--info" data-slot="rn-whynot" ng-if="rn.whyNot()"><i class="fas {{ rn.whyNot()[1] }}"></i><div><b>{{ rn.whyNot()[0] }}</b><span ng-if="block.charged_total > 0"> {{ block.charged_total | mcMoney }} was charged for them on this one: it can be taken off below.</span></div></div>
+
+    <!-- as charged -->
+    <div class="ta-field">
+      <span class="ta-label">Charged on this flight</span>
+      <div class="fl-money" data-slot="rn-charged" ng-if="block.charged.length">
+        <div class="fl-money__row" ng-repeat="l in block.charged track by $index"><span>{{ l.title }}<small>{{ rn.invWords(l) }}</small></span><b>{{ l.total | mcMoney }}</b></div>
+        <div class="fl-money__row fl-money__row--sum"><span>Charged for rental items</span><b data-e2e="rn-charged-total">{{ block.charged_total | mcMoney }}</b></div>
+      </div>
+      <p class="fl-rn__none" data-slot="rn-nocharge" ng-if="!block.charged.length">Nothing has been charged for rental items on this flight.</p>
+    </div>
+    <div class="ta-note ta-note--warn" data-slot="rn-orphan" ng-if="block.orphans.length"><i class="fas fa-exclamation-triangle"></i><div><b><span ng-repeat="o in block.orphans track by o.base">{{ $first ? '' : ', ' }}{{ o.total | mcMoney }} for {{ o.base }}</span>: the booking no longer holds {{ block.orphans.length === 1 ? 'it' : 'them' }}.</b> Correcting the charge takes {{ block.orphans.length === 1 ? 'it' : 'them' }} off.</div></div>
+    <div class="ta-note ta-note--warn" data-slot="rn-unexplained" ng-if="!block.orphans.length && block.chargeable && (block.unexplained > 0.004 || block.unexplained < -0.004)"><i class="fas fa-exclamation-triangle"></i><div><b>The charge and the booking no longer agree.</b> As the booking stands now these items come to {{ block.expected_total | mcMoney }}; {{ block.charged_total | mcMoney }} was charged. Correcting the charge makes it {{ block.expected_total | mcMoney }}.</div></div>
+
+    <!-- how many to charge for -->
+    <div class="ta-field" ng-if="block.items.length && block.chargeable">
+      <span class="ta-label">What it should be charged for</span>
+      <div class="fl-rn__items" data-slot="rn-items">
+        <div class="fl-rn__it" ng-repeat="i in block.items track by i.key" data-key="{{ i.key }}">
+          <span class="fl-rn__ic"><i class="fas {{ i.icon || 'fa-box' }}"></i></span>
+          <span class="fl-rn__tx"><b>{{ i.title }}</b><small>{{ i.price_words }}{{ rn.unitWords(i) ? ' · ' + rn.unitWords(i) : '' }} · the booking holds {{ i.booked }}<span ng-if="i.elsewhere"> ({{ i.elsewhere }} charged on another flight of this booking)</span></small></span>
+          <span class="ta-stepper" role="group" aria-label="How many {{ i.title }} to charge for">
+            <button type="button" class="ta-stepper__b" ng-click="rn.step(i, -1)" ng-disabled="rn.saving || rn.n[i.key] <= 0" aria-label="One fewer {{ i.title }}" no-busy-guard><i class="fas fa-minus"></i></button>
+            <span class="ta-stepper__n" aria-live="polite">{{ rn.n[i.key] }}</span>
+            <button type="button" class="ta-stepper__b" ng-click="rn.step(i, 1)" ng-disabled="rn.saving || rn.n[i.key] >= i.max" aria-label="One more {{ i.title }}" no-busy-guard><i class="fas fa-plus"></i></button>
+          </span>
+          <span class="fl-rn__amt"><b>{{ rn.amount(i) | mcMoney }}</b><small ng-if="rn.n[i.key] !== i.charged">was {{ i.charged }}</small></span>
+        </div>
+      </div>
+      <span class="ta-hint">How many of each were really taken. The price is the one the booking was made at; it can’t be changed here.</span>
+    </div>
+
+    <!-- what a correction does -->
+    <!-- while the server works out a new step the last figures stay, dimmed (nothing jumps); the line shows only before the first -->
+    <div class="fl-busy" ng-if="rn.busy && !rn.saving && !rn.changes()"><span class="ta-spin ta-spin--dark"></span>Working out the money…</div>
+    <div class="ta-note ta-note--bad" data-slot="rn-err" role="alert" ng-if="rn.err && !rn.busy"><i class="fas fa-exclamation-circle"></i><div>{{ rn.err }}</div></div>
+    <div class="ta-stack fl-rn__fix" data-slot="rn-fix" ng-if="rn.changes()" ng-class="{'fl-rn__fix--busy': rn.busy && !rn.saving}" aria-busy="{{ rn.busy ? 'true' : 'false' }}">
+      <div class="fl-money">
+        <div class="fl-money__row"><span>Charged for rental items now</span><b>{{ rn.plan.charged_now | mcMoney }}</b></div>
+        <div class="fl-money__row"><span>After the correction</span><b>{{ rn.plan.charged_after | mcMoney }}</b></div>
+        <div class="fl-money__row fl-money__row--sum"><span>{{ rn.plan.difference < 0 ? (who || 'They') + ' is owed' : rn.plan.difference > 0 ? (who || 'They') + ' owes' : 'Difference' }}</span><b data-e2e="rn-diff">{{ rn.plan.difference ? ((rn.plan.difference < 0 ? -rn.plan.difference : rn.plan.difference) | mcMoney) : 'None' }}</b></div>
+      </div>
+      <div class="ta-note ta-note--info" data-slot="rn-money"><i class="fas fa-pound-sign"></i><div>{{ rn.money() }}</div></div>
+      <div class="ta-field" ng-class="{'ta-field--error': rn.e.why}">
+        <label class="ta-label" for="fl-rn-why">Why is it being corrected? <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="fl-rn-why" maxlength="255" ng-model="rn.why" ng-change="rn.e.why = null" ng-disabled="rn.saving" placeholder="Only one headset was taken, say" ng-keydown="$event.key === 'Enter' && rn.save()" no-busy-guard>
+        <span class="ta-field__msg" ng-if="rn.e.why">{{ rn.e.why }}</span>
+        <span class="ta-hint" ng-if="!rn.e.why">Kept with the change, in “Changed before”.</span>
+      </div>
+      <div class="fl-rn__acts">
+        <button type="button" class="ta-btn ta-btn--quiet" ng-if="rn.touched()" ng-click="rn.putBack()" ng-disabled="rn.saving" no-busy-guard>Put it back</button>
+        <span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" id="fl-rn-save" ng-click="rn.save()" ng-disabled="rn.saving || rn.busy"><span class="ta-spin" ng-if="rn.saving"></span><i class="fas fa-check" ng-if="!rn.saving"></i>{{ rn.saveLabel() }}</button>
+      </div>
+    </div>
+    <div class="ta-note ta-note--good" data-slot="rn-done" ng-if="rn.done && !rn.changes()"><i class="fas fa-check-circle"></i><div><b>{{ rn.done.t }}.</b> {{ rn.done.s }}</div></div>
+    <p class="fl-rn__none" data-slot="rn-right" ng-if="!rn.done && !rn.busy && !rn.err && rn.plan && !rn.changes()">{{ block.chargeable && block.items.length ? 'Nothing to put right as it stands. Change a number above if fewer or more were taken.' : 'Nothing is charged for them, so there is nothing to put right.' }}</p>
+  </div>
+</section>

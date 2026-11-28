@@ -1,0 +1,43 @@
+<!-- A revalidation's evidence: the check as it stood when the form was sent (form.elig, frozen; live on a draft for whoever
+     edits it). vm.el = CffV2Data.elig(). Endorse (vm.openEndorse) only for the viewer's own flights with the member. -->
+<section class="ta-card cff-sec" ng-if="vm.el" id="cff-sec-elig" ng-class="{'ta-card--attn': !vm.el.pass}">
+  <div class="ta-card__hd">
+    <span class="ta-card__icon" ng-class="vm.el.pass ? 'ta-card__icon--done' : 'ta-card__icon--warn'"><i class="fas fa-tasks"></i></span>
+    <div class="ta-card__ttl"><h3>The revalidation check{{ vm.el.rating ? ': ' + vm.el.rating : '' }}</h3><p ng-if="vm.el.ref">{{ vm.el.ref }}</p></div>
+    <span class="ta-card__right">
+      <span class="ta-pill ta-pill--good" ng-if="vm.el.pass"><i class="fas fa-check"></i>Meets the minimum</span>
+      <span class="ta-pill ta-pill--warn" ng-if="!vm.el.pass"><i class="fas fa-exclamation-triangle"></i>{{ vm.el.fails === 1 ? 'One thing not met' : vm.el.fails ? vm.el.fails + ' things not met' : 'Not met' }}</span>
+    </span>
+  </div>
+  <div class="ta-note ta-note--warn" ng-if="vm.el.message"><i class="fas fa-info-circle"></i><div>{{ vm.el.message }}</div></div>
+  <div class="cff-win" ng-if="vm.el.wins.length">
+    <div class="ta-panel" ng-repeat="w in vm.el.wins track by $index">
+      <div class="ta-panel__hd">{{ w.label }}<span class="ta-sp"></span><span class="ta-muted ta-num">{{ w.from }} to {{ w.to }}</span></div>
+      <div><span class="cff-win__v">{{ w.total }}</span> <span class="ta-muted">in all · {{ w.pic }} as pilot in command · {{ w.put }} with an instructor</span></div>
+    </div>
+  </div>
+  <ul class="cff-checks" ng-if="vm.el.checks.length">
+    <li class="cff-check" ng-repeat="c in vm.el.checks track by $index" ng-class="{'cff-check--no': !c.ok}"><i class="fas" ng-class="c.ok ? 'fa-check-circle' : 'fa-exclamation-circle'"></i><span>{{ c.label }}</span><span class="cff-check__n">{{ c.n }} <small>of {{ c.of }}</small></span></li>
+  </ul>
+  <div class="ta-panel ta-panel--white" ng-if="!vm.el.pass && vm.el.training && !vm.el.trainPass">
+    <div class="ta-panel__hd"><i class="fas fa-lightbulb"></i>What is missing: a training flight with the stamp on it</div>
+    <span class="ta-hint" ng-if="vm.el.cands.length">These are the flights {{ vm.el.mineToEndorse ? 'you' : vm.el.cands[0].by || 'the instructor' }} flew with {{ vm.subjectFirst }} in the period. Short ones can add up to the hour. <b>Endorse</b> puts the FCL.740.A training-flight stamp on the flight in {{ vm.subjectFirst }}’s logbook.</span>
+    <div ng-if="vm.el.cands.length">
+      <div class="cff-cand" ng-repeat="x in vm.el.cands track by $index" ng-attr-style="{{ x.colour ? '--ac:' + x.colour : undefined }}">
+        <div><b>{{ x.day }} · {{ x.reg }}</b><small>{{ x.h }} with an instructor{{ x.by ? ' (' + x.by + ')' : '' }}</small></div>
+        <span class="ta-pill ta-pill--good" ng-if="x.st === 'on'"><i class="fas fa-stamp"></i>Endorsed</span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="x.st === 'btn'" ng-click="vm.openEndorse(x)" no-busy-guard><i class="fas fa-stamp"></i>Endorse this flight</button>
+        <span class="ta-pill ta-pill--muted" ng-if="x.st === 'off'">Not endorsed</span>
+      </div>
+    </div>
+    <div class="ta-note ta-note--good" ng-if="vm.el.done"><i class="fas fa-stamp"></i><div><b>The hour is now in {{ vm.subjectFirst }}’s logbook ({{ vm.el.doneH }}).</b> <span ng-if="vm.el.frozen">The checklist above is as it stood when the form was sent, so it still shows the gap: when you sign, ToAviate writes the note for you. Nobody has to sign again.</span></div></div>
+    <div class="ta-note ta-note--warn" ng-if="!vm.el.done"><i class="fas fa-pen"></i><div><b>The instructor can still sign.</b> They are asked to write why (for example, the flight is in a paper logbook); the note goes into the signed declaration and the history.</div></div>
+  </div>
+  <div ng-if="vm.el.flights.length">
+    <button type="button" class="ta-link" ng-click="vm.flts = !vm.flts" aria-expanded="{{ !!vm.flts }}" no-busy-guard><i class="fas" ng-class="vm.flts ? 'fa-chevron-up' : 'fa-chevron-down'"></i>{{ vm.flts ? 'Hide' : 'Show' }} the {{ vm.el.flights.length }} flights that were counted</button>
+    <div ng-if="vm.flts">
+      <div class="cff-flt" ng-repeat="x in vm.el.flights track by $index" ng-attr-style="{{ x.colour ? '--ac:' + x.colour : undefined }}"><span>{{ x.date }}</span><span><b>{{ x.reg }}</b> <em>{{ x.how }}</em></span><b>{{ x.h }}</b></div>
+    </div>
+  </div>
+  <p class="ta-hint"><i class="fas fa-info-circle"></i> Worked out from {{ vm.subjectFirst }}’s ToAviate logbook only, {{ vm.el.frozen ? 'when the form was sent (' + vm.D.when(vm.el.at) + ')' : 'as it stands now' }}. Flights logged elsewhere are not in it: whoever signs checks the whole logbook.</p>
+</section>

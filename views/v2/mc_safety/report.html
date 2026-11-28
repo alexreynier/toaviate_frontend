@@ -1,0 +1,118 @@
+<!-- ═══ Manage Club v2 › Safety › ONE report (dashboard.v2.mc_safety_report /manage_club/sms/report/:ref, McSafetyReportController) ═══
+     Design: safety.html page "One report" (safety-reports.js SR.vReport): its whole life in order — what was reported → who has it → the
+     risk before and after → what was found (an occurrence) → what is being done → what the reporter was told → closed; six steps across
+     the top, one sentence that says what it is waiting for with the button; the timeline and the team's notes beside it. -->
+<main class="ta-page sfy-page" data-e2e="sfy-report">
+  <mc-bar icon="fa-exclamation-triangle" area="safety" title="{{ vm.r ? vm.r.ref : 'A report' }}" sub="{{ vm.r ? vm.sub : 'Hazards and occurrences members sent' }}" back-state="dashboard.v2.mc_safety_reports" back-label="Reports">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div></div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-card" ng-if="vm.missing"><mc-empty icon="fa-search" title="There is no such report here" text="{{ vm.key }} isn’t one of this club’s reports, or it isn’t open to you."><a class="ta-btn ta-btn--primary" ui-sref="dashboard.v2.mc_safety_reports"><i class="fas fa-arrow-left"></i>Every report</a></mc-empty></section>
+  <section class="ta-list" ng-if="!vm.r && vm.st.loading && !vm.st.locked"><mc-skel n="5"></mc-skel></section>
+
+  <div class="sfy-contents" ng-if="vm.r && !vm.st.locked">
+    <section class="ta-card sfy-rep sfy-rise" data-e2e="sfy-rep-top">
+      <div class="sfy-rep__hd"><span class="ta-tag"><i class="fas {{ vm.occ ? 'fa-bolt' : 'fa-exclamation-triangle' }}"></i>{{ vm.kindWords }}</span><span class="ta-ref">{{ vm.r.ref }}</span><span class="ta-sp"></span><span class="ta-pill {{ vm.rp.cls }}" data-e2e="sfy-rep-pill"><i class="fas {{ vm.rp.ic }}"></i>{{ vm.rp.label }}</span></div>
+      <h2 class="sfy-rep__t">{{ vm.r.title }}</h2>
+      <div class="sfy-rep__meta"><span><i class="fas fa-clock"></i>Reported {{ vm.dt(vm.r.at) }}</span><span ng-if="vm.r.where"><i class="fas fa-map-marker-alt"></i>{{ vm.r.where }}</span><span ng-if="vm.r.category"><i class="fas fa-tag"></i>{{ vm.r.category }}</span><span class="ta-ac" ng-if="vm.ac" ng-attr-style="{{ vm.ac.c ? '--ac:' + vm.ac.c : undefined }}">{{ vm.ac.reg }}<span ng-if="vm.ac.type">{{ vm.ac.type }}</span></span></div>
+      <ol class="sfy-stages" aria-label="Where this report is">
+        <li class="sfy-stage sfy-stage--{{ vm.stageCls($index) }}" ng-repeat="t in vm.stages track by $index" ng-attr-aria-current="{{ vm.stageCls($index) === 'now' ? 'step' : undefined }}"><span class="sfy-stage__d"><i class="fas fa-check" ng-if="vm.stageCls($index) === 'done'"></i><span ng-if="vm.stageCls($index) !== 'done'">{{ $index + 1 }}</span></span><span class="sfy-stage__t">{{ t }}</span></li>
+      </ol>
+      <div class="sfy-nextbox" ng-if="vm.r.stage < 6" ng-class="{'sfy-nextbox--warn': vm.nextWarn}" data-e2e="sfy-nextbox"><span><b>{{ vm.words.b }}</b>{{ vm.words.t }}</span><button type="button" class="ta-btn ta-btn--primary ta-desk-only" ng-if="vm.next" ng-click="vm.doNext()" data-e2e="sfy-next"><i class="fas {{ vm.next.ic }}"></i>{{ vm.next.t }}</button></div>
+      <div class="sfy-nextbox sfy-nextbox--done" ng-if="vm.r.stage >= 6"><span><b>Closed{{ vm.r.closed && vm.r.closed.at ? ' ' + vm.date(vm.r.closed.at) : '' }}{{ vm.r.closed && vm.r.closed.by ? ' by ' + vm.nm(vm.r.closed.by) : '' }}.</b> {{ vm.r.closed ? vm.r.closed.note : '' }}</span><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.act" ng-click="vm.reopen()"><i class="fas fa-undo"></i>Open it again</button></div>
+    </section>
+    <div class="ta-note" ng-if="!vm.act"><i class="fas fa-user-lock"></i><div><b>You were asked to look into this report.</b> You can read it and add a note for the safety team; the safety team does the rest.</div></div>
+
+    <div class="sfy-life">
+      <div class="sfy-life__main">
+        <!-- 1. what was reported -->
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file-alt"></i></span><div class="ta-card__ttl"><h3>What was reported</h3><p>{{ vm.occ ? 'Something that happened' : 'Something that could cause harm' }}</p></div></div>
+          <blockquote class="sfy-quote">{{ vm.r.description || vm.r.title }}</blockquote>
+          <p class="sfy-p" ng-if="vm.r.immediate_actions"><b>What they did at the time:</b> {{ vm.r.immediate_actions }}</p>
+          <dl class="ta-facts" ng-if="vm.occ && vm.r.occurrence">
+            <div class="ta-fact"><dt>It happened</dt><dd>{{ vm.dt(vm.r.occurred_at || vm.r.at) }}</dd></div>
+            <div class="ta-fact" ng-if="vm.sevN"><dt>How bad it was</dt><dd>{{ vm.M.SEV[vm.sevN] }} <small>({{ vm.sevN }} of 5)</small></dd></div>
+            <div class="ta-fact" ng-if="vm.r.occurrence.people"><dt>Who was involved</dt><dd>{{ vm.r.occurrence.people }}</dd></div>
+            <div class="ta-fact"><dt>Report to the CAA</dt><dd><span ng-if="vm.r.occurrence.mor_required && vm.r.occurrence.mor_reference">Filed · <span class="ta-ref">{{ vm.r.occurrence.mor_reference }}</span></span><b class="mc-noink" ng-if="vm.r.occurrence.mor_required && !vm.r.occurrence.mor_reference">Needed, not filed yet</b><span ng-if="!vm.r.occurrence.mor_required">Not needed</span></dd></div>
+          </dl>
+          <div class="sfy-files" ng-if="vm.r.files.length"><button type="button" class="ta-btn ta-btn--sm" ng-repeat="f in vm.r.files track by f.id" ng-click="vm.openFile(f)" no-busy-guard><i class="fas" ng-class="vm.isImg(f) ? 'fa-image' : 'fa-file'"></i>{{ vm.isImg(f) ? 'Photo ' + ($index + 1) : (f.file_name || 'File ' + ($index + 1)) }}</button></div>
+          <div class="ta-note" ng-if="vm.r.anonymous"><i class="fas fa-user-secret"></i><div><b>Sent anonymously.</b> Nobody at the club can see who sent it: not here, not in its history, not in the auditor’s view, not in anything printed. You can’t ask who sent it. What you tell the reporter is posted on the reference, where whoever holds <span class="ta-ref">{{ vm.r.ref }}</span> can read it.</div></div>
+          <div class="sfy-by" ng-if="!vm.r.anonymous && vm.r.reporter"><sfy-who p="vm.r.reporter" big="true"></sfy-who><span class="ta-hint">Reported it. {{ vm.occ ? 'Their name is shown to the safety team only; the auditor’s view says “a member”.' : 'Their name is shown to the safety team only.' }}</span></div>
+          <p class="ta-hint" ng-if="vm.r.recorded_by">Recorded at the desk by {{ vm.nm(vm.r.recorded_by) }}.</p>
+          <div class="sfy-cardft" ng-if="vm.act"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.addFile()" no-busy-guard><i class="fas fa-paperclip"></i>Add a photo or a file</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.occ && vm.r.stage < 6 && !(vm.r.occurrence && vm.r.occurrence.mor_required)" ng-click="vm.mandatory(true)"><i class="fas fa-landmark"></i>It must be reported to the CAA</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.occ && vm.r.stage < 6 && vm.r.occurrence && vm.r.occurrence.mor_required && !vm.r.occurrence.mor_reference" ng-click="vm.mandatory(false)"><i class="fas fa-times"></i>It doesn’t need reporting</button></div>
+        </section>
+
+        <!-- 2. who has it -->
+        <section class="ta-card" data-e2e="sfy-rep-owner">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-check"></i></span><div class="ta-card__ttl"><h3>Who has it</h3><p>One person owns a report until it is closed</p></div></div>
+          <div class="sfy-by" ng-if="vm.r.owner"><sfy-who p="vm.r.owner" big="true"></sfy-who><span class="ta-hint">{{ vm.postsOf(vm.r.owner) || 'Club member' }}{{ vm.r.owner_since ? ' · since ' + vm.date(vm.r.owner_since) : '' }}</span><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.act && vm.r.stage < 6" ng-click="vm.give()" no-busy-guard><i class="fas fa-exchange-alt"></i>Give it to someone else</button></div>
+          <div class="sfy-by sfy-by--none" ng-if="!vm.r.owner"><sfy-who p="null" big="true"></sfy-who><span class="ta-hint">{{ vm.home.posts.sm ? vm.home.posts.sm.name + ', the safety manager, has it on the worklist.' : 'There is no safety manager, so it waits on the worklist for anyone on the safety team.' }}</span><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.act" ng-click="vm.give()" no-busy-guard><i class="fas fa-user-plus"></i>Give it to someone</button></div>
+        </section>
+
+        <!-- 3. the risk -->
+        <section class="ta-card" data-e2e="sfy-rep-risk">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-th"></i></span><div class="ta-card__ttl"><h3>The risk</h3><p>How likely, how bad: before anything was done, and after</p></div></div>
+          <div class="sfy-shift" ng-if="vm.r.risk"><div class="sfy-shift__h"><span class="ta-sec-k">Before</span><sfy-matrix mini="true" pick="vm.r.risk"></sfy-matrix><sfy-sq x="vm.r.risk"></sfy-sq></div><i class="fas fa-arrow-right sfy-shift__ar"></i><div class="sfy-shift__h"><span class="ta-sec-k">After the actions</span><sfy-matrix mini="true" pick="vm.r.after" was="vm.r.risk"></sfy-matrix><sfy-sq x="vm.r.after"></sfy-sq></div></div>
+          <p class="sfy-p" ng-if="vm.down"><i class="fas fa-arrow-down mc-ok"></i> {{ vm.down }}</p>
+          <p class="ta-hint" ng-if="vm.r.risk && !vm.r.after">The “after” score is given once the actions are done: it shows whether they worked.</p>
+          <div class="ta-note" ng-if="!vm.r.risk"><i class="fas fa-th"></i><div>Not assessed yet. {{ vm.r.stage === 1 ? 'Pick the report up first.' : 'Tap where it sits on the matrix: how likely, how bad.' }}</div></div>
+          <div class="sfy-linkrow" ng-if="vm.r.risk_link"><i class="fas fa-link"></i><span>In the risk register as <a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_risk({ id: vm.r.risk_link.id })">{{ vm.r.risk_link.ref }}</a> “{{ vm.r.risk_link.title }}”</span></div>
+          <div class="sfy-cardft" ng-if="vm.riskBtn"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.assess(vm.r.stage >= 4 && vm.r.risk ? 'after' : 'before')" no-busy-guard data-e2e="sfy-rep-assess"><i class="fas fa-th"></i>{{ vm.riskBtn }}</button></div>
+        </section>
+
+        <!-- 4. what was found (an occurrence) -->
+        <section class="ta-card" ng-if="vm.occ">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-search"></i></span><div class="ta-card__ttl"><h3>What was found</h3><p>The investigation{{ vm.inv && vm.inv.by ? ' · ' + vm.nm(vm.inv.by) : '' }}{{ vm.inv && vm.inv.completed_at ? ' · finished ' + vm.date(vm.inv.completed_at) : '' }}</p></div></div>
+          <dl class="ta-facts sfy-facts1">
+            <div class="ta-fact"><dt>Why it happened</dt><dd><span ng-if="vm.inv && vm.inv.root">{{ vm.inv.root }}</span><span class="ta-muted" ng-if="!(vm.inv && vm.inv.root)">Not written yet</span></dd></div>
+            <div class="ta-fact"><dt>What else played a part</dt><dd><span ng-if="vm.inv && vm.inv.factors">{{ vm.inv.factors }}</span><span class="ta-muted" ng-if="!(vm.inv && vm.inv.factors)">Nothing noted</span></dd></div>
+            <div class="ta-fact"><dt>What we learned</dt><dd><span ng-if="vm.inv && vm.inv.lessons">{{ vm.inv.lessons }}</span><span class="ta-muted" ng-if="!(vm.inv && vm.inv.lessons)">Not written yet</span></dd></div>
+          </dl>
+          <div class="sfy-cardft" ng-if="vm.act && vm.r.stage < 6"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.invForm()" no-busy-guard><i class="fas fa-pen"></i>Write up what was found</button></div>
+        </section>
+
+        <!-- 5. what is being done -->
+        <section class="ta-card" data-e2e="sfy-rep-acts">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tasks"></i></span><div class="ta-card__ttl"><h3>What is being done</h3><p>{{ vm.r.actions.length ? vm.plural(vm.r.actions.length, 'action') + ', ' + (vm.r.actions.length - vm.openActs.length) + ' done' : 'No actions yet' }}</p></div></div>
+          <div class="sfy-acts" ng-if="vm.r.actions.length">
+            <div class="sfy-act" ng-repeat="a in vm.r.actions track by a.id"><span class="sfy-act__tick" ng-class="a.done ? 'sfy-act__tick--done' : (a.st && a.st.key === 'late' ? 'sfy-act__tick--late' : 'sfy-act__tick--todo')"><i class="fas" ng-class="a.done ? 'fa-check' : 'fa-circle'"></i></span>
+              <div class="sfy-act__txt"><b>{{ a.title }}</b><span><sfy-who p="a.owner"></sfy-who> · {{ a.done ? 'done ' + vm.date(a.done.at) : (a.due_date ? 'by ' + vm.date(a.due_date) : 'no date') }}</span><span class="sfy-act__ev" ng-if="a.done && a.done.evidence">{{ a.done.evidence }}</span></div>
+              <span class="ta-pill {{ vm.pill(a.st).cls }}"><i class="fas {{ vm.pill(a.st).ic }}"></i>{{ vm.pill(a.st).label }}</span>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.act && !a.done && a.status !== 'cancelled'" ng-click="vm.actDone(a)" no-busy-guard>Mark done</button></div>
+          </div>
+          <div class="ta-note" ng-if="!vm.r.actions.length"><i class="fas fa-tasks"></i><div>Nothing has been agreed yet.</div></div>
+          <div class="sfy-cardft" ng-if="vm.act && vm.r.stage >= 2 && vm.r.stage < 6"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.addAct()" no-busy-guard data-e2e="sfy-rep-addact"><i class="fas fa-plus"></i>Add an action</button></div>
+        </section>
+
+        <!-- 6. what the reporter was told -->
+        <section class="ta-card" data-e2e="sfy-rep-told">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-comment-dots"></i></span><div class="ta-card__ttl"><h3>{{ vm.r.anonymous ? 'What the reporter can read' : 'What ' + vm.first + ' was told' }}</h3><p>{{ vm.r.anonymous ? 'Posted on the reference; no name, no email' : 'By email, and on their My Account → Safety page' }}</p></div></div>
+          <div class="sfy-seen"><span class="ta-hint">{{ vm.r.anonymous ? 'Anyone holding the reference sees:' : vm.first + ' sees this status:' }}</span><span class="ta-pill {{ vm.rp.cls }}"><i class="fas {{ vm.rp.ic }}"></i>{{ vm.rp.label }}</span></div>
+          <div class="sfy-told" ng-repeat="t in vm.r.told track by t.id" ng-class="{'sfy-rise': $last && vm.justTold}"><div class="sfy-told__hd"><sfy-who p="t.by"></sfy-who><span>{{ vm.date(t.at) }}</span></div><p>{{ t.text }}</p></div>
+          <div class="ta-note" ng-if="!vm.r.told.length" ng-class="{'ta-note--warn': vm.r.stage >= 4}"><i class="fas fa-comment-slash"></i><div><b ng-if="vm.r.stage >= 4">Nothing yet, and action has been taken.</b> {{ vm.r.stage >= 4 ? 'People stop reporting when they hear nothing back.' : 'Nothing yet beyond the status above.' }}</div></div>
+          <div class="sfy-cardft" ng-if="vm.act && vm.r.stage < 6"><button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': vm.r.stage >= 4 && !vm.r.told.length}" ng-click="vm.tell()" no-busy-guard data-e2e="sfy-rep-tell"><i class="fas fa-reply"></i>{{ vm.r.anonymous ? 'Post a reply' : 'Tell ' + vm.first }}</button></div>
+        </section>
+      </div>
+
+      <aside class="sfy-life__side">
+        <section class="ta-card" data-e2e="sfy-rep-tl"><div class="sfy-pm__hd"><span class="ta-sec-k">Its life so far</span><span class="ta-hint">{{ vm.plural(vm.days, 'day') }}</span></div>
+          <ol class="sfy-tl">
+            <li class="sfy-tl__i" ng-repeat="e in vm.tl track by $index"><span class="sfy-tl__d">{{ e.d }}</span><span class="sfy-tl__w"><b>{{ e.w }}</b><span>{{ e.by }}</span></span></li>
+            <li class="sfy-tl__i sfy-tl__i--next" ng-if="vm.nextLine"><span class="sfy-tl__d">Next</span><span class="sfy-tl__w"><b>{{ vm.nextLine }}</b></span></li>
+          </ol></section>
+        <section class="ta-card" data-e2e="sfy-rep-notes"><div class="sfy-pm__hd"><span class="ta-sec-k">Notes for the safety team</span><button type="button" class="ta-link" ng-if="vm.r.can && vm.r.can.note !== false" ng-click="vm.addNote()" no-busy-guard>Add one</button></div>
+          <div class="sfy-told sfy-told--note" ng-repeat="n in vm.r.notes track by n.id"><div class="sfy-told__hd"><sfy-who p="n.by"></sfy-who><span>{{ vm.date(n.at) }}</span></div><p>{{ n.text }}</p></div>
+          <p class="ta-hint" ng-if="!vm.r.notes.length">None.</p>
+          <p class="ta-hint"><i class="fas fa-eye-slash"></i> The reporter never sees these.</p></section>
+        <div class="sfy-more" ng-if="vm.act && vm.r.stage < 6"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.closeRep()" no-busy-guard data-e2e="sfy-rep-close"><i class="fas fa-check-double"></i>Close it</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.print()" no-busy-guard><i class="fas fa-print"></i>Print</button></div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.r && vm.next"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.doNext()" no-busy-guard><i class="fas {{ vm.next.ic }}"></i>{{ vm.next.t }}</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

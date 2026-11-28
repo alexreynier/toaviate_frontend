@@ -1,0 +1,38 @@
+<!-- Manage Club v2 › Instructors — one instructor (dashboard.v2.mc_instructor). Design: mockups/manage-club/instructors.html,
+     pages "One instructor" and its four tabs. McInstructorController (js/v2/mc_instructors). Prefix mci-. -->
+<main class="ta-page mci">
+  <!-- loading · could not load -->
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the instructor"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>All instructors</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button>
+    </mc-empty>
+  </section>
+
+  <!-- the hero -->
+  <section class="ta-hero mc-hero mci-hero" aria-label="{{ vm.i.name }}" ng-if="vm.d && !vm.err" ng-attr-style="--av:{{ vm.i._c }}">
+    <div class="ta-hero__top"><a class="ta-hero__back" href ng-click="vm.back()"><i class="fas fa-arrow-left"></i>All instructors</a><mc-tag area="ops"></mc-tag></div>
+    <div class="mc-hero__row">
+      <div class="ta-hero__head"><span class="ta-hero__badge">{{ vm.i.initials }}</span>
+        <div><div class="ta-hero__title">{{ vm.i.name }}</div><div class="mc-hero__sub"><span>{{ vm.heroSub }}</span><span class="mc-hero__st mc-hero__st--{{ vm.st.tone }}"><i></i>{{ vm.st.label }}</span></div></div></div>
+      <div class="mc-hero__btns">
+        <button type="button" class="ta-hero__btn" ng-if="vm.can.diary" ng-click="vm.openOff(null, true)" no-busy-guard><i class="fas fa-umbrella-beach"></i>Mark as away</button>
+        <button type="button" class="ta-hero__btn" ng-if="vm.i.member_id" ng-click="vm.goMember()" no-busy-guard><i class="fas fa-id-card"></i>Member page</button>
+      </div>
+    </div>
+    <div class="ta-hero__facts mc-facts-4"><div class="ta-hero__fact" ng-repeat="f in vm.facts"><div class="ta-hero__fact-k">{{ f.k }}</div><div class="ta-hero__fact-v">{{ f.v }}</div></div></div>
+  </section>
+
+  <div class="mc-tabsrow" ng-if="vm.d && !vm.err"><div class="ta-tabs" role="tablist" aria-label="{{ vm.i.name }}">
+    <button type="button" class="ta-tab" ng-repeat="t in vm.tabs" ng-class="{'ta-tab--on': vm.tab === t[0]}" role="tab" aria-selected="{{ vm.tab === t[0] ? 'true' : 'false' }}" ng-click="vm.setTab(t[0])" no-busy-guard><i class="fas {{ t[1] }}"></i>{{ t[2] }}<span class="ta-tab__n" ng-if="t[0] === 'off' && vm.offs.length">{{ vm.offs.length }}</span></button>
+  </div></div>
+
+  <div class="mci-inc" ng-if="vm.d && !vm.err && vm.tab === 'overview'" ng-include="'views/v2/mc_instructors/_overview.html'"></div>
+  <div class="mci-inc" ng-if="vm.d && !vm.err && vm.tab === 'avail'" ng-include="'views/v2/mc_instructors/_avail.html'"></div>
+  <div class="mci-inc" ng-if="vm.d && !vm.err && vm.tab === 'off'" ng-include="'views/v2/mc_instructors/_off.html'"></div>
+  <div class="mci-inc" ng-if="vm.d && !vm.err && vm.tab === 'teach'" ng-include="'views/v2/mc_instructors/_teach.html'"></div>
+  <div class="mci-inc" ng-if="vm.d && !vm.err && vm.tab === 'hours'" ng-include="'views/v2/mc_instructors/_hours.html'"></div>
+
+  <div class="mci-inc" ng-if="vm.dlg" ng-include="'views/v2/mc_instructors/_dialogs.html'"></div>
+</main>

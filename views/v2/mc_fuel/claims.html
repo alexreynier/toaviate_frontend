@@ -1,0 +1,40 @@
+<!-- My Account › Fuel and oil claims (dashboard.v2.fuel_claims) — mockups/my-account/book-in-fuel-oil.html vAfter(): one card per
+     claim with the receipt, what was paid, what came back and why, and what the club decided; "Add a new photo" when the club asks.
+     McFuelClaimsController (js/v2/mc_fuel/mc_fuel.js). Prefix bkr- (css/v2/mc-fuel.css). -->
+<main class="ta-page bkr-page" data-e2e="bkr-claims-page">
+  <section class="ta-bar">
+    <div class="ta-bar__row">
+      <div class="ta-bar__title"><span class="ta-bar__icon" aria-hidden="true"><i class="fas fa-gas-pump"></i></span>
+        <div><h2>Fuel and oil claims</h2><p>Fuel and oil you paid for, what comes back, and what the club decided</p></div></div>
+      <a class="ta-back" ui-sref="dashboard.v2.invoices" title="Back to Invoices and payments" aria-label="Back to Invoices and payments"><i class="fas fa-arrow-left"></i><span class="ta-back__txt">Invoices</span></a>
+    </div>
+  </section>
+
+  <div class="ta-stack" ng-if="vm.loading" aria-busy="true"><div class="ta-card bkr-skel"><span class="ta-skel"></span><span class="ta-skel"></span></div><div class="ta-card bkr-skel"><span class="ta-skel"></span><span class="ta-skel"></span></div></div>
+  <section class="ta-card" ng-if="!vm.loading && vm.err" data-e2e="bkr-claims-err">
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-wifi"></i></span><h4>{{ vm.err.title }}</h4><p>{{ vm.err.text }}</p><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div>
+  </section>
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && !vm.claims.length" data-e2e="bkr-claims-empty">
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-gas-pump"></i></span><h4>No claims yet</h4><p>When you put fuel or oil in and pay for it yourself, claim it back as you book the flight in. It appears here with what the club decided.</p></div>
+  </section>
+
+  <div class="ta-note" ng-repeat="h in vm.homes track by $index" ng-show="!vm.loading && !vm.err && vm.claims.length"><i class="fas fa-info-circle"></i><div ng-bind-html="h"></div></div>
+  <div class="bkr-claims" ng-if="!vm.loading && !vm.err && vm.claims.length">
+    <section class="ta-card bkr-claim" ng-repeat="c in vm.claims track by c.id" id="bkr-c-{{ c.id }}" data-e2e="bkr-claim" data-st="{{ c.status }}">
+      <button type="button" class="bkr-claim__img" ng-if="c.photo" ng-click="vm.full(c)" aria-label="See the receipt full screen" no-busy-guard><img ng-if="vm.thumbs[c.id].state === 'ready'" ng-src="{{ vm.thumbs[c.id].url }}" alt="Your receipt"><span class="ta-spin" ng-if="vm.thumbs[c.id].state === 'loading'"></span><i class="fas fa-receipt bkr-claim__noimg" ng-if="vm.thumbs[c.id].state === 'none'"></i></button>
+      <div class="bkr-claim__img bkr-claim__img--none" ng-if="!c.photo"><i class="fas fa-receipt"></i><span>No photo</span></div>
+      <div class="bkr-claim__body">
+        <div class="bkr-claim__hd"><b>{{ c._title }}</b><span class="ta-ac" title="{{ c.registration }}">{{ c.registration }}</span><span class="ta-pill ta-pill--{{ c._st[0] }}"><i class="fas {{ c._st[2] }}"></i>{{ c.status_words || c._st[1] }}</span></div>
+        <span class="bkr-claim__s">{{ c._sub }}<span ng-if="c.club && vm.homes.length !== 1"> · {{ c.club }}</span></span>
+        <div class="bkr-money"><span>{{ c._paidK }} {{ c._paid }}</span><span>{{ c._backK }} <strong><s ng-if="c.status === 'no' && c.claimed">{{ vm.K.money(c.claimed, c.currency) }}</s> {{ c.status === 'no' ? vm.K.money(0, c.currency) : vm.K.money(c.pays_back, c.currency) }}</strong></span></div>
+        <span class="bkr-rule" ng-if="c._rule"><i class="fas" ng-class="c._over ? 'fa-level-up-alt' : 'fa-check'"></i><span ng-bind-html="c._rule"></span></span>
+        <div class="ta-note ta-note--{{ c._note.tone }}"><i class="fas {{ c._note.ic }}"></i><div ng-bind-html="c._note.h"></div></div>
+        <div class="bki-row" ng-if="c.status === 'ask' && c.can_send_photo !== false">
+          <label class="ta-btn ta-btn--primary bkr-upbtn" ng-class="{'bkr-upbtn--busy': c._busy}" data-e2e="bkr-newphoto"><span class="ta-spin" ng-if="c._busy"></span><i class="fas fa-camera" ng-if="!c._busy"></i>Add a new photo<input class="bkr-file" type="file" accept="image/*" bkr-file="vm.newPhotoFile(c, file)" ng-disabled="c._busy"></label>
+          <span class="bki-sub">The whole receipt, flat and in good light.</span></div>
+        <span class="ta-field__msg" ng-if="c._err">{{ c._err }}</span>
+      </div>
+    </section>
+    <div class="bkr-more" ng-if="vm.claims.length < vm.total"><span>{{ vm.claims.length }} of {{ vm.total }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.more()" ng-disabled="vm.moreBusy" no-busy-guard><span class="ta-spin ta-spin--dark" ng-if="vm.moreBusy"></span>Show more</button></div>
+  </div>
+</main>

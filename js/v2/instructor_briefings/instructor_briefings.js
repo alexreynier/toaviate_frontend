@@ -264,8 +264,8 @@ app.directive('brfSnapshot', function () {
 });
 
 app.controller('BriefingSnapshotV2Controller', BriefingSnapshotV2Controller);
-BriefingSnapshotV2Controller.$inject = ['$scope', '$timeout', '$document', '$state', 'InsCore', 'BriefingsV2Data', 'DebriefV2Data'];
-function BriefingSnapshotV2Controller($scope, $timeout, $document, $state, InsCore, X, DebriefV2Data) {
+BriefingSnapshotV2Controller.$inject = ['$scope', '$timeout', '$document', '$state', 'InsCore', 'BriefingsV2Data', 'DebriefV2Data', 'McMbrModel'];
+function BriefingSnapshotV2Controller($scope, $timeout, $document, $state, InsCore, X, DebriefV2Data, McMbrModel) {
     var sx = this, plural = InsCore.plural, opener = document.activeElement;
     var o = sx.of || {};
     sx.name = o.name || 'Student snapshot';
@@ -286,7 +286,8 @@ function BriefingSnapshotV2Controller($scope, $timeout, $document, $state, InsCo
         var st = d.student || {}, b = d.booking || null, me = InsCore.myId();
         sx.name = X.name(st) || sx.name;
         var member = st.member === true || +st.member === 1;
-        var mem = member ? (st.membership_name || 'Member') + (st.membership_ends ? ' until ' + InsCore.fDate(st.membership_ends) : '') : (st.membership_label || 'Not a current member');
+        // a far-future end (a free, lifetime or staff membership: start + 100 years) reads "no end date" (E7, 22 Nov 2026; McMbrModel.noEnd)
+        var mem = member ? (st.membership_name || 'Member') + (st.membership_ends ? (McMbrModel.noEnd(st.membership_ends) ? ', no end date' : ' until ' + InsCore.fDate(st.membership_ends)) : '') : (st.membership_label || 'Not a current member');
         sx.sub = [mem, o.club || ''].filter(Boolean).join(' · ') + (+st.imported_user === 1 ? ' · Imported account, not yet converted' : '');
         sx.phone = st.phone_number || '';
         sx.email = st.email || '';

@@ -1,0 +1,42 @@
+<!-- Manage Club v2 › Ops › Shop › Rental items (dashboard.v2.mc_rental · mc_rental_who). Design: mockups/manage-club/rental-items.html.
+     McRentalController (js/v2/mc_rental). Prefix rnt-. Partials: _items.html (the list, a row opens in place), _form.html (the form of a
+     change and of a new item), _coming.html + _count.html (the bookings that hold it, counting items back), _preview.html (what members
+     see: the booking panel's Extras card), _who.html (Who has what), _dialogs.html. -->
+<main class="ta-page rnt-page" ng-class="{'rnt-page--bar': vm.phone && vm.open !== null && vm.can.edit}">
+  <mc-bar icon="fa-headset" area="ops" title="Rental items" sub="{{ vm.sub }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Rental items">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'items'}" role="tab" aria-selected="{{ vm.page === 'items' }}" ng-click="vm.go('items')" no-busy-guard><i class="fas fa-headset"></i>Items<span class="ta-tab__n" ng-if="vm.nItems !== null">{{ vm.nItems }}</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'who'}" role="tab" aria-selected="{{ vm.page === 'who' }}" ng-click="vm.go('who')" no-busy-guard><i class="fas fa-calendar-alt"></i>Who has what</button>
+      </div>
+      <span class="mc-baracts" ng-if="vm.page === 'items' && vm.can.edit && !vm.err"><button type="button" class="ta-btn ta-btn--primary" id="rnt-add" ng-click="vm.add()" no-busy-guard><i class="fas fa-plus"></i><span>Add an item</span></button></span>
+    </div>
+    <mc-needs ng-if="vm.needs !== undefined && !vm.err" items="vm.needs" ok-text="Nothing waiting for you" on-go="vm.needGo(item)"></mc-needs>
+    <div class="mc-needs rnt-needswait" ng-if="vm.needs === undefined && vm.loading" aria-hidden="true"><span class="ta-skel rnt-skel-n"></span></div>
+  </mc-bar>
+
+  <mc-who rows="vm.who" ng-if="!vm.err || vm.err.failed"></mc-who>
+
+  <!-- could not load · not for this person -->
+  <section class="ta-card rnt-failed" ng-if="vm.err && vm.err.failed" data-card="failed">
+    <div class="ta-note ta-note--bad"><i class="fas fa-exclamation-triangle"></i><div><b>The rental items could not be loaded.</b> Nothing has changed. Check the connection and try again.</div></div>
+    <div><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.reload()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div>
+  </section>
+  <section class="ta-card" ng-if="vm.err && !vm.err.failed" data-card="refused">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"></mc-empty>
+  </section>
+
+  <!-- loading: grey rows where the list will be (the small runway floats by itself when it takes long) -->
+  <div class="rnt-layout" ng-if="vm.loading && vm.page === 'items'">
+    <div class="rnt-main"><section class="ta-list rnt-list" aria-busy="true"><div class="ta-list__tools rnt-tools"><span class="rnt-tools__sum">Loading the rental items…</span></div><mc-skel n="6"></mc-skel></section></div>
+    <aside class="rnt-side ta-desk-only" aria-label="What members see"><div class="rnt-side__in"><div class="rnt-side__k"><i class="fas fa-mobile-alt"></i>What members see when they book</div><div class="rnt-phone"><div class="rnt-phone__screen rnt-phone__screen--wait"><mc-skel n="3"></mc-skel></div></div></div></aside>
+  </div>
+  <div ng-if="vm.loading && vm.page === 'who'" class="ta-stack">
+    <section class="ta-card rnt-days-card" aria-busy="true"><div class="rnt-days"><span class="rnt-day rnt-day--wait" ng-repeat="d in [1,2,3,4,5,6,7] track by $index"><span class="ta-skel rnt-skel-a"></span><span class="ta-skel rnt-skel-b"></span><span class="ta-skel rnt-skel-a"></span></span></div></section>
+    <section class="ta-list" aria-busy="true"><mc-skel n="5"></mc-skel></section>
+  </div>
+
+  <div ng-include="'views/v2/mc_rental/_items.html'" ng-if="!vm.loading && !vm.err && vm.page === 'items'" class="rnt-pagewrap"></div>
+  <div ng-include="'views/v2/mc_rental/_who.html'" ng-if="!vm.loading && !vm.err && vm.page === 'who'" class="rnt-pagewrap"></div>
+  <div ng-include="'views/v2/mc_rental/_dialogs.html'"></div>
+</main>

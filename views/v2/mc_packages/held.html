@@ -1,0 +1,116 @@
+<!-- Manage Club v2 › Members' packages (dashboard.v2.mc_packages_held). Design: mockups/manage-club/packages.html, pages
+     "Members’ packages" and "One member’s package": the figures, chips + search, every package held (the urgent first, paged on
+     the server), a row opens in place (the pass, what has happened to it, the office's actions). McPackagesController. -->
+<main class="ta-page pkg" data-e2e="pkg-held">
+  <mc-bar icon="fa-box-open" area="admin" title="Packages" sub="Hours bought ahead, to be flown within a set time">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Packages">
+        <button type="button" class="ta-tab" role="tab" aria-selected="false" ng-click="vm.go('list')" no-busy-guard data-e2e="pkg-tab-list"><i class="fas fa-box-open"></i>Packages<span class="ta-tab__n" ng-if="vm.d">{{ vm.onSale }}</span></button>
+        <button type="button" class="ta-tab ta-tab--on" role="tab" aria-selected="true" no-busy-guard><i class="fas fa-users"></i>Members’ packages<span class="ta-tab__n" ng-if="vm.d">{{ vm.heldOpen }}</span></button>
+      </div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.d && vm.can.sell">
+        <button type="button" class="ta-btn" ng-click="vm.gift()" no-busy-guard data-e2e="pkg-gift"><i class="fas fa-gift"></i>Give one</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.sell()" no-busy-guard data-e2e="pkg-sell"><i class="fas fa-cash-register"></i>Sell a package</button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.needs"><mc-needs items="vm.needs" ok-text="Nothing waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-card" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- nobody holds one yet -->
+  <section class="ta-card" ng-if="vm.d && !vm.err && !(vm.counts.all > 0)">
+    <mc-empty icon="fa-users" title="Nobody holds a package yet" text="When you sell or give one, it appears here with what is left and the time it has.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.offers.length" ng-click="vm.sell()" no-busy-guard><i class="fas fa-cash-register"></i>Sell a package</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.offers.length" ng-click="vm.go('list')" no-busy-guard><i class="fas fa-plus"></i>Add a package first</button></mc-empty>
+  </section>
+
+  <div class="pkg-contents" ng-if="vm.d && !vm.err && vm.counts.all > 0">
+    <mc-tiles items="vm.tiles" cls="mc-tiles--4" on-act="vm.tile(item)"></mc-tiles>
+    <section class="ta-list pkg-held" aria-label="Members’ packages" id="pkg-list-top">
+      <div class="ta-list__tools"><div class="pkg-tools">
+        <div class="ta-chips" role="group" aria-label="Show">
+          <button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c.f" ng-class="{'ta-chip--on': vm.f === c.f, 'ta-chip--attn': c.attn}" ng-click="vm.setF(c.f)" aria-pressed="{{ vm.f === c.f }}" no-busy-guard data-e2e="pkg-chip-{{ c.f }}">{{ c.t }}<span class="ta-chip__n">{{ c.n }}</span></button>
+        </div>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="pkg-q" placeholder="A member or a package" ng-model="vm.q" ng-change="vm.search()" aria-label="Search members’ packages" autocomplete="off" data-e2e="pkg-q"></label>
+      </div></div>
+      <div class="ta-list__cols"><span></span><span>Member</span><span>Package</span><span>Left</span><span>Use by</span><span>Status</span><span></span></div>
+      <mc-skel n="3" ng-if="vm.listBusy && !vm.rows.length"></mc-skel>
+
+      <div class="ta-row" ng-repeat="h in vm.rows track by h.id" id="pkg-h-{{ h.id }}" ng-class="{'ta-row--open': vm.open === h.id, 'pkg-flash': vm.flash === h.id}" data-e2e="pkg-row">
+        <button type="button" class="ta-row__main" ng-click="vm.row(h)" aria-expanded="{{ vm.open === h.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-av ta-av--member" title="Member"><i class="fas fa-user"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ h.member.name }}</span><span class="ta-row__sub ta-phone-only">{{ h.name }}</span></span>
+          <span class="ta-row__meta"><span class="ta-desk-only">{{ h.name }}</span>
+            <span class="pkg-held__left"><b>{{ vm.leftTxt(h) }}</b><span ng-if="!h.closed"> of {{ (h.dual + h.solo) | pkgHm }}</span></span>
+            <span class="pkg-held__by">{{ h.use_by ? (h.use_by | mcDate) : 'No date' }}</span>
+            <span class="ta-pill ta-pill--{{ h.status.tone }}"><i class="fas {{ h.status.icon }}"></i>{{ h.status.words }}</span></span>
+          <span class="pkg-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+
+        <!-- one held package, open in place -->
+        <div class="ta-detail" ng-if="vm.open === h.id">
+          <!-- the direct debit failed / on hold / not paid yet / ran out -->
+          <div class="ta-note ta-note--bad" ng-if="vm.heldOf(h.id).pay.state === 'failed' && !vm.heldOf(h.id).closed" data-e2e="pkg-failed">
+            <i class="fas fa-exclamation-circle"></i><div><b>The direct debit for this package was returned unpaid<span ng-if="vm.heldOf(h.id).pay.failed_on"> on {{ vm.heldOf(h.id).pay.failed_on | mcDay }}</span>.</b> It was never paid for, so it can’t be flown on; {{ vm.P.firstOf(h.member.name) }}’s flights are invoiced as usual.
+              <div class="mc-rowline mc-gap-t pkg-btnrow">
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.heldOf(h.id).can.card" ng-click="vm.card(vm.heldOf(h.id))" ng-disabled="vm.acting" data-e2e="pkg-card"><i class="fas fa-credit-card"></i>Take a card now</button>
+                <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.heldOf(h.id).can.retry" ng-click="vm.retryDd(vm.heldOf(h.id))" ng-disabled="vm.acting" data-e2e="pkg-retry"><i class="fas fa-redo"></i>Ask the bank again</button>
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.heldOf(h.id).can.cancel" ng-click="vm.confirm = 'cancel:' + h.id" no-busy-guard data-e2e="pkg-cancel"><i class="fas fa-times"></i>Cancel the sale</button></div>
+              <div class="ta-confirm ta-confirm--inline mc-gap-t" ng-if="vm.confirm === 'cancel:' + h.id" role="alertdialog"><span><b>Cancel the sale?</b> The invoice is voided and the package is taken off {{ vm.P.firstOf(h.member.name) }}’s account. Nothing was paid, so nothing is refunded.</span>
+                <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.cancelSale(vm.heldOf(h.id))" ng-disabled="vm.acting" data-e2e="pkg-cancel-yes">Cancel the sale</button></div></div></div>
+          <div class="ta-note ta-note--info" ng-if="vm.heldOf(h.id).pay.state === 'dd' && !vm.heldOf(h.id).closed" data-e2e="pkg-onhold">
+            <i class="fas fa-lock"></i><div><b>On hold until the direct debit has been collected.</b> It goes to the bank<span ng-if="vm.heldOf(h.id).pay.collect_on"> on {{ vm.heldOf(h.id).pay.collect_on | mcDay }}</span>; the hours unlock the moment the collection is confirmed as paid in full<span ng-if="vm.heldOf(h.id).pay.clears_about">, usually about {{ vm.heldOf(h.id).pay.clears_about | mcDay }}</span>. Until then {{ vm.P.firstOf(h.member.name) }} can’t fly on it; flights are invoiced as usual. To use it today, take a card instead.
+              <div class="mc-rowline mc-gap-t pkg-btnrow">
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.heldOf(h.id).can.card" ng-click="vm.card(vm.heldOf(h.id))" ng-disabled="vm.acting" data-e2e="pkg-card"><i class="fas fa-credit-card"></i>Take a card instead</button>
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.heldOf(h.id).can.cancel" ng-click="vm.confirm = 'cancel:' + h.id" no-busy-guard><i class="fas fa-times"></i>Cancel the sale</button></div>
+              <div class="ta-confirm ta-confirm--inline mc-gap-t" ng-if="vm.confirm === 'cancel:' + h.id" role="alertdialog"><span><b>Cancel the sale?</b> The invoice is voided and the package is taken off {{ vm.P.firstOf(h.member.name) }}’s account. Nothing has been collected, so nothing is refunded.</span>
+                <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.cancelSale(vm.heldOf(h.id))" ng-disabled="vm.acting">Cancel the sale</button></div></div></div>
+          <div class="ta-note ta-note--bad" ng-if="vm.heldOf(h.id).pay.state === 'unpaid' && !vm.heldOf(h.id).closed" data-e2e="pkg-unpaid">
+            <i class="fas fa-hourglass-half"></i><div><b>Not paid yet.</b> The payment at the desk didn’t go through, so {{ vm.P.firstOf(h.member.name) }} can’t fly on it; flights are invoiced as usual. Take the payment, or cancel the sale.
+              <div class="mc-rowline mc-gap-t pkg-btnrow">
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.heldOf(h.id).can.card" ng-click="vm.card(vm.heldOf(h.id))" ng-disabled="vm.acting" data-e2e="pkg-card"><i class="fas fa-credit-card"></i>Take the payment</button>
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.heldOf(h.id).can.cancel" ng-click="vm.confirm = 'cancel:' + h.id" no-busy-guard><i class="fas fa-times"></i>Cancel the sale</button></div>
+              <div class="ta-confirm ta-confirm--inline mc-gap-t" ng-if="vm.confirm === 'cancel:' + h.id" role="alertdialog"><span><b>Cancel the sale?</b> The invoice is voided and the package is taken off {{ vm.P.firstOf(h.member.name) }}’s account. Nothing was paid, so nothing is refunded.</span>
+                <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.cancelSale(vm.heldOf(h.id))" ng-disabled="vm.acting">Cancel the sale</button></div></div></div>
+          <!-- closed to account credit (E1, 22 Nov 2026: credit only); the club may pay it back itself, then take it off the credit -->
+          <div class="ta-note ta-note--info" ng-if="vm.creditNote(vm.heldOf(h.id))" data-e2e="pkg-credit-note">
+            <i class="fas fa-coins"></i><div><b>{{ vm.money(vm.heldOf(h.id).closed.amount) }} went on {{ vm.P.firstOf(h.member.name) }}’s account credit<span ng-if="vm.heldOf(h.id).closed.at"> on {{ vm.heldOf(h.id).closed.at | mcDay }}</span>.</b> No money is paid back through ToAviate. If the club pays it back itself, take it off the credit afterwards.
+              <div class="mc-rowline mc-gap-t pkg-btnrow"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.creditOff(vm.heldOf(h.id))" no-busy-guard data-e2e="pkg-credit-off"><i class="fas fa-minus-circle"></i>Take it off the credit</button></div></div></div>
+          <div class="ta-note ta-note--warn" ng-if="vm.heldOf(h.id).status.group === 'ran'" data-e2e="pkg-ran"><i class="fas fa-hourglass-end"></i><div><b>It ran out on {{ vm.heldOf(h.id).use_by | mcDay }} with {{ vm.heldOf(h.id).left.all | pkgHm }} not flown. Those hours are lost,</b> unless you give {{ vm.P.firstOf(h.member.name) }} more time or convert what is left.</div></div>
+
+          <div class="pkg-dgrid">
+            <pkg-pass held="vm.heldOf(h.id)" who="true" cur="vm.cur()" anim="vm.anim === h.id"></pkg-pass>
+            <div class="pkg-side"><div class="ta-panel ta-panel--white">
+              <div class="ta-panel__hd"><i class="fas fa-history"></i>What has happened to it <span class="ta-hint">{{ vm.heldOf(h.id).uses ? (vm.heldOf(h.id).uses === 1 ? '1 flight took hours from it' : vm.heldOf(h.id).uses + ' flights took hours from it') : 'No flight has used it' }}</span></div>
+              <pkg-history ng-if="vm.one[h.id]" held="vm.one[h.id]" staff="true" max="7" cur="vm.cur()"></pkg-history>
+              <mc-skel n="2" ng-if="!vm.one[h.id]"></mc-skel>
+            </div></div>
+          </div>
+          <div class="ta-detail__foot" ng-if="vm.heldOf(h.id).status.group !== 'done'">
+            <button type="button" class="ta-btn" ng-click="vm.memberPage(h)" no-busy-guard><i class="fas fa-user"></i>{{ vm.P.firstOf(h.member.name) }}’s page</button><span class="ta-sp"></span>
+            <button type="button" class="ta-btn ta-btn--danger" ng-if="vm.heldOf(h.id).can.refund" ng-click="vm.refund(vm.heldOf(h.id))" no-busy-guard data-e2e="pkg-refund"><i class="fas fa-undo"></i>Refund</button>
+            <button type="button" class="ta-btn" ng-if="vm.heldOf(h.id).can.convert && !vm.heldOf(h.id).can.refund" ng-click="vm.refund(vm.heldOf(h.id))" no-busy-guard data-e2e="pkg-convert"><i class="fas fa-undo"></i>Convert what is left</button>
+            <button type="button" class="ta-btn" ng-if="vm.heldOf(h.id).can.move" ng-click="vm.move(vm.heldOf(h.id))" no-busy-guard data-e2e="pkg-move"><i class="fas fa-exchange-alt"></i>Move hours</button>
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.heldOf(h.id).can.time" ng-click="vm.time(vm.heldOf(h.id))" no-busy-guard data-e2e="pkg-time"><i class="fas fa-calendar-plus"></i>Give more time</button>
+          </div>
+        </div>
+      </div>
+
+      <mc-empty ng-if="!vm.listBusy && !vm.rows.length" icon="fa-search" title="Nothing matches" text="Search looks at the member’s name and the package’s.">
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show every package</button></mc-empty>
+      <div class="pkg-more" ng-if="vm.rows.length < vm.total"><span>{{ vm.rows.length }} of {{ vm.total }}</span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.more()" ng-disabled="vm.moreBusy" no-busy-guard data-e2e="pkg-more"><span class="ta-spin ta-spin--dark" ng-if="vm.moreBusy"></span>Show {{ vm.total - vm.rows.length > 25 ? 25 : vm.total - vm.rows.length }} more</button></div>
+    </section>
+    <div class="ta-actionbar ta-phone-only pkg-phonebar" ng-if="vm.can.sell">
+      <button type="button" class="ta-btn" ng-click="vm.gift()" aria-label="Give a package" no-busy-guard><i class="fas fa-gift"></i></button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.sell()" no-busy-guard><i class="fas fa-cash-register"></i>Sell a package</button>
+    </div>
+  </div>
+
+  <ng-include src="'views/v2/mc_packages/_dialogs.html'"></ng-include>
+</main>

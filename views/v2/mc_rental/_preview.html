@@ -1,0 +1,21 @@
+<!-- what a member sees: the booking panel's Extras card with this club's list, for the chosen slot (mockup: rental-ui.js preview).
+     vm.pv.list = the booking form's own rows with the open row's changes laid over them. -->
+<div class="rnt-mp">
+  <div class="rnt-mp__slot"><i class="fas fa-calendar-alt"></i><span><b>{{ vm.pv.slots[vm.pv.slot].head }}</b><small>A sample booking</small></span></div>
+  <section class="rnt-mp__card">
+    <div class="rnt-mp__hd"><span class="rnt-mp__ic"><i class="fas fa-suitcase"></i></span><span><b>Extras</b><small>Passengers, rental items and notes</small></span></div>
+    <div ng-if="vm.pv.list.length">
+      <div class="rnt-mp__sub">Rental items</div>
+      <div class="rnt-mp__row" ng-repeat="x in vm.pv.list track by x.id" ng-class="{'rnt-mp__row--none': !x.left, 'rnt-mp__row--tag': x.tag}" data-mp="{{ x.id }}">
+        <span class="rnt-pic rnt-pic--photo rnt-pic--sm" ng-if="x.pic"><img ng-src="{{ x.pic }}" alt=""></span><span class="ta-ic ta-ic--sm rnt-pic rnt-pic--sm" aria-hidden="true" ng-if="!x.pic"><i class="fas {{ x.icon || 'fa-box' }}"></i></span>
+        <span class="rnt-mp__t"><em class="rnt-mp__tag" ng-if="x.tag">{{ x.tag }}</em><b>{{ x.title }}</b><small>{{ x.words }}</small><small>{{ x.left ? x.left + ' left then' : 'None left then' }}</small><small class="rnt-mp__amt" ng-if="x.q">{{ x.q }} taken: {{ x.amount | mcMoney }}</small></span>
+        <span class="ta-stepper ta-stepper--joined rnt-mp__step" ng-if="x.left"><button type="button" class="ta-stepper__b" ng-click="vm.pvStep(x, -1)" ng-disabled="!x.q" aria-label="One fewer {{ x.title }}" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ x.q }}</span><button type="button" class="ta-stepper__b" ng-click="vm.pvStep(x, 1)" ng-disabled="x.q >= x.left" aria-label="One more {{ x.title }}" no-busy-guard><i class="fas fa-plus"></i></button></span>
+        <span class="rnt-mp__none" ng-if="!x.left">Booked up</span>
+      </div>
+      <div class="rnt-mp__total"><span>Rental items</span><b data-mp-total>{{ vm.pv.total | mcMoney }}</b></div>
+      <p class="rnt-mp__note">Charged with the flight when it is booked in.</p>
+    </div>
+    <p class="rnt-mp__empty" ng-if="!vm.pv.list.length">No rental items: the card shows passengers and notes only.</p>
+    <div class="rnt-mp__sub">Passengers</div><div class="rnt-mp__ghost"><i class="fas fa-user-plus"></i>Add a passenger</div>
+  </section>
+</div>

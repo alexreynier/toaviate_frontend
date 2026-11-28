@@ -1,0 +1,486 @@
+/* ═══ Manage Club v2 — Members, joining, invite, import, temporary members (Ops) (package `members`) ═══
+   Prefix mbr-. Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Sections 1–N are the approved mockup's css/club-members.css verbatim (mockups/manage-club/members.html), less its
+   Take payment / card machine section (mbr-pay*, mbr-pos*: the shared McPay draws those with mc-pay* / mc-pos* in
+   css/v2/mc-core.css). The page's own additions for the app are at the end ("app"). ═══ */
+
+/* The page's own properties (the mockup's :root block, scoped to the page): ta-base has no token for white ink on a
+   solid colour, and the scanned document is a drawing, not app chrome. */
+.mbr {
+  --mbr-on: var(--mc-on, #fff);
+  --mbr-scan: #fff;
+}
+
+/* ── the list ── */
+.mbr-list { --ta-row-cols: 34px minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 0.9fr) 190px 96px; }
+.mbr-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; }
+.mbr-tools__row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mbr-tools .ta-chips { min-width: 0; }
+.mbr-count { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--ta-muted); white-space: nowrap; }
+@media (min-width: 769px) { .mbr-bartools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); align-items: center; gap: 12px; } }
+/* a row's name and the line under it are the list's own .ta-row__title / .ta-row__sub */
+.mbr-tier { display: block; min-width: 0; font-size: 13px; }
+.mbr-tier b { display: block; font-weight: 700; color: var(--ta-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbr-tier span { display: block; font-size: 12px; color: var(--ta-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbr-roles { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
+/* a staff role is the shared pill (.ta-pill) in the zone's colour; "Member", "Passenger" and where a temporary member came from are .ta-pill--muted */
+.mbr-roles .mbr-role { background: var(--ta-zone-wash); color: var(--ta-zone-ink); box-shadow: inset 0 0 0 1px var(--ta-zone-line); }
+.mbr-pickmark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ta-line-2); color: transparent; font-size: 13px; background: var(--ta-paper); }
+.mbr-row--picked .mbr-pickmark { border-color: var(--ta-brand-2); background: var(--ta-brand-2); color: var(--mbr-on); }
+.mbr-row--picked > .ta-row__main { background: var(--ta-tint-2); }
+.mbr-row--ended .ta-row__title, .mbr-row--ended .mbr-tier b { color: var(--ta-muted); }
+/* the foot of a list that has more to load ("12 of 312 loaded · Show 50 more"); also used by invoices-payments.html and bs-sync.html */
+.mbr-more { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--ta-line); background: var(--ta-paper-2); font-size: 12.5px; color: var(--ta-muted); }
+@media (max-width: 768px) {
+  .mbr-tools__row { flex-wrap: wrap; }
+  .mbr-tools .ta-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; }
+  .mbr-tools .ta-chips::-webkit-scrollbar { display: none; }
+  .mbr-count { margin-left: 0; }
+  .mbr-tier { display: inline-flex; gap: 6px; align-items: baseline; }
+  .mbr-tier span { display: none; }
+  .mbr-tier b { font-size: 12.5px; font-weight: 600; color: var(--ta-muted); }
+  .mbr-list .ta-row__end { display: none; }
+}
+/* the bulk bar: appears once someone is picked */
+.mbr-bulk { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--ta-brand-line); background: var(--ta-tint-2); font-size: 13px; }
+.mbr-bulk b { font-weight: 800; }
+@media (max-width: 768px) { .mbr-bulk .ta-btn { flex: 1 1 auto; min-height: 44px; } .mbr-bulk > span:first-child { flex-basis: 100%; } }
+
+/* ── one member ── */
+.mbr-hero .ta-hero__badge { font-size: 20px; }
+.mbr-cards { display: grid; gap: 12px; min-width: 0; }
+@media (min-width: 769px) { .mbr-cards { gap: 14px; } }
+.mbr-line { font-size: 12.5px; line-height: 1.5; color: var(--ta-muted); }
+.mbr-line b { color: var(--ta-ink-2); font-weight: 700; }
+.mbr-cardfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+@media (max-width: 768px) { .mbr-cardfoot .ta-btn { flex: 1 1 auto; min-height: 44px; } }
+.mbr-big { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.mbr-big small { font-size: 13px; font-weight: 700; color: var(--ta-muted); margin-left: 6px; letter-spacing: 0; }
+
+/* ═════ ROUND 2 (owner, 14 Nov 2026): the document check, aircraft access, money and the card machine ═════ */
+
+/* ── documents: a queue on the left, the document and the decision on the right ── */
+.mbr-rev { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 992px) { .mbr-rev { grid-template-columns: 330px minmax(0, 1fr); gap: 16px; } .mbr-rev__side { position: sticky; top: 70px; } }
+.mbr-rev__side { display: grid; gap: 12px; min-width: 0; }
+.mbr-queue__hd { display: grid; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--ta-line); }
+.mbr-queue__hd h3 { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.mbr-queue__hd p { font-size: 12.5px; color: var(--ta-muted); }
+.mbr-q { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic txt go" "ic pill go"; gap: 5px 12px; align-items: center; padding: 12px 14px 12px 12px; border: 0; border-left: 4px solid transparent; border-bottom: 1px solid var(--ta-paper-3); background: var(--ta-paper); text-align: left; color: inherit; transition: background 0.15s ease; }
+.mbr-q:last-child { border-bottom: 0; }
+.mbr-q:hover { background: var(--ta-paper-2); }
+.mbr-q--on, .mbr-q--on:hover { background: var(--ta-tint-2); border-left-color: var(--ta-brand-2); }
+.mbr-q__ic { grid-area: ic; align-self: start; }
+.mbr-q__txt { grid-area: txt; min-width: 0; }
+.mbr-q__t { display: block; font-size: 14px; font-weight: 700; color: var(--ta-ink); }
+.mbr-q__t em { font-style: normal; font-weight: 600; color: var(--ta-muted); }
+.mbr-q__s { display: block; font-size: 12.5px; line-height: 1.35; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.mbr-q__go { grid-area: go; font-size: 11px; color: var(--ta-faint); }
+.mbr-q--none .mbr-q__t { color: var(--ta-ink-2); }
+/* what comes after the checking. Own piece, not .ta-note: a card of its own in the rail that holds the approve buttons and their confirm box */
+.mbr-then2 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: start; padding: 14px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); }
+.mbr-then2 b { display: block; font-size: 13.5px; color: var(--ta-ink); }
+.mbr-then2 span { font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.mbr-then2--go { border-color: var(--ta-good-line); background: var(--ta-good-wash); }
+.mbr-then2--wait { border-color: var(--ta-warn-line); background: var(--ta-warn-wash); }
+.mbr-then2__btns, .mbr-then2__confirm { grid-column: 1 / -1; }
+.mbr-then2__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.mbr-then2__btns .ta-btn { flex: 1 1 auto; min-height: 44px; }
+/* the document */
+.mbr-doc2 { min-width: 0; }
+.mbr-doc2__hd { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
+.mbr-doc2__ttl { flex: 1 1 200px; min-width: 0; }
+.mbr-doc2__ttl h3 { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; color: var(--ta-ink); }
+.mbr-doc2__ttl p { font-size: 12.5px; color: var(--ta-muted); }
+.mbr-doc2__nav { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.mbr-doc2__grid { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 1200px) { .mbr-doc2__grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; } }
+.mbr-doc2__view { display: grid; gap: 8px; min-width: 0; }
+.mbr-doc2__img { position: relative; display: grid; place-items: center; width: 100%; padding: 14px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-3); cursor: zoom-in; overflow: hidden; }
+.mbr-doc2__img img { display: block; max-width: 100%; max-height: min(64vh, 620px); border-radius: 4px; background: var(--mbr-scan); box-shadow: var(--ta-shadow-2); }
+.mbr-doc2__zoom { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--ta-r-pill); background: var(--ta-scrim); color: var(--mbr-on); font-size: 12px; font-weight: 700; opacity: 0; transition: opacity 0.15s ease; }
+.mbr-doc2__img:hover .mbr-doc2__zoom, .mbr-doc2__img:focus-visible .mbr-doc2__zoom { opacity: 1; }
+.mbr-doc2__view .ta-docview__wait { min-height: 320px; }
+.mbr-doc2__bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mbr-doc2__meta { font-family: var(--ta-mono); font-size: 12px; color: var(--ta-muted); }
+.mbr-doc2__pages { display: inline-flex; gap: 6px; }
+.mbr-doc2__pg { position: relative; width: 44px; height: 58px; padding: 0; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-sm); background: var(--ta-paper); overflow: hidden; }
+.mbr-doc2__pg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mbr-doc2__pg span { position: absolute; right: 2px; bottom: 2px; min-width: 16px; padding: 0 3px; border-radius: 4px; background: var(--ta-scrim); color: var(--mbr-on); font-size: 10.5px; font-weight: 800; line-height: 15px; text-align: center; }
+.mbr-doc2__pg--on { border-color: var(--ta-brand-2); box-shadow: var(--ta-focus); }
+.mbr-doc2__side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.mbr-doc2__facts { display: grid; gap: 8px; }
+/* Own piece, not .ta-facts: what the member typed, row by row in one box beside the scan, with "corrected by" under a changed value */
+.mbr-cmp { display: grid; margin: 0; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); overflow: hidden; }
+.mbr-cmp > div { display: grid; gap: 1px; padding: 8px 12px; border-bottom: 1px solid var(--ta-line); }
+.mbr-cmp > div:last-child { border-bottom: 0; }
+.mbr-cmp dt { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.mbr-cmp dd { margin: 0; font-size: 14px; font-weight: 700; color: var(--ta-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mbr-four { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.4; color: var(--ta-ink-2); }   /* own, not .mc-effects: four things for the reader to CHECK (outline ticks), not what will happen (solid icons) */
+.mbr-four li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; }
+.mbr-four i { margin-top: 2px; color: var(--ta-good); }
+.mbr-four b { color: var(--ta-ink); }
+.mbr-doc2__none { padding-block: 34px; }
+.mbr-doc2__lock { padding-top: 2px; }
+.mbr-doc2--sheet { display: grid; gap: 14px; }
+/* the decision */
+.mbr-decide { display: grid; gap: 8px; }
+.mbr-decide__yes { min-height: 58px; flex-direction: column; gap: 1px; font-size: 15px; border-radius: var(--ta-r-tile); white-space: normal; }
+.mbr-decide__yes .ta-cta__sub { font-size: 12px; }
+.mbr-decide__no { min-height: 44px; }
+.mbr-decide--back { padding: 12px; border: 1px solid var(--ta-warn-line); border-radius: var(--ta-r-tile); background: var(--ta-warn-wash); gap: 10px; }
+.mbr-decide__why { flex-wrap: wrap; overflow: visible; }
+.mbr-decide__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.mbr-decide__btns .ta-btn { flex: 1 1 auto; min-height: 44px; white-space: normal; }
+.mbr-decide__state { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border-radius: var(--ta-r-tile); border: 1px solid var(--ta-line); background: var(--ta-paper-2); }
+.mbr-decide--done .mbr-decide__state { border-color: var(--ta-good-line); background: var(--ta-good-wash); }
+.mbr-decide__state b { display: block; font-size: 13.5px; color: var(--ta-ink); }
+.mbr-decide__state span { font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+@media (max-width: 768px) { .mbr-q { min-height: 64px; } .mbr-doc2__img img { max-height: 52vh; } .mbr-doc2__zoom { opacity: 1; } .mbr-doc2__bar .ta-btn { min-height: 44px; } .mbr-doc2__pg { width: 48px; height: 62px; } }
+
+/* ── round 3: several images per document, correcting the details, adding or replacing an image from the club's side ── */
+.mbr-q { grid-template-areas: "ic txt go" "ic pills go"; }
+.mbr-q__pills { grid-area: pills; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mbr-q__pills .ta-tag i { font-size: 10.5px; }
+.mbr-doc2__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.mbr-doc2__count { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--ta-ink-2); }
+.mbr-doc2__mode { min-width: 290px; background: var(--ta-paper); }
+.mbr-doc2__mode .ta-seg__opt { min-height: 34px; padding: 4px 10px; white-space: nowrap; }
+.mbr-doc2__mode .ta-seg__opt i { font-size: 12.5px; }
+.mbr-doc2__frame { position: relative; }
+.mbr-doc2__n { position: absolute; left: 12px; top: 12px; padding: 4px 9px; border-radius: var(--ta-r-pill); background: var(--ta-scrim); color: var(--mbr-on); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mbr-doc2__club { position: absolute; right: 12px; top: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: var(--ta-r-pill); background: var(--ta-zone); color: var(--mbr-on); font-size: 11.5px; font-weight: 800; }
+.mbr-doc2__arrow { position: absolute; top: 50%; width: 40px; height: 40px; margin-top: -20px; display: grid; place-items: center; border: 1px solid var(--ta-line); border-radius: 50%; background: var(--ta-paper); color: var(--ta-ink); font-size: 13px; box-shadow: var(--ta-shadow-2); transition: transform 0.15s ease; }
+.mbr-doc2__arrow:hover:not(:disabled) { transform: scale(1.06); }
+.mbr-doc2__arrow:disabled { opacity: 0.35; box-shadow: none; }
+.mbr-doc2__arrow--l { left: 10px; } .mbr-doc2__arrow--r { right: 10px; }
+.mbr-doc2__all { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.mbr-doc2__img--sm { padding: 10px; }
+.mbr-doc2__img--sm img { max-height: min(52vh, 460px); }
+.mbr-doc2__pg--club { border-style: dashed; border-color: var(--ta-zone); }
+.mbr-doc2__prov { display: block; }
+.mbr-doc2__prov > i { color: var(--ta-zone-ink); }
+.mbr-doc2__factshd { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.mbr-cmp--ov { background: var(--ta-tint-2); }
+.mbr-cmp__was { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--ta-muted); }
+.mbr-cmp__was i { margin-right: 5px; font-size: 10px; color: var(--ta-accent); }
+.mbr-cmp__was s { color: var(--ta-faint); }
+.mbr-edit2 { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ta-brand-line); border-radius: var(--ta-r-tile); background: var(--ta-tint-2); }
+.mbr-up { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ta-zone-line); border-radius: var(--ta-r-tile); background: var(--ta-zone-wash); }
+.mbr-up__hd b { display: block; font-size: 13.5px; color: var(--ta-ink); }
+.mbr-up__hd span { font-size: 12.5px; color: var(--ta-muted); }
+.mbr-up .ta-seg, .mbr-up .ta-drop { background: var(--ta-paper); }
+.mbr-up .ta-seg__opt { min-height: 38px; }
+.mbr-decide__or { display: block; padding-top: 2px; }
+.mbr-doc2__nonebtns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+@media (max-width: 768px) { .mbr-doc2__mode { min-width: 0; flex: 1 1 100%; } .mbr-doc2__mode .ta-seg__opt { min-height: 44px; } .mbr-doc2__arrow { width: 44px; height: 44px; margin-top: -22px; } .mbr-doc2__all { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mbr-doc2__nonebtns .ta-btn { flex: 1 1 100%; min-height: 44px; } .mbr-doc2__factshd .ta-btn { min-height: 40px; } }
+
+/* ── aircraft access: by type, a switch per right ──
+   Every aircraft is a ROW here with its own switches (that is the page), so there is no aircraft picker.
+   .mbr-acsum__b is own, not a .ta-tile: a count with one dot per aircraft in that aircraft's colour, and an "on for all" button. */
+.mbr-acsum { display: grid; gap: 8px; }
+@media (min-width: 769px) { .mbr-acsum { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; } }
+.mbr-acsum__b { --k: var(--ta-zone); --kw: var(--ta-zone-wash); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mbr-acsum__b--dual { --k: var(--ta-t-dual); --kw: var(--ta-tint); } .mbr-acsum__b--solo { --k: var(--ta-t-solo); --kw: var(--ta-wash-solo); }
+.mbr-acsum__ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--k); color: var(--mbr-on); font-size: 16px; }
+.mbr-acsum__txt { display: grid; gap: 2px; min-width: 0; }
+.mbr-acsum__k { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-ink-2); }
+.mbr-acsum__k em { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ta-muted); }
+.mbr-acsum__v { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.mbr-acsum__v small { font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--ta-muted); }
+.mbr-acsum__dots { display: flex; gap: 5px; padding-top: 3px; }
+.mbr-acsum__dots i { width: 22px; height: 6px; border-radius: 3px; background: var(--ta-line-2); }
+.mbr-acsum__dots i.on { background: var(--ac); }
+.mbr-acsum__go { align-self: center; white-space: nowrap; }
+.mbr-type { display: grid; gap: 10px; min-width: 0; }
+.mbr-type__hd { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 4px 2px 0; }
+.mbr-type__badge { flex: none; padding: 5px 9px; border-radius: var(--ta-r-control); background: var(--ta-zone-grad); color: var(--mbr-on); font-family: var(--ta-mono); font-size: 12.5px; font-weight: 800; letter-spacing: 0.02em; }
+.mbr-type__ttl { flex: 1 1 260px; min-width: 0; }
+.mbr-type__ttl b { display: block; font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.mbr-type__ttl span { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.mbr-type__set { display: flex; align-items: center; gap: 8px; }
+.mbr-type__setk { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); white-space: nowrap; }
+.mbr-type__seg { min-width: 300px; background: var(--ta-paper); }
+.mbr-type__seg .ta-seg__opt { min-height: 36px; padding: 5px 8px; white-space: nowrap; }
+.mbr-type__seg .ta-seg__opt i { font-size: 12px; }
+.mbr-planes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.mbr-plane { display: grid; gap: 12px; align-content: start; padding: 14px 14px 12px 16px; border: 1px solid var(--ta-line); border-left: 4px solid var(--ac); border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); min-width: 0; }
+.mbr-plane__hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.mbr-plane__reg { display: block; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; color: var(--ta-ink); }
+.mbr-plane__sub { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.mbr-plane__rights { display: grid; gap: 6px; }
+.mbr-right { --k: var(--ta-zone); --kw: var(--ta-zone-wash); --kl: var(--ta-zone-line); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 48px; margin: 0; padding: 7px 12px 7px 9px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); cursor: pointer; font-weight: 400; transition: border-color 0.15s ease, background 0.15s ease; }
+.mbr-right--dual { --k: var(--ta-t-dual); --kw: var(--ta-tint); --kl: var(--ta-brand-line); } .mbr-right--solo { --k: var(--ta-t-solo); --kw: var(--ta-wash-solo); --kl: var(--ta-t-solo); }
+.mbr-right__ic { width: 30px; height: 30px; border-radius: var(--ta-r-control); display: grid; place-items: center; background: var(--ta-paper-3); color: var(--ta-faint); font-size: 12.5px; transition: background 0.15s ease, color 0.15s ease; }
+.mbr-right__t { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; min-width: 0; font-size: 14px; font-weight: 800; line-height: 1.2; color: var(--ta-muted); }
+.mbr-right__t small { font-size: 12.5px; font-weight: 500; color: var(--ta-muted); }
+.mbr-right:has(.ta-toggle__input:checked) { border-color: var(--kl); background: var(--kw); }
+.mbr-right:has(.ta-toggle__input:checked) .mbr-right__ic { background: var(--k); color: var(--mbr-on); }
+.mbr-right:has(.ta-toggle__input:checked) .mbr-right__t { color: var(--ta-ink); }
+.mbr-right .ta-toggle__input:checked ~ .ta-switch { background: var(--k); }
+.mbr-right:has(.ta-toggle__input:disabled) { cursor: default; opacity: 0.75; }
+.mbr-plane__foot { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; align-items: start; padding-top: 10px; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); }
+.mbr-plane__foot > i { margin-top: 2px; font-size: 12px; color: var(--ta-faint); }
+.mbr-plane__foot b { color: var(--ta-ink-2); }
+.mbr-plane__foot--good > i { color: var(--ta-good); }
+.mbr-plane__foot--warn { color: var(--ta-warn-ink); } .mbr-plane__foot--warn > i { color: var(--ta-warn); } .mbr-plane__foot--warn b { color: var(--ta-warn-ink); }
+.mbr-plane--off { background: var(--ta-paper-2); box-shadow: none; }
+.mbr-plane--off .mbr-plane__reg { color: var(--ta-ink-2); }
+.mbr-plane--locked { background: var(--ta-paper-2); border-style: dashed; border-left-style: solid; box-shadow: none; }
+.mbr-plane--locked .mbr-plane__reg { color: var(--ta-muted); }
+.mbr-plane--locked .mbr-plane__foot { border-top: 0; padding-top: 0; }
+@media (max-width: 768px) { .mbr-type__set { flex: 1 1 100%; } .mbr-type__seg { flex: 1 1 auto; min-width: 0; } .mbr-type__seg .ta-seg__opt { min-height: 44px; } .mbr-planes { grid-template-columns: minmax(0, 1fr); } .mbr-acsum__go { min-height: 44px; } .mbr-right { min-height: 52px; } }
+
+/* ── money: the account, how they pay, invoices that open ── */
+.mbr-acct { --k: var(--ta-good); gap: 16px; border-left: 5px solid var(--k); }
+.mbr-acct--bad { --k: var(--ta-bad); } .mbr-acct--warn { --k: var(--ta-warn); } .mbr-acct--ok { --k: var(--ta-line-2); }
+.mbr-acct__top { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; }
+.mbr-acct__fig { display: grid; gap: 2px; min-width: 0; }
+.mbr-acct__k { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.mbr-acct--bad .mbr-acct__k { color: var(--ta-bad-ink); } .mbr-acct--warn .mbr-acct__k { color: var(--ta-warn-ink); } .mbr-acct--good .mbr-acct__k { color: var(--ta-good-ink); }
+.mbr-acct__v { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.mbr-acct--ok .mbr-acct__v { color: var(--ta-muted); }
+.mbr-acct__s { font-size: 13px; color: var(--ta-muted); }
+.mbr-acct__acts { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.mbr-acct__go { min-height: 58px; min-width: 220px; padding: 8px 20px; flex-direction: column; gap: 1px; font-size: 15.5px; border-radius: var(--ta-r-tile); }
+.mbr-acct__go .ta-cta__sub { font-size: 12px; font-variant-numeric: tabular-nums; }
+.mbr-acct__acts > .ta-btn:not(.mbr-acct__go) { min-height: 58px; padding-inline: 16px; border-radius: var(--ta-r-tile); }
+/* "where the rest is" (next direct debit · with the bank · account credit) = the shared tiles, MC.tiles */
+.mbr-money2 { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 1200px) { .mbr-money2 { grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; } }
+.mbr-hows { display: grid; }
+.mbr-how { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--ta-paper-3); }
+.mbr-how:first-child { padding-top: 0; } .mbr-how:last-child { border-bottom: 0; padding-bottom: 0; }
+.mbr-how__txt { min-width: 0; }
+.mbr-how__txt b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.mbr-how__txt span { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.mbr-how--none .mbr-how__txt b { color: var(--ta-ink-2); }
+.mbr-how .fab { font-size: 17px; }
+@media (max-width: 480px), (min-width: 1200px) { .mbr-how { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .mbr-how > .ta-pill, .mbr-how > .ta-btn { grid-column: 2; justify-self: start; } }
+/* a package's hours: own, not a .ta-tile — each carries its meter (hours left of hours bought) */
+.mbr-pkg { display: grid; gap: 10px; }
+@media (min-width: 769px) { .mbr-money2 > .ta-stack:first-child .mbr-pkg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mbr-pkg__b { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mbr-pkg__n { display: flex; align-items: baseline; gap: 8px; }
+.mbr-pkg__n b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mbr-pkg__n span { font-size: 12px; color: var(--ta-muted); }
+.mbr-inv { --ta-row-cols: 34px minmax(0, 1.5fr) 112px 96px 164px 84px 140px; }
+.mbr-inv .ta-row__acts { justify-content: flex-end; align-items: center; gap: 12px; }
+.mbr-inv__chev { font-size: 11px; color: var(--ta-faint); transition: transform 0.15s ease; }
+.mbr-inv .ta-row--open .mbr-inv__chev { transform: rotate(180deg); }
+.mbr-inv .ta-row__main { cursor: pointer; }
+.mbr-inv__hd { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; width: 100%; }
+.mbr-inv__hd h3 { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); margin-right: 4px; }
+.mbr-inv__all { margin-left: auto; }
+.mbr-ivd { display: grid; gap: 10px; align-items: start; }
+@media (min-width: 769px) { .mbr-ivd { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); } }
+.mbr-items td:first-child { color: var(--ta-ink); font-weight: 600; }
+.mbr-items td, .mbr-items th { white-space: nowrap; } .mbr-items td:first-child, .mbr-items th:first-child { white-space: normal; }
+@media (max-width: 768px) { .mbr-inv__all { margin-left: 0; min-height: 32px; } .mbr-items th:nth-child(3), .mbr-items td:nth-child(3) { display: none; } .mbr-acct__v { font-size: 34px; } .mbr-acct__acts { width: 100%; } .mbr-acct__acts .ta-btn { flex: 1 1 auto; } .mbr-acct__go { min-width: 0; } }
+
+
+/* ── round 3: Flying & training — the course at a glance ── */
+.mbr-trn { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 1200px) { .mbr-trn { grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; } }
+.mbr-crs { gap: 18px; }
+.mbr-crs__hd { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; }
+.mbr-crs__hd .ta-card__icon { width: 46px; height: 46px; border-radius: var(--ta-r-tile); font-size: 19px; }
+.mbr-crs__ttl { flex: 1 1 280px; min-width: 0; }
+.mbr-crs__ttl h3 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: var(--ta-ink); }
+.mbr-crs__ttl p { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; margin-top: 3px; font-size: 12.5px; color: var(--ta-muted); }
+.mbr-crs__prog { display: grid; gap: 8px; }
+.mbr-crs__progk { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.mbr-crs__progk b { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--ta-ink); margin-right: 2px; }
+.mbr-crs__progk > span:last-child { font-size: 15px; font-weight: 800; color: var(--ta-ink-2); }
+.mbr-crs__strip { display: flex; gap: 3px; align-items: flex-end; height: 26px; }
+.mbr-crs__strip i { flex: 1 1 0; min-width: 0; height: 18px; border-radius: 3px; background: var(--ta-paper-3); }
+.mbr-crs__strip i.ms { height: 26px; }
+.mbr-crs__strip i.done { background: var(--ta-good); }
+.mbr-crs__strip i.await { background: var(--ta-tint); box-shadow: inset 0 0 0 1.5px var(--ta-brand-2); }
+.mbr-crs__strip i.next { background: var(--ta-brand-2); }
+.mbr-crs__legend { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 12px; color: var(--ta-muted); }
+.mbr-crs__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mbr-crs__legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--ta-paper-3); }
+.mbr-crs__legend i.done { background: var(--ta-good); } .mbr-crs__legend i.await { background: var(--ta-tint); box-shadow: inset 0 0 0 1.5px var(--ta-brand-2); } .mbr-crs__legend i.next { background: var(--ta-brand-2); }
+.mbr-crs__miles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.mbr-crs__mile { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 8px 10px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); font-size: 12px; color: var(--ta-muted); }
+.mbr-crs__mile > i { grid-row: 1 / 3; margin-top: 2px; font-size: 12px; color: var(--ta-faint); }
+.mbr-crs__mile b { font-size: 13px; color: var(--ta-ink-2); }
+.mbr-crs__mile--done { border-style: solid; border-color: var(--ta-good-line); background: var(--ta-good-wash); }
+.mbr-crs__mile--done > i { color: var(--ta-good); } .mbr-crs__mile--done b { color: var(--ta-ink); }
+.mbr-of { font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--ta-muted); }
+.mbr-split { display: flex; height: 6px; margin: 4px 0 3px; border-radius: var(--ta-r-pill); overflow: hidden; background: var(--ta-paper-3); }
+.mbr-split__d { width: var(--v); background: var(--ta-t-dual); }
+.mbr-split__s { flex: 1; background: var(--ta-t-solo); }
+.mbr-les { --ta-row-cols: 34px minmax(0, 1.7fr) 112px 92px 150px 140px 48px; }
+.mbr-les__code { display: inline-block; min-width: 26px; margin-right: 8px; padding: 1px 6px; border-radius: var(--ta-r-sm); background: var(--ta-zone-wash); border: 1px solid var(--ta-zone-line); color: var(--ta-zone-ink); font-family: var(--ta-mono); font-size: 11.5px; font-weight: 800; text-align: center; vertical-align: 1px; }
+.mbr-les__rem { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+.mbr-les__ins { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--ta-ink-2); }
+.mbr-les .ta-row__end { font-weight: 800; }
+.mbr-next2__les { display: flex; align-items: flex-start; gap: 2px; padding: 12px; border-radius: var(--ta-r-tile); background: var(--ta-tint-2); border: 1px solid var(--ta-brand-line); }
+.mbr-next2__les b { display: block; font-size: 15.5px; font-weight: 800; line-height: 1.25; color: var(--ta-ink); }
+.mbr-next2__les span:not(.mbr-les__code) { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.mbr-next2__les .mbr-les__code { margin-top: 2px; }
+.mbr-next2__row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: start; font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); }
+.mbr-next2__row > i { margin-top: 2px; text-align: center; color: var(--ta-faint); }
+.mbr-next2__row b { display: block; font-size: 13.5px; color: var(--ta-ink); }
+.mbr-next2__row--ok > i { color: var(--ta-good); } .mbr-next2__row--warn > i { color: var(--ta-warn); }
+/* the two figures over the chart are its headline, not tiles: no box, they belong to the chart under them */
+.mbr-rhy__now { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mbr-rhy__v { display: block; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.mbr-rhy__k { display: block; font-size: 12px; line-height: 1.35; color: var(--ta-muted); }
+.mbr-rhy__bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; align-items: end; height: 118px; padding-top: 2px; }
+.mbr-rhy__col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.mbr-rhy__col i { flex: none; width: 100%; max-width: 34px; height: calc(var(--h) * 1px); min-height: 3px; border-radius: 5px 5px 2px 2px; background: var(--ta-zone); }
+.mbr-rhy__col--now i { background: var(--ta-tint); box-shadow: inset 0 0 0 1.5px var(--ta-brand-2); }
+.mbr-rhy__n { font-size: 12px; font-weight: 800; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.mbr-rhy__m { font-size: 11px; font-weight: 600; color: var(--ta-muted); }
+@media (max-width: 768px) { .mbr-crs__miles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mbr-crs__hd .ta-btn { width: 100%; min-height: 44px; } .mbr-crs__ttl h3 { font-size: 23px; } .mbr-crs__strip { gap: 2px; } .mbr-les .ta-row__end { font-size: 13.5px; } }
+
+/* ── training: the way to the student records ── */
+.mbr-train { display: grid; gap: 12px; }
+.mbr-train__top { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
+.mbr-train__course b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: var(--ta-ink); }
+.mbr-train__course span { display: block; font-size: 12.5px; color: var(--ta-muted); }
+@media (max-width: 768px) { .mbr-train__top .ta-btn { width: 100%; min-height: 44px; } }
+
+/* flights + next of kin */
+.mbr-fl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ta-paper-3); font-size: 13px; }
+.mbr-fl:last-child { border-bottom: 0; }
+.mbr-fl__t { font-weight: 700; color: var(--ta-ink); }
+.mbr-fl__s { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.mbr-fl__r { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.mbr-fl__r small { display: block; font-size: 11px; font-weight: 600; color: var(--ta-muted); }
+.mbr-nok { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mbr-nok b { display: block; font-size: 14px; }
+.mbr-nok span { display: block; font-size: 12.5px; color: var(--ta-muted); }
+@media (max-width: 768px) { .mbr-nok { grid-template-columns: auto minmax(0, 1fr); } .mbr-nok .ta-btn { grid-column: 1 / -1; min-height: 44px; } }
+
+/* ── joining: who is waiting on whom ── */
+.mbr-join { --ta-row-cols: 34px minmax(0, 1.4fr) minmax(0, 1.2fr) 190px 250px; }
+.mbr-steps { padding: 2px 0; overflow-x: auto; }
+/* ── temporary members (17 Nov 2026): people with no account of their own yet ── */
+.mbr-row--temp .ta-av { opacity: 0.55; }
+.mbr-tmp__nomail { color: var(--ta-faint); font-style: italic; }
+.mbr-tmp__hide { white-space: nowrap; }
+.mbr-tmp__sub { display: flex; align-items: center; gap: 10px; min-width: 0; padding-top: 10px; border-top: 1px dashed var(--ta-line); }
+.mbr-tmp__sub .ta-chips { flex: 1 1 auto; min-width: 0; }
+.mbr-tmp__sub .ta-btn { flex: none; margin-left: auto; }
+.mbr-tmp__what { margin: 0; }
+.mbr-tmp__to { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); min-width: 0; }
+.mbr-tmp__to b { font-size: 14.5px; font-weight: 800; color: var(--ta-ink); overflow-wrap: anywhere; }
+.mbr-tmp__to .ta-link, .mbr-tmp__swap { justify-self: start; font-size: 12.5px; }
+.mbr-tmp__acc { display: grid; gap: 12px; align-content: start; }
+.mbr-tmp__res { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mbr-tmp__res li { display: grid; grid-template-columns: 18px minmax(0, auto) minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--ta-muted); }
+.mbr-tmp__res li b { color: var(--ta-ink); font-weight: 700; }
+.mbr-tmp__res li > i { text-align: center; }
+.mbr-tmp__twin { margin-top: 2px; }
+/* the invitation sits in the narrow rail: its two dates stack there (they stay side by side in the dialog) */
+.mbr-tmp__acc .ta-grid-2 { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 768px) { .mbr-tmp__who .mc-kv { grid-template-columns: minmax(0, 1fr); } }
+.mbr-tmp__imp { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--ta-brand); }
+@media (max-width: 768px) {
+  .mbr-tmp__sub { flex-wrap: wrap; }
+  .mbr-tmp__sub .ta-chips { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; }
+  .mbr-tmp__sub .ta-chips::-webkit-scrollbar { display: none; }
+  .mbr-tmp__sub .ta-btn { flex: 1 1 auto; min-height: 44px; margin-left: 0; }
+  .mbr-tmp__hide { min-height: 44px; }
+  .mbr-tmp__res li { grid-template-columns: 18px minmax(0, 1fr); } .mbr-tmp__res li span { grid-column: 2; }
+}
+
+.mbr-edit { display: grid; gap: 12px; padding: 12px 14px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+@media (min-width: 769px) { .mbr-edit__grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 768px) { .mbr-edit__grid { display: grid; gap: 12px; } .mbr-join .ta-row__end { display: none; } }
+
+/* ── invite: a form with its summary beside it ── */
+/* the membership is chosen with the shared picker (MCPick), as everywhere a membership type is chosen */
+.mbr-sum .ta-sum__v em { font-style: normal; color: var(--ta-faint); }
+.mbr-next { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.mbr-next li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); counter-increment: n; }
+.mbr-next li::before { content: counter(n); width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--ta-zone-wash); border: 1px solid var(--ta-zone-line); color: var(--ta-zone-ink); font-size: 11px; font-weight: 800; }
+.mbr-next b { color: var(--ta-ink); }
+
+/* import: three steps */
+.mbr-map { display: grid; gap: 8px; }
+.mbr-map__row { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13px; }
+.mbr-map__col { padding: 9px 12px; border-radius: var(--ta-r-control); background: var(--ta-paper-2); border: 1px solid var(--ta-line); font-family: var(--ta-mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbr-map__col small { display: block; font-family: var(--ta-font); color: var(--ta-muted); font-size: 11.5px; }
+.mbr-map__row > i { color: var(--ta-faint); font-size: 11px; text-align: center; }
+/* on a phone the picker needs the full width (its box holds the value, a clear button and the chevron): the file's column sits over what it is matched to */
+@media (max-width: 768px) { .mbr-map { gap: 14px; } .mbr-map__row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .mbr-map__row > i { display: none; } }
+
+/* fixes after the first render */
+@media (max-width: 768px) { .mbr-join .ta-detail__foot .ta-btn { white-space: normal; } .mbr-steps .ta-steps { flex-wrap: wrap; } }
+
+/* the checklist: after the five things, approved by a check flight OR an admin */
+.mbr-then { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.mbr-then__row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 9px; align-items: start; font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.mbr-then__row > i { margin-top: 2px; text-align: center; color: var(--ta-accent); }
+.mbr-then__row b { display: block; font-size: 13px; color: var(--ta-ink); }
+.mbr-then__row--done > i { color: var(--ta-good); }
+.mbr-then__or { padding-left: 27px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-faint); }
+.mbr-then__row .mbr-then__in { display: inline; font-size: inherit; }
+.mbr-then__set { justify-self: start; margin-top: 2px; font-size: 12px; }
+
+/* ═══ app (20 Nov 2026): what the build needs beside the mockup's rules ═══ */
+/* a switch and its confirm box are one item of .mc-switches (ng-repeat needs one element around them) */
+.mbr-swrow { display: contents; }
+/* the end dialog lists the first bookings it cancels (end_preview.bookings.next) */
+.mbr-endbk { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.mbr-endbk li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; font-size: 13px; color: var(--ta-ink-2); }
+.mbr-endbk li > i { grid-row: span 2; margin-top: 3px; }
+.mbr-endbk li span { color: var(--ta-muted); font-size: 12.5px; }
+/* the e-mails card's dialogs: each reminder with its times (chips) · the lists of e-mails sent and changes */
+.mbr-rem { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--ta-line); }
+.mbr-rem:last-of-type { border-bottom: 0; }
+.mbr-rem__offs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 2px; }
+.mbr-rem__offs .ta-chip { cursor: default; }
+.mbr-rem__offs .ta-ib { width: 22px; height: 22px; margin: -2px -6px -2px 4px; }
+.mbr-rem__add { display: inline-flex; gap: 6px; align-items: center; }
+.mbr-rem__add .ta-input { width: 82px; }
+.mbr-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mbr-log li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; font-size: 13.5px; }
+.mbr-log li > i { grid-row: span 2; margin-top: 3px; }
+.mbr-log li b { font-weight: 700; color: var(--ta-ink); text-transform: none; }
+.mbr-log li span { font-size: 12.5px; color: var(--ta-muted); }
+/* a group of fields that sits straight in the form's grid (ng-if needs one element around it) */
+.mbr-dc { display: contents; }
+/* the scans ask for the password again (the encrypted copies; fail: 'templogin') */
+.mbr-unlock { display: grid; justify-items: center; gap: 6px; padding: 28px 16px; text-align: center; border: 1px dashed var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mbr-unlock b { font-size: 15px; color: var(--ta-ink); }
+.mbr-unlock > span:not(.ta-ic):not(.ta-field__msg) { font-size: 13px; color: var(--ta-muted); max-width: 34ch; }
+.mbr-unlock__f { display: flex; gap: 8px; margin-top: 6px; width: min(100%, 340px); }
+.mbr-unlock__f .ta-input { flex: 1 1 auto; min-width: 0; }
+/* Import a list (the built mim- page in the v2 frame): the step track and the file chip share one card */
+.mim-stepcard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.mim-stepcard .mim-file { margin-left: auto; }
+.mim .mim-map__row .ta-combo, .mim .mim-row__tier .ta-combo { width: 100%; min-width: 0; }
+/* a real fleet has many more aircraft than the drawing's five: the dots wrap, and a block never widens the card */
+.mbr-acsum { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 769px) { .mbr-acsum { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+.mbr-acsum__dots { flex-wrap: wrap; }
+/* bookin check flight (owner, 21 Nov 2026, Q17): the v2 book-in's "Sign off …'s check flight" dialog
+   (views/v2/bookin/book_in.html, js/v2/bookin/bookin_check_flight.js) — lives here, not in the hot bookin.css */
+.mbr-cfo .ta-dlg__body { display: grid; gap: 14px; }
+.mbr-cfo__lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ta-ink); }
+.mbr-cfo__facts { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 10px 12px;
+  border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); font-size: 13.5px; }
+.mbr-cfo__facts span { color: var(--ta-muted); }
+.mbr-cfo__facts b { color: var(--ta-ink); font-weight: 700; }
+.mbr-cfo__left ul { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.mbr-cfo__left li { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; color: var(--ta-ink); cursor: default; }
+.mbr-cfo__left li > i { flex: none; color: var(--ta-warn); font-size: 12px; }
+@media (max-width: 768px) { .mbr-cfo .ta-dlg__ft { flex-wrap: wrap; } .mbr-cfo .ta-dlg__ft .ta-btn { flex: 1 1 auto; justify-content: center; } }
+/* Q16 (21 Nov 2026): Import / Invite shown LOCKED to Ops staff — on phones they keep their words (two lock icons say nothing) */
+@media (max-width: 768px) {
+  .mbr .mc-baracts.mbr-lockacts .ta-btn { flex: 1 1 0; justify-content: center; }
+  .mbr .mc-baracts.mbr-lockacts .ta-btn > span { display: inline; }
+}
+
+/* 23 Nov 2026 (owner, N45): a renewal a failed direct debit ended, on the Money tab (views/v2/mc_members/_money.html) */
+.mbr-undone__acts { margin-top: 8px; }
+
+/* "possibly incorrect" address beside it in the head (mail3, 24 Nov 2026): quiet, never a second status pill */
+.mbr-doubt { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; color: var(--mc-on); overflow-wrap: anywhere; }
+.mbr-doubt i { color: var(--ta-warn); font-size: 12px; }

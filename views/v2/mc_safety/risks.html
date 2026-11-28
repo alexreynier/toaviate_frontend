@@ -1,0 +1,78 @@
+<!-- ═══ Manage Club v2 › Safety › Risk register (dashboard.v2.mc_safety_risks, + mc_safety_risk /risk/:id, McSafetyRisksController) ═══
+     Design: safety.html page "Risk register" (safety-register.js SG.vRisks): the matrix of every open risk ("as they are now" / "before
+     anything was done", tap a square to see its risks), the list with before → now, owner and ONE status, rows that open in place. -->
+<main class="ta-page sfy-page" data-e2e="sfy-risks">
+  <mc-bar icon="fa-th" area="safety" title="Risk register" sub="What could go wrong, scored" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newRisk()" no-busy-guard data-e2e="sfy-new-risk"><i class="fas fa-plus"></i>Add a risk</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.rows && vm.st.loading && !vm.st.locked"><mc-skel n="5"></mc-skel></section>
+
+  <section class="ta-card" ng-if="vm.rows && !vm.rows.length">
+    <mc-empty icon="fa-th" title="The risk register is empty" text="A risk is something that could go wrong at this club, with a score for how likely and how bad. Most start from a report; you can also add the ones you already know about.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newRisk()" no-busy-guard><i class="fas fa-plus"></i>Add a risk</button></mc-empty>
+  </section>
+
+  <div class="sfy-reg" ng-if="vm.rows && vm.rows.length && !vm.st.locked">
+    <section class="ta-card sfy-mxcard" data-e2e="sfy-mxcard">
+      <div class="sfy-pm__hd"><div><b class="sfy-h">Where the {{ vm.openN }} open {{ vm.openN === 1 ? 'risk sits' : 'risks sit' }}</b><span class="ta-hint">{{ vm.mx ? 'Showing one square.' : 'Tap a square with a number to see its risks.' }}</span></div><button type="button" class="ta-link" ng-if="vm.mx" ng-click="vm.mxAll()" no-busy-guard>Show them all</button></div>
+      <div class="ta-seg ta-seg--row sfy-scope" style="--seg-n:2" role="radiogroup" aria-label="Show the risks">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.mode === 'now'}" role="radio" aria-checked="{{ vm.mode === 'now' ? 'true' : 'false' }}" ng-click="vm.setMode('now')" no-busy-guard>As they are now</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.mode === 'before'}" role="radio" aria-checked="{{ vm.mode === 'before' ? 'true' : 'false' }}" ng-click="vm.setMode('before')" no-busy-guard>Before anything was done</button>
+      </div>
+      <sfy-matrix counts="vm.counts" on="vm.mx" on-pick="vm.mxPick(l, s)"></sfy-matrix>
+      <div class="sfy-legend"><span class="sfy-legend__i" ng-repeat="b in ['low', 'medium', 'high', 'extreme']"><i class="sfy-sw sfy-sw--{{ b }}"></i><b>{{ vm.M.BANDS[b][0] }}</b><span>{{ vm.M.BANDS[b][1] }}</span></span></div>
+      <p class="ta-hint"><b>Up the side, how likely:</b> 1 extremely improbable · 2 improbable · 3 remote · 4 occasional · 5 frequent.</p>
+      <p class="ta-hint"><i class="fas fa-calculator"></i> The score is likelihood × severity, 1 to 25. It is worked out when a risk is saved, the same way for every club.</p>
+    </section>
+
+    <section class="ta-list sfy-risks" aria-label="Risks" data-e2e="sfy-risklist">
+      <div class="ta-list__tools"><div class="sfy-tools">
+        <div class="ta-chips" role="group" aria-label="Which risks"><button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-class="{'ta-chip--on': vm.kf === c[0], 'ta-chip--attn': c[0] === 'due' && c[2]}" ng-click="vm.setKf(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button></div>
+        <div class="sfy-tools__r"><label class="ta-search"><i class="fas fa-search"></i><input type="search" ng-model="vm.q" ng-change="vm.qChanged()" placeholder="A risk or its owner" aria-label="A risk or its owner" autocomplete="off"></label></div>
+      </div></div>
+      <div class="ta-list__cols"><span></span><span>Risk{{ vm.mx ? ' · one square' : '' }}</span><span>Before → now</span><span>Owner</span><span>Status</span><span></span></div>
+      <div class="ta-row sfy-row" ng-repeat="k in vm.list track by k.id" ng-class="{'ta-row--open': vm.open === k.id, 'sfy-flash': vm.flash === k.id}" id="sfy-risk-{{ k.id }}" data-e2e="sfy-risk">
+        <button type="button" class="ta-row__main" ng-click="vm.toggle(k)" aria-expanded="{{ vm.open === k.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-ic" ng-class="k.st.tone === 'bad' ? 'ta-ic--bad' : k.st.tone === 'warn' ? 'ta-ic--warn' : ''"><i class="fas fa-th"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ k.title }}</span><span class="ta-row__sub">{{ k.ref }}{{ k.source && k.source.ref ? ' · from ' + k.source.ref : '' }}<span class="ta-phone-only"> · {{ k.owner ? k.owner.name : 'Nobody' }}</span></span></span>
+          <span class="ta-row__meta"><span class="sfy-ba"><sfy-sq x="k.before"></sfy-sq><i class="fas fa-arrow-right"></i><sfy-sq x="k.now"></sfy-sq></span><span class="sfy-col-who ta-desk-only"><sfy-who p="k.owner"></sfy-who></span><span class="ta-pill {{ vm.pill(k.st).cls }}"><i class="fas {{ vm.pill(k.st).ic }}"></i>{{ vm.pill(k.st).label }}</span></span>
+          <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+        <div class="ta-detail" ng-if="vm.open === k.id">
+          <div class="sfy-dgrid">
+            <div><div class="sfy-shift"><div class="sfy-shift__h"><span class="ta-sec-k">Before</span><sfy-matrix mini="true" pick="k.before"></sfy-matrix><sfy-sq x="k.before"></sfy-sq></div><i class="fas fa-arrow-right sfy-shift__ar"></i><div class="sfy-shift__h"><span class="ta-sec-k">After the actions</span><sfy-matrix mini="true" pick="k.now" was="k.before"></sfy-matrix><sfy-sq x="k.now"></sfy-sq></div></div></div>
+            <div><dl class="ta-facts sfy-facts1">
+              <div class="ta-fact"><dt>What the club already does</dt><dd><span ng-if="k.controls">{{ k.controls }}</span><span class="ta-muted" ng-if="!k.controls">Nothing written</span></dd></div>
+              <div class="ta-fact"><dt>What more is planned</dt><dd><span ng-if="k.plan">{{ k.plan }}</span><span class="ta-muted" ng-if="!k.plan">Nothing more</span></dd></div>
+              <div class="ta-fact"><dt>Who owns it</dt><dd><sfy-who p="k.owner"></sfy-who></dd></div>
+              <div class="ta-fact"><dt>Raised</dt><dd>{{ vm.date(k.raised) }}<span ng-if="k.source && k.source.ref"> · from <a class="ta-ref sfy-ref" ng-if="k.source.key" ui-sref="dashboard.v2.mc_safety_report({ ref: k.source.ref })">{{ k.source.ref }}</a><span class="ta-ref" ng-if="!k.source.key">{{ k.source.ref }}</span></span></dd></div>
+              <div class="ta-fact"><dt>Next review</dt><dd>{{ k.status === 'closed' ? 'None: it is closed' : (k.review_date ? vm.dayLong(k.review_date) : 'Not set') }}<small ng-if="k.reviewed_at"> · last reviewed {{ vm.date(k.reviewed_at) }}{{ k.reviewed_by ? ' by ' + vm.nm(k.reviewed_by) : '' }}</small></dd></div>
+            </dl></div>
+          </div>
+          <div class="sfy-linkrow" ng-if="vm.more[k.id].actions.length"><i class="fas fa-tasks"></i><span><span ng-repeat="a in vm.more[k.id].actions track by a.id"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_action({ id: a.id })">{{ a.ref }}</a> {{ a.title }} · {{ (a.st && a.st.label || '').toLowerCase() }}<br ng-if="!$last"></span></span></div>
+          <div class="sfy-linkrow" ng-if="vm.more[k.id].reports.length"><i class="fas fa-link"></i><span>Reports linked: <span ng-repeat="r in vm.more[k.id].reports track by $index"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_report({ ref: r.ref })">{{ r.ref }}</a> {{ r.title }}<span ng-if="!$last"> · </span></span></span></div>
+          <div class="ta-confirm ta-confirm--inline" ng-if="vm.confirm === 'close:' + k.id"><span><b>Close this risk?</b> It leaves the matrix and the review list. It stays on record and can be opened again.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it open</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.close(k)">Close it</button></div>
+          <div class="ta-detail__foot" ng-if="vm.can.manage">
+            <button type="button" class="ta-btn" ng-if="k.status === 'closed'" ng-click="vm.reopen(k)"><i class="fas fa-undo"></i>Open it again</button>
+            <button type="button" class="ta-btn" ng-if="k.status !== 'closed'" ng-click="vm.ask('close:' + k.id)" no-busy-guard><i class="fas fa-check-double"></i>Close</button>
+            <button type="button" class="ta-btn" ng-if="k.status !== 'closed'" ng-click="vm.addAct(k)" no-busy-guard><i class="fas fa-plus"></i>Add an action</button>
+            <button type="button" class="ta-btn" ng-if="k.status !== 'closed'" ng-click="vm.score(k, k.now ? 'now' : 'before')" no-busy-guard data-e2e="sfy-risk-score"><i class="fas fa-th"></i>Change the score</button>
+            <span class="ta-sp" ng-if="k.status !== 'closed'"></span>
+            <button type="button" class="ta-btn" ng-if="k.status !== 'closed' && !k.now" ng-click="vm.score(k, 'now')" no-busy-guard><i class="fas fa-th"></i>Score it as it is now</button>
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="k.status !== 'closed'" ng-click="vm.review(k)" no-busy-guard data-e2e="sfy-risk-review"><i class="fas fa-calendar-check"></i>I have reviewed it</button>
+          </div>
+        </div>
+      </div>
+      <mc-empty ng-if="!vm.list.length" icon="fa-search" title="Nothing matches" text="No risk fits what you chose."><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show every open risk</button></mc-empty>
+    </section>
+  </div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newRisk()" no-busy-guard><i class="fas fa-plus"></i>Add a risk</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

@@ -1,0 +1,46 @@
+<!-- After the flight (dashboard.v2.voucher_certificate, /my_account/my_vouchers/certificate/:id): the certificate the person keeps,
+     its logbook details in plain text, the replay, and a way on to learning to fly. Design mockups/manage-club/voucher-customer.html,
+     page "After the flight" (vAfter). VcuAfterController as vm (js/v2/voucher_public/voucher_public.js). -->
+<main class="ta-page vcu-page vcu-page--app">
+  <section class="ta-bar">
+    <div class="ta-bar__row">
+      <div class="ta-bar__title">
+        <span class="ta-bar__icon"><i class="fas fa-award" aria-hidden="true"></i></span>
+        <div><h2>After the flight</h2><p>{{ vm.cert ? vm.cert.title + (vm.when() ? ' · ' + vm.when() : '') : 'Your flight certificate' }}</p></div>
+      </div>
+      <a class="ta-back" ui-sref="dashboard.my_account.my_vouchers" title="Back to My vouchers" aria-label="Back to My vouchers"><i class="fas fa-arrow-left"></i><span class="ta-back__txt">My vouchers</span></a>
+    </div>
+  </section>
+
+  <div class="vcu-col vcu-col--wide">
+    <section class="ta-card vcu-skel" ng-if="vm.loading" aria-busy="true" aria-label="Loading the certificate"><div class="ta-skel vcu-skel__cert"></div><div class="ta-skel vcu-skel__short"></div></section>
+    <section class="ta-card" ng-if="!vm.loading && vm.err">
+      <div class="ta-empty"><span class="ta-empty__ic"><i class="fas {{ vm.err.icon }}"></i></span><h4>{{ vm.err.t }}</h4><p>{{ vm.err.s }}</p>
+        <div class="mc-center mc-plain"><button type="button" class="ta-btn" ng-if="vm.err.retry" ng-click="vm.reload()" no-busy-guard><i class="fas fa-redo"></i>Try again</button><a class="ta-btn" ui-sref="dashboard.my_account.my_vouchers">My vouchers</a></div></div>
+    </section>
+
+    <section class="ta-card vcu-in vcu-afcert" ng-if="vm.cert">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-award"></i></span><div class="ta-card__ttl"><h3>Your flight certificate</h3><p>{{ vm.cert.title }}<span ng-if="vm.when()"> · {{ vm.when() }}</span></p></div></div>
+      <button type="button" class="vch-certbtn" ng-click="vm.full()" id="vcu-cert" aria-label="Open the certificate full screen, to zoom" no-busy-guard><vch-cert c="vm.c" look="vm.cert.look" club="vm.cert.club"></vch-cert></button>
+      <div class="mc-center mc-plain">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.download()" ng-disabled="vm.pdfBusy" id="vcu-dl" no-busy-guard><i class="fas" ng-class="vm.pdfBusy ? 'fa-spinner fa-spin' : 'fa-download'"></i>Download</button>
+        <button type="button" class="ta-btn" ng-click="vm.print()" id="vcu-print" no-busy-guard><i class="fas fa-print"></i>Print</button>
+        <button type="button" class="ta-btn" ng-if="vm.canShare" ng-click="vm.share()" ng-disabled="vm.pdfBusy" id="vcu-share" no-busy-guard><i class="fas fa-share-alt"></i>Share</button>
+      </div>
+    </section>
+
+    <section class="ta-card" ng-if="vm.cert">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book"></i></span><div class="ta-card__ttl"><h3>For your logbook</h3><p>The details of your flight</p></div></div>
+      <dl class="ta-facts" id="vcu-logfacts" ng-if="vm.log"><div class="ta-fact" ng-repeat="r in vm.log track by $index"><dt>{{ r[0] }}</dt><dd>{{ r[1] }} <small ng-if="r[2]">{{ r[2] }}</small></dd></div></dl>
+      <div class="ta-note" ng-if="!vm.log"><i class="fas fa-info-circle"></i><div>The club marked this flight as flown by hand, so no times are on file. Ask your instructor for the brakes off and brakes on times for a logbook.</div></div>
+      <div class="ta-detail__foot" ng-if="vm.cert.replay && vm.cert.facts.track"><button type="button" class="ta-btn" ng-click="vm.replay()" id="vcu-replay" no-busy-guard><i class="fas fa-route"></i>Replay the flight on a map</button></div>
+    </section>
+
+    <section class="ta-card vcu-next-card" ng-if="vm.cert">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span><div class="ta-card__ttl"><h3>Want to do it again?</h3><p>From {{ vm.cert.club.title }}</p></div></div>
+      <span class="ta-hint">Learning to fly starts with flights like this one. {{ vm.cert.club.title }} can show you how it works, what it costs and how long it takes.</span>
+      <div class="ta-detail__foot"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.learn()" no-busy-guard><i class="fas fa-graduation-cap"></i>Learning to fly</button>
+        <button type="button" class="ta-btn" ng-if="vm.site()" ng-click="vm.give()" no-busy-guard><i class="fas fa-gift"></i>Give someone a flight</button></div>
+    </section>
+  </div>
+</main>

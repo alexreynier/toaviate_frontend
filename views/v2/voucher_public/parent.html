@@ -1,0 +1,70 @@
+<!-- The parent confirms (voucher_parent, /voucher_parent/:token): the one-time link an under-18's parent or guardian gets by email.
+     Design mockups/manage-club/voucher-customer.html, page "The parent confirms" (vGuard). VcuParentController as vm
+     (js/v2/voucher_public/voucher_public.js). No app menu. -->
+<div class="v2-host vcu-host">
+<main class="ta-page vcu-page">
+  <div class="vcu-col">
+    <div class="vcu-top"><span class="vcu-top__logo"><img src="images/main_logo.png" alt="ToAviate"></span><span>{{ vm.club().title || 'toaviate.com/voucher' }}</span></div>
+
+    <section class="ta-card vcu-skel" ng-if="vm.step === 'loading'" aria-busy="true" aria-label="Opening the page">
+      <div class="ta-skel vcu-skel__pic"></div><div class="ta-skel"></div><div class="ta-skel vcu-skel__short"></div><div class="ta-skel"></div>
+    </section>
+
+    <!-- ═════ the page: who, when, where, you; agree for them; sign ═════ -->
+    <section class="ta-card vcu-gift vcu-in" ng-if="vm.step === 'page'">
+      <vch-pic flight-id="vm.p.flight.id" cls="vcu-gift__pic"></vch-pic>
+      <div class="vcu-gift__body">
+        <span class="vcu-gift__k">For you to confirm{{ vm.g() ? ', ' + vm.g() : '' }}</span>
+        <h2>{{ vm.who() }} would like to go flying</h2>
+        <dl class="ta-facts">
+          <div class="ta-fact"><dt>Who</dt><dd>{{ vm.p.who.name }} <small ng-if="vm.p.who.age != null">{{ vm.p.who.age }} years old</small></dd></div>
+          <div class="ta-fact"><dt>When</dt><dd>{{ vm.when() }} <small ng-if="vm.p.flight.slot_minutes">allow {{ vm.M.mins(vm.p.flight.slot_minutes) }}</small></dd></div>
+          <div class="ta-fact"><dt>The flight</dt><dd>{{ vm.p.flight.title }} <small>with an instructor<span ng-if="vm.p.flight.air_minutes">, {{ vm.M.mins(vm.p.flight.air_minutes) }} in the aircraft</span></small></dd></div>
+          <div class="ta-fact"><dt>Where</dt><dd>{{ vm.club().title }} <small ng-if="vm.club().place">{{ vm.club().place }}</small></dd></div>
+          <div class="ta-fact"><dt>You</dt><dd>{{ vm.p.guardian.name }} <small>{{ vm.who() }}’s {{ vm.relWord() }}</small></dd></div>
+          <div class="ta-fact" ng-if="vm.p.guardian.phone"><dt>In an emergency we call</dt><dd>{{ vm.p.guardian.phone }} <small>your mobile</small></dd></div>
+        </dl>
+        <div class="ta-note" ng-if="vm.held()"><i class="fas fa-hourglass-half"></i><div>The time is held for {{ vm.who() }} until <b>{{ vm.held() }}</b>. <b>Nothing is booked until you confirm.</b></div></div>
+        <span class="ta-sec-k"><i class="fas fa-file-signature"></i> Before {{ vm.who() }} flies</span>
+        <vch-agree m="vm.G" flight="vm.p.flight" voucher="vm.p.voucher" wordings="vm.p.wordings" for-who="{{ vm.who() }}" err="vm.e"></vch-agree>
+        <span class="ta-sec-k"><i class="fas fa-signature"></i> Sign, as {{ vm.who() }}’s {{ vm.relWord() }}</span>
+        <vch-sign m="vm.G" err="vm.e"></vch-sign>
+        <div class="ta-note ta-note--bad" ng-if="vm.sendErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sendErr }}</div></div>
+        <button type="button" class="ta-btn ta-btn--primary ta-btn--block" ng-click="vm.confirm()" ng-disabled="vm.busy" id="vcu-g-go"><span class="ta-spin" ng-if="vm.busy"></span><i class="fas fa-check" ng-if="!vm.busy"></i>I confirm: ask for this date</button>
+        <button type="button" class="ta-btn ta-btn--quiet ta-btn--block" ng-click="vm.go('no')" ng-disabled="vm.busy" id="vcu-g-no" no-busy-guard>I don’t agree, or this isn’t for me</button>
+      </div>
+    </section>
+    <span class="ta-hint vcu-call" ng-if="vm.contact() && (vm.step === 'page' || vm.step === 'no')"><i class="fas" ng-class="vm.contact().how === 'call' ? 'fa-phone-alt' : 'fa-envelope'"></i> Questions? {{ vm.contact().how === 'call' ? 'Call' : 'Email' }} {{ vm.contact().t }} {{ vm.contact().how === 'call' ? 'on' : 'at' }} <b>{{ vm.contact().v }}</b>.</span>
+
+    <!-- ═════ "I don't agree": asked once more (nothing can be undone after it) ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'no'" id="vcu-g-noask">
+      <div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-times"></i></span><h3>Say no to this flight?</h3><p>Nothing is booked, {{ vm.who() }} is told, and the time is free for others again. The voucher stays good<span ng-if="vm.p.voucher.expiry"> until {{ vm.F.date(vm.p.voucher.expiry) }}</span>.</p></div>
+      <div class="ta-field"><label class="ta-label" for="vcu-g-why">Anything to tell {{ vm.who() }} or the club? <em>(optional)</em></label><textarea class="ta-textarea" id="vcu-g-why" ng-model="vm.reason" maxlength="500" placeholder="Not this date, or not this time"></textarea></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.sendErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sendErr }}</div></div>
+      <div class="mc-center mc-plain"><button type="button" class="ta-btn" ng-click="vm.go('page')" ng-disabled="vm.busy" no-busy-guard>Go back</button><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.decline()" ng-disabled="vm.busy" id="vcu-g-noyes"><span class="ta-spin" ng-if="vm.busy"></span>No, don’t book it</button></div>
+    </section>
+
+    <!-- ═════ the ends ═════ -->
+    <section class="ta-card vcu-in" ng-if="vm.step === 'done'" id="vcu-g-done">
+      <div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>Thank you{{ vm.g() ? ', ' + vm.g() : '' }}</h3><p>We have asked {{ vm.club().title }} for <b>{{ vm.when() }}</b>. They confirm by email to you and to {{ vm.who() }}, usually within a day.</p></div>
+      <ul class="tav-next vcu-next">
+        <li><i class="fas fa-user-shield"></i><span><b>Please come with {{ vm.who() }} on the day.</b> Arrive 15 minutes early, with photo ID for {{ vm.who() }}.</span></li>
+        <li><i class="fas fa-file-signature"></i><span><b>You agreed and signed for {{ vm.who() }}</b>: the voucher’s terms, the flight’s terms and informed consent. A copy is in your email.</span></li>
+        <li><i class="fas fa-redo"></i><span><b>Change of plan?</b> You or {{ vm.who() }} can move the flight from the email, free until 48 hours before.</span></li></ul>
+    </section>
+    <section class="ta-card vcu-in" ng-if="vm.step === 'declinedNow'" id="vcu-g-declined">
+      <div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-times"></i></span><h3>Nothing has been booked</h3><p>We have let {{ vm.who() }} know, and the time is free again. The voucher is still good<span ng-if="vm.declined.expiry || vm.p.voucher.expiry"> until {{ vm.F.date(vm.declined.expiry || vm.p.voucher.expiry) }}</span>.</p></div>
+    </section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'confirmed'"><div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check-double"></i></span><h3>Already confirmed</h3><p>This flight was confirmed from this link, so there is nothing more to do here. {{ vm.club().title || 'The club' }} confirms the date by email.</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'declined'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-times"></i></span><h3>This flight was turned down</h3><p>Someone said no from this link, so nothing was booked. {{ vm.who() }} can choose another date with the voucher.</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'expired'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-hourglass-end"></i></span><h3>This link has run out</h3><p>The time was held for 24 hours, and that has passed, so it is free for others again. {{ vm.who() !== 'They' ? vm.who() : 'They' }} can choose another date and send you a new link.</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'replaced'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-envelope-open-text"></i></span><h3>A newer link was sent</h3><p>This one no longer works. Open the latest email about this flight and use its button.</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'taken'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-calendar-times"></i></span><h3>That time has just gone</h3><p>{{ vm.endMsg || 'Someone else booked it a moment ago. Nothing has been booked, and ' + vm.who() + ' has been emailed to choose another time.' }}</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'refused'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-ban"></i></span><h3>This voucher can’t be booked</h3><p>{{ vm.endMsg }}</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'invalid'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-unlink"></i></span><h3>This link does not work</h3><p>Check that the whole address was copied from the email. If it still doesn’t open, ask for the link to be sent again.</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'busy'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-hand-paper"></i></span><h3>Too many tries</h3><p>Too many links that don’t work were tried from here. Wait a few minutes, then open the link from the email again.</p></div></section>
+    <section class="ta-card vcu-in vcu-end" ng-if="vm.step === 'down'"><div class="ta-dlg__done"><span class="ta-dlg__check vcu-waitic"><i class="fas fa-plug"></i></span><h3>This page could not be opened</h3><p>{{ vm.down }} Nothing was lost: try again in a moment.</p></div>
+      <div class="mc-center mc-plain"><button type="button" class="ta-btn" ng-click="vm.reload()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></section>
+  </div>
+</main>
+</div>

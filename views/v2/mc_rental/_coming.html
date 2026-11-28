@@ -1,0 +1,14 @@
+<!-- what is coming up for an item: the next bookings that hold it (mockup: rental-ui.js comingUp) -->
+<div class="rnt-next">
+  <div class="rnt-next__hd"><span class="ta-sec-k">Coming up</span><button type="button" class="ta-link rnt-linkbtn" ng-if="i.coming.length" ng-click="vm.whoGo(i.id, i.coming_day)" no-busy-guard>See who has what <i class="fas fa-arrow-right"></i></button></div>
+  <p class="rnt-next__none" ng-if="!i.coming.length">No booking ahead holds it.</p>
+  <div class="rnt-next__r" ng-repeat="b in i.coming track by b.booking_id" data-bk="{{ b.booking_id }}">
+    <span class="rnt-next__when">{{ b.day_word }} · {{ b.from }}–{{ b.to }}</span>
+    <span class="ta-ac" style="--ac: {{ b.colour || 'var(--ta-faint)' }}" ng-if="b.reg">{{ b.reg }}<span ng-if="b.type">{{ b.type }}</span></span><span ng-if="!b.reg"></span>
+    <span class="rnt-next__who">{{ b.who.name }} <small>{{ b.qty }}</small><small class="rnt-next__ln" ng-if="b.line">{{ b.line }}</small></span>
+    <span class="ta-pill ta-pill--{{ b.tone }}"><i class="fas {{ b.ic }}"></i>{{ b.word }}</span>
+    <span class="rnt-next__act" ng-if="b.can_return || b.can_undo"><span class="rnt-wrap" ng-include="'views/v2/mc_rental/_count.html'"></span></span><span ng-if="!(b.can_return || b.can_undo)"></span>
+  </div>
+  <p class="rnt-next__more" ng-if="i.coming_more">and {{ vm.fmt.plural(i.coming_more, 'more booking') }}</p>
+  <p class="rnt-next__opt" ng-if="vm.anyCount(i)"><i class="fas fa-info-circle"></i>Optional: an item is back by itself once its flight is booked in.</p>
+</div>

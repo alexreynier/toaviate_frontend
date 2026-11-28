@@ -1514,28 +1514,131 @@ app.filter('bov2PlaneModel', function () {
 
         }
 
+        // Instruction prices (the owner's price for every course, 23 Nov 2026): the tuition chosen BY ITSELF when a course is
+        // chosen. Its list now reads "PPL £70" (the course's own) and "Flight instruction £60" (the club's, for every
+        // course), so "the only one on the list" no longer finds the course's own. In order:
+        //   one on the list                              → that one (as it always was)
+        //   the course has exactly ONE type of its own   → that one, whatever was chosen before: a booking arrives with no
+        //                                                  course, so the club's every-course type is already chosen by
+        //                                                  itself when the instructor picks the course, and it must not
+        //                                                  stay there by accident (a draft's own choice is re-picked
+        //                                                  after this, boRestoreDraft)
+        //   the one already chosen is on the list        → nothing changes
+        //   none of its own and ONE every-course type    → that one
+        //   several to choose from                       → none: the instructor chooses
+        // Rows without any_course (an older server) all read as "its own", which is the rule as it was.
+        // (The same rule: bki_default_tuition in js/v2/bookin/bookin.js; tests/instruction-default-tuition-test.js.)
+        function bo_default_tuition(list, cur){
+            list = list || [];
+            if(list.length == 1){ return list[0]; }
+            var own = list.filter(function(c){ return !c.any_course; });
+            var every = list.filter(function(c){ return !!c.any_course; });
+            if(own.length == 1 && every.length){ return (cur && cur.id == own[0].id) ? null : own[0]; }
+            if(cur && cur.id > 0 && list.some(function(c){ return c.id == cur.id; })){ return null; }
+            if(!own.length && every.length == 1){ return every[0]; }
+            return null;
+        }
+
+        /* ── "A lesson is always on a course" (owner, 23 Nov 2026, B7) ──
+           The booking read says whether this flight needs a course and which one is chosen by itself
+           (bookings/for_bookout → booking.course_rule {required, kind, student_id, suggestion {course_id, title, why,
+           words} | null}; Models\FlightCourse). Required = a lesson or a supervised solo at a club that has courses;
+           never a voucher or maintenance flight, a hire, a club with no courses. Then:
+             - the course is a readiness item (the rail, "Next: Choose the course", the locked button), and there is
+               no "not on a course" choice;
+             - the course chosen by itself is the booking's, else the one the student is enrolled on, else their last
+               lesson's, with one quiet line saying why. A course the instructor chose is never replaced;
+             - the instruction type follows the course: with no course none is offered or chosen; changing the course
+               chooses again (bo_default_tuition) unless the instructor picked a type by hand for THAT course.
+           The page sends course_id with every book-out (0 = none): that key is how the server knows a v2 page asks. */
+        vm.bo_course = { rule: null, by_hand: false, err: false };
+        var bo_tuition_by_hand = {};   // course id → the instruction type picked by hand for it
+        /* The booking's instructor aboard ONLY AS A PASSENGER (owner, 24 Nov 2026, "as suggested"): with the booking's member
+           as pilot in command and no solo authorised, "Ivy is on this flight as: The instructor | A passenger". A passenger:
+           no lesson, so no course and no instruction type; the member's own currency counts (a hire); the POST sends
+           instructor_id 0 and instructor_aboard 'passenger' (the server refuses it unless it is exactly that case and
+           records the instructor aboard as a passenger). */
+        vm.bo_instr = { pax: false };
+        vm.bo_pax_choice_shown = function(){
+            return !!(vm.bookout && !vm.bookout.authorised_solo && vm.bo_supervisor_shown && vm.bo_supervisor_shown());
+        };
+        vm.bo_instr_pax_on = function(){ return vm.bo_instr.pax === true && vm.bo_pax_choice_shown(); };
+        vm.bo_set_instr_pax = function(on){
+            vm.bo_instr.pax = !!on;
+            if(on){ vm.bo_course.err = false; }
+        };
+        function bo_course_required(){
+            var r = vm.bo_course.rule;
+            return !!(r && r.required && vm.bookout && vm.bookout.instructor_id > 0 && !vm.bo_instr_pax_on());
+        }
+        vm.bo_course_required = bo_course_required;
+        vm.bo_course_chosen = function(){ return !!(vm.bookout && vm.bookout.selected_course && vm.bookout.selected_course.id > 0); };
+        vm.bo_course_missing = function(){ return bo_course_required() && !vm.bo_course_chosen(); };
+        vm.bo_course_solo = function(){ return !!(vm.bookout && vm.bookout.authorised_solo); };
+        vm.bo_course_ask = function(){ return vm.bo_course_solo() ? 'Which course is this solo on?' : 'Which course is this lesson on?'; };
+        // the one quiet line under the course: why it is the one chosen (only while it IS the one the server chose)
+        vm.bo_course_why = function(){
+            var s = vm.bo_course.rule && vm.bo_course.rule.suggestion;
+            return (s && vm.bo_course_chosen() && +vm.bookout.selected_course.id === +s.course_id && typeof s.words === 'string') ? s.words : '';
+        };
+        // the course picker (the instructor's own choice: kept whatever is suggested later)
+        vm.bo_course_picked = function(){
+            vm.bo_course.by_hand = true;
+            if(vm.bo_course_chosen()){ vm.bo_course.err = false; }
+            return vm.update_course();
+        };
+        // the instruction-type picker: remembered for THIS course only
+        vm.bo_tuition_picked = function(){
+            var c = vm.bookout.selected_course, t = vm.bookout.tuition_required;
+            if(c && c.id > 0 && t && t.id > 0){ bo_tuition_by_hand[c.id] = t.id; }
+        };
+        vm.bo_tuition_locked = function(){ return vm.bo_course_missing(); };
+        // The instruction type when a course's list arrives (it follows the course): the one picked by hand for THIS course
+        // (hand_id), else the one chosen by itself (bo_default_tuition: the course's own, else the club's one for every
+        // course), else the one already chosen while this course offers it, else none: a type of another course goes.
+        function bo_type_for_course(list, cur, hand_id){
+            list = list || [];
+            var find = function(id){ return id > 0 ? (list.filter(function(c){ return c.id == id; })[0] || null) : null; };
+            return find(hand_id) || bo_default_tuition(list, cur) || find(cur && cur.id);
+        }
+
         // Returns the charges promise (the draft restore waits on it to re-pick
         // the tuition); callers that ignore it are unaffected.
         vm.update_course = function(){
 
+            // the scalar follows the course on the form (the pre-solo panel and the book-out's course_id read it)
+            vm.bookout.course_id = (vm.bookout.selected_course && vm.bookout.selected_course.id > 0) ? vm.bookout.selected_course.id : 0;
+
             if(vm.bookout.selected_course && vm.bookout.selected_course.id > 0){
                 //let us set it
                 // console.log("ONE COURSE?", vm.bookout.selected_course.id);
-                 return CourseService.GetChargesByCourseId(vm.bookout.selected_course.id)
+                 var bo_for_course = vm.bookout.selected_course.id;
+                 return CourseService.GetChargesByCourseId(bo_for_course)
                                         .then(function(data){
+                                            // a slow answer for a course the instructor has since changed away from
+                                            if(!(vm.bookout.selected_course && vm.bookout.selected_course.id == bo_for_course)){ return; }
                                             // [] when refused (instructor_charges reads, book-out guide §16.5)
                                             vm.instructor_charges = (data && data.items) || [];
 
-                                            if(vm.instructor_charges.length == 1){
-                                                vm.bookout.tuition_required = vm.instructor_charges[0];
-                                            }
+                                            // a type picked by hand for THIS course comes back; else the course's own, else
+                                            // the club's one for every course; a type that is not offered on this course goes
+                                            vm.bookout.tuition_required = bo_type_for_course(vm.instructor_charges, vm.bookout.tuition_required, bo_tuition_by_hand[bo_for_course]);
 
                                         });
+
+            } else if(bo_course_required()){
+                // a lesson with no course yet: no instruction type is offered or chosen (it follows the course)
+                vm.instructor_charges = [];
+                vm.bookout.tuition_required = null;
+                return $q.when();
 
             } else {
                 // console.log("MORE COURSE?");
                 //let us clear it?
-                 return InstructorCharges.GetByClubId(vm.bookout.club_id)
+                // Instruction prices (23 Nov 2026): a lesson with NO course is offered the club's every-course types only
+                // (instructor_charges/club/{id}?offered=1; it listed every type of every course). The classic service puts
+                // what it is given after "club/", so the parameter rides on the id and v1's file stays as it is.
+                 return InstructorCharges.GetByClubId((+vm.bookout.club_id || 0) + '?offered=1')
                                         .then(function(data){
                                             // [] when refused (instructor_charges reads, book-out guide §16.5)
                                             vm.instructor_charges = (data && data.items) || [];
@@ -1564,6 +1667,8 @@ app.filter('bov2PlaneModel', function () {
             vm.bookout.return = boParseDate(booking.end);
             vm.bookout.booking_start = boParseDate(booking.start);
             vm.bo_flight_date = $filter('date')(vm.bookout.booking_start, 'yyyy-MM-dd');   // <bo-presolo flight-date>
+            // "a lesson is always on a course" (23 Nov 2026): is the course required, and the one chosen by itself
+            vm.bo_course.rule = angular.isObject(booking.course_rule) ? booking.course_rule : null;
 
             // what the draft restore must wait for (each resolves, never rejects)
             var bo_loads = [];
@@ -1620,11 +1725,21 @@ app.filter('bov2PlaneModel', function () {
                                      console.log("COURSES", vm.courses);
                                      console.log("COURSES", vm.bookout.course_id);
 
-                                    //set new_booking.tuition-required 
+                                    //set new_booking.tuition-required
                                     vm.bookout.selected_course = vm.courses.find(function(course, index) {
                                                                     if(course.id == vm.bookout.course_id)
                                                                         return true;
                                                                 });
+
+                                    // "A lesson is always on a course" (23 Nov 2026): no course on the booking (or one that
+                                    // was deleted since) → the one the server chose by itself (the booking's lesson's
+                                    // course, the one the student is enrolled on, their last lesson's), said under the field
+                                    var bo_sug = vm.bo_course.rule && vm.bo_course.rule.required && vm.bo_course.rule.suggestion;
+                                    if(!vm.bookout.selected_course && bo_sug && !vm.bo_course.by_hand){
+                                        vm.bookout.selected_course = vm.courses.find(function(course){ return course.id == bo_sug.course_id; });
+                                    }
+                                    // <bo-presolo course-id> and the pre-solo check follow the course on the form
+                                    vm.bookout.course_id = vm.bookout.selected_course ? vm.bookout.selected_course.id : 0;
 
                                     //link to instructor charges??
 
@@ -1798,6 +1913,12 @@ app.filter('bov2PlaneModel', function () {
 
         vm.afh = { env: null, checking: false, result: null };
 
+        // Manage Club v2 › Airfield (20 Nov 2026, js/v2/mc_airfield/mc_airfield_pilot.js): "When you book out" — <apr-know> in the
+        // Flight & route card fills this in from GET plane_log_sheets/v2/airfields/plan/{booking}; the book-out sends it as `afh`
+        // (arrival time at the destination, the briefing tick, what the pilot asked the airfield to arrange). brief_needed =
+        // the destination gets a PPR and has a briefing to read: the tick is REQUIRED (the server refuses BRIEFING_REQUIRED too).
+        vm.bo_afh = { arrival_time: '', briefing_accepted: false, requests: [], brief_needed: false, err: false };
+
         // Resolve the club's AirfieldHub environment once. A club with the
         // integration off (or not effective) gets env=null, which disables
         // the whole feature for this form — no requests, no UI.
@@ -1854,9 +1975,8 @@ app.filter('bov2PlaneModel', function () {
         $scope.selected_airfield_check = function(){
             //console.log("airfield has been selected", vm.bookout.from_airfield.id);
 
-            // AirfieldHub PPR availability for the chosen destination.
-            afhInit();
-            afhCheckDestination();
+            // AirfieldHub PPR availability for the chosen destination: since 20 Nov 2026 <apr-know> says it (the server's
+            // plan, which also knows the home tower); the old directory look-up (afhInit / afhCheckDestination) is no longer shown.
 
             // (the From picker can still be empty while its list loads)
             var from_id = vm.bookout.from_airfield ? vm.bookout.from_airfield.id : null;
@@ -1936,6 +2056,12 @@ app.filter('bov2PlaneModel', function () {
                     return false;
                 }
 
+                // a lesson is always on a course (23 Nov 2026): the field turns red and the page goes to it
+                if(vm.bo_course_missing()){
+                    boCourseAsk();
+                    return false;
+                }
+
 
 
 
@@ -1959,6 +2085,13 @@ app.filter('bov2PlaneModel', function () {
 
 
 
+
+                // Manage Club v2 › Airfield: a PPR to an airfield with a briefing needs the pilot's tick ("When you book out")
+                if (vm.bo_needs_destination && vm.bo_needs_destination() && vm.bo_afh.brief_needed && !vm.bo_afh.briefing_accepted) {
+                    vm.bo_afh.err = true;
+                    $timeout(function(){ var el = document.getElementById('apr-brief'); if (el && el.scrollIntoView) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 40);
+                    return false;
+                }
 
                 if(!vm.bookout.accept_defects && vm.reported_defects.length > 0){
                     ToastService.highlightField('accept_defects');
@@ -2007,7 +2140,7 @@ app.filter('bov2PlaneModel', function () {
                         return false;
                     }
                     if(pax[i]["status"] == "invited" && pax[i]["aboard"]){
-                        ToastService.warning('Passenger Status', 'You need to make sure that your passenger has completed his membership and has agreed to the terms of your flight before you go flying.');
+                        ToastService.warning('Passenger Status', 'You need to make sure that your passenger has completed their membership and has agreed to the terms of your flight before you go flying.');
                         return false;
                     }
                 }
@@ -2026,8 +2159,9 @@ app.filter('bov2PlaneModel', function () {
                     // the instructor is PIC. pic.id is the MEMBERS row id and instructor.id a user id —
                     // comparing those made every book-out non-dual, so solo_intent was never sent.
                     dual_flight: (vm.bookout.instructor_id > 0 && Number(vm.bookout.pic.user_id) === Number(vm.bookout.instructor_id)) ? 1 : 0,
-                    instructor_id: vm.bookout.instructor_id,
-                    tuition_id: (vm.bookout.instructor_id > 0 && vm.bookout.tuition_required && !vm.bookout.authorised_solo) ? vm.bookout.tuition_required.id : 0,
+                    // the booking's instructor aboard only as a passenger (24 Nov 2026): the flight names no instructor
+                    instructor_id: vm.bo_instr_pax_on() ? 0 : vm.bookout.instructor_id,
+                    tuition_id: (vm.bookout.instructor_id > 0 && vm.bookout.tuition_required && !vm.bookout.authorised_solo && !vm.bo_instr_pax_on()) ? vm.bookout.tuition_required.id : 0,
                     detail_type_id: vm.bookout.flight_type.id,
                     from_airport_id: vm.bookout.from_airfield.id,
                     to_airport_id: (vm.bookout.flight_type.id == 1 || vm.bookout.flight_type.id == 3) ? vm.bookout.from_airfield.id : vm.bookout.to_airfield.id,
@@ -2046,10 +2180,18 @@ app.filter('bov2PlaneModel', function () {
                     estimated_departure: vm.bookout.departure,
                     routing_via_id: (vm.bookout.routing_via) ? vm.bookout.routing_via.id : 0,
                     lesson_id: vm.bookout.lesson_id || 0,
+                    // the course this lesson is on (23 Nov 2026): ALWAYS sent by this page, 0 when none is chosen. The key
+                    // is how the server knows a v2 page asks: a lesson with no course is refused COURSE_REQUIRED, and
+                    // the course is kept on the flight and the booking (a classic page sends no such key)
+                    course_id: (vm.bookout.instructor_id > 0 && vm.bo_course_chosen() && !vm.bo_instr_pax_on()) ? vm.bookout.selected_course.id : 0,
+                    // the booking's instructor aboard only as a passenger (24 Nov 2026): sent only then (see bo_instr above)
+                    instructor_aboard: vm.bo_instr_pax_on() ? 'passenger' : undefined,
                     // who accepted the open defects is kept with the book-out (14 Nov 2026); an open "do not fly"
                     // report needs no_fly_ack too, or the server answers reason 'no_fly_ack_required'
                     defects_accepted: (vm.bookout.accept_defects === true && vm.bo_defects_count() > 0) ? 1 : 0,
-                    no_fly_ack: (vm.bookout.accept_defects === true && vm.bookout.no_fly_ack === true) ? 1 : 0
+                    no_fly_ack: (vm.bookout.accept_defects === true && vm.bookout.no_fly_ack === true) ? 1 : 0,
+                    // Manage Club v2 › Airfield: what the destination's PPR carries (only used when it goes through AirfieldHub)
+                    afh: { arrival_time: vm.bo_afh.arrival_time || '', briefing_accepted: vm.bo_afh.briefing_accepted === true, requests: vm.bo_afh.requests || [] }
                 }
 
 
@@ -2111,8 +2253,24 @@ app.filter('bov2PlaneModel', function () {
                                 // ...and kept for the booked-out screen, which lists them (toasts fade)
                                 try { sessionStorage.setItem('bo_warnings_' + vm.bookout.booking_id, angular.toJson(data.pilot_check_warning)); } catch (e) {}
                             }
+                            // the book-out's sheet, for "The airfields" on the booked-out page (<apr-airfields>)
+                            if (data.add) { try { sessionStorage.setItem('bo_pls_' + vm.bookout.booking_id, String(data.add)); } catch (e) {} }
                             boDropDraft();
                             $state.go('dashboard.v2.booked_out', {booking_id: vm.bookout.booking_id});
+                        } else if (data.reason === 'briefing_required') {
+                            // Manage Club v2 › Airfield: the destination asks every visitor to read its briefing — the tick, red
+                            vm.bookout_airworthiness = { visible: false };
+                            vm.bo_afh.err = true;
+                            vm.bo_afh.brief_needed = true;
+                            $timeout(function(){ var el = document.getElementById('apr-brief'); if (el && el.scrollIntoView) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 40);
+                        } else if (data.error === 'COURSE_REQUIRED' || data.reason === 'course_required') {
+                            // a lesson is always on a course (23 Nov 2026): nothing was booked out; the course field asks
+                            vm.bookout_airworthiness = { visible: false };
+                            vm.bookout_pilot_checks = { visible: false };
+                            boCourseAsk(data.message);
+                        } else if (data.reason === 'validation' && data.field === 'arrival_time') {
+                            vm.bookout_airworthiness = { visible: false };
+                            ToastService.warning('Arrival time', data.message || 'The arrival time is HH:MM.');
                         } else if (data.reason === 'pilot_checks') {
                             // Force policy: the pilot re-validation failed. Show every
                             // failure; offer self-certify when currency is the only
@@ -2873,7 +3031,7 @@ OLD VERSION FOR LEGACY PURPOSES
                 if (!p) { return ''; }
                 var id = p.user_id || p.id;
                 if (vm.bookout.instructor_id > 0 && id == vm.bookout.instructor_id) { return 'Instructor'; }
-                if (id == vm.bookout.user_id) { return vm.bookout.instructor_id > 0 ? 'Student' : 'Pilot'; }
+                if (id == vm.bookout.user_id) { return (vm.bookout.instructor_id > 0 && !vm.bo_instr_pax_on()) ? 'Student' : 'Pilot'; }
                 return 'Member';
             };
             vm.bo_person_sub = function(p){
@@ -2894,7 +3052,7 @@ OLD VERSION FOR LEGACY PURPOSES
             }
             function boAuthShown(){
                 var b = vm.bookout;
-                return b.instructor_id > 0 && !!b.pic && b.pic.user_id == b.user_id && !!vm.can_authorise;
+                return b.instructor_id > 0 && !!b.pic && b.pic.user_id == b.user_id && !!vm.can_authorise && !vm.bo_instr_pax_on();
             }
             vm.bo_intent_shown = boIntentShown;
             vm.bo_auth_shown = boAuthShown;
@@ -3331,7 +3489,8 @@ OLD VERSION FOR LEGACY PURPOSES
             // MEMBERSHIP flag — every PIC row has it — so the old toggle keyed on it never showed.
             function boCurrencyNeeded(){
                 var b = vm.bookout;
-                return !!(b && b.pic && b.pic.type_current === false && !(b.instructor_id > 0));
+                // the instructor aboard only as a passenger (24 Nov 2026): the pilot's own currency, as on a hire
+                return !!(b && b.pic && b.pic.type_current === false && (!(b.instructor_id > 0) || vm.bo_instr_pax_on()));
             }
             vm.bo_currency_needed = boCurrencyNeeded;
             vm.bo_currency_days = function(){
@@ -3351,6 +3510,8 @@ OLD VERSION FOR LEGACY PURPOSES
                 return [
                     vm.bo_loaded ? 1 : 0, vm.bo_defects_loaded ? 1 : 0, vm.bo_defects_error ? 1 : 0,
                     b.pic ? (b.pic.id + ':' + (boCurrencyNeeded() ? 1 : 0)) : '-',
+                    vm.bo_course_required() ? ('c' + ((b.selected_course && b.selected_course.id) || 0) + (b.authorised_solo ? 's' : '')) : '',
+                    vm.bo_instr_pax_on() ? 'ip' : '',
                     b.is_current ? 1 : 0,
                     b.flight_type ? b.flight_type.id : 0,
                     boDestinationOk() ? 1 : 0,
@@ -3369,6 +3530,11 @@ OLD VERSION FOR LEGACY PURPOSES
                 items.push({ key: 'pic', card: 'crew', t: 'Pilot in command', n: 'Choose the pilot in command', done: !!(b.pic && b.pic.id >= 1) });
                 if (boCurrencyNeeded()) {
                     items.push({ key: 'cur', card: 'crew', t: (b.pic.currency_type === 'class' || b.pic.currency_type === 'gear') ? 'Currency confirmed' : 'Currency on the ' + type + ' confirmed', n: 'Confirm your currency', done: !!b.is_current });
+                }
+                // a lesson is always on a course (23 Nov 2026): only when the booking read says it is required
+                if (vm.bo_course_required()) {
+                    items.push({ key: 'course', card: 'crew', t: vm.bo_course_chosen() ? 'Course: ' + b.selected_course.title : (b.authorised_solo ? 'The course this solo is on' : 'The course this lesson is on'),
+                                 n: 'Choose the course', done: vm.bo_course_chosen() });
                 }
                 items.push({ key: 'ft', card: 'flight', t: 'Flight type', n: 'Choose the flight type', done: !!(b.flight_type && b.flight_type.id >= 1) });
                 if (boNeedsDestination()) {
@@ -3450,8 +3616,17 @@ OLD VERSION FOR LEGACY PURPOSES
             };
             vm.bo_go_next = function(){
                 var n = vm.bo_next_item();
+                if (n && n.key === 'course') { boCourseAsk(null, true); return; }
                 vm.bo_goto(n ? n.card : 'final');
             };
+            // the course is missing: the field turns red, the page goes to it, and it is said once (quiet = no toast:
+            // the bar's own "Next: Choose the course" was pressed)
+            function boCourseAsk(message, quiet){
+                vm.bo_course.err = true;
+                ToastService.highlightField('bo-course');
+                if (quiet) { ToastService.handledInline(); return; }
+                ToastService.warning('Choose the course', (typeof message === 'string' && message) ? message : vm.bo_course_ask() + ' A lesson is always on a course.');
+            }
 
             // Smooth-scroll to a card (scroll-margin clears the fixed header) and
             // flash it, so the eye lands on what needs doing.
@@ -3582,6 +3757,7 @@ OLD VERSION FOR LEGACY PURPOSES
                     },
                     solo_intent: vm.solo_intent || null,
                     authorised_solo: !!b.authorised_solo,
+                    instructor_pax: vm.bo_instr.pax === true,   // 24 Nov 2026: the instructor aboard only as a passenger
                     course_id: b.selected_course ? b.selected_course.id : null,
                     tuition_id: b.tuition_required ? b.tuition_required.id : null,
                     flight_rule_id: b.flight_rule ? b.flight_rule.id : null,
@@ -3653,6 +3829,7 @@ OLD VERSION FOR LEGACY PURPOSES
 
                 vm.solo_intent = (d.solo_intent === 'student_solo' || d.solo_intent === 'solo_check') ? d.solo_intent : null;
                 b.authorised_solo = !!d.authorised_solo;
+                vm.bo_instr.pax = d.instructor_pax === true;   // 24 Nov 2026: the instructor aboard only as a passenger
                 b.is_current = !!d.is_current;
                 if (same_plane && d.accept_defects && d.defects === boDefectSig() && (vm.bo_no_fly_count() === 0 || d.no_fly_ack)) {
                     b.accept_defects = true;
@@ -3677,11 +3854,12 @@ OLD VERSION FOR LEGACY PURPOSES
                 // course → its charges → the tuition (matched by id in the new list)
                 var pick_tuition = function(){
                     var tu = boFind(vm.instructor_charges, 'id', d.tuition_id);
-                    if (tu) { b.tuition_required = tu; }
+                    if (tu) { b.tuition_required = tu; if (b.selected_course && b.selected_course.id > 0) { bo_tuition_by_hand[b.selected_course.id] = tu.id; } }
                 };
                 var course = boFind(vm.courses, 'id', d.course_id);
                 if (course && !(b.selected_course && String(b.selected_course.id) === String(course.id))) {
                     b.selected_course = course;
+                    vm.bo_course.by_hand = true;   // their own choice: a later suggestion never replaces it
                     var p = vm.update_course();
                     if (p && p.then) { p.then(pick_tuition, pick_tuition); }
                 } else {

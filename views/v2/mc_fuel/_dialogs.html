@@ -1,0 +1,84 @@
+<!-- the desk's dialogs (mockup overlay): Decline · Ask for a clearer photo · the rules (dated home prices + the flag amount) -->
+
+<!-- Decline -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'decline' && vm.sel" ng-click="vm.closeDlg()" data-e2e="lub-dlg-decline">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="lub-dlg-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-bad)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-times-circle"></i>Decline this receipt</div><div class="ta-dlg__title" id="lub-dlg-t">{{ vm.sel._name }}</div>
+      <div class="ta-dlg__sub">{{ vm.K.item(vm.sel.item) }} · {{ vm.K.qn(vm.sel.entered.quantity, vm.sel.item) }} · {{ vm.sel.registration }} · {{ vm.sel.claim ? 'claims ' + vm.K.money(vm.sel.pays_back, vm.rules.currency) : 'nothing claimed' }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.dc.err}"><label class="ta-label" for="lub-why">Why <span class="ta-req">Required</span></label>
+        <textarea class="ta-textarea" id="lub-why" maxlength="400" placeholder="For example: this is the card slip, not the itemised receipt" ng-model="vm.dc.why" ng-change="vm.dcChanged()" data-e2e="lub-why"></textarea>
+        <span class="ta-field__msg" ng-if="vm.dc.err">{{ vm.dc.err }}</span><span class="ta-hint" ng-if="!vm.dc.err">{{ vm.sel._first }} reads this in the email, word for word.</span></div>
+      <div class="mc-switches" ng-if="vm.dc.had > 0 || vm.dc.onFlight">
+        <label class="ta-toggle" ng-if="vm.dc.had > 0"><input type="checkbox" class="ta-toggle__input" ng-model="vm.dc.back" ng-change="vm.dcChanged()" no-busy-guard data-e2e="lub-dc-back"><span class="ta-toggle__txt"><span class="ta-toggle__t">Take the {{ vm.K.money(vm.dc.had, vm.rules.currency) }} back from {{ vm.sel.credited.to.name ? vm.sel.credited.to.name.split(' ')[0] : vm.sel._first }}</span><span class="ta-toggle__s">{{ vm.dc.backSub }}</span></span><span class="ta-switch"></span></label>
+        <label class="ta-toggle" ng-if="vm.dc.onFlight"><input type="checkbox" class="ta-toggle__input" ng-model="vm.dc.off" ng-change="vm.dcChanged()" no-busy-guard data-e2e="lub-dc-off"><span class="ta-toggle__txt"><span class="ta-toggle__t">Take the {{ vm.K.qn(vm.sel.quantity, vm.sel.item) }} off {{ vm.sel.registration }}’s record</span><span class="ta-toggle__s">{{ vm.dc.offSub }}</span></span><span class="ta-switch"></span></label>
+      </div>
+      <mc-effects items="vm.dc.fx"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.declineGo()" ng-disabled="vm.dc.busy" no-busy-guard data-e2e="lub-dc-go"><span class="ta-spin" ng-if="vm.dc.busy"></span><i class="fas fa-times" ng-if="!vm.dc.busy"></i>Decline the receipt</button></div>
+  </div>
+</div>
+
+<!-- Ask for a clearer photo -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'ask' && vm.sel" ng-click="vm.closeDlg()" data-e2e="lub-dlg-ask">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="lub-dlg-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-brand-2)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-camera"></i>Ask for a clearer photo</div><div class="ta-dlg__title" id="lub-dlg-t">{{ vm.sel._name }}</div>
+      <div class="ta-dlg__sub">{{ vm.K.item(vm.sel.item) }} · {{ vm.K.qn(vm.sel.entered.quantity, vm.sel.item) }} · {{ vm.sel.registration }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.ak.err}"><label class="ta-label" for="lub-ask">What you need <span class="ta-req">Required</span></label>
+        <textarea class="ta-textarea" id="lub-ask" maxlength="300" ng-model="vm.ak.msg" ng-change="vm.ak.err = false" data-e2e="lub-ask-msg"></textarea>
+        <span class="ta-field__msg" ng-if="vm.ak.err">Say what is missing from the photo</span></div>
+      <mc-effects items="vm.ak.fx"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.askGo()" ng-disabled="vm.ak.busy" no-busy-guard data-e2e="lub-ask-go"><span class="ta-spin" ng-if="vm.ak.busy"></span><i class="fas fa-paper-plane" ng-if="!vm.ak.busy"></i>Send to {{ vm.sel._first }}</button></div>
+  </div>
+</div>
+
+<!-- The rules -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'rule'" ng-click="vm.closeDlg()" data-e2e="lub-dlg-rule">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="lub-dlg-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-sliders-h"></i>Fuel and oil rules</div><div class="ta-dlg__title" id="lub-dlg-t">What the club pays back</div><div class="ta-dlg__sub">And which claims you are shown first</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note ta-note--warn" ng-if="!vm.rules.ready"><i class="fas fa-tools"></i><div>Home prices aren’t set up on this server yet, so the club pays back in full.</div></div>
+      <span class="ta-sec-k">When a pilot buys fuel or oil away from home</span>
+      <div class="ta-seg" style="--seg-n: 2" role="radiogroup" aria-label="What the club pays back">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !vm.rl.capOn}" role="radio" aria-checked="{{ !vm.rl.capOn ? 'true' : 'false' }}" ng-click="vm.rlCap(false)" ng-disabled="!vm.rl.edit" no-busy-guard data-e2e="lub-rl-full"><i class="fas fa-receipt"></i>Pay back all of it</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.rl.capOn}" role="radio" aria-checked="{{ vm.rl.capOn ? 'true' : 'false' }}" ng-click="vm.rlCap(true)" ng-disabled="!vm.rl.edit || !vm.rules.ready" no-busy-guard data-e2e="lub-rl-home"><i class="fas fa-home"></i>Up to our home price</button>
+      </div>
+      <div ng-if="vm.rl.capOn" class="lub-rlbox">
+        <div class="ta-note ta-note--info"><i class="fas fa-info-circle"></i><div><b>These are “up to” prices, VAT included.</b> Type what a litre or a quart costs at {{ vm.clubInfo.title || 'your club' }}’s own base as a receipt shows it, with VAT. It is the most the club pays back for each litre or quart; cheaper than this is paid back in full.</div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.rl.err.fuel}"><label class="ta-label" for="lub-rl-fuel">Fuel at home <em>up to, inc. VAT</em></label>
+            <span class="mc-money lub-unit"><b class="lub-pound">£</b><input class="ta-input" id="lub-rl-fuel" inputmode="decimal" autocomplete="off" ng-model="vm.rl.fuel" ng-change="vm.rlChanged('fuel')" ng-disabled="!vm.rl.edit" data-e2e="lub-rl-fuel"><b>a litre</b></span>
+            <span class="ta-field__msg" ng-if="vm.rl.err.fuel">{{ vm.rl.err.fuel }}</span><span class="ta-hint" ng-if="!vm.rl.err.fuel && vm.rules.fuel.now">{{ vm.K.money(vm.rules.fuel.now.price) }} since {{ vm.rules.fuel.now.from | mcDate }}</span><span class="ta-hint" ng-if="!vm.rl.err.fuel && !vm.rules.fuel.now">No price set yet</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.rl.err.oil}"><label class="ta-label" for="lub-rl-oil">Oil at home <em>up to, inc. VAT</em></label>
+            <span class="mc-money lub-unit"><b class="lub-pound">£</b><input class="ta-input" id="lub-rl-oil" inputmode="decimal" autocomplete="off" ng-model="vm.rl.oil" ng-change="vm.rlChanged('oil')" ng-disabled="!vm.rl.edit" data-e2e="lub-rl-oil"><b>a quart</b></span>
+            <span class="ta-field__msg" ng-if="vm.rl.err.oil">{{ vm.rl.err.oil }}</span><span class="ta-hint" ng-if="!vm.rl.err.oil && vm.rules.oil.now">{{ vm.K.money(vm.rules.oil.now.price) }} since {{ vm.rules.oil.now.from | mcDate }}</span><span class="ta-hint" ng-if="!vm.rl.err.oil && !vm.rules.oil.now">No price set yet</span></div>
+        </div>
+        <div class="ta-field lub-from" ng-if="vm.rl.dated" ng-class="{'ta-field--error': vm.rl.err.day}"><span class="ta-label">The day the price changed</span>
+          <ta-date-picker ng-model="vm.rl.day" options="vm.rlOpts()" format="short" block="true" ng-change="vm.rlChanged('day')"></ta-date-picker>
+          <span class="ta-field__msg" ng-if="vm.rl.err.day">{{ vm.rl.err.day }}</span>
+          <span class="ta-hint" ng-if="!vm.rl.err.day"><b>That day is still at the old price.</b> The new one applies from the day after, {{ vm.rl.firstDay }}. It can be a day that has passed.</span></div>
+        <div class="lub-fx" ng-if="vm.rl.eg"><i class="fas fa-calculator"></i><span ng-bind-html="vm.rl.eg"></span></div>
+        <span class="ta-hint" ng-if="vm.rl.past"><i class="fas fa-history"></i> Earlier: {{ vm.rl.past }}</span>
+      </div>
+      <span class="ta-hint" ng-if="!vm.rl.capOn">Whatever the receipt says is paid back, wherever it was bought.</span>
+      <span class="ta-sec-k lub-gap">Look at these first</span>
+      <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.rl.on" ng-change="vm.rlChanged('amount')" ng-disabled="!vm.rl.edit" no-busy-guard data-e2e="lub-rl-flag"><span class="ta-toggle__txt"><span class="ta-toggle__t">Flag a claim above an amount</span><span class="ta-toggle__s">{{ vm.rl.on ? 'It goes to the top of the list and the club’s admins are emailed straight away.' : 'Off: no claim is flagged for its size.' }}</span></span><span class="ta-switch"></span></label></div>
+      <div class="ta-field" ng-if="vm.rl.on" ng-class="{'ta-field--error': vm.rl.err.amount}"><label class="ta-label" for="lub-rl">Flag claims above</label>
+        <span class="mc-money"><b>£</b><input class="ta-input" id="lub-rl" inputmode="decimal" autocomplete="off" ng-model="vm.rl.amount" ng-change="vm.rlChanged('amount')" ng-disabled="!vm.rl.edit" data-e2e="lub-rl-amount"></span>
+        <span class="ta-field__msg" ng-if="vm.rl.err.amount">{{ vm.rl.err.amount }}</span><span class="ta-hint" ng-if="!vm.rl.err.amount">Counted on what the club pays back, in pounds.</span></div>
+      <mc-delta rows="vm.rl.rows" ng-if="vm.rl.rows.length"></mc-delta>
+      <span class="mc-rule"><i class="fas fa-info-circle"></i><span>A claim bigger than its own flight’s charge is always flagged, whatever the amount above says.</span></span>
+      <span class="mc-rule" ng-if="!vm.rl.edit"><i class="fas fa-lock"></i><span>Only admins and super admins change the rules.</span></span>
+      <div class="ta-note ta-note--bad" ng-if="vm.rl.err.all"><i class="fas fa-times-circle"></i><div>{{ vm.rl.err.all }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>{{ vm.rl.edit ? 'Cancel' : 'Close' }}</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.rl.edit" ng-click="vm.rlGo()" ng-disabled="vm.rl.busy" no-busy-guard data-e2e="lub-rl-go"><span class="ta-spin" ng-if="vm.rl.busy"></span><i class="fas fa-check" ng-if="!vm.rl.busy"></i>Save the rules</button></div>
+  </div>
+</div>
