@@ -1,0 +1,72 @@
+<!-- The rail: the running score, the notes, the decision (review-ui.js vScore / vNotes / vDecision / vDone). Scope: vm. -->
+
+<!-- ══ the running score ══ -->
+<section class="ta-card qrv-score" aria-label="The score" ng-if="!vm.noPts()">
+  <div class="qrv-score__top"><span class="qrv-score__n"><b qrv-count="vm.sc.got"></b> of {{ vm.numWord(vm.sc.max) }}</span><span class="qrv-score__pct">{{ vm.sc.pct }}%</span></div>
+  <div class="ta-meter ta-meter--lg qrv-meter" ng-class="vm.meterTone()" role="img" aria-label="{{ vm.sc.pct }}%"><div class="ta-meter__bar" ng-attr-style="--v:{{ vm.sc.pct }}%"></div><i class="qrv-meter__pass" ng-if="vm.r.questionnaire.pass_mark" ng-attr-style="--p:{{ vm.r.questionnaire.pass_mark }}%" title="Pass mark {{ vm.r.questionnaire.pass_mark }}%"></i></div>
+  <p class="qrv-score__p">{{ vm.scoreLine() }}</p>
+  <dl class="qrv-split">
+    <div><dt class="ta-fact__k">Multiple choice</dt><dd>{{ vm.numWord(vm.sc.mcG) }} of {{ vm.numWord(vm.sc.mcM) }}<small>marked automatically{{ vm.sc.mcChanged ? ', some changed by an instructor' : '' }}</small></dd></div>
+    <div ng-if="vm.sc.wM"><dt class="ta-fact__k">Written</dt><dd>{{ vm.numWord(vm.sc.wG) }} of {{ vm.numWord(vm.sc.wM) }}<small>{{ vm.sc.tomark ? vm.sc.tomark + ' still to mark' : 'marked by an instructor' }}</small></dd></div>
+  </dl>
+</section>
+<section class="ta-card qrv-score" ng-if="vm.noPts()">
+  <div class="qrv-score__top"><span class="qrv-score__n qrv-score__n--words">{{ vm.W.plural(vm.sc.n, 'written answer') }}</span></div>
+  <p class="qrv-score__p">A reflection: there is nothing to score. Read the answers, add a comment where it helps, then mark it read.</p>
+</section>
+
+<!-- ══ one note for the whole attempt ══ -->
+<section class="ta-card">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pen" aria-hidden="true"></i></span>
+    <div class="ta-card__ttl"><h3>Notes for {{ vm.r.student.first }}</h3><p>One note for the whole attempt{{ vm.canMark() ? '. ' + vm.r.student.first + ' reads it with the result.' : '' }}</p></div></div>
+  <div class="ta-field" ng-if="vm.canMark()">
+    <textarea class="ta-input ta-textarea qrv-notes" id="qrv-notes" ng-model="vm.notes" ng-change="vm.notesChange()" maxlength="10000" placeholder="What went well, and what to read again before the lesson" aria-label="Notes for {{ vm.r.student.first }}"></textarea>
+    <span class="ta-hint" id="qrv-notes-st">{{ vm.d.changing ? 'They go with the changed decision.' : vm.notesSt + 'It saves as you type; ' + vm.r.student.first + ' sees it when you send the result.' }}</span>
+  </div>
+  <div class="bkg-quote" ng-if="!vm.canMark() && vm.notes">{{ vm.notes }}</div>
+  <span class="crs-line" ng-if="!vm.canMark() && !vm.notes">No notes.</span>
+</section>
+
+<!-- ══ the decision: just recorded ══ -->
+<section class="ta-card qrv-done" id="qrv-dec" ng-if="vm.d.done" ng-class="{'qrv-done--in': vm.anim === 'done'}" aria-live="polite">
+  <div class="qrv-done__hd"><span class="qrv-done__seal" ng-class="vm.d.done.outcome === 'not_passed' ? 'qrv-done__seal--no' : 'qrv-done__seal--ok'"><i class="fas" ng-class="vm.d.done.outcome === 'not_passed' ? 'fa-times' : 'fa-check-double'" aria-hidden="true"></i></span>
+    <div><h3>{{ vm.doneTitle() }}</h3><p>By {{ vm.d.done.by }}, {{ vm.whenWord(vm.d.done.at) }} · {{ vm.r.attempt.released ? 'sent to ' + vm.r.student.first : 'not sent yet' }}</p></div></div>
+  <span class="ta-sec-k" ng-if="vm.pre() && vm.psRows">Before {{ vm.r.student.first }}’s first solo</span>
+  <prs-mini ng-if="vm.pre() && vm.psRows" status="vm.ps" rows="vm.psRows" student="vm.r.student" auth="vm.psAuth" flash="vm.psIn"></prs-mini>
+  <span class="ta-sec-k">What happens now</span>
+  <mc-effects items="vm.doneE"></mc-effects>
+  <div class="qrv-done__acts">
+    <button type="button" class="ta-btn ta-btn--primary ta-btn--block ta-btn--wrap" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ vm.backLong() }}</button>
+    <button type="button" class="ta-btn ta-btn--block ta-btn--wrap" ng-if="vm.from === 'questionnaires' && vm.r.queue.next" ng-click="vm.nextOne()" no-busy-guard><i class="fas fa-forward" aria-hidden="true"></i>Review the next one · {{ vm.r.queue.next.student_name }}</button>
+    <button type="button" class="ta-btn ta-btn--block ta-btn--wrap" ng-if="!vm.r.attempt.released && vm.r.can.send" ng-click="vm.send()"><i class="fas fa-paper-plane" aria-hidden="true"></i>Send {{ vm.r.student.first }} the result now</button>
+    <button type="button" class="ta-btn ta-btn--quiet ta-btn--block ta-btn--wrap" ng-if="vm.r.can.change" ng-click="vm.change()" no-busy-guard><i class="fas fa-pen" aria-hidden="true"></i>Change the decision</button>
+  </div>
+</section>
+
+<!-- ══ the decision: made earlier (read only, with the way to change it) ══ -->
+<section class="ta-card qrv-dec" id="qrv-dec" ng-if="!vm.d.done && vm.r.attempt.status === 'reviewed' && !vm.d.changing">
+  <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--done"><i class="fas fa-gavel" aria-hidden="true"></i></span>
+    <div class="ta-card__ttl"><h3>The decision</h3><p>{{ vm.madeWord() }} · by {{ vm.r.attempt.by.name || 'an instructor' }} · {{ vm.whenWord(vm.r.attempt.on) }}</p></div>
+    <span class="ta-card__right"><span class="ta-pill" ng-class="'ta-pill--' + vm.headPill().tone"><i class="fas {{ vm.headPill().icon }}" aria-hidden="true"></i>{{ vm.headPill().label }}</span></span></div>
+  <span class="crs-line"><i class="fas" ng-class="vm.r.attempt.released ? 'fa-paper-plane' : 'fa-pause'" aria-hidden="true"></i> {{ vm.r.attempt.released ? vm.sentWord() : vm.r.student.first + ' has not had the result yet.' }}</span>
+  <ol class="cj-hist qrv-hist" ng-if="vm.hist.length">
+    <li class="cj-hist__row" ng-repeat="h in vm.hist track by $index"><i class="fas {{ h.ic }}" aria-hidden="true"></i><span>{{ h.t }}<small>{{ h.when }}</small></span></li>
+  </ol>
+  <button type="button" class="ta-btn ta-btn--primary ta-btn--block ta-btn--wrap" ng-if="vm.isIns() && !vm.r.attempt.released && vm.r.can.send" ng-click="vm.send()"><i class="fas fa-paper-plane" aria-hidden="true"></i>Send {{ vm.r.student.first }} the result now</button>
+  <button type="button" class="ta-btn ta-btn--block ta-btn--wrap" ng-if="vm.r.can.change" ng-click="vm.change()" no-busy-guard><i class="fas fa-pen" aria-hidden="true"></i>Change the decision</button>
+  <span class="crs-line" ng-if="vm.r.can.change">Passed and Not passed can be swapped; a decision can’t be taken away.</span>
+  <span class="crs-line" ng-if="!vm.isIns()"><i class="fas fa-lock" aria-hidden="true"></i> Only the club’s instructors change a decision.</span>
+</section>
+
+<!-- ══ the decision: not an instructor, nothing decided yet ══ -->
+<section class="ta-card qrv-dec" id="qrv-dec" ng-if="!vm.d.done && vm.r.attempt.status !== 'reviewed' && !vm.deciding()">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-gavel" aria-hidden="true"></i></span><div class="ta-card__ttl"><h3>The decision</h3><p>Waiting for an instructor</p></div></div>
+  <span class="crs-line"><i class="fas fa-lock" aria-hidden="true"></i> {{ vm.r.student.instructor ? vm.r.student.first + '’s instructor, ' + vm.r.student.instructor.name + ', or any other instructor of the club marks it and decides.' : 'Any instructor of the club marks it and decides.' }} You see the result here once it is recorded.</span>
+</section>
+
+<!-- ══ the ONE decision (a computer; on a phone it is the sheet) ══ -->
+<section class="ta-card qrv-dec ta-desk-only" id="qrv-dec" ng-if="vm.deciding()">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-gavel" aria-hidden="true"></i></span>
+    <div class="ta-card__ttl"><h3>{{ vm.d.changing ? 'Change the decision' : 'The decision' }}</h3><p>{{ vm.noPts() ? 'Nothing to pass: read it, then mark it read' : 'One decision: what ' + vm.r.student.first + ' sees, and what it opens' }}</p></div></div>
+  <div class="qrv-decin" ng-if="!vm.sheet" ng-init="inSheet = false" ng-include="'views/v2/qreview/_decide.html'"></div>
+</section>

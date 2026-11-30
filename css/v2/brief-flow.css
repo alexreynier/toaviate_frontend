@@ -1,0 +1,82 @@
+/* The brief into the book-out (prefix bfl-) · 28 Nov 2026 build · OWNER: package brief.
+   Contract: mockups/v2-build/b28/CONTRACT.md §2.2. Design: mockups/instructor-dashboard/brief-to-book-out.html (approved 27 Nov).
+   Tokens only (ta-base.css), no body.night-mode rules (ta-night swaps the tokens). Everything else on these pages is built:
+   .ta-card / .ta-panel--tint (the "From the brief" strip) / .ta-facts--3|5 / .ta-pill--wrap / .ta-seg--row / .ta-note--* /
+   .ta-hint / .ta-sum / .ta-final__acts / <ta-runway compact> / .ta-flash--brand (every "marks itself once") / .ta-dlg / .ta-opt,
+   the book-out's .bo-sec / .bo-chip / .bo-note--ok|solo / .bo-linkbtn / .bo-btn, and solo's <prs-view> (.prs-*). What is below
+   is only what nothing else draws. */
+
+/* the lesson card's exams line: one quiet line with its link (a dashed rule above, as the mockup draws it) */
+.bfl-exams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding-top: 10px; border-top: 1px dashed var(--ta-line); font-size: 13px; color: var(--ta-ink-2); }
+.bfl-exams > i { color: var(--ta-faint); }
+.bfl-exams b { color: var(--ta-ink); }
+
+/* the ONE line in the lesson card: each missing thing is a link (underlined, in the note's own colour) to its row in the box.
+   Two classes on purpose (polish, 29 Nov): styles.css's `a:-webkit-any-link { text-decoration: none }` is 0,1,1 and took the
+   underline off a one-class rule, so the links read as bold words, not links (the mockup underlines them). */
+.bfl-sum > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.bfl-sum .bfl-sum__go { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; cursor: pointer; }
+.bfl-sum .bfl-sum__go:hover, .bfl-sum .bfl-sum__go:focus, .bfl-sum .bfl-sum__go:focus-visible { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; }
+.bfl-sum__go i { margin-left: 4px; font-size: 0.78em; }
+.bfl-sum__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* phones: a 44px hit area for each jump link that never lands on another link's words (29 Nov 2026, brief fixes round 2). The
+   line can hold three links on adjacent 19px lines, so core.css's centred 44px ::after per link covered the words of the link
+   above or below (a tap on "5 more hours…" opened the Air Law row), and a link wrapped over two lines got one 44px square at
+   its start. Here the hit area is vertical padding on an inline span (every line of a wrapped link gets its own, over its
+   words; vertical padding on an inline moves nothing), above the sentence's plain words, and every link's words sit one layer
+   higher (z-index 1, kept inside the note by isolation): a tap on a link's words is always that link, a near miss on the plain
+   words around it still takes it, and only the gap between two links' lines is shared. The keyboard's ring (ta-base's, as for
+   every control) goes round the words, not the hit area, which the browser would otherwise include. Desktop: nothing. */
+@media (max-width: 768px) {
+  .bfl-sum { isolation: isolate; }
+  .bfl-sum__hit { position: relative; padding-block: 15px; }
+  .bfl-sum__t { position: relative; z-index: 1; }
+  .bfl-sum .bfl-sum__go:focus-visible { outline: 0; }
+  .bfl-sum .bfl-sum__go:focus-visible .bfl-sum__t { outline: 2px solid var(--ta-focus-outline); outline-offset: 2px; }
+}
+
+/* the box's first group, "A potential solo": the question, the segment, the line, then the shared list; a rule under it */
+.bfl-sologrp { display: grid; gap: 10px; padding: 0 0 16px; border-bottom: 1px solid var(--ta-line); min-width: 0; }
+.bfl-q { display: grid; gap: 8px; justify-items: start; outline: 0; }
+.bfl-q bfl-solo { display: grid; gap: 8px; width: 100%; }
+.bfl-soloq { width: 100%; max-width: 520px; }
+/* the line under the question (the mockup's bfl-soloq__hint: 13.5px, ink-2); with .ta-muted it is the box's last line, "Nothing
+   (else) is set before this lesson." (brief-review nit 8 + finding 5: no own rule for that line any more) */
+.bfl-say { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13.5px; line-height: 1.45; }
+:where(.bfl-say) { color: var(--ta-ink-2); }   /* zero weight: with .ta-muted on the line, ta-base's own colour applies, not restated here (Fable review, 29 Nov) */
+.bfl-say > i { margin-top: 2px; color: var(--ta-faint); }
+.bfl-list { display: grid; gap: 10px; min-width: 0; }
+#bfl-q, .bfl-list [data-req], #bfl-solo { scroll-margin: calc(var(--ta-top-offset, 50px) + 34px) 0 110px; }
+
+/* Go flying's runway in the phone's bottom bar (the bar sizes only its buttons) */
+.bfl-run--bar { flex: 1 1 auto; min-width: 0; }
+
+/* the book-out's read-only "Potential solo authorised … today" (polish, 29 Nov: as drawn, a title line over its sub line between the
+   icon square and the Met pill; the card is ta-base's .ta-note--good, the square .ta-ic--good, the pill .ta-pill--good) */
+.bfl-authd { align-items: center; gap: 12px; padding: 12px 14px; text-align: left; }
+.bfl-authd > div { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; }
+.bfl-authd b { font-size: 14.5px; line-height: 1.35; }
+.bfl-authd__sub { font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.bfl-authd > .ta-pill { flex: none; }
+
+/* the book-out: "From the brief" (a .ta-panel--tint) and its way back */
+.bfl-from { margin: 14px 0 0; text-align: left; }
+.bfl-from__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+
+/* the booked-out page: "After the flight" (its card title's legacy h3 / p margins are undone once, in core.css, for any .ta-card
+   outside a .ta-page; its steps are ta-base's .ta-sum--plain) */
+.bfl-after { text-align: left; }
+.bfl-after__acts { display: flex; flex-wrap: wrap; gap: 8px; }   /* side by side on a computer, full width on phones (below) */
+
+@media (max-width: 768px) {
+  .bfl-from { margin-top: 12px; }
+  .bfl-from .ta-fact:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* two columns (ta-facts), the odd last one full width */
+  .bfl-from__acts .bo-btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+  .bfl-after__acts .ta-btn { flex: 1 1 100%; min-height: 46px; }
+}
+@media (max-width: 560px) {
+  .bfl-soloq { max-width: none; grid-template-columns: minmax(0, 1fr); }
+  .bfl-authd { flex-wrap: wrap; }
+  .bfl-authd > div { flex-basis: calc(100% - 46px); }
+  .bfl-authd > .ta-pill { margin-left: 46px; }   /* the Met pill wraps under the words, not under the icon square */
+}

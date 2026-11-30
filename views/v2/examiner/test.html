@@ -1,0 +1,127 @@
+<!-- ═══ One skill test, before the flight (dashboard.v2.skill_test, /dashboard/v2/skill_tests/:id) — design
+     mockups/instructor-dashboard/examiner.html page 4. ExmTestController as vm (js/v2/examiner/examiner.js). Everything in one
+     place, read only: where it stands + the people track, the aircraft's papers and hours (acs-), the day's checks, the club's
+     documents, a retest's first attempt, the student's record against the minimums and their whole training record (Student
+     records' own rows, stu-; the examiner only, inside the window). The server says who is looking (viewer.role). ═══ -->
+<main class="ta-page" ng-class="{'ta-page--has-bar': vm.st === 'ready' && vm.nbtn}">
+
+  <div class="cff-in" ng-if="vm.st === 'loading'">
+    <div class="cff-skel cff-skel--hero"><div class="ta-skel"></div></div>
+    <section class="ta-card cff-skel" aria-busy="true"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
+    <div class="ta-runway-float"><ta-runway text="Opening the skill test…" compact="true"></ta-runway></div>
+  </div>
+  <div class="cff-in" ng-include="'views/v2/examiner/_states.html'" ng-if="vm.st === 'error' || vm.st === 'notfound' || vm.st === 'cancelled'"></div>
+
+  <div class="cff-in" ng-if="vm.st === 'ready'">
+    <div ng-include="'views/v2/examiner/_hero.html'"></div>
+
+    <!-- where it stands -->
+    <section class="ta-card cff-now" ng-class="'cff-now--' + vm.nw.tone" id="exm-now" data-e2e="exm-now">
+      <div class="cff-now__top">
+        <div class="cff-now__txt"><span><span class="ta-pill ta-pill--wrap" ng-class="'ta-pill--' + vm.nw.tone"><i class="fas" ng-class="vm.nw.ic"></i>{{ vm.nw.word }}</span></span><h3>{{ vm.nw.head }}</h3><p ng-if="vm.nw.next">{{ vm.nw.next }}</p></div>
+        <div class="cff-now__cta ta-desk-only" ng-if="vm.nbtn"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.act(vm.nbtn.go)" no-busy-guard><i class="fas" ng-class="vm.nbtn.ic"></i>{{ vm.nbtn.t }}</button></div>
+      </div>
+      <div ng-include="'views/v2/examiner/_track.html'" ng-init="nodes = vm.track; trackLabel = 'Where the test stands'"></div>
+    </section>
+    <div class="ta-actionbar ta-phone-only" ng-if="vm.nbtn"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.act(vm.nbtn.go)" no-busy-guard><i class="fas" ng-class="vm.nbtn.ic"></i>{{ vm.nbtn.t }}</button></div>
+    <p class="acs-line exm-line" ng-if="vm.only"><i class="fas fa-lock"></i><span>{{ vm.only }}</span></p>
+
+    <div class="ta-cols ta-cols--rail">
+      <div class="ta-stack">
+
+        <!-- the aircraft -->
+        <section class="ta-card" ng-class="{'ta-card--bad': vm.ac.bad.length}" id="exm-ac" ng-if="vm.d.aircraft">
+          <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--bad': vm.ac.bad.length}"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>{{ vm.ac.title }}</h3><p>{{ vm.ac.sub }}</p></div>
+            <span class="ta-card__right"><span class="ta-pill" ng-class="'ta-pill--' + vm.ac.pill.tone"><i class="fas" ng-class="vm.ac.pill.ic"></i>{{ vm.ac.pill.t }}</span></span></div>
+          <div class="ta-note ta-note--bad" ng-if="vm.ac.note"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.ac.note.t }}</b> ToAviate does not stop the flight: that is for the club and the pilot in command. If it matters to you, {{ vm.ring }}.</div></div>
+          <div class="ta-note ta-note--warn" ng-if="vm.ac.offline"><i class="fas fa-ban"></i><div><b>Taken offline by the club{{ vm.ac.offline.until ? ' until ' + vm.D.day(vm.ac.offline.until) : '' }}.</b> If it matters to you, {{ vm.ring }}.</div></div>
+          <div class="acs-hero">
+            <div class="ta-tile" ng-repeat="x in vm.ac.tiles track by $index" ng-class="{'ta-tile--attn': x.attn}"><span class="ta-tile__k">{{ x.k }}</span><span class="ta-tile__v" ng-class="{'ta-tile__v--quiet': x.quiet}">{{ x.v }}</span><span class="ta-tile__s">{{ x.s }}</span><div class="ta-meter" ng-show="x.pct !== null && x.pct !== undefined"><div class="ta-meter__bar" ng-attr-style="--v:{{ x.pct }}%"></div></div></div>
+          </div>
+          <div class="ta-stack" ng-if="vm.ac.defects.length"><span class="ta-sec-k">Reported defects</span><div class="acs-rows">
+            <div class="acs-chk" ng-repeat="x in vm.ac.defects track by $index"><span class="ta-ic ta-ic--warn"><i class="fas fa-tools"></i></span><span><span class="acs-chk__t">{{ x.t }}</span><span class="acs-chk__s">{{ x.s }}</span></span><span></span></div></div></div>
+          <div class="ta-stack"><span class="ta-sec-k">Airworthiness &amp; insurance</span>
+            <div class="acs-rows" ng-if="vm.ac.docs.length">
+              <div class="acs-doc" ng-repeat="x in vm.ac.docs track by $index">
+                <span class="ta-ic acs-doc__ic" ng-class="{'ta-ic--bad': x.tone === 'bad'}"><i class="fas" ng-class="x.ic"></i></span>
+                <span class="acs-doc__txt"><span class="acs-doc__t">{{ x.t }}</span><span class="acs-doc__s">{{ x.sub }}</span></span>
+                <span class="acs-doc__pill"><span class="ta-pill" ng-if="x.pill" ng-class="'ta-pill--' + x.pill.tone"><i class="fas" ng-class="x.pill.ic" ng-if="x.pill.ic"></i>{{ x.pill.t }}</span></span>
+                <button type="button" class="ta-ib acs-doc__open" ng-if="x.ref" ng-click="vm.openDoc('ac', x)" title="Open {{ x.t }}" aria-label="Open {{ x.t }}" no-busy-guard><i class="fas fa-external-link-alt"></i></button><span class="acs-doc__open" ng-if="!x.ref"></span>
+              </div>
+            </div>
+            <p class="ta-hint" ng-if="!vm.ac.docs.length">No papers are on file for {{ vm.reg }}: ask the club.</p>
+          </div>
+        </section>
+
+        <!-- the A check and the transit check -->
+        <section class="ta-card" id="exm-checks" ng-if="vm.d.checks">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-check"></i></span><div class="ta-card__ttl"><h3>The A check and the transit check</h3><p>{{ vm.ck.day }}</p></div></div>
+          <div class="ta-note" ng-if="vm.ck.mode === 'future'"><i class="fas fa-calendar-day"></i><div>On {{ vm.D.day(vm.t.date) }} this shows that morning’s A check, and any transit check before {{ vm.whose }} flight.</div></div>
+          <div class="cff-in" ng-if="vm.ck.mode === 'none'">
+            <div class="ta-note ta-note--warn"><i class="fas fa-clipboard"></i><div><b>Not done yet today.</b> The first pilot to fly {{ vm.reg }} today does the A check, at book-out: {{ vm.who }}, at {{ vm.t.from }}, unless someone flies it before.</div></div>
+            <p class="acs-line exm-line"><i class="fas fa-info-circle"></i><span>No transit check is needed before the first flight of the day: the A check covers it.</span></p>
+          </div>
+          <div class="cff-in" ng-if="vm.ck.mode === 'list'">
+            <div class="acs-rows">
+              <div class="acs-chk" ng-repeat="c in vm.ck.rows track by $index"><span class="ta-av ta-av--member" aria-hidden="true"><i class="fas fa-user"></i></span>
+                <span><span class="acs-chk__t"><span class="ta-pill ta-pill--good"><i class="fas fa-clipboard-check"></i>{{ c.pill }}</span><span>{{ c.name }}</span></span><span class="acs-chk__s">{{ c.at }}</span><span class="acs-chk__n" ng-if="c.notes">What was found: {{ c.notes }}</span></span>
+                <span class="acs-fig"><b>{{ c.fuel }}</b> US gal fuel<br><b>{{ c.oil }}</b> qt oil</span></div>
+            </div>
+            <p class="acs-line exm-line" ng-if="vm.ck.since"><i class="fas fa-plane"></i><span>{{ vm.ck.since }}</span></p>
+            <div class="ta-note ta-note--dashed exm-pend" ng-if="vm.ck.pending"><span class="ta-av ta-av--member" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span><span><b>{{ vm.Whose }} transit check: not done yet</b><small class="ta-opt__s">{{ vm.V.student ? 'You do' : vm.sf + ' does' }} it at book-out, before {{ vm.t.from }}. It shows here as soon as it is saved.</small></span></div>
+            <p class="acs-line exm-line" ng-if="!vm.ck.pending && vm.ck.noTransit && !vm.flownNow"><i class="fas fa-info-circle"></i><span>No flight since the A check, so {{ vm.whose }} book-out asks for no transit check.</span></p>
+          </div>
+        </section>
+
+        <!-- the club's documents -->
+        <section class="ta-card" id="exm-docs" ng-if="vm.cd">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-folder-open"></i></span><div class="ta-card__ttl"><h3>{{ vm.club.name || 'The club' }}’s documents</h3><p>{{ vm.cd.visiting ? 'What every member who flies can read' : 'Every document of the club' }}</p></div>
+            <span class="ta-card__right" ng-if="vm.cd.list.length">{{ vm.D.plural(vm.cd.list.length, 'document') }}</span></div>
+          <div class="acs-rows" ng-if="vm.cd.list.length">
+            <div class="acs-doc" ng-repeat="x in vm.cd.list track by x.id">
+              <span class="ta-ic acs-doc__ic"><i class="fas" ng-class="x.ext === 'PDF' ? 'fa-file-pdf' : 'fa-file-image'"></i></span>
+              <span class="acs-doc__txt"><span class="acs-doc__t">{{ x.t }} <span class="ta-tag" ng-if="x.staff && !vm.cd.visiting">Instructors and staff</span></span><span class="acs-doc__s" ng-if="x.s">{{ x.s }}</span></span>
+              <span class="acs-doc__pill"><span class="ta-tag">{{ x.ext }}</span></span>
+              <button type="button" class="ta-ib acs-doc__open" ng-click="vm.openDoc('club', x)" title="Open {{ x.t }}" aria-label="Open {{ x.t }}" no-busy-guard><i class="fas fa-external-link-alt"></i></button>
+            </div>
+          </div>
+          <div class="ta-note" ng-if="!vm.cd.list.length"><i class="fas fa-folder-open"></i><div>{{ vm.club.name || 'The club' }} has not added any documents yet.</div></div>
+          <p class="acs-line exm-line" ng-if="vm.cd.visiting && vm.cd.hidden"><i class="fas fa-eye-slash"></i><span>{{ vm.cd.hidden }} more {{ vm.cd.hidden === 1 ? 'is' : 'are' }} for the club’s instructors and staff only.</span></p>
+        </section>
+
+        <!-- a retest: the first attempt -->
+        <section class="ta-card" id="exm-earlier" ng-if="vm.ea">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>{{ vm.ea.title }}</h3><p>{{ vm.ea.sub }}</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--warn"><i class="fas fa-adjust"></i>Partial pass</span></span></div>
+          <p class="acs-line exm-line exm-line--ok"><i class="fas fa-check-circle"></i><span><b>{{ vm.ea.keptW }}</b> {{ vm.ea.againW }} on {{ vm.D.day(vm.t.date) }}.</span></p>
+          <div class="stu-pills"><span class="ta-pill" ng-repeat="s in vm.ea.secs track by s.k" ng-class="s.pass ? 'ta-pill--good' : 'ta-pill--warn'"><i class="fas" ng-class="s.pass ? 'fa-check' : 'fa-redo'"></i>{{ s.k }} · {{ s.pass ? 'passed' : 'to fly again' }}</span></div>
+          <div class="ta-stack" ng-if="vm.ea.report"><span class="ta-sec-k">{{ vm.ea.exf }}’s report</span><p class="dbl-quote">{{ vm.ea.report }}</p></div>
+          <div class="ta-stack" ng-if="vm.ea.work"><span class="ta-sec-k">What to work on before the retest</span><p class="dbl-quote">{{ vm.ea.work }}</p></div>
+          <div class="cff-file cff-file--wrap" ng-if="vm.ea.form"><span class="ta-ic"><i class="fas fa-file-pdf"></i></span><div><b>{{ vm.ea.form.code }} · failure of test, signed</b><small>Form {{ vm.ea.form.id }}{{ vm.ea.form.completed_at ? ' · signed on ' + vm.D.day(vm.ea.form.completed_at) : '' }}</small></div>
+            <span class="cff-file__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openDoc('caa', {ref: 'caa-' + vm.ea.form.id, t: vm.ea.form.code + ' · failure of test', s: vm.ea.sub})" no-busy-guard><i class="fas fa-eye"></i>Read it</button></span></div>
+          <p class="acs-line exm-line"><i class="fas fa-info-circle"></i><span>{{ vm.ea.line }}</span></p>
+        </section>
+
+        <!-- the student's record for this test -->
+        <div ng-include="'views/v2/examiner/_record.html'"></div>
+
+        <!-- the student's whole training record (the examiner, inside the window) -->
+        <div class="cff-in" ng-if="vm.X" ng-include="'views/v2/examiner/_whole.html'"></div>
+      </div>
+
+      <aside class="ta-rail"><div class="ta-stack">
+        <section class="ta-card" ng-if="vm.acc">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas" ng-class="vm.acc === 'visiting' ? 'fa-lock' : 'fa-user-tie'"></i></span><div class="ta-card__ttl"><h3>{{ vm.acc === 'visiting' ? 'What is open to you' : 'You examine ' + vm.sf }}</h3><p>{{ vm.acc === 'visiting' ? 'As a visiting examiner of ' + (vm.club.name || 'the club') : 'As an examiner of the club' }}</p></div></div>
+          <ul class="cff-fx"><li ng-repeat="x in vm.accRows track by $index" ng-class="{'cff-fx--warn': x[2] === 'warn'}"><i class="fas" ng-class="x[0]"></i><span>{{ x[1] }}</span></li></ul>
+          <p class="acs-line exm-line" ng-if="vm.acc === 'visiting' && vm.club.phone"><i class="fas fa-phone"></i><span>Ring {{ vm.club.name }}: {{ vm.club.phone }}</span></p>
+        </section>
+        <section class="ta-card" ng-if="!vm.V.student && !vm.V.closed">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane-departure"></i></span><div class="ta-card__ttl"><h3>The flight is {{ vm.sf }}’s</h3></div></div>
+          <p class="ta-hint">{{ vm.sf }} books out {{ vm.reg }}, {{ vm.checksWord() ? 'does the ' + vm.checksWord() + ' ' : '' }}and books in afterwards. This page reads what they enter; nothing here books anything.</p>
+        </section>
+      </div></aside>
+    </div>
+  </div>
+</main>
+
+<div ng-include="'views/v2/examiner/_doc.html'"></div>
+<div ng-include="'views/v2/examiner/_answers.html'"></div>

@@ -159,55 +159,8 @@ function mcRentalFileDirective() {
     };
 }
 
-/* a dialog of this page (on its .ta-dlg): the keyboard goes INTO it when it opens (Tab stays inside it, never on the page behind
-   the scrim), and back to where it was when it closes. Esc is ta-esc's. The dialog itself takes the focus, not a button: Enter
-   pressed twice in the price field must not confirm a new price nobody read. */
-app.directive('mcRentalDlg', mcRentalDlgDirective);
-mcRentalDlgDirective.$inject = [];
-function mcRentalDlgDirective() {
-    var last = null;
-    function inDlg(t) { return !!(t && t.closest && t.closest('.ta-dlg-scrim')); }
-    function onFocus(ev) { var t = ev.target; if (t && t !== document.body && !inDlg(t)) { last = t; } }
-    /* a press too: some browsers do not focus a button that is clicked */
-    function onDown(ev) { var t = ev.target && ev.target.closest ? ev.target.closest('button, a[href], input, [tabindex]') : null; if (t && !inDlg(t)) { last = t; } }
-    function to(el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
-    function coarse() { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
-    /* from the moment the page's dialogs are compiled (the page's load), so the FIRST dialog knows where the keyboard was too */
-    document.addEventListener('focusin', onFocus, true); document.addEventListener('pointerdown', onDown, true);
-    return {
-        restrict: 'A',
-        link: function (scope, element) {
-            var node = element[0], back = last, scrim = node.parentNode;
-            node.setAttribute('tabindex', '-1');
-            var t = setTimeout(function () { if (!node.contains(document.activeElement)) { to(node); } }, 0);
-            function list() {
-                return Array.prototype.filter.call(node.querySelectorAll('button, a[href], input, [tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled && x.offsetParent !== null; });
-            }
-            function onKey(ev) {
-                if (ev.key !== 'Tab' || !document.body.contains(node)) { return; }
-                var f = list(), a = document.activeElement, inside = node.contains(a);
-                if (!f.length) { ev.preventDefault(); to(node); return; }
-                if (ev.shiftKey && (!inside || a === f[0] || a === node)) { ev.preventDefault(); to(f[f.length - 1]); }
-                else if (!ev.shiftKey && (!inside || a === f[f.length - 1])) { ev.preventDefault(); to(f[0]); }
-            }
-            document.addEventListener('keydown', onKey, true);
-            scope.$on('$destroy', function () {
-                clearTimeout(t);
-                document.removeEventListener('keydown', onKey, true);
-                /* back where it was (not into a text field on a touch screen: that would raise the keyboard) */
-                var text = back && /^(INPUT|TEXTAREA)$/.test(back.tagName) && back.type !== 'checkbox';
-                function giveBack() {
-                    var a = document.activeElement;
-                    if (a && a !== document.body && document.body.contains(a) && !inDlg(a)) { return true; }      /* the page put it somewhere itself */
-                    if (Array.prototype.some.call(document.querySelectorAll('.ta-dlg-scrim'), function (x) { return x !== scrim; })) { return true; }   /* another dialog opened */
-                    if (!back || !document.body.contains(back) || back.disabled || back.offsetParent === null || (text && coarse())) { return false; }
-                    to(back); return true;
-                }
-                setTimeout(function () { if (!giveBack()) { setTimeout(giveBack, 120); } }, 0);
-            });
-        }
-    };
-}
+/* the dialogs' keyboard trap (`mc-rental-dlg` on each .ta-dlg) moved to js/v2/core/dlgtrap.js on 29 Nov 2026 (Fable fix): it had become
+   the trap of every dialog of the 28 Nov build. It is `ta-dlg-trap` there; `mc-rental-dlg` stays as an alias of the same code. */
 
 /* ═════════════ the hub: Items, Who has what ═════════════ */
 app.controller('McRentalController', McRentalController);

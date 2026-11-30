@@ -275,7 +275,8 @@ function McRoles($http, $q, $rootScope, McClub) {
         admin: { ic: 'fa-user-shield', label: 'Admins' },
         staff: { ic: 'fa-headset', label: 'ToAviate staff' },
         post: { ic: 'fa-shield-alt', label: 'Safety post holders' },
-        safety: { ic: 'fa-shield-alt', label: 'Safety post holders' }
+        safety: { ic: 'fa-shield-alt', label: 'Safety post holders' },
+        student: { ic: 'fa-user-graduate', label: 'The student' }   // 28 Nov 2026 build (CONTRACT §7.3-9): the skill test card's "Who can do what here"
     };
     var cache = {};      // club id → { roles, promise, at }
     /* ToAviate staff hold every capability at every club (owner, 21 Nov 2026: Q24) — the super admin's keys included.
@@ -488,15 +489,19 @@ function mcBarDirective($state) {
             '<section class="ta-bar mc-bar mch-anybar">' +
               '<div class="ta-bar__row">' +
                 '<div class="ta-bar__title"><span class="ta-bar__icon"><i class="fas {{ icon || \'fa-building\' }}" aria-hidden="true"></i></span>' +
-                  '<div><span class="mch-tagwrap" mch-tag-menu area="{{ area }}"><mc-tag area="{{ area }}"></mc-tag></span><h2>{{ heading }}</h2><p ng-if="sub">{{ sub }}</p></div></div>' +
-                '<span class="mch-barnav"><mch-find-btn></mch-find-btn>' +
+                  // `staff-page` (28 Nov 2026, package solo: the Course library, a ToAviate page of no club): the "ToAviate staff" tag
+                  // in place of the Manage Club one, and no Search or club band (course-presolo.js vLibrary). Without it: unchanged.
+                  '<div><span class="mc-tag" ng-if="staffPage"><i class="fas fa-headset" aria-hidden="true"></i>ToAviate staff</span>' +
+                  '<span class="mch-tagwrap" ng-if="!staffPage" mch-tag-menu area="{{ area }}"><mc-tag area="{{ area }}"></mc-tag></span><h2>{{ heading }}</h2><p ng-if="sub">{{ sub }}</p></div></div>' +
+                '<span class="mch-barnav"><mch-find-btn ng-if="!staffPage"></mch-find-btn>' +
                 '<a class="ta-back" ng-href="{{ href() }}" ng-click="back($event)" aria-label="Back to {{ label() }}"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="ta-back__txt">{{ label() }}</span></a></span>' +
               '</div>' +
               // ToAviate staff only (22 Nov 2026): which club this is, that they are here as staff, and "Change club"
-              '<mc-staff-club></mc-staff-club>' +
+              '<mc-staff-club ng-if="!staffPage"></mc-staff-club>' +
             '</section>',
         link: function (scope, element, attrs, ctrl, transclude) {
             mcStripTitle(element, attrs, scope, 'heading');
+            scope.staffPage = attrs.staffPage !== undefined;
             function to() { return scope.backState || 'dashboard.manage_club'; }
             scope.label = function () { return scope.backLabel || 'Manage Club'; };
             scope.href = function () { try { return $state.href(to(), scope.backParams || {}) || ''; } catch (e) { return ''; } };

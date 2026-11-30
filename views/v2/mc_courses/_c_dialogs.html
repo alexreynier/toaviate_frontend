@@ -1,7 +1,7 @@
 <!-- One course › its dialogs: add a lesson, course details, stop offering, delete, a requirement, enrol students.
      Design: course-lessons.js lessonDlg · course-rules.js rulesDlg · course-students.js enrolDlg. Scope: vm (dlg = { k, arg }, x). -->
 <div class="ta-dlg-scrim" ng-click="vm.closeDlg()">
-  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="crs-dlg-t" ng-click="$event.stopPropagation()">
+  <div class="ta-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="crs-dlg-t" ng-click="$event.stopPropagation()">
 
     <!-- ═══ Add a lesson ═══ -->
     <div class="crs-inc" ng-if="vm.dlg.k === 'les'">
@@ -101,9 +101,16 @@
         <div class="crs-contents" ng-if="vm.x.kind === 'hours'">
           <div class="crs-form__row">
             <div class="ta-field" ng-class="{'ta-field--error': vm.x.err === 'min_hours'}"><label class="ta-label" for="rq-hrs">At least this many hours</label><input class="ta-input" id="rq-hrs" ng-model="vm.x.min_hours" placeholder="200" inputmode="decimal" maxlength="7"><span class="ta-hint" ng-if="vm.x.err === 'min_hours'">{{ vm.x.msg || 'How many hours?' }}</span></div>
-            <div class="ta-field"><label class="ta-label" for="rq-of">Of what</label><mc-pick ng-model="vm.x.hours_of" list="vm.hrsList" pick-id="rq-of" noun="kind of flying" icon="fa-clock" wide></mc-pick></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.x.err === 'hours_tag_id' || vm.x.err === 'hours_of'}"><label class="ta-label" for="rq-of">Of what</label><mc-pick ng-model="vm.x.hours_of" list="vm.hrsList" pick-id="rq-of" noun="kind of flying or flight tag" icon="fa-clock" wide></mc-pick>
+              <span class="ta-hint">{{ vm.x.err === 'hours_tag_id' || vm.x.err === 'hours_of' ? vm.x.msg : 'The kinds of flying, then ' + vm.c.short + '’s own flight tags' }}</span></div>
           </div>
-          <div class="ta-field"><label class="ta-label" for="rq-since">Counted from</label><mc-pick ng-model="vm.x.hours_since" list="vm.sinceList" pick-id="rq-since" noun="choice" icon="fa-calendar-alt" wide></mc-pick><span class="ta-hint">Read from the student’s logbook in ToAviate</span></div>
+          <div class="ta-field"><label class="ta-label" for="rq-since">Counted from</label><mc-pick ng-model="vm.x.hours_since" list="vm.sinceList" pick-id="rq-since" noun="choice" icon="fa-calendar-alt" wide></mc-pick><span class="ta-hint">{{ vm.x.hours_since === 'course' ? 'From the day they were enrolled on ' + vm.c.short + ', as on its Students tab' : 'Read from the student’s logbook in ToAviate' }}</span></div>
+        </div>
+        <!-- a skill test (28 Nov 2026, CONTRACT §0.5: course-skilltest.js fields()) -->
+        <div class="crs-contents" ng-if="vm.x.kind === 'skill_test'">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.x.err === 'test'}"><label class="ta-label" for="rq-test">Which test</label><mc-pick ng-model="vm.x.test" list="vm.testList" pick-id="rq-test" noun="skill test" icon="fa-clipboard-check" error="vm.x.err === 'test'" wide></mc-pick>
+            <span class="ta-hint">{{ vm.x.err === 'test' ? (vm.x.msg || 'Choose the test') : 'The tests, and who may examine each, are kept in Instructors' }}</span></div>
+          <div class="ta-note"><i class="fas fa-user-tie"></i><div>Met only by a <b>Pass</b>, or by passing the sections still to fly after a <b>partial pass</b>. The examiner records the result on their own page, or an admin from a paper form under Skill test, on this tab: it never ticks itself. A Pass also marks the student’s course complete.</div></div>
         </div>
         <div class="ta-note" ng-if="vm.x.kind === 'lessons'"><i class="fas fa-list-ol"></i><div>Every lesson of {{ vm.c.short }} signed off by an instructor. It follows the lessons the course has at the time.</div></div>
         <div class="ta-field" ng-if="vm.x.kind === 'signoff'"><label class="ta-label" for="rq-desc">What the instructor is signing for <em>(optional)</em></label><textarea class="ta-input ta-textarea" id="rq-desc" ng-model="vm.x.description" placeholder="The instructor has seen…"></textarea></div>

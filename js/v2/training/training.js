@@ -82,8 +82,8 @@ app.directive('trnTabsInView', ['$timeout', function ($timeout) {
 
 /* ═════ data + words for the training pages (one helper per domain — no raw value reaches the page) ═════ */
 app.factory('TrnV2Data', TrnV2Data);
-TrnV2Data.$inject = ['$q', '$http', '$state', 'CourseService', 'QuestionnaireService', 'CourseMaterialService', 'TimeDisplayService', 'CourseAssignmentService', 'QxV2Data'];
-function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, CourseMaterialService, TimeDisplayService, CourseAssignmentService, QxV2Data) {
+TrnV2Data.$inject = ['$q', '$http', '$state', 'CourseService', 'QuestionnaireService', 'CourseMaterialService', 'TimeDisplayService', 'CourseAssignmentService', 'QxV2Data', 'PrsWords'];
+function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, CourseMaterialService, TimeDisplayService, CourseAssignmentService, QxV2Data, PrsWords) {
     var D = {};
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -329,15 +329,21 @@ function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, Cours
             var attempts = (r[0] && r[0].items) || [], out = { pre: [], post: [] };
             ((r[1] && r[1].items) || []).filter(function (q) { return q.is_published; }).forEach(function (q) {
                 var qid = q.questionnaire_id || q.id, timing = q.timing || 'pre';
-                var a = attempts.filter(function (at) { return String(at.questionnaire_id) === String(qid) && (at.timing || 'pre') === timing; })
-                    .reduce(function (best, at) { return (!best || (+at.id || 0) >= (+best.id || 0)) ? at : best; }, null);
+                /* the newest attempt made for THIS lesson or course first, else the newest of any (as before): a fresh attempt set
+                   for one sent in with no lesson made the lesson's own Passed read "To do · Start", whose Start opened the lesson's
+                   finished attempt ("You've already sent this one in"; 29 Nov 2026, polish fix qreview round 2) */
+                var newest = function (list) { return list.reduce(function (best, at) { return (!best || (+at.id || 0) >= (+best.id || 0)) ? at : best; }, null); };
+                var mine = attempts.filter(function (at) { return String(at.questionnaire_id) === String(qid) && (at.timing || 'pre') === timing; });
+                var a = newest(mine.filter(function (at) { return at.attach_type === type && String(at.attach_id) === String(id); })) || newest(mine);
                 var x = { type: 'q', id: qid, title: q.title, desc: q.description, n: +q.question_count || 0, status: a && !QxV2Data.notStarted(a) ? a.status : 'not_started', attempt: a,
-                    score: a && a.score_released && +a.max_score ? [a.auto_score, a.max_score] : null, at: a ? (a.submitted_at || a.updated_at) : null,
+                    score: D.scoreOf(a), at: a ? (a.submitted_at || a.updated_at) : null,
                     timing: timing, attachType: type, attachId: id };
                 (timing === 'post' ? out.post : out.pre).push(x);
             });
             ((r[2] && r[2].items) || []).forEach(function (m) {
-                var x = { type: 'm', id: m.id, title: m.title, desc: m.description, ft: m.file_type === 'video' ? 'video' : 'pdf', done: !!(m.my_access && m.my_access.completed), timing: m.timing === 'pre' ? 'pre' : 'post' };
+                // 28 Nov 2026 (qreview): a link to another website is its own kind; reading opened but not marked as read says "Opened"
+                var x = { type: 'm', id: m.id, title: m.title, desc: m.description, ft: m.file_type === 'video' ? 'video' : m.file_type === 'link' ? 'link' : 'pdf', done: !!(m.my_access && m.my_access.completed),
+                    opened: !!(m.my_access && m.my_access.first_opened_at), url: m.url || null, site: m.site_name || null, timing: m.timing === 'pre' ? 'pre' : 'post' };
                 (x.timing === 'pre' ? out.pre : out.post).push(x);
             });
             return out;
@@ -345,12 +351,15 @@ function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, Cours
     };
     D.notStarted = QxV2Data.notStarted;   // a granted retake not opened yet (exams.js)
     D.outcome = QxV2Data.outcome;         // an instructor's Passed / Not passed on a reviewed attempt (exams.js)
+    // THE score of a released attempt as [got, max] (28 Nov 2026, qreview: written answers count once marked; exams.js scoreOf)
+    D.scoreOf = function (a) { var sc = a && +a.score_released === 1 ? QxV2Data.scoreOf(a) : null; return sc ? [sc.got, sc.max] : null; };
     D.todoDone = function (x) { return x.type === 'm' ? !!x.done : (x.status === 'reviewed' || x.status === 'submitted'); };
     D.openCount = function (list) { return (list || []).filter(function (x) { return !D.todoDone(x); }).length; };
     D.qStatus = function (x, attn) {
         if (x.type === 'm') {
-            return x.done ? { tone: 'good', ic: 'fa-check', label: 'Done', act: x.ft === 'video' ? 'Watch' : 'Read' }
-                : (attn ? { tone: 'warn', ic: 'fa-exclamation-circle', label: 'To do', act: x.ft === 'video' ? 'Watch' : 'Read' } : { tone: 'muted', ic: '', label: 'Not opened', act: x.ft === 'video' ? 'Watch' : 'Read' });
+            var act = x.ft === 'video' ? 'Watch' : x.ft === 'link' ? 'Open' : 'Read';
+            return x.done ? { tone: 'good', ic: 'fa-check', label: 'Done', act: act }
+                : (attn ? { tone: 'warn', ic: 'fa-exclamation-circle', label: 'To do', act: act } : x.opened ? { tone: 'muted', ic: 'fa-eye', label: 'Opened', act: act } : { tone: 'muted', ic: '', label: 'Not opened', act: act });
         }
         if (x.status === 'reviewed') { var oc = QxV2Data.outcome(x.attempt); return { tone: oc ? oc.tone : 'good', ic: oc ? oc.ic : 'fa-check', label: oc ? oc.label : 'Reviewed', act: 'View result' }; }
         if (x.status === 'submitted') { return { tone: 'info', ic: 'fa-paper-plane', label: 'Submitted', act: 'View result' }; }
@@ -364,26 +373,51 @@ function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, Cours
     };
 
     /* ── pre-solo requirements (solo_requirements/status — the student may read their own) ── */
-    var REQ_KIND = { medical: 'Medical', exam: 'Ground exam', questionnaire: 'Questionnaire', manual: 'Instructor sign-off' };
+    var REQ_KIND = { medical: 'Medical', exam: 'Ground exam', questionnaire: 'Questionnaire', manual: 'Instructor sign-off', hours: 'Hours', skill_test: 'Skill test', age: 'Age', licence: 'Licence', lessons: 'Lessons' };
     /* C21: the student confirms they have read a debrief (POST training_records/{id}/acknowledge, own records only) */
     D.acknowledge = function (id) {
         return $http.post('/api/v1/training_records/' + id + '/acknowledge', {}).then(function (r) { return r.data; },
             function (r) { var d = r && r.data; return { success: false, status: r ? r.status : 0, error: d && d.error, message: d && typeof d === 'object' ? d.message : null }; });
     };
     D.reqs = function (data) {
-        return ((data && data.requirements) || []).map(function (r) {
-            var kind = r.auto_type || 'manual', s;
+        /* each row's sentence is the shared drawing's (PrsWords.line, from the row's facts: "Class 2, valid until 29 May 2028.",
+           "Sent in today at 09:54; …"), never the server's older detail with its computer dates (29 Nov 2026, polish fix) */
+        var said = PrsWords.fromStatus(data);
+        return ((data && data.requirements) || []).map(function (r, i) {
+            var kind = r.auto_type || 'manual', s, line = angular.isObject(r.facts) && said[i] ? PrsWords.line(said[i]) : '';
             if (r.satisfied || r.state === 'satisfied') { s = { tone: 'good', ic: 'fa-check', label: 'Done', you: false }; }
-            else if (r.state === 'pending_review') { s = { tone: 'info', ic: 'fa-hourglass-half', label: 'Waiting for review', you: false }; }
+            /* reviewed with no pass or fail (facts.reviewed): off the review list, so not "for review" (29 Nov 2026, polish fix courses r2) */
+            else if (r.state === 'pending_review') { s = { tone: 'info', ic: 'fa-hourglass-half', label: r.facts && r.facts.reviewed ? 'Waiting for your instructor' : 'Waiting for review', you: false }; }
             else if (r.state === 'in_progress') { s = { tone: 'info', ic: 'fa-pen', label: 'Started', you: true }; }
             else if (r.state === 'not_signed_off') { s = { tone: 'muted', ic: 'fa-signature', label: 'Instructor signs off', you: false }; }
             else { s = { tone: 'warn', ic: 'fa-exclamation', label: 'For you to do', you: true }; }
-            return { id: r.id, name: r.name, kind: kind, kindLabel: REQ_KIND[kind] || 'Requirement', detail: D.trim(r.detail), s: s, qid: r.questionnaire_id || null, done: s.tone === 'good' };
+            return { id: r.id, name: r.name, kind: kind, kindLabel: REQ_KIND[kind] || 'Requirement', detail: line || D.trim(r.detail), s: s, qid: r.questionnaire_id || null, done: s.tone === 'good' };
         });
     };
-    D.startReq = function (r) {
-        if (r && r.qid) { $state.go('dashboard.my_account.questionnaire_take', { questionnaire_id: r.qid }); return; }
-        $state.go('dashboard.my_account.questionnaires');
+    /* Start on a questionnaire requirement opens the SAME attempt the Questionnaires tab would (29 Nov 2026, polish fix, joins M1):
+       the student's row for it (the retake an instructor set, with its lesson, timing and sitting; a sent-in attempt opens its
+       result). Opened with no attachment, the server made a new "attempt 1" beside the retake. Nothing set or taken yet: the
+       lesson's own link to it when the page names a lesson (the first solo lesson), else as before. */
+    D.startReq = function (r, lessonId) {
+        if (!(r && r.qid)) { $state.go('dashboard.my_account.questionnaires'); return; }
+        var take = function (p) { $state.go('dashboard.my_account.questionnaire_take', angular.extend({ questionnaire_id: r.qid }, p || {})); };
+        $q.all([CourseAssignmentService.Mine(), QuestionnaireService.Mine()]).then(function (res) {
+            var asg = ((res[0] && res[0].items) || []).filter(function (a) { return a.status !== 'revoked' && !a.revoked; });
+            var rows = QxV2Data.merge(asg, (res[1] && res[1].items) || []).filter(function (x) { return x.item === 'q' && String(x.qid) === String(r.qid); });
+            /* one row per lesson or course it was set for (29 Nov 2026, polish fix qreview round 2): the one still to do first, else
+               the newest take */
+            var row = rows.filter(function (x) { return x.group === 'to_do'; })[0]
+                || rows.slice().sort(function (x, y) { return (+(y.attempt && y.attempt.id) || 0) - (+(x.attempt && x.attempt.id) || 0); })[0];
+            if (row) {
+                if (row.attempt && row.attempt.id && row.group !== 'to_do') { $state.go('dashboard.my_account.questionnaire_result', { attempt_id: row.attempt.id }); return; }
+                take({ attach_type: row.attach_type, attach_id: row.attach_id, timing: row.timing, sitting: row.sitting }); return;
+            }
+            if (!(+lessonId > 0)) { take(); return; }
+            QuestionnaireService.GetForTarget('lesson', +lessonId).then(function (d) {
+                var l = ((d && d.items) || []).filter(function (q) { return String(q.questionnaire_id || q.id) === String(r.qid); })[0];
+                take(l ? { attach_type: 'lesson', attach_id: +lessonId, timing: l.timing || 'pre' } : null);
+            }, function () { take(); });
+        }, function () { take(); });
     };
     D.reqSummary = function (reqs) {
         var done = reqs.filter(function (r) { return r.done; }).length, you = reqs.filter(function (r) { return r.s.you; }).length;
@@ -620,7 +654,7 @@ function TrnCourseV2Controller($rootScope, $scope, $document, $q, $state, $state
     vm.search = build;
     vm.clearFind = function () { vm.lf = 'all'; vm.lq = ''; build(); };
     vm.openTodo = D.openTodo;
-    vm.startReq = D.startReq;
+    vm.startReq = function (r) { D.startReq(r, vm.firstSoloLesson && vm.firstSoloLesson.id); };   // the first solo lesson's own link (29 Nov 2026)
     vm.attn = function (k) { return k === 'next'; };
     /* E30 (22 Nov 2026): "Start this course" when the club lets members start it themselves (vm.join = its open_courses row);
        vm.joined = their enrolment on it (on the course or finished) before any record exists */
@@ -634,7 +668,23 @@ function TrnCourseV2Controller($rootScope, $scope, $document, $q, $state, $state
             if (!r || r.success === false || !r.ready) { return; }
             (r.courses || []).forEach(function (x) { if (+x.id === vm.courseId) { vm.join = x; } });
             (r.mine || []).forEach(function (e) { if (+e.course_id === vm.courseId && e.status !== 'left') { vm.joined = e; } });
+            soloCard();
         });
+    }
+    /* "Before your first solo": from the first lesson on the course up to the first solo — and, for a student enrolled on it who
+       has no lesson filed yet, from the day they are on it (29 Nov 2026, polish fix: the card waited for the first record while
+       the club's change dialog said the list was here). Read once, when both the progress and the enrolment are known. */
+    var soloAsked = false;
+    function soloCard() {
+        var p = vm.p;
+        if (!p || soloAsked || p.firstSolo == null || p.complete) { return; }   // a complete course has no first solo ahead
+        var on = p.enrolled ? (p.next != null && p.next <= p.firstSolo) : !!(vm.joined && vm.joined.status === 'on');
+        vm.showSolo = on;
+        vm.soloSoon = on && p.enrolled && p.next === p.firstSolo;
+        vm.soloAttn = vm.soloSoon;
+        if (!on) { return; }
+        soloAsked = true;
+        SoloRequirementsService.GetStatus(+vm.course.club_id, vm.me, vm.courseId).then(function (d) { vm.reqs = D.reqs(d); vm.reqSum = D.reqSummary(vm.reqs); });
     }
 
     CourseService.GetCourseById(vm.courseId).then(function (data) {
@@ -658,15 +708,10 @@ function TrnCourseV2Controller($rootScope, $scope, $document, $q, $state, $state
             vm.examsPassed = vm.exams.filter(function (x) { var e = vm.examRecs[+x.id]; return e && +e.pass_fail === 1; }).length;
             vm.nextLesson = vm.p.next != null ? lessons[vm.p.next] : null;
             vm.work = D.workOn(vm.p);
-            vm.showSolo = vm.p.enrolled && vm.p.firstSolo != null && vm.p.next != null && vm.p.next <= vm.p.firstSolo;
-            vm.soloSoon = vm.showSolo && vm.p.next === vm.p.firstSolo;
-            vm.soloAttn = vm.soloSoon;
             vm.firstSoloLesson = vm.p.firstSolo != null ? lessons[vm.p.firstSolo] : null;
             vm.loading = false;
             build();
-            if (vm.showSolo) {
-                SoloRequirementsService.GetStatus(+vm.course.club_id, vm.me, vm.courseId).then(function (d) { vm.reqs = D.reqs(d); vm.reqSum = D.reqSummary(vm.reqs); });
-            }
+            soloCard();
             if (vm.nextLesson && vm.p.enrolled) { D.attached('lesson', vm.nextLesson.id).then(function (a) { vm.nextAtt = a; }); }
         });
         D.attached('course', vm.courseId).then(function (a) { vm.att = a; vm.attAll = a.pre.concat(a.post); });
@@ -739,7 +784,7 @@ function TrnLessonV2Controller($rootScope, $scope, $q, $sce, $state, $stateParam
     vm.open = null; vm.wx = null;
     vm.viewer = null;
     vm.openTodo = D.openTodo;
-    vm.startReq = D.startReq;
+    vm.startReq = function (r) { D.startReq(r, vm.l && vm.l.id); };   // this lesson's own link (29 Nov 2026)
     vm.attn = function (k) { return k === 'before' && !!vm.isNext; };
     vm.go = function (l) { if (l) { $state.go('dashboard.my_account.syllabus_view_lesson', { course_id: vm.courseId, lesson_id: l.id }); } };
     vm.reload = function () { $state.reload(); };
@@ -916,11 +961,14 @@ function TrnRecordsV2Controller($rootScope, $scope, $q, $state, $stateParams, $d
             vm.exams = (r[1].exams || []).map(function (x) { return { x: x, r: recs[+x.id] || null }; });
             vm.examsTaken = vm.exams.filter(function (e) { return e.r; });
             vm.quiz = (r[1].questionnaires || []).map(function (q) {
-                var st = (q.status === 'reviewed' || q.score_released) ? (D.outcome(q) || { tone: 'good', ic: 'fa-check', label: 'Reviewed' })
+                // a score shown at once while a written answer still waits for marking is not "Reviewed" (28 Nov 2026, qreview: to_mark)
+                var st = q.status !== 'reviewed' && q.score_released && +q.to_mark > 0 ? { tone: 'info', ic: 'fa-hourglass-half', label: 'Awaiting review' }
+                    : (q.status === 'reviewed' || q.score_released) ? (D.outcome(q) || { tone: 'good', ic: 'fa-check', label: 'Reviewed' })
                     : q.status === 'submitted' ? { tone: 'info', ic: 'fa-paper-plane', label: 'Submitted' }
                     : (q.status === 'opened' || q.status === 'in_progress') && !D.notStarted(q) ? { tone: 'info', ic: 'fa-pen', label: 'In progress' } : { tone: 'muted', ic: '', label: 'Not started' };
+                var sc = D.scoreOf(q);
                 return { q: q, title: q.questionnaire_title || q.title, when: q.timing === 'post' ? 'After' : 'Before', at: q.submitted_at, st: st,
-                    score: q.score_released && +q.max_score ? q.auto_score + ' / ' + q.max_score : null,
+                    score: sc ? sc.join(' / ') : null,
                     canOpen: !!(q.attempt_id && (q.status === 'submitted' || q.status === 'reviewed' || q.score_released)) };
             });
             build();

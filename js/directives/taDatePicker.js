@@ -8,6 +8,9 @@
 //                                                    `options.busyVersion` when data arrives
 //                   inline="false"                   "true" renders the calendar itself instead of a button
 //                   label="Date"                     optional small label above the button
+//                   sr-label="Day"                   optional: the field's name read out with the date (screen readers),
+//                                                    for a form whose own label is drawn beside it; nothing is shown
+//                                                    (28 Nov 2026, skilltests fix; ignored when `label` is given)
 //                   placeholder="Pick a date"        button text while the model is empty
 //                   block="true"                     full-width button (forms)
 //                   format="short"                   button text "Tue 3 Nov 2026" instead of "Tuesday 3 November 2026"
@@ -28,6 +31,7 @@ app.directive('taDatePicker', ['$timeout', function ($timeout) {
             getBusy:       '&',
             onMonthChange: '&',
             label:         '@',
+            srLabel:       '@',
             placeholder:   '@',
             inline:        '@',
             block:         '@',
@@ -62,7 +66,8 @@ app.directive('taDatePicker', ['$timeout', function ($timeout) {
             scope.isInline = scope.inline === 'true';
             scope.isBlock = scope.block === 'true';
             scope.display = '';
-            scope.ariaLabel = scope.label ? scope.label : null;
+            function named() { return scope.label || scope.srLabel || ''; }
+            scope.ariaLabel = named() || null;
 
             function buildOptions() {
                 var o = angular.extend({}, scope.options || {});
@@ -79,7 +84,7 @@ app.directive('taDatePicker', ['$timeout', function ($timeout) {
                     scope.$evalAsync(function () {
                         ngModel.$setViewValue(dateStr);
                         scope.display = fmtDisplay(dateStr);
-                        scope.ariaLabel = (scope.label ? scope.label + ', ' : '') + scope.display;
+                        scope.ariaLabel = (named() ? named() + ', ' : '') + scope.display;
                     });
                 };
                 return o;
@@ -99,7 +104,7 @@ app.directive('taDatePicker', ['$timeout', function ($timeout) {
             ngModel.$render = function () {
                 var v = ngModel.$viewValue;
                 scope.display = v ? fmtDisplay(v) : '';
-                scope.ariaLabel = (scope.label ? scope.label + ', ' : '') + (scope.display || 'no date');
+                scope.ariaLabel = (named() ? named() + ', ' : '') + (scope.display || 'no date');
                 if (picker && v) { picker.setValue(v); }
                 else if (picker) { picker.refresh(); }
             };

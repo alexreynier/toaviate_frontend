@@ -183,7 +183,8 @@ function StuV2Data($q, $http, InsCore, CourseService, BookingService, StudentSna
         else { pill = P('info', 'In training', 'fa-plane'); }
         var course = s.course ? (s.course.title || s.course.short_title || 'Course') : '';
         var sub = !s.course ? ((s.membership && (s.membership.label || s.membership.name)) || 'Member')
-            : course + (nl ? ' · ' + (complete ? 'all lessons signed off' : (repeat ? 'repeating ' : 'next ') + (code ? code + ' ' : '') + title) : ' · no lessons recorded yet');
+            // a course a passed skill test finished has lessons left unsigned (29 Nov 2026, round 2): "course complete" then
+            : course + (nl ? ' · ' + (complete ? (+s.lessons_total > 0 && +s.lessons_signed_off < +s.lessons_total ? 'course complete' : 'all lessons signed off') : (repeat ? 'repeating ' : 'next ') + (code ? code + ' ' : '') + title) : ' · no lessons recorded yet');
         var insName = last ? (last.instructor_name || '') : '';
         return {
             id: +s.user_id, first: s.first_name || '', last: s.last_name || '', name: name(s.first_name, s.last_name) || 'Student', email: s.email || '',
@@ -299,10 +300,12 @@ function StuV2Data($q, $http, InsCore, CourseService, BookingService, StudentSna
         var pill = outcome === 'passed' ? P('good', 'Passed', 'fa-check') : outcome === 'not_passed' ? P('warn', 'Not passed', 'fa-times') : rev ? P('good', 'Reviewed', 'fa-check') : st === 'submitted' ? P('warn', 'To review', 'fa-clipboard-check')
             : (st === 'in_progress' || st === 'opened') && !notStarted ? P('info', 'In progress', 'fa-pen')
             : (st === 'opened' || st === 'in_progress') && notStarted ? P('info', 'Set · not started', 'fa-paper-plane') : P('muted', 'Not started');
-        var max = +q.max_score || 0;
+        // THE score (28 Nov 2026, qreview; Models\QuestionnaireScore): written answers count once marked; the classic auto_score /
+        // max_score (multiple choice only) only when the API sends no `score`
+        var sc = q.score !== undefined ? q.score : { got: q.auto_score, max: q.max_score }, max = (sc && +sc.max) || 0;
         return { id: +q.attempt_id, title: q.questionnaire_title || 'Questionnaire', when: q.timing === 'post' ? 'After the lesson' : 'Before the lesson',
             attempt: +q.attempt_number || 1, at: q.submitted_at || null, pill: pill, review: !!q.needs_review || st === 'submitted',
-            score: max ? { a: q.auto_score == null ? '—' : (Math.round(+q.auto_score * 10) / 10), b: max } : null, raw: q };
+            score: max ? { a: sc.got == null ? '—' : (Math.round(+sc.got * 10) / 10), b: max } : null, raw: q };
     }
 }
 
@@ -340,9 +343,9 @@ app.directive('stuFile', ['$parse', function ($parse) {
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('InstructorStudentsV2Controller', InstructorStudentsV2Controller);
 InstructorStudentsV2Controller.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$location', '$timeout', '$q', '$window', '$sce',
-    'InsCore', 'StuV2Data', 'TrnV2Data', 'DebriefV2Data', 'TaComboMatch', 'ToastService', 'AuthenticationService', 'DesignRoutes', 'McPickLists', 'McPick'];
+    'InsCore', 'StuV2Data', 'TrnV2Data', 'DebriefV2Data', 'TaComboMatch', 'ToastService', 'AuthenticationService', 'DesignRoutes', 'McPickLists', 'McPick', 'QrvData', 'QrvWords'];
 function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams, $location, $timeout, $q, $window, $sce,
-    InsCore, StuV2Data, TrnV2Data, DebriefV2Data, TaComboMatch, ToastService, AuthenticationService, DesignRoutes, McPickLists, McPick) {
+    InsCore, StuV2Data, TrnV2Data, DebriefV2Data, TaComboMatch, ToastService, AuthenticationService, DesignRoutes, McPickLists, McPick, QrvData, QrvWords) {
     var vm = this, C = InsCore, D = StuV2Data, T = TrnV2Data, X = DebriefV2Data, M = TaComboMatch;
     var SELF = 'dashboard.v2.instructor_students', V1 = 'dashboard.manage_user.student_records';
     var TABS = ['flights', 'progress', 'presolo', 'exams', 'edit'];
@@ -713,6 +716,7 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
         var snap = D.snapshot(x.id, club);
         snap.then(function (s) { if (my !== stuSeq) { return; } applySnap(s); });
         loadMedical(my);
+        loadPrep(my);
         if (!x.courseId) {
             // no course in the link: the student's focus course (the snapshot's rule), else the one with the latest records
             snap.then(function (s) {
@@ -925,7 +929,9 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
             var doneL = latestL && p.st[latestL.lesson.i].done;
             var open = x.reqs ? x.reqs.filter(function (r) { return !r.satisfied; }).length : null;
             facts.push({ k: 'Lessons signed off', v: p.signed + ' of ' + p.lessons.length, s: p.signed && doneL ? latestL.lesson.code + ' signed off ' + C.fDay(doneL.date) : 'Signed off by an instructor' });
-            facts.push({ k: 'Up next', v: L ? L.code + ' ' + L.title : '—', s: L ? (p.complete ? 'Course complete' : p.repeat ? 'A repeat of the last lesson' : L.solo && p.next === p.firstSolo ? 'First solo' + (open != null ? ' · ' + plural(open, 'pre-solo check') + ' open' : '') : L.solo ? 'Solo lesson' : 'Dual lesson') : 'From the latest record' });
+            // a finished course (a passed skill test, or every lesson signed off) says so first (29 Nov 2026, polish fix)
+            if (p.complete) { facts.push({ k: 'Course', v: 'Complete', s: L ? 'Last lesson ' + L.code + ' ' + L.title : 'Every lesson is done' }); }
+            else { facts.push({ k: 'Up next', v: L ? L.code + ' ' + L.title : '—', s: L ? (p.complete ? 'Course complete' : p.repeat ? 'A repeat of the last lesson' : L.solo && p.next === p.firstSolo ? 'First solo' + (open != null ? ' · ' + plural(open, 'pre-solo check') + ' open' : '') : L.solo ? 'Solo lesson' : 'Dual lesson') : 'From the latest record' }); }
             var lt = p.latest, li = vm.X.byPls && lt ? vm.X.byPls[lt.id] : null;
             facts.push({ k: 'Last flown', v: C.dayWord(lt.date) === 'Today' || C.dayWord(lt.date) === 'Yesterday' ? C.dayWord(lt.date) : C.fDay(lt.date), s: 'with ' + (li && li.mine ? 'you' : (lt.insName || 'an instructor')) + (lt.reg ? ' · ' + lt.reg : '') });
             facts.push({ k: 'Course hours', v: C.hmMin(p.totalMins), s: 'Brakes off to on · ' + plural(p.flights.length, 'flight') });
@@ -1119,8 +1125,8 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
         // tiles
         var nL = p.lessons.length, ph = p.next != null ? p.lessons[p.next].phase : '';
         x.tiles = { signed: p.signed, n: nL, pct: nL ? Math.round(p.signed / nL * 100) : 0, phase: ph ? 'In ' + ph.replace(' · ', ': ').replace(/^Phase/, 'phase') : 'Signed off by an instructor',
-            competent: p.competent, items: p.items, revise: p.revise, reviseWords: p.G.list.filter(function (g) { return g.tone === 'warn' || g.tone === 'bad'; }).sort(function (a, b) { return b.organise - a.organise; }).map(function (g) { return g.name; }).join(' or ') || 'a revise', next: p.next != null ? p.lessons[p.next].code + ' ' + p.lessons[p.next].title : '—',
-            nextSub: p.repeat ? 'The last lesson was not signed off, so it repeats' : p.complete ? 'Every lesson is signed off' : 'The lesson after the last one signed off' };
+            competent: p.competent, items: p.items, revise: p.revise, reviseWords: p.G.list.filter(function (g) { return g.tone === 'warn' || g.tone === 'bad'; }).sort(function (a, b) { return b.organise - a.organise; }).map(function (g) { return g.name; }).join(' or ') || 'a revise', next: p.complete ? 'Course complete' : p.next != null ? p.lessons[p.next].code + ' ' + p.lessons[p.next].title : '—',
+            nextSub: p.complete ? (p.next != null ? 'Last lesson ' + p.lessons[p.next].code + ' ' + p.lessons[p.next].title : 'The course is complete') : p.repeat ? 'The last lesson was not signed off, so it repeats' : 'The lesson after the last one signed off' };
         x.phaseN = p.phases.length;
         progressList();
     }
@@ -1273,7 +1279,7 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
     };
     vm.reviewNow = function (r) {
         var id = r && r.evidence && (r.evidence.id || r.evidence.attempt_id);
-        if (id) { goAndReturn('dashboard.manage_club.questionnaire_review', { attempt_id: id }); }
+        if (id) { goAndReturn('dashboard.v2.instructor_questionnaire_review', { attempt_id: id, from: 'record' }); }   // 28 Nov 2026 (qreview)
         else { $state.go('dashboard.manage_user.student_questionnaires', { student_id: vm.X.id }); }
     };
     /* Set it (course_assignments share, "Set" is the word: decided 9 Nov 2026) */
@@ -1688,8 +1694,25 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
             apply();
         });
     }
+    /* 28 Nov 2026 (qreview): "Before their next lesson" in short — E6 with short=1 (at most 3 things not done), the headline in
+       QrvWords' words; "See everything set" opens the page (dashboard.v2.instructor_before_lesson). Nothing drawn when it can't be read. */
+    function loadPrep(my) {
+        var x = vm.X;
+        x.prep = null;
+        QrvData.prep(vm.club, x.id, { short: true }).then(function (d) {
+            if (my !== stuSeq || !d || d.success === false || !d.booking) { return; }
+            var b = d.booking, lesson = b.lesson ? QrvWords.lessonName(b.lesson.number, b.lesson.title) : 'their next lesson';
+            x.prep = { d: d, head: QrvWords.headline(d.items || [], x.first || d.student.first, d.since, d.summary),   // the counts from the summary: short=1 lists at most 3
+                at: lesson + ', ' + QrvWords.when(b.start).replace(/^(\w{3} \d)/, 'on $1'),
+                lines: (d.items || []).filter(function (it) { return !QrvWords.info(it).done; }).slice(0, 3).map(function (it) { return { ic: QrvWords.KIC[it.kind], t: it.title + ': ' + QrvWords.line(it, d.since) }; }) };
+        });
+    }
+    vm.openPrep = function () {
+        var p = vm.X && vm.X.prep;
+        if (p) { goAndReturn('dashboard.v2.instructor_before_lesson', { student_id: vm.X.id, club_id: vm.club, booking_id: p.d.booking.id, from: 'record' }); }
+    };
     vm.openQuiz = function (q) {
-        if (q && q.id) { goAndReturn('dashboard.manage_club.questionnaire_review', { attempt_id: q.id }); }
+        if (q && q.id) { goAndReturn('dashboard.v2.instructor_questionnaire_review', { attempt_id: q.id, from: 'record' }); }   // 28 Nov 2026 (qreview)
     };
     vm.allQuestionnaires = function () { goAndReturn('dashboard.manage_user.student_questionnaires', { student_id: vm.X.id }); };
     vm.openDoc = function (d) { goAndReturn('dashboard.caa_form', { id: d.id }); };

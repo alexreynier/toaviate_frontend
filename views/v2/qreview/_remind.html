@@ -1,0 +1,25 @@
+<!-- <qrv-remind> — Remind <first> (js/v2/qreview/qreview_prep.js; review-prep.js remindDlg()). Lives under <body> while open.
+     ta-dlg-trap: the keyboard goes in, Tab stays inside, the focus comes back (28 Nov 2026, qreview usability). -->
+<div class="ta-dlg-scrim" ng-click="close()" ta-esc="close()">
+  <div class="ta-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="qrv-rm-t" ng-click="$event.stopPropagation()" data-e2e="qrv-remind">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-bell" aria-hidden="true"></i>Remind {{ first() }}</div>
+      <div class="ta-dlg__title" id="qrv-rm-t">{{ title() }}</div><div class="ta-dlg__sub">It goes on their Training › To do, with your message</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-chips ta-chips--wrap" aria-label="What is reminded"><span class="ta-tag ta-tag--wrap" ng-repeat="it in list() track by it.key"><i class="fas {{ W.KIC[it.kind] }}" aria-hidden="true"></i>{{ it.title }}</span></div>
+      <div class="ta-field"><label class="ta-label" for="qrv-rm-msg">Your message</label>
+        <textarea class="ta-input ta-textarea" id="qrv-rm-msg" ng-model="x.msg" maxlength="1000"></textarea>
+        <span class="ta-hint">{{ first() }} reads it on the item</span></div>
+      <div class="ta-field" ng-if="booking && booking.start"><span class="ta-label">Do it by</span>
+        <div class="ta-chips ta-chips--wrap" role="group" aria-label="Do it by">
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': x.due === 'lesson'}" aria-pressed="{{ x.due === 'lesson' ? 'true' : 'false' }}" ng-click="x.due = 'lesson'" no-busy-guard>{{ dueWord() }}</button>
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': x.due === 'none'}" aria-pressed="{{ x.due === 'none' ? 'true' : 'false' }}" ng-click="x.due = 'none'" no-busy-guard>No date</button>
+        </div></div>
+      <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="x.email"><span class="ta-toggle__txt"><span class="ta-toggle__t">E-mail them too</span><span class="ta-toggle__s">Not if they have turned course e-mails off</span></span><span class="ta-switch"></span></label></div>
+      <div class="ta-note"><i class="fas fa-info-circle" aria-hidden="true"></i><div>Something an instructor has already set for {{ first() }} can be reminded once a week; anything else is set for them now, with your message.</div></div>
+      <div class="ta-note ta-note--warn" ng-if="err" role="alert"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div>{{ err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="close()" ng-disabled="busy" no-busy-guard>Cancel</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="send()" ng-disabled="!list().length || busy" data-e2e="qrv-remind-send"><i class="fas fa-bell" aria-hidden="true"></i>Send the reminder</button></div>
+  </div>
+</div>

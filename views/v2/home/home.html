@@ -90,7 +90,7 @@
     <div class="hmc-quiet" ng-if="!vm.loading && vm.rows.length && vm.rows[0].type === 'next'"><i class="fas fa-mug-hot"></i><span>No flights today. Next one:</span></div>
 
       <div class="hmc-row" ng-repeat-start="r in vm.rows track by r.key" ng-class="{'hmc-row--lead': r.lead}" role="group" aria-label="{{ r.title }}, {{ r.b.aircraft.reg }}, {{ vm.D.fTime(r.b.start) }}–{{ vm.D.fTime(r.b.end) }}" data-e2e="hm-row">
-        <span class="hmc-kind"><span class="ta-kind ta-kind--sm ta-kind--{{ r.b.kind }}" title="{{ vm.D.kindLabel(r.b.kind) }}"><i class="fas" ng-class="vm.D.kindIcon(r.b.kind)"></i></span></span>
+        <span class="hmc-kind"><span class="ta-kind ta-kind--sm ta-kind--{{ r.kind || vm.D.flownKind(r.b) }}" title="{{ r.kindWords || vm.D.whatWords(r.b) }}"><i class="fas" ng-class="r.kindIcon || vm.D.whatIcon(r.b)"></i></span></span>
         <span class="hmc-time"><b>{{ vm.D.fTime(r.b.start) }}–{{ vm.D.fTime(r.b.end) }}</b><span>{{ vm.D.dayWord(r.b.start, vm.today) }} · {{ vm.dur(r.b.minutes) }}</span></span>
         <span class="hmc-main">
           <span class="hmc-main__t">{{ r.title }}<span ng-if="r.sub"> · {{ r.sub }}</span></span>
@@ -98,11 +98,13 @@
             <span class="ta-ac" ng-if="r.b.aircraft" style="{{ r.b.aircraft.colour ? '--ac: ' + r.b.aircraft.colour : '' }}" title="{{ r.b.aircraft.reg }}{{ r.b.aircraft.model ? ' · ' + r.b.aircraft.model : '' }}">{{ r.b.aircraft.reg }}<span ng-if="r.b.aircraft.type">{{ r.b.aircraft.type }}</span></span>
             <span class="hmc-who" ng-if="r.role === 'instructor'"><span class="ta-av ta-av--sm ta-av--member" title="Student"><i class="fas fa-user"></i></span>{{ r.b.pilot.name || 'Student' }}</span>
             <span class="hmc-who" ng-if="r.role !== 'instructor' && r.b.instructor"><span class="ta-av ta-av--sm" style="{{ r.b.instructor.colour ? '--av: ' + r.b.instructor.colour : '' }}" title="{{ r.b.instructor.name }} (instructor)">{{ r.b.instructor.code }}</span>{{ r.b.instructor.name }}</span>
-            <span class="hmc-who" ng-if="r.role !== 'instructor' && !r.b.instructor && !r.b._whoUnknown"><span class="ta-av ta-av--sm ta-av--member"><i class="fas fa-user"></i></span>Just you</span>
+            <span class="hmc-who" ng-if="r.role !== 'instructor' && !r.b.instructor && r.b.skill_test" title="Examiner"><span class="ta-av ta-av--sm ta-av--member"><i class="fas fa-user-tie"></i></span>{{ r.b.skill_test.examiner_name || 'The examiner' }}</span>
+            <span class="hmc-who" ng-if="r.role !== 'instructor' && !r.b.instructor && !r.b.skill_test && !r.b._whoUnknown"><span class="ta-av ta-av--sm ta-av--member"><i class="fas fa-user"></i></span>Just you</span>
             <span class="ta-route" ng-if="r.type === 'bookout' && (r.from || r.to)"><b class="ta-icao" ng-if="r.from.code">{{ r.from.code }}</b><span ng-if="r.from.name">{{ r.from.name }}</span><i class="fas fa-long-arrow-alt-right"></i><b class="ta-icao" ng-if="r.to.code">{{ r.to.code }}</b><span ng-if="r.to.name">{{ r.to.name }}</span></span>
             <span class="hmc-fact" ng-if="r.type === 'bookout'"><i class="fas fa-plane-departure"></i>{{ r.outAt ? 'Out ' + r.outAt + ' · ' : '' }}back by {{ vm.D.fTime(r.b.end) }}</span>
             <span class="hmc-fact" ng-if="r.type === 'bookout' && r.pob"><i class="fas fa-users"></i>{{ r.pob }} on board</span>
             <span class="hmc-fact" ng-if="r.type === 'topay' && r.blockedBy"><i class="fas fa-info-circle"></i>Book in {{ r.blockedBy }} first</span>
+            <span class="hmc-fact" ng-if="r.type === 'solo'"><i class="fas fa-info-circle"></i>Sent solo, not recorded yet: book it out, then in</span>
             <span class="hmc-fact" ng-if="(r.type === 'booking' || r.type === 'next') && r.waiting"><i class="fas fa-hourglass-half"></i>{{ r.b.waiting_list > 0 ? 'On the waiting list — book out once it moves across' : 'Book out once it\'s confirmed' }}</span>
           </span>
         </span>
@@ -117,9 +119,12 @@
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'topay'" ng-click="vm.act(r, 'leg')" no-busy-guard>Another leg</button>
           <!-- split -->
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'split'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'split')" no-busy-guard><i class="fas fa-code-branch"></i>Complete the split</button>
+          <!-- a solo sent on a book-in, still to record (29 Nov 2026, round 2) -->
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'solo'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'leg')" no-busy-guard data-e2e="hm-srec"><i class="fas fa-user-graduate"></i>Book out the solo</button>
           <!-- today's booking -->
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.role === 'instructor'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'brief')" no-busy-guard><i class="fas fa-chalkboard-teacher"></i>Brief {{ vm.D.firstName(r.b.pilot.name) || 'student' }}</button>
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.role !== 'instructor' && !r.waiting && r.b.can_book_out" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'bookout')" no-busy-guard data-e2e="hm-bookout"><i class="fas fa-plane-departure"></i>Book out</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.b.skill_test && r.b.skill_test.state === 'result' && r.b.skill_test.id" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'test')" no-busy-guard data-e2e="hm-skilltest"><i class="fas fa-clipboard-check"></i>See your skill test</button>
           <!-- the next one (nothing today) -->
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'next'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'sched')" no-busy-guard><i class="fas fa-calendar-alt"></i>Show on the scheduler</button>
           <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="(r.type === 'booking' || r.type === 'next' || r.type === 'split') && r.b.can_cancel" ng-click="vm.startCancel(r)" no-busy-guard data-e2e="hm-cancel">Cancel</button>
@@ -131,7 +136,7 @@
       <span class="hmc-next__k">Coming up</span>
       <div class="hmc-next__set">
         <button type="button" class="hmc-up" ng-repeat="u in vm.comingUp track by u.id" ng-class="{'hmc-up--pend': vm.D.notFinal(u)}" ng-click="vm.openUp(u)" no-busy-guard title="{{ vm.D.state(u).label }}">
-          <span class="ta-kind ta-kind--{{ u.kind }}"><i class="fas" ng-class="vm.D.kindIcon(u.kind)"></i></span>{{ vm.D.fDay(u.start) }} · {{ vm.D.fTime(u.start) }}<span class="hmc-up__ac" ng-if="u.aircraft">{{ u.aircraft.reg }}</span>
+          <span class="ta-kind ta-kind--{{ vm.D.flownKind(u) }}" title="{{ vm.D.whatWords(u) }}"><i class="fas" ng-class="vm.D.whatIcon(u)"></i></span>{{ vm.D.fDay(u.start) }} · {{ vm.D.fTime(u.start) }}<span class="hmc-up__ac" ng-if="u.aircraft">{{ u.aircraft.reg }}</span>
           <span class="ta-av ta-av--member" ng-if="u.role === 'instructor'" title="{{ u.pilot.name }} (student)"><i class="fas fa-user"></i></span>
           <span class="ta-av" ng-if="u.role !== 'instructor' && u.instructor" style="{{ u.instructor.colour ? '--av: ' + u.instructor.colour : '' }}" title="{{ u.instructor.name }} (instructor)">{{ u.instructor.code }}</span>
         </button>
@@ -164,6 +169,6 @@
 
   <bkg-cancel-dialog ng-if="vm.cx" booking="vm.cx" viewer-id="vm.user.id" on-done="vm.cancelled(result)" on-close="vm.closeCancel()"></bkg-cancel-dialog>
   <swa-not-flying ng-if="vm.nf" reg="{{ vm.nf.b.aircraft.reg || 'this aircraft' }}" sub="{{ vm.nf.outAt ? 'Booked out at ' + vm.nf.outAt : 'You are booked out' }}"
-                  can-switch="vm.nfCanSwitch(vm.nf)" busy="vm.cboBusy"
+                  can-switch="vm.nfCanSwitch(vm.nf)" busy="vm.cboBusy" lines="vm.nfLines(vm.nf)"
                   on-switch="vm.nfSwitch(vm.nf)" on-cancel="vm.cancelBookout(vm.nf, reason)" on-close="vm.keepBookout()"></swa-not-flying>
 </main>

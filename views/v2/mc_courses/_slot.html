@@ -6,7 +6,7 @@
   <div class="crs-it" ng-repeat="r in s.refs" ng-class="{'crs-sortrow': r.kind === 'm' && vm.slMats(s).length > 1, 'crs-it--open': vm.sl.it === vm.slId(s, r)}">
     <button type="button" class="crs-grip" ng-if="r.kind === 'm' && vm.slMats(s).length > 1" aria-label="Drag {{ r.title }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button>
     <button type="button" class="crs-it__main" ng-click="vm.slToggle(s, r)" aria-expanded="{{ vm.sl.it === vm.slId(s, r) ? 'true' : 'false' }}" no-busy-guard>
-      <span class="ta-ic" ng-class="{'ta-ic--good': vm.slState(r)[0] === 'good'}" ng-if="!vm.slPoster(r)"><i class="fas {{ vm.K.refIcon(r) }}"></i></span>
+      <span class="ta-ic" ng-class="{'ta-ic--good': vm.slState(r)[0] === 'good'}" ng-if="!vm.slPoster(r)"><i class="fas {{ vm.slIcon(r) }}"></i></span>
       <span class="crs-it__poster" ng-if="vm.slPoster(r)"><img ng-src="{{ vm.slPoster(r) }}" alt=""><i class="fas fa-play"></i></span>
       <span class="crs-it__txt"><b>{{ r.title }}</b><span ng-if="vm.slMeta1(r)">{{ vm.slMeta1(r) }}</span><span class="crs-it__eng" ng-if="vm.slEng(r)[0]">{{ vm.slEng(r)[0] }}<span ng-if="vm.slEng(r)[1]"> · <b>{{ vm.slEng(r)[1] }}</b></span></span></span>
       <span class="crs-it__st"><span class="ta-pill ta-pill--{{ vm.slState(r)[0] }}"><i class="fas {{ vm.slState(r)[2] }}"></i>{{ vm.slState(r)[1] }}</span></span>
@@ -32,8 +32,8 @@
     <div class="crs-it__acts" ng-if="vm.sl.it === vm.slId(s, r) && r.kind === 'm'">
       <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="r.state === 'failed' && vm.slVideo(r).can_retry" ng-click="vm.slRetry(r)" ng-disabled="vm.sl.busy"><i class="fas fa-redo"></i>Try again</button>
       <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': !vm.slVideo(r).can_retry}" ng-if="r.state === 'failed'" ng-click="vm.slDlg('again', s, r)" no-busy-guard><i class="fas fa-file-upload"></i>Upload another file</button>
-      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('mat', s, r)" no-busy-guard><i class="fas fa-pen"></i>Title and description</button>
-      <button type="button" class="ta-btn ta-btn--sm" ng-if="r.state === 'published' || r.state === 'draft'" ng-click="vm.slView(r, s)" no-busy-guard><i class="fas" ng-class="r.type === 'video' ? 'fa-play' : 'fa-external-link-alt'"></i>{{ r.type === 'video' ? 'Play' : 'View' }}</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type !== 'link'" ng-click="vm.slDlg('mat', s, r)" no-busy-guard><i class="fas fa-pen"></i>Title and description</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="r.state === 'published' || r.state === 'draft'" ng-click="vm.slView(r, s)" no-busy-guard><i class="fas" ng-class="r.type === 'video' ? 'fa-play' : 'fa-external-link-alt'"></i>{{ r.type === 'video' ? 'Play' : r.type === 'link' ? 'Open the link' : 'View' }}</button>
       <button type="button" class="ta-btn ta-btn--sm" ng-if="r.state === 'published' || r.state === 'draft'" ng-click="vm.slDlg('share', s, r)" no-busy-guard><i class="fas fa-paper-plane"></i>Share with students</button>
       <button type="button" class="ta-btn ta-btn--sm" ng-if="r.state === 'published' || r.state === 'draft'" ng-click="vm.slDlg('acc', s, r)" no-busy-guard><i class="fas fa-user-check"></i>Who opened it</button>
       <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slPub(r)"><i class="fas" ng-class="r.published ? 'fa-eye-slash' : 'fa-eye'"></i>{{ r.published ? 'Make it a draft' : 'Publish' }}</button>
@@ -47,5 +47,6 @@
   </div>
 
   <div class="crs-el__empty" ng-if="!s.refs.length">Nothing {{ s.bef ? 'before' : 'after' }} this {{ s.what }}.</div>
-  <div class="crs-slot__add"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('addq', s)" no-busy-guard><i class="fas fa-clipboard-list"></i>Add a questionnaire</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('mat', s)" no-busy-guard><i class="fas fa-file-upload"></i>Add reading or a video</button></div>
+  <!-- 28 Nov 2026 (qreview): Add starts with the kind (questionnaire · PDF · video · a link to another website) -->
+  <div class="crs-slot__add"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.slDlg('kind', s)" no-busy-guard><i class="fas fa-plus"></i>Add</button></div>
 </section>

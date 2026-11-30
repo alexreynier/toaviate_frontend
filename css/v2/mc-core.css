@@ -28,6 +28,10 @@
 .ta-hero .mc-tag { background: color-mix(in srgb, var(--mc-on) 14%, transparent); border-color: color-mix(in srgb, var(--mc-on) 28%, transparent); color: var(--mc-on); }
 .ta-hero .mc-tag > span { border-left-color: color-mix(in srgb, var(--mc-on) 30%, transparent); }
 @media (max-width: 560px) { .ta-hero__top .mc-tag ~ .ta-hero__eyebrow { display: none; } }
+/* 28 Nov 2026: a long Back label and the tag that don't fit side by side (320px) put the tag on a line of its own, still on
+   the right, instead of running into the hero's edge */
+.mc-hero .ta-hero__top { flex-wrap: wrap; row-gap: 8px; }
+.mc-hero .ta-hero__top > mc-tag:last-child > .mc-tag { margin-left: auto; }
 
 /* ═════ 3. "Who can do what here" — one quiet line under the page bar that opens into a row per role.
    Manage Club is where "who sees this?" matters, so every screen answers it in the same place. ═════ */
@@ -76,6 +80,7 @@
   .mc-needs__k { display: none; }
   .mc-needs__k--ok { display: inline-flex; white-space: normal; }   /* "Nothing is waiting" still says so on a phone, and a long one wraps */
   .mc-need { flex: 0 0 82%; min-height: 52px; }
+  .mc-need:only-of-type { flex-basis: 100%; }   /* 28 Nov 2026 (qreview usability): ONE thing waiting takes the row (at 82% its words were cut beside an empty fifth) */
   .mc-need--more { flex: 0 0 auto; }
 }
 
@@ -126,6 +131,10 @@
   .mc-baracts .ta-btn:not(.ta-btn--primary) > span { display: none; }
   .mc-baracts .ta-btn:not(.ta-btn--primary) { min-width: 44px; padding-inline: 12px; }
   .mc-baracts .ta-btn:only-child > span { display: inline; }
+  /* 28 Nov 2026 (qreview usability): a lone action with a long label ("See it as Bartholomew-Alexander will") wraps inside the bar
+     instead of running past it at 320 */
+  .mc-baracts { min-width: 0; max-width: 100%; }
+  .mc-baracts .ta-btn:only-child { white-space: normal; text-align: center; min-width: 0; }
 }
 @media (min-width: 769px) { .ta-hero__facts.mc-facts-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
@@ -171,6 +180,8 @@
 .mc-docstage { min-height: 240px; place-items: center; text-align: center; }
 .mc-delta--stack .mc-delta__row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .mc-delta--stack .mc-delta__row b { white-space: normal; }
+/* 28 Nov 2026: a long e-mail address (before or after) breaks inside the box instead of pushing the dialog sideways */
+.mc-delta__row b, .mc-delta__row s { overflow-wrap: anywhere; }
 
 /* ═════════════ Shared small pieces (19 Nov 2026) ═════════════ */
 /* Ink on a solid colour or a gradient (a button, a badge, a hero). ta-base writes #fff there and has no token: this is the
@@ -183,7 +194,17 @@
 .mc-acp [hidden] { display: none !important; }
 .mc-acp .ta-combo:not(.ta-combo--open) .ta-combo__cancel { display: none; }
 .mc-acp__val .ta-ac { font-size: 13px; }
-.mc-acp__val { max-width: 78%; overflow: hidden; }
+.mc-acp__val { max-width: 78%; overflow: hidden; flex-shrink: 1; }   /* shrink: a long name + the clear × pushed the chevron out of a phone's field (28 Nov 2026, skilltests usability) */
+/* …but only once the empty typing box beside it has given up all its room: while the field is shut the box (flex-basis 60px)
+   shrinks first (a factor so large that the value's share rounds to nothing until the box is at 0) and gives back the gap it
+   sits behind (the box's own gap: ta-base 10px, tight 6px), so a short value ("05:00", "£ GBP") stays whole in a narrow field
+   as it did before (Fable 5.2 review, 29 Nov 2026) */
+.mc-acp .ta-combo:not(.ta-combo--open) .mc-acp__val + .ta-combo__in { flex-shrink: 1000000; margin-left: -10px; }
+.mc-acp--tight .ta-combo:not(.ta-combo--open) .mc-acp__val + .ta-combo__in { margin-left: -6px; }
+/* …and on the narrowest phones (under 375px) a shut field with a chosen value drops its leading icon, as a tight field does:
+   the value says what it is, and a two-to-a-row time field (106px at 320) has room for "09:00" and its chevron only without
+   it (Fable 5.2, round 2, 29 Nov 2026). Open, the icon is back for typing. */
+@media (max-width: 374px) { .mc-acp .ta-combo:not(.ta-combo--open) .ta-combo__ic:has(+ .mc-acp__val) { display: none; } }
 /* a chosen value fills the field; the chevron says it opens ("Change" was cut off in narrow fields, so no field shows it) */
 .mc-acp .ta-combo:not(.ta-combo--open) .mc-acp__val + .ta-combo__in::placeholder { color: transparent; }
 .mc-acp__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ac, var(--ta-line-2)); }   /* a narrow field: the tag fills it, the chevron says it opens */

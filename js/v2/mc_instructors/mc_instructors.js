@@ -23,10 +23,12 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
             controller: 'McInstructorsTeamController',
             controllerAs: 'vm',
             reloadOnSearch: false,
-            data: { mcArea: 'ops' }
+            // 28 Nov 2026 build (CONTRACT §6, §7.3-12): Accounting staff and instructors open the team page too, for the Examiners
+            // view (?view=exam, read only for instructors); a viewer without can.team is moved to it
+            data: { mcArea: 'ops', mcOpen: ['accounting', 'instructor'] }
         })
         .state('dashboard.v2.mc_instructor', {
-            url: '/manage_club/instructors/:user_id?tab',
+            url: '/manage_club/instructors/:user_id?tab&at',   // at=exam: opened from Examiners, scrolls to the Examining card (28 Nov)
             templateUrl: 'views/v2/mc_instructors/one.html',
             controller: 'McInstructorController',
             controllerAs: 'vm',
@@ -92,7 +94,8 @@ function MciModel(McFmt, McPickCore, McPickLists, $state) {
         ['instructor_approval', 'fa-user-check', 'The instructor approves', 'Members ask; the instructor says yes or no'],
         ['admin_and_self', 'fa-user-lock', 'Admins and the instructor', 'Members can’t book; admins and the instructor can'],
         ['self_only', 'fa-lock', 'Only the instructor', 'Nobody else puts a booking in their diary']];
-    var KIND = { dual: { ic: 'fa-user-friends', k: 'dual', w: 'Dual lesson' }, solo: { ic: 'fa-user', k: 'solo', w: 'Potential solo' },
+    // an instructor's 'solo' booking is a potential solo, flown dual first (owner, 29 Nov 2026): the dual icon, "potential solo" beside
+    var KIND = { dual: { ic: 'fa-user-friends', k: 'dual', w: 'Dual lesson' }, solo: { ic: 'fa-user-friends', k: 'dual', w: 'Dual lesson · potential solo' },
         trial: { ic: 'fa-star', k: 'trial', w: 'Trial lesson' }, maint: { ic: 'fa-wrench', k: 'maint', w: 'Maintenance' },
         ground: { ic: 'fa-user-friends', k: 'dual', w: 'Ground school' } };
     var TIMES = McPickLists.times('06:00', '22:00', 30);
@@ -151,6 +154,8 @@ function MciModel(McFmt, McPickCore, McPickLists, $state) {
             t: i.mode === 'weekly' ? 'Every week' : i.mode === 'dates' ? 'Dates only' : 'No hours' }];
         (i.roles || []).forEach(function (r) { out.push({ cls: 'mci-tag', t: r }); });
         if (i.hot) { out.push({ cls: 'mci-tag', ic: 'fa-award', t: hotWord(i.hot, true) }); }
+        // 28 Nov 2026 (package examiners): an instructor who examines here
+        if (i.examiner) { out.push({ cls: 'mci-tag', ic: 'fa-user-tie', t: 'Examiner' }); }
         return out;
     }
     function rolesLine(i) {
@@ -293,11 +298,21 @@ function mciSortDirective($document, $parse) {
 
 /* ═════════════ THE TEAM: who teaches when, the team list, who teaches what ═════════════ */
 app.controller('McInstructorsTeamController', McInstructorsTeamController);
-McInstructorsTeamController.$inject = ['$scope', '$state', '$stateParams', '$window', '$document', '$timeout', 'MciData', 'MciModel', 'McClub', 'McFmt', 'McPickLists', 'ToastService'];
-function McInstructorsTeamController($scope, $state, $stateParams, $window, $document, $timeout, MciData, MciModel, McClub, McFmt, McPickLists, ToastService) {
+McInstructorsTeamController.$inject = ['$scope', '$state', '$stateParams', '$window', '$document', '$timeout', 'MciData', 'MciModel', 'McClub', 'McFmt', 'McPickLists', 'ToastService', 'McxModel'];
+function McInstructorsTeamController($scope, $state, $stateParams, $window, $document, $timeout, MciData, MciModel, McClub, McFmt, McPickLists, ToastService, McxModel) {
     var vm = this, M = MciModel;
-    vm.club = McClub.id('ops');
-    vm.view = $stateParams.view === 'what' ? 'what' : 'when';
+    // 28 Nov 2026 (package examiners): Accounting staff, the Head of Training and instructors open this page for the Examiners
+    // view only (?view=exam; the week and who teaches what are Ops'): their club is not an Ops club
+    vm.club = McxModel.club();
+    vm.teamOk = McClub.staff() || McClub.holds(vm.club, 'ops');
+    vm.view = ['what', 'exam'].indexOf($stateParams.view) > -1 ? $stateParams.view : 'when';
+    if (!vm.teamOk) { vm.view = 'exam'; }
+    vm.lf = 'all';          // the team list's filter: everyone | the instructors who examine
+    vm.visiting = [];       // the club's visiting examiners with access (the filtered list's last line)
+    vm.exMany = false;      // more than 8 examiners: the find box shows on the Examiners view
+    // an instructor or the Head of Training with no Manage Club area of their own: Back goes to the Instructor Dashboard
+    vm.backState = McClub.staff() || McClub.holds(vm.club) ? '' : 'dashboard.manage_user';
+    vm.backLabel = vm.backState ? 'Instructor Dashboard' : '';
     vm.from = /^\d{4}-\d\d-\d\d$/.test($stateParams.from || '') ? $stateParams.from : '';
     var wantReorder = !!$stateParams.reorder;
     vm.loading = true;
@@ -340,13 +355,15 @@ function McInstructorsTeamController($scope, $state, $stateParams, $window, $doc
         $state.go('dashboard.manage_club.members');
     };
     vm.barSub = function () {
+        // a viewer who opens only Examiners (Accounting staff, the Head of Training, an instructor) sees none of the week
+        if (!vm.teamOk) { return 'Who examines which skill tests' + (vm.clubTitle ? ' at ' + vm.clubTitle : '') + ', and the tests arranged'; }
         if (!vm.wk) { return 'When they teach, when they are away, what they teach'; }
         return McFmt.plural(vm.n, 'instructor') + ' at ' + vm.clubTitle + ': when they teach, when they are away, what they teach';
     };
 
     /* ── the week ── */
     function sync() {
-        $state.go('.', { view: vm.view === 'what' ? 'what' : null, from: vm.from && vm.from !== vm.thisWeek ? vm.from : null, reorder: null }, { notify: false, location: 'replace' });
+        $state.go('.', { view: vm.view === 'when' ? null : vm.view, from: vm.from && vm.from !== vm.thisWeek ? vm.from : null, reorder: null }, { notify: false, location: 'replace' });
     }
     function refusal(d) {
         d = d || {};
@@ -360,7 +377,12 @@ function McInstructorsTeamController($scope, $state, $stateParams, $window, $doc
         return MciData.week(vm.club, from).then(function (d) {
             vm.wkBusy = false;
             vm.loading = false;
-            if (!d || d.success === false) { if (!quiet || !vm.wk) { vm.err = refusal(d); } return; }
+            if (!d || d.success === false) {
+                // not an Ops page for this person (Accounting staff, the Head of Training, an instructor): the Examiners view only
+                if (d && (d.error === 'FORBIDDEN' || d.error === 'NOT_A_MEMBER') && !vm.wk) { vm.teamOk = false; vm.err = null; if (vm.view !== 'exam') { vm.setView('exam'); } return; }
+                if (!quiet || !vm.wk) { vm.err = refusal(d); }
+                return;
+            }
             vm.err = null;
             buildWeek(d);
         });
@@ -396,6 +418,8 @@ function McInstructorsTeamController($scope, $state, $stateParams, $window, $doc
         vm.team = (d.instructors || []).map(decorate);
         vm.n = vm.team.length;
         vm.needs = (d.needs || []).map(M.needItem);
+        vm.visiting = d.visiting_examiners || [];
+        vm.exN = vm.team.filter(function (i) { return i.examiner; }).length;
         if (newWeek || vm.day < 0) { var ti = d.days ? d.days.indexOf(d.today) : -1; vm.day = ti > -1 ? ti : 0; }
         if (!vm.reorder) { vm.order = vm.team.slice(); }
         if (wantReorder) { wantReorder = false; if (vm.can.configure && vm.n > 1 && vm.view !== 'what') { vm.reorder = true; vm.order = vm.team.slice(); vm.q = ''; } }
@@ -405,6 +429,8 @@ function McInstructorsTeamController($scope, $state, $stateParams, $window, $doc
     function match(i) { var q = String(vm.q || '').trim().toLowerCase(); return !q || String(i.name || '').toLowerCase().indexOf(q) > -1; }
     vm.filter = function () {
         vm.shown = (vm.team || []).filter(match);
+        // the team list (not the week): "Everyone" or only the instructors who examine (28 Nov)
+        vm.listed = vm.lf === 'ex' ? vm.shown.filter(function (i) { return i.examiner; }) : vm.shown;
         if (vm.teach) { vm.tshown = (vm.teach.instructors || []).filter(match); }
     };
     vm.week = function (n) {
@@ -419,13 +445,16 @@ function McInstructorsTeamController($scope, $state, $stateParams, $window, $doc
     vm.openTab = function (i, tab) { $state.go('dashboard.v2.mc_instructor', { user_id: i.user_id, tab: tab }); };
     vm.openDay = function (i, c) { $state.go('dashboard.v2.mc_instructor', { user_id: i.user_id, tab: c.off ? 'off' : 'avail' }); };
     vm.needGo = function (x) {
+        // 28 Nov: an examiner who gave more than 25 % of the student's instruction → the Examiners view
+        if (x.kind === 'share' || (x.params && x.params.view === 'exam')) { vm.setView('exam'); return; }
         if (x.kind === 'gap' || x.state === 'dashboard.v2.mc_instructors') { vm.setView('what'); vm.cov = 'none'; vm.q = ''; vm.filter(); buildBoard(); return; }
         if (x.state) { $state.go(x.state, x.params || {}); }
     };
 
     /* ── the view switch ── */
     vm.setView = function (v) {
-        vm.view = v === 'what' ? 'what' : 'when';
+        vm.view = v === 'what' || v === 'exam' ? v : 'when';
+        if (!vm.teamOk) { vm.view = 'exam'; }
         vm.reorder = false;
         if (vm.view === 'what' && !vm.teach) { loadTeach(); }
         sync();
@@ -649,8 +678,25 @@ function McInstructorsTeamController($scope, $state, $stateParams, $window, $doc
         if (mq) { if (mq.removeEventListener) { mq.removeEventListener('change', onMq); } else if (mq.removeListener) { mq.removeListener(onMq); } }
     });
 
-    vm.retry = function () { vm.loading = true; vm.err = null; loadWeek(vm.from); if (vm.view === 'what') { loadTeach(); } };
-    loadWeek(vm.from);
+    /* ── 28 Nov 2026 (package examiners): the team list's filter, and what the Examiners view tells the page ── */
+    vm.setLf = function (v) { vm.lf = v === 'ex' ? 'ex' : 'all'; vm.filter(); };
+    vm.visitingLine = function () {
+        var v = vm.visiting || [];
+        return v.length ? 'Also ' + McFmt.plural(v.length, 'visiting examiner') + ', not instructors here: ' + McxModel.list2(v) + '.' : 'No visiting examiners.';
+    };
+    // the Examiners view's read: who may open the week (can.team), and whether the find box is worth showing
+    vm.examinersRead = function (d, n) {
+        vm.exMany = n > 8;
+        var team = !!(d && d.can && d.can.team);
+        if (team && !vm.teamOk) { vm.teamOk = true; if (!vm.wk) { loadWeek(vm.from); } }
+        if (!team && vm.teamOk) { vm.teamOk = false; if (vm.view !== 'exam') { vm.setView('exam'); } }
+        if (d && d.club && d.club.title && !vm.clubTitle) { vm.clubTitle = String(d.club.title).trim(); }
+    };
+    // a change on Examiners (a tick, a new examiner): the week's Examiner tags, its needs and the visiting line follow
+    $scope.$on('mcx:changed', function () { if (vm.teamOk && vm.wk) { loadWeek(vm.from, true); } });
+
+    vm.retry = function () { vm.loading = true; vm.err = null; if (vm.teamOk) { loadWeek(vm.from); } else { vm.loading = false; } if (vm.view === 'what') { loadTeach(); } };
+    if (vm.teamOk) { loadWeek(vm.from); } else { vm.loading = false; sync(); }
     if (vm.view === 'what') { loadTeach(); }
 }
 
@@ -677,7 +723,7 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
     vm.tabs = [['overview', 'fa-th-large', 'Overview'], ['avail', 'fa-clock', 'Availability'], ['off', 'fa-umbrella-beach', 'Time off'],
         ['teach', 'fa-chalkboard-teacher', 'What they teach'], ['hours', 'fa-stopwatch', 'Hours & charges']];
 
-    function sync() { $state.go('.', { tab: vm.tab === 'overview' ? null : vm.tab }, { notify: false, location: 'replace' }); }
+    function sync() { $state.go('.', { tab: vm.tab === 'overview' ? null : vm.tab, at: null }, { notify: false, location: 'replace' }); }
     vm.setTab = function (t) {
         vm.tab = TABS.indexOf(t) > -1 ? t : 'overview';
         vm.confirm = null;
@@ -834,6 +880,7 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
     };
     vm.notesDirty = function () { return vm.notes && vm.notes.text !== vm.notes.saved; };
     vm.needGo = function (x) {
+        if (x.kind === 'share' || (x.params && x.params.view === 'exam')) { $state.go('dashboard.v2.mc_instructors', { view: 'exam' }); return; }   // 28 Nov: Examiners
         if (x.kind === 'gap' || x.state === 'dashboard.v2.mc_instructors') { $state.go('dashboard.v2.mc_instructors', { view: 'what' }); return; }
         if (x.state === 'dashboard.v2.mc_instructor' && +x.params.user_id === vm.uid) { vm.setTab(x.params.tab || 'overview'); return; }
         if (x.state) { $state.go(x.state, x.params || {}); }
@@ -956,13 +1003,19 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
             /* E27 (owner, 22 Nov 2026): time off another club's office added is that club's to change: read only here, and
                a quiet line says which club (the server refuses it too: OTHER_CLUB_TIME_OFF). can_change absent = old server */
             var other = !!(club && !club.here), mine = o.can_change !== false;
+            /* final fix 9 (owner, 30 Nov 2026): an instructor's own "not available" block in BookedScheduler is their time off here,
+               changed only over there (the server refuses: FROM_BOOKED_SCHEDULER) — read only, with a quiet line, for everyone */
+            var bs = !!o.from_booked_scheduler;
             /* another club's time off comes with its dates only (owner, 22 Nov 2026 evening): "Not available", no reason */
             return angular.extend({}, o, { _b: b, _t: o.reason_hidden ? 'Not available' : (o.title || 'Time off'), _len: o.all_day ? McFmt.plural(+o.days || 1, 'day') : (o.from_time || '') + '–' + (o.to_time || ''),
                 _range: M.offRange(o), _kind: o.all_day ? 'whole days' : 'part of the day',
-                _by: by ? (by.self ? 'added by ' + vm.first : 'added by ' + (by.name || 'someone')) + (other ? ' at ' + club.title : '') : (other ? 'added at ' + club.title : ''),
-                _ro: !mine, _roLine: !mine ? 'Added by ' + (other ? club.title : 'another club') + ': only ' + (other ? club.title + '’s' : 'that club’s') + ' admins can change or remove it.' : '',
+                _by: bs && !other ? 'from BookedScheduler' : by ? (by.self ? 'added by ' + vm.first : 'added by ' + (by.name || 'someone')) + (other ? ' at ' + club.title : '') : (other ? 'added at ' + club.title : ''),
+                _ro: !mine || bs, _bs: bs && !other,
+                _roLine: bs && !other ? 'From BookedScheduler: change or remove it there.' : !mine ? 'Added by ' + (other ? club.title : 'another club') + ': only ' + (other ? club.title + '’s' : 'that club’s') + ' admins can change or remove it.' : '',
                 _clashes: (o.clashes || []).map(function (l) { return M.lesson(l); }) });
         });
+        /* final fix 9b: the tab's info line says the office changes time off here; a row from BookedScheduler is changed there */
+        vm.offsBs = vm.offs.some(function (o) { return o._bs; });
         var y = t.year || {};
         vm.year = { y: y.year || String(vm.today).slice(0, 4), days: +y.days_off || 0, sick: +y.sick_days || 0, last: y.last ? M.offRange(y.last) : '' };
     }

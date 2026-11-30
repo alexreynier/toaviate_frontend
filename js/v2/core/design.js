@@ -147,6 +147,10 @@ app.run(['$rootScope', '$state', '$location', 'DesignService', 'DesignRoutes', f
     // Which area the page belongs to, for the zone strip under the header (css/v2/core.css, tokens in ta-base.css):
     // My Account (v1 + v2 pages) = 'account', the Instructor Dashboard = 'instructor'. Only while the v2 switch is on.
     function zoneOf(name) {
+        // 28 Nov 2026 build (CONTRACT §7.3-4), before the instructor_ / v2 catch-alls: the examiner's pages and the
+        // questionnaire review set body[data-zone] themselves, like the CAA form (the review 'instructor', or 'club' when
+        // opened from Courses; the examiner pages from their viewer)
+        if (/^dashboard\.v2\.skill_test/.test(name) || name === 'dashboard.v2.instructor_questionnaire_review') { return ''; }
         if (/^dashboard\.v2\.instructor_/.test(name)) { return 'instructor'; }   // Instructor Dashboard v2 (before the dashboard.v2.* catch-all)
         // Manage Club v2 (js/v2/mc_*, 19 Nov 2026): graphite. The v2 CAA form page is shared by instructors, the Head of
         // Training and the student: no zone from here (the page sets 'instructor' itself for instructors)
@@ -161,6 +165,9 @@ app.run(['$rootScope', '$state', '$location', 'DesignService', 'DesignRoutes', f
     // 2026: the link of the page you are ON is lit (Scheduler on the scheduler), while the strip still says the area.
     // Order matters: the specific items before the My Account catch-all (dashboard.v2.*).
     function navOf(name) {
+        // 28 Nov 2026 build (CONTRACT §7.3-4): the examiner's pages light "Skill tests"; the questionnaire review lights nothing
+        if (/^dashboard\.v2\.skill_test/.test(name)) { return 'skill_tests'; }
+        if (name === 'dashboard.v2.instructor_questionnaire_review') { return ''; }
         if (/^dashboard\.(add_booking|scheduler_v2)(\.|$)/.test(name)) { return 'scheduler'; }
         if (/^dashboard\.(slot_search|v2\.find_a_slot)(\.|$)/.test(name)) { return 'find_slot'; }
         if (/^dashboard\.(manage_user(\.|$)|v2\.instructor_)/.test(name)) { return 'instructor'; }

@@ -1,0 +1,38 @@
+<!-- Manage Club v2 › the Course library (dashboard.v2.mc_course_library, ?course) — ToAviate staff only. McCrsLibraryController as vm
+     (js/v2/mc_courses/mc_courses_presolo.js). Design: course-presolo.js vLibrary (28 Nov 2026, package solo). -->
+<main class="ta-page crs-root">
+  <mc-bar icon="fa-book" staff-page title="Course library" sub="The courses ToAviate writes for clubs to copy. Each copy is the club’s own." back-state="dashboard.super_admin" back-label="Staff area">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.d.templates.length">
+      <div class="ta-chips crs-wrapchips" role="group" aria-label="Which course">
+        <button type="button" class="ta-chip" ng-repeat="t in vm.tpls() track by t.id" ng-class="{'ta-chip--on': +t.id === vm.tid}" aria-pressed="{{ +t.id === vm.tid ? 'true' : 'false' }}" ng-click="vm.pick(t.id)" no-busy-guard>{{ t.short }}<span class="ta-chip__n">{{ t.count }}</span></button></div></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-card" ng-if="vm.loading && !vm.d"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err && !vm.d"><mc-empty icon="fa-exclamation-triangle" title="The course library could not be read" text="{{ vm.err }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.reload()" no-busy-guard><i class="fas fa-redo" aria-hidden="true"></i>Try again</button></mc-empty></section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="vm.d">
+    <div class="crs-stack">
+      <div class="crs-contents" ng-include="'views/v2/mc_courses/_c_presolo.html'"></div>
+      <section class="ta-card" data-card="ps-solos">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user" aria-hidden="true"></i></span><div class="ta-card__ttl"><h3>Its solo lessons</h3><p>{{ vm.solos().length ? vm.plural(vm.solos().length, 'lesson') + ' marked Solo, so a copy knows where the first solo is' : 'None is marked Solo' }}</p></div></div>
+        <div class="crs-ps__sololist" ng-if="vm.solos().length">
+          <div class="crs-ps__solo" ng-repeat="l in vm.solos() track by l.id"><span class="crs-mark crs-mark--solo">{{ l.n }}</span><span><b>{{ l.name }}</b><span class="ta-pill ta-pill--info ta-pill--wrap" ng-if="l.first"><i class="fas fa-flag" aria-hidden="true"></i>The requirements start here</span></span></div>
+        </div>
+      </section>
+    </div>
+    <aside class="ta-rail"><div class="crs-stack">
+      <section class="ta-card" data-card="ps-copy">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-copy" aria-hidden="true"></i></span><div class="ta-card__ttl"><h3>What a copy brings</h3><p>Copied by {{ vm.plural(vm.d.course.copies || 0, 'club') }} so far</p></div></div>
+        <ul class="crs-means">
+          <li><i class="fas fa-list-ol" aria-hidden="true"></i><span><b>{{ vm.plural(vm.brings().lessons || 0, 'lesson') }}</b>, with {{ vm.plural(vm.brings().solo_lessons || 0, 'solo lesson') }} marked.</span></li>
+          <li><i class="fas fa-graduation-cap" aria-hidden="true"></i><span><b>{{ vm.plural(vm.brings().exams || 0, 'written exam') }}.</b> Every exam a requirement asks for comes with it, so the requirement can be met.</span></li>
+          <li><i class="fas fa-user-check" aria-hidden="true"></i><span><b>Before the first solo:</b> {{ vm.names() ? vm.names() + ', marked “Came with ToAviate’s ' + vm.d.course.short + '” on the club’s course' : 'nothing' }}.</span></li>
+          <li><i class="fas fa-lock" aria-hidden="true"></i><span><b>Each copy is the club’s own.</b> A change here never reaches a copy already made.</span></li>
+        </ul>
+      </section>
+    </div></aside>
+  </div>
+
+  <div class="crs-contents" ng-if="vm.ps.dlg" ng-include="'views/v2/mc_courses/_c_presolo_dialogs.html'"></div>
+</main>

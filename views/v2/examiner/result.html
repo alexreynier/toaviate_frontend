@@ -1,0 +1,132 @@
+<!-- ═══ After the flight: the result (dashboard.v2.skill_test_result, /dashboard/v2/skill_tests/:id/result) — design
+     mockups/instructor-dashboard/examiner.html page 5. ExmTestController as vm (data.exmPage 'result'). The examiner enters it on
+     the day of the test or the next day (vm.mode 'enter'); everyone else waits for it; once saved everyone reads it ('saved').
+     A pass completes the course and tells nobody. Section rows = the skill test card's own (crs-st__sec). ═══ -->
+<main class="ta-page" ng-class="{'ta-page--has-bar': vm.st === 'ready' && vm.mode === 'enter'}">
+
+  <div class="cff-in" ng-if="vm.st === 'loading'">
+    <div class="cff-skel cff-skel--hero"><div class="ta-skel"></div></div>
+    <section class="ta-card cff-skel" aria-busy="true"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
+    <div class="ta-runway-float"><ta-runway text="Opening the result…" compact="true"></ta-runway></div>
+  </div>
+  <div class="cff-in" ng-include="'views/v2/examiner/_states.html'" ng-if="vm.st === 'error' || vm.st === 'notfound' || vm.st === 'cancelled'"></div>
+
+  <div class="cff-in" ng-if="vm.st === 'ready'">
+    <div ng-include="'views/v2/examiner/_hero.html'"></div>
+
+    <!-- not the day yet · an earlier test · too late · waiting for the examiner -->
+    <section class="ta-card" ng-if="vm.mode === 'early' || vm.mode === 'past'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-calendar-day"></i></span><h4>{{ vm.mode === 'early' ? 'Not the day yet' : 'An earlier test' }}</h4><p>{{ vm.mode === 'early' ? 'The result can be entered on the day of the test, ' + vm.D.day(vm.t.date) + ', or the next day.' : 'This test was flown on ' + vm.D.day(vm.t.date) + '.' }}</p></div></section>
+    <section class="ta-card" ng-if="vm.mode === 'late'" data-e2e="exm-late"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-phone"></i></span><h4>Too late to enter the result here</h4><p>A result can be entered on the day of the test or the next day, until midnight. {{ vm.club.name || 'The club' }}’s admins now record it from your paper result: {{ vm.ring }}.</p></div></section>
+    <section class="ta-card" ng-if="vm.mode === 'wait'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-hourglass-half"></i></span><h4>Waiting for {{ vm.exn }}’s result</h4><p>{{ vm.V.student ? 'You see it here as soon as it is saved.' : 'The examiner enters it after the flight. Nothing is e-mailed until the form is signed.' }}</p></div></section>
+
+    <!-- ═══ the examiner enters it ═══ -->
+    <div class="ta-cols ta-cols--rail" ng-if="vm.mode === 'enter'">
+      <div class="ta-stack">
+        <div class="ta-note ta-note--info" ng-if="vm.soon" data-e2e="exm-soon"><i class="fas fa-clock"></i><div><b>{{ vm.soon }}</b> Fill it in now if you like: what you mark and write stays here until you save it.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.nextDay"><i class="fas fa-hourglass-half"></i><div><b>The test was yesterday, {{ vm.D.day(vm.t.date) }}. You can enter the result until midnight tonight.</b> After that {{ vm.club.name || 'the club' }}’s admins record it from your paper result: {{ vm.ring }}.</div></div>
+
+        <section class="ta-card" id="exm-r">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-poll"></i></span><div class="ta-card__ttl"><h3>The result</h3><p>{{ vm.t.title }}{{ vm.t.retest ? ' · retest of ' + vm.D.secList(vm.t.retest_sections) : '' }}</p></div></div>
+          <div class="ta-field" id="exm-f-r" ng-class="{'ta-field--error': vm.R.err.r}">
+            <div class="ta-seg ta-seg--lg exm-res" ng-attr-style="--seg-n:{{ vm.resOpts.length }}" role="radiogroup" aria-label="The result">
+              <button type="button" class="ta-seg__opt" ng-repeat="k in vm.resOpts track by k" ng-class="vm.R.r === k ? ['ta-seg__opt--on', 'ta-seg__opt--' + vm.RESW[k][0]] : []" role="radio" aria-checked="{{ vm.R.r === k }}" ng-click="vm.res(k)" no-busy-guard><i class="fas" ng-class="vm.RESW[k][2]"></i>{{ vm.RESW[k][1] }}</button>
+            </div>
+            <span class="ta-field__msg" ng-if="vm.R.err.r">{{ vm.R.err.r }}</span>
+            <span class="ta-hint" ng-if="!vm.R.err.r && vm.sug">{{ vm.sug }} <b ng-if="vm.chose">{{ vm.chose }}</b></span>
+            <span class="ta-hint" ng-if="!vm.R.err.r && !vm.sug && vm.hasSecs">Mark the sections below; the result follows them unless you choose it yourself.</span>
+          </div>
+        </section>
+
+        <section class="ta-card" id="exm-s" ng-if="vm.hasSecs">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-th-list"></i></span><div class="ta-card__ttl"><h3>The sections of the test</h3><p>{{ vm.t.retest ? 'Only ' + vm.D.secList(vm.t.retest_sections) + ' was flown today' : 'As printed on the ' + (vm.K.code || 'CAA') + ' form' }}</p></div></div>
+          <div class="ta-panel" ng-if="vm.t.retest && vm.carry">
+            <p class="acs-line exm-line exm-line--ok"><i class="fas fa-check-circle"></i><span><b>{{ vm.keptW }} stay{{ vm.keptN === 1 ? 's' : '' }} passed</b> from {{ vm.carry.examiner }}’s test on {{ vm.D.day(vm.carry.date) }}: the partial pass carries over.</span></p>
+            <p class="dbl-quote" ng-if="vm.d.earlier && vm.d.earlier.report">{{ vm.d.earlier.report }}</p>
+            <div class="stu-foot-acts" ng-if="vm.ea && vm.ea.form"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openDoc('caa', {ref: 'caa-' + vm.ea.form.id, t: vm.ea.form.code + ' · failure of test', s: vm.ea.sub})" no-busy-guard><i class="fas fa-file-alt"></i>Read {{ vm.ea.exf }}’s {{ vm.ea.form.code }}</button><span class="ta-hint">{{ vm.ea.line }}</span></div>
+          </div>
+          <div class="crs-st__secs crs-st__secs--wide">
+            <div class="crs-st__sec" ng-repeat="s in vm.rsecs track by s.k" id="exm-f-s{{ s.k }}" ng-class="{'exm-sec--err': s.err}">
+              <span><b>{{ s.k }} · {{ s.t }}</b><br ng-if="s.hint || s.err"><small class="ta-hint" ng-if="s.hint && !s.err">{{ s.hint }}</small><small class="ta-field__msg" ng-if="s.err">{{ s.err }}</small></span>
+              <span ng-if="s.lock"><span class="ta-pill" ng-class="s.na0 ? 'ta-pill--muted' : 'ta-pill--good'"><i class="fas fa-check" ng-if="!s.na0"></i>{{ s.na0 ? 'Not taken' : 'Passed ' + vm.D.day(vm.carry && vm.carry.date).slice(4) }}</span></span>
+              <div class="ta-seg ta-seg--row" ng-if="!s.lock" ng-attr-style="--seg-n:{{ s.retake ? 2 : 3 }}" role="radiogroup" aria-label="Section {{ s.k }}">
+                <button type="button" class="ta-seg__opt" ng-class="s.v === 'pass' ? 'ta-seg__opt--on ta-seg__opt--good' : ''" role="radio" aria-checked="{{ s.v === 'pass' }}" ng-click="vm.sec(s.k, 'pass')" no-busy-guard><i class="fas fa-check ta-desk-only"></i>Passed</button>
+                <button type="button" class="ta-seg__opt" ng-class="s.v === 'again' ? 'ta-seg__opt--on ta-seg__opt--warn' : ''" role="radio" aria-checked="{{ s.v === 'again' }}" ng-click="vm.sec(s.k, 'again')" no-busy-guard><i class="fas fa-redo ta-desk-only"></i>To fly again</button>
+                <button type="button" class="ta-seg__opt" ng-if="!s.retake" ng-class="s.v === 'na' ? 'ta-seg__opt--on' : ''" role="radio" aria-checked="{{ s.v === 'na' }}" ng-click="vm.sec(s.k, 'na')" no-busy-guard><i class="fas fa-minus ta-desk-only"></i>Not taken</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ta-card" id="exm-rp">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pen"></i></span><div class="ta-card__ttl"><h3>Your report</h3><p ng-if="vm.needWork">And what to work on for a retest</p></div></div>
+          <div class="ta-field" id="exm-f-report" ng-class="{'ta-field--error': vm.R.err.report}"><label class="ta-label" for="exm-report">Your report</label>
+            <textarea class="ta-textarea" id="exm-report" rows="4" ng-model="vm.R.report" ng-change="vm.typed('report')" placeholder="How the test went, section by section"></textarea>
+            <span class="ta-field__msg" ng-if="vm.R.err.report">{{ vm.R.err.report }}</span><span class="ta-hint" ng-if="!vm.R.err.report">{{ vm.sf }} and their instructor read it. It goes into the notes of the form.</span></div>
+          <div class="ta-field" id="exm-f-work" ng-if="vm.needWork" ng-class="{'ta-field--error': vm.R.err.work}"><label class="ta-label" for="exm-work">What to work on before a retest</label>
+            <textarea class="ta-textarea" id="exm-work" rows="3" ng-model="vm.R.work" ng-change="vm.typed('work')" placeholder="The training {{ vm.sf }} needs before the section is flown again"></textarea>
+            <span class="ta-field__msg" ng-if="vm.R.err.work">{{ vm.R.err.work }}</span><span class="ta-hint" ng-if="!vm.R.err.work">Goes to {{ vm.insn }}, and onto the failure report.</span></div>
+        </section>
+      </div>
+      <aside class="ta-rail"><div class="ta-stack">
+        <div ng-include="'views/v2/examiner/_times.html'"></div>
+        <section class="ta-card ta-final" ng-class="{'ta-final--ready': !vm.miss.length}">
+          <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': !vm.miss.length}"><i class="fas fa-save"></i></span><div class="ta-card__ttl"><h3>Save the result</h3><p>{{ vm.finSub }}</p></div></div>
+          <ul class="ta-left" ng-if="vm.miss.length"><li ng-repeat="m in vm.miss track by m[0]"><button type="button" class="ta-left__item" ng-click="vm.jump(m[0])" no-busy-guard><i class="fas fa-exclamation-circle"></i><span>{{ m[1] }}</span><i class="fas fa-arrow-up"></i></button></li></ul>
+          <button type="button" class="ta-btn ta-btn--primary ta-btn--block ta-cta ta-desk-only" ng-click="vm.save()" no-busy-guard data-e2e="exm-save"><span class="ta-cta__main"><i class="fas fa-save"></i>Save the result</span><span class="ta-cta__sub">{{ vm.ctaSub }}</span></button>
+        </section>
+      </div></aside>
+    </div>
+    <div class="ta-actionbar ta-phone-only" ng-if="vm.mode === 'enter'"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" no-busy-guard><i class="fas fa-save"></i>Save the result</button></div>
+
+    <!-- ═══ saved: everyone reads it ═══ -->
+    <div class="ta-cols ta-cols--rail" ng-if="vm.mode === 'saved'">
+      <div class="ta-stack">
+        <section class="ta-card" data-e2e="exm-saved">
+          <div class="exm-saved" ng-class="{'ta-flash': vm.justSaved}"><span class="cff-pub__big cff-pub__big--sm" ng-class="'cff-pub__big--' + vm.R0.tone"><i class="fas" ng-class="vm.R0.ic"></i></span>
+            <div><h3>{{ vm.R0.t }}</h3><p>{{ vm.paperHow ? 'Recorded by ' + (vm.paperBy || vm.club.name || 'the club') + ' from the signed paper form' : 'Saved by ' + vm.exn + (vm.V.ex ? ' (you)' : '') }} at {{ vm.savedAt }}, {{ vm.savedOn || vm.D.day(vm.t.date) }}.{{ vm.V.student ? '' : ' ' + vm.sf + ' and ' + vm.insn + ' see it now.' }}</p></div></div>
+          <p class="acs-line exm-line exm-line--ok" ng-if="vm.t.result === 'pass' && vm.t.completed_course"><i class="fas fa-graduation-cap"></i><span><b>{{ vm.V.student ? 'Your ' + vm.t.short + ' course is now complete.' : vm.sf + '’s ' + vm.t.short + ' course is now complete.' }}</b>{{ vm.V.student ? '' : ' Nobody is e-mailed: ' + vm.sf + ' and ' + vm.D.first(vm.insn) + ' see it on their pages.' }}</span></p>
+          <div class="crs-st__secs crs-st__secs--wide" ng-if="vm.hasSecs">
+            <div class="crs-st__sec" ng-repeat="s in vm.rsecs track by s.k"><span><b>{{ s.k }} · {{ s.t }}</b></span>
+              <span><span class="ta-pill" ng-class="s.v === 'again' ? 'ta-pill--warn' : s.v === 'na' || !s.v ? 'ta-pill--muted' : 'ta-pill--good'"><i class="fas" ng-class="s.v === 'again' ? 'fa-redo' : s.v === 'na' || !s.v ? '' : 'fa-check'"></i>{{ s.v === 'again' ? 'To fly again' : s.v === 'na' || !s.v ? 'Not taken' : s.v === 'prev' ? 'Passed ' + vm.D.day(vm.carry && vm.carry.date).slice(4) : 'Passed' }}</span></span></div>
+          </div>
+          <div class="ta-stack" ng-if="vm.t.report"><span class="ta-sec-k">The report</span><p class="dbl-quote">{{ vm.t.report }}</p></div>
+          <div class="ta-stack" ng-if="vm.t.work_on"><span class="ta-sec-k">What to work on before a retest</span><p class="dbl-quote">{{ vm.t.work_on }}</p></div>
+          <p class="stu-foot-acts" ng-if="vm.V.ex && !vm.formSigned && !vm.files.length"><button type="button" class="ta-link" ng-click="vm.change()" no-busy-guard><i class="fas fa-pen"></i>Change the result</button><span class="ta-hint">until the form is signed</span></p>
+          <p class="acs-line exm-line" ng-if="vm.V.ex && (vm.formSigned || vm.files.length)"><i class="fas fa-lock"></i><span>{{ vm.paperHow && !vm.formSigned ? 'The club recorded it from the signed paper form: to change the result, ask the club.' : 'The form is signed: to change the result, the club takes the form back first.' }}</span></p>
+        </section>
+
+        <!-- what comes next: prepare the form, or attach the examiner's own (none when it was done on paper: the signed form below) -->
+        <section class="ta-card" ng-if="vm.V.ex && vm.paper && vm.files.length">
+          <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--done"><i class="fas fa-paperclip"></i></span><div class="ta-card__ttl"><h3>The signed paper form</h3><p>{{ vm.paperBy || vm.club.name || 'The club' }} recorded the result from it: there is no {{ vm.code }} to prepare in ToAviate.</p></div></div>
+          <div class="cff-file" ng-repeat="f in vm.files track by f.id"><span class="ta-ic"><i class="fas fa-file-pdf"></i></span><div><b>{{ f.name }}</b><small>The signed form</small></div><span class="cff-file__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openDoc('file', {ref: f.ref, t: f.name, s: vm.sn + ' · ' + vm.t.title})" no-busy-guard><i class="fas fa-eye"></i>Read it</button></span></div>
+        </section>
+        <section class="ta-card" ng-if="vm.V.ex && vm.prepared && !vm.paper">
+          <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--warn': !vm.t.form}"><i class="fas fa-file-signature"></i></span><div class="ta-card__ttl"><h3>{{ vm.t.form ? 'The ' + vm.code + ' is under way' : 'Prepare the ' + (vm.t.result === 'pass' ? 'CAA form' : 'failure report') }}</h3>
+            <p>{{ vm.code }}, {{ vm.t.result === 'pass' ? 'the ' + vm.t.short + ' skill test report' : 'the report of a test not passed' }}</p></div></div>
+          <p class="ta-hint">{{ vm.t.form ? 'See who signs next on the form.' : 'ToAviate fills in everything except your signature: ' + vm.sf + '’s details from their profile, the aircraft and the date from the booking, the times from the book-in, your result and report, and the training organisation from the club’s details. Each line says where it came from.' }}</p>
+          <div><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.t.form ? vm.act('form') : vm.prepare()" no-busy-guard data-e2e="exm-prep"><i class="fas fa-file-signature"></i>{{ vm.t.form ? 'Open the ' + vm.code : 'Prepare the ' + vm.code }}</button></div>
+        </section>
+        <section class="ta-card" ng-if="vm.V.ex && !vm.prepared">
+          <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--warn': !vm.files.length, 'ta-card__icon--done': vm.files.length}"><i class="fas fa-paperclip"></i></span><div class="ta-card__ttl"><h3>Attach the signed form</h3><p>No report form in ToAviate yet: the examiner attaches their own.</p></div></div>
+          <div class="cff-file" ng-repeat="f in vm.files track by f.id"><span class="ta-ic"><i class="fas fa-file-pdf"></i></span><div><b>{{ f.name }}</b><small>The signed form</small></div><span class="cff-file__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openDoc('file', {ref: f.ref, t: f.name, s: vm.sn + ' · ' + vm.t.title})" no-busy-guard><i class="fas fa-eye"></i>Read it</button></span></div>
+          <label class="ta-drop ta-drop--sm stu-xdrop" ng-class="{'ta-drop--busy': vm.attaching}"><input type="file" class="stu-xdrop__in" accept="application/pdf,image/jpeg,image/png" stu-file="vm.attach($files)" aria-label="Attach the signed form"><i class="fas" ng-class="vm.attaching ? 'fa-spinner fa-spin' : 'fa-camera'"></i><span class="ta-drop__txt"><span class="ta-drop__t">{{ vm.attaching ? 'Attaching…' : (vm.files.length ? 'Attach another page' : 'Attach the signed form') }}</span><span class="ta-drop__s">A photo or a scan: PDF, JPG or PNG</span></span></label>
+        </section>
+      </div>
+      <aside class="ta-rail"><div class="ta-stack">
+        <div ng-include="'views/v2/examiner/_times.html'"></div>
+        <section class="ta-card" ng-if="!vm.V.student">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-bell"></i></span><div class="ta-card__ttl"><h3>Who knows</h3></div></div>
+          <ul class="cff-fx">
+            <li><i class="fas" ng-class="vm.t.result === 'pass' ? 'fa-graduation-cap' : 'fa-redo'"></i><span>{{ vm.t.result === 'pass' ? vm.sf + '’s ' + vm.t.short + ' course is marked complete.' : vm.sf + '’s ' + vm.t.short + ' course stays open until ' + (vm.t.result === 'partial_pass' ? 'the retest is passed.' : 'the test is passed.') }}</span></li>
+            <li><i class="fas fa-eye"></i><span>{{ vm.sf }} sees the result on their skill test page now.</span></li>
+            <li><i class="fas fa-eye"></i><span>{{ vm.insMe ? 'You, as their instructor, see it on Student records too.' : vm.insn + ', their instructor, sees it on Student records.' }}</span></li>
+            <li class="cff-fx--warn"><i class="fas fa-envelope"></i><span>{{ vm.paper ? 'Nobody is e-mailed: the form was signed on paper.' : 'Nobody is e-mailed when the result is saved. E-mails go when the form is signed.' }}</span></li>
+          </ul>
+        </section>
+      </div></aside>
+    </div>
+  </div>
+</main>
+
+<div ng-include="'views/v2/examiner/_doc.html'"></div>
+<div ng-include="'views/v2/examiner/_answers.html'"></div>

@@ -42,6 +42,10 @@
     --tas-past: rgba(100, 116, 139, 0.06);
     --tas-closed: rgba(100, 116, 139, 0.11);          /* outside the club's opening hours (1.3.0) — a touch darker than past */
     --tas-closed-hatch: rgba(100, 116, 139, 0.10);    /* the stripes on a whole closed day */
+    --tas-off: rgba(148, 163, 184, 0.14);              /* an instructor's time off on their row (1.3.8) */
+    --tas-off-hatch: rgba(100, 116, 139, 0.20);
+    --tas-off-edge: rgba(100, 116, 139, 0.45);
+    --tas-off-ink: #475569;
     --tas-shadow: 0 10px 30px rgba(30, 58, 95, 0.10);
     --tas-twin-shadow: 0 8px 20px rgba(30, 58, 95, 0.18);
     --tas-focus: #93c5fd;
@@ -53,6 +57,8 @@
     --tas-glyph-hire: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='5.5' cy='10.5' r='3'/%3E%3Cpath d='M7.8 8.2 13.5 2.5M11 5l2 2M12.5 3.5l1.5 1.5'/%3E%3C/svg%3E");
     --tas-glyph-trial: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z'/%3E%3C/svg%3E");
     --tas-glyph-maint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.6 2.4a3.4 3.4 0 0 0 3.9 4.5l-6.2 6.2a1.6 1.6 0 0 1-2.3-2.3l6.2-6.2a3.4 3.4 0 0 0-1.6-2.2z'/%3E%3C/svg%3E");
+    /* a booking's own glyph (1.3.4, booking.what.icon = 'test'): a clipboard with a tick, a skill test */
+    --tas-glyph-test: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='2.8' width='10' height='11.7' rx='1.8'/%3E%3Cpath d='M6 2.8V1.8h4v1M5.5 8.8l1.8 1.8 3.2-3.4'/%3E%3C/svg%3E");
     /* a booking flag (1.3.3, booking.flag): an exclamation mark on a filled circle */
     --tas-flag: #b45309;
     --tas-flag-ink: #ffffff;
@@ -99,6 +105,10 @@ body.night-mode .tas {
     --tas-past: rgba(148, 163, 184, 0.08);
     --tas-closed: rgba(2, 6, 23, 0.34);
     --tas-closed-hatch: rgba(148, 163, 184, 0.10);
+    --tas-off: rgba(148, 163, 184, 0.10);
+    --tas-off-hatch: rgba(148, 163, 184, 0.16);
+    --tas-off-edge: rgba(148, 163, 184, 0.40);
+    --tas-off-ink: #cbd5e1;
     --tas-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     --tas-twin-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
     --tas-flag: #f59e0b;
@@ -162,6 +172,7 @@ body.night-mode .tas .tas-ghost--blocked { background: rgba(220, 38, 38, 0.22); 
 .tas-lg--rowcolour { background: #4caf6e; }
 .tas-lg--closed { background: var(--tas-paper); box-shadow: inset 0 0 0 1px var(--tas-line); position: relative; overflow: hidden; }
 .tas-lg--closed::after { content: ""; position: absolute; inset: 0; background: var(--tas-closed); }
+.tas-lg--off { background: var(--tas-off) repeating-linear-gradient(135deg, transparent 0 3px, var(--tas-off-hatch) 3px 5px); box-shadow: inset 0 0 0 1px var(--tas-off-edge); }
 
 /* ═══════════════════════════════ TIMELINE ═══════════════════════════════ */
 .tas__toolbar { position: relative; background: var(--tas-brand-grad); color: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 16px; }
@@ -251,6 +262,12 @@ body.night-mode .tas .tas-ghost--blocked { background: rgba(220, 38, 38, 0.22); 
    Like .tas__past it sits under the chips and takes no pointer events — drag-select, drops and chips are unaffected. */
 .tas__closed { position: absolute; top: 0; bottom: 0; background: var(--tas-closed); pointer-events: none; }
 .tas__closed--day { background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--tas-closed-hatch) 7px 8px); }
+/* an instructor's time off on their row (1.3.8): hatched, under the chips, no pointer events (drag-select still works); its words
+   inside when there is room. A lesson already booked in it is drawn on top as usual. */
+/* overflow: clip (not hidden) so the words can stay in view (sticky, like the day's date on the axis) while a long one is scrolled */
+.tas__off { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; min-width: 0; overflow: hidden; overflow: clip; border-radius: 6px; box-sizing: border-box;
+    background: var(--tas-off) repeating-linear-gradient(135deg, transparent 0 6px, var(--tas-off-hatch) 6px 8px); border: 1px dashed var(--tas-off-edge); pointer-events: none; }
+.tas__off-t { position: sticky; left: var(--tas-label-w); max-width: 100%; padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--tas-off-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tas__now { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--tas-danger); z-index: 3; pointer-events: none; opacity: 0.85; }
 
 /* ── chips: layout B · badge corner ── */
@@ -269,6 +286,8 @@ body.night-mode .tas .tas-ghost--blocked { background: rgba(220, 38, 38, 0.22); 
 .tas-chip--hire .tas-chip__ico, .tas-card--hire .tas-card__ico { --tas-glyph: var(--tas-glyph-hire); }
 .tas-chip--trial .tas-chip__ico, .tas-card--trial .tas-card__ico { --tas-glyph: var(--tas-glyph-trial); }
 .tas-chip--maint .tas-chip__ico, .tas-card--maint .tas-card__ico { --tas-glyph: var(--tas-glyph-maint); }
+.tas-chip__ico.tas-glyph--test, .tas-card__ico.tas-glyph--test { --tas-glyph: var(--tas-glyph-test); }   /* 1.3.4: booking.what.icon, after the kinds' */
+.tas-chip__ico.tas-glyph--dual, .tas-card__ico.tas-glyph--dual { --tas-glyph: var(--tas-glyph-dual); }   /* 1.3.6: a potential solo, flown dual first (the chip keeps the solo colour) */
 .tas-chip--maint .tas-chip__ico { background: var(--tas-faint); }
 .tas-chip__nm { grid-column: 1 / span 2; grid-row: 1; align-self: end; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 1px; }
 .tas-chip__tm { grid-column: 1; grid-row: 2; align-self: center; padding-left: 24px; font-size: 12px; color: var(--tas-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -396,6 +415,10 @@ body.night-mode .tas .tas-card__flagtx { color: var(--tas-flag); }
 .tas-ph__count { font-size: 12px; color: var(--tas-faint); white-space: nowrap; }
 .tas-ph__ghead .tas__ac-tag { font-size: 12px; padding: 1px 6px; color: var(--tas-muted); min-width: 0; }
 .tas-ph__none, .tas-ph__empty { color: var(--tas-faint); font-size: 12.5px; padding: 6px 10px; }
+/* the instructor's time off on the viewed day (1.3.8), under their group's head */
+.tas-ph__off { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; color: var(--tas-off-ink);
+    background: var(--tas-off) repeating-linear-gradient(135deg, transparent 0 6px, var(--tas-off-hatch) 6px 8px); border: 1px dashed var(--tas-off-edge); }
+.tas-ph__off b { font-weight: 700; }
 .tas-ph__empty { padding: 16px 10px; }
 .tas-ph__loading { text-align: center; }
 /* cards: style E · desktop match */

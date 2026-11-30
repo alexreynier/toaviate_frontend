@@ -1,0 +1,123 @@
+<!-- ═══ The examiner's sign-in (state examiner_signin, /examiner?t&s&e; PUBLIC) — design mockups/instructor-dashboard/examiner.html
+     page 2. ExmSignInController as vm (js/v2/examiner/examiner.js). The built sign-in page (lg-, css/v2/login.css) as it is: a
+     header with Help, one card at a time, the footer. No password anywhere: an e-mailed 6-digit code, or the e-mail's
+     "Sign me in" link (?s=). The invitation link (?t=) only fills in the address and what the examiner can open. ═══ -->
+<div class="lg lg-page v2-host">
+  <header class="lg-top">
+    <a class="lg-logo" href="https://toaviate.com" aria-label="ToAviate"><img src="images/main_logo.png" alt="ToAviate"></a>
+    <nav class="lg-top__links"><a href="https://toaviate.com" target="_blank" rel="noopener">Help</a></nav>
+  </header>
+  <div class="lg-side">
+    <div class="lg-main">
+
+      <!-- first paint -->
+      <div class="lg-card" ng-if="vm.step === 'boot'" aria-busy="true">
+        <div class="lg-boot"><span class="lg-sk lg-sk--t"></span><span class="lg-sk lg-sk--w"></span><span class="lg-sk lg-sk--in"></span><span class="lg-sk lg-sk--btn"></span></div>
+      </div>
+
+      <!-- ═══ the start: the invited address, "E-mail me a code" ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'start'" data-e2e="exm-si-start">
+        <div class="lg-hd"><div class="lg-eyebrow"><i class="fas fa-clipboard-check"></i>Examiner sign-in</div><h2>Sign in, {{ vm.h.first_name }}</h2><p>There is no password: we e-mail you a 6-digit code.</p></div>
+        <div class="lg-form">
+          <div class="ta-note ta-note--info"><i class="fas fa-envelope"></i><b class="ta-break">{{ vm.at(vm.h.email)[0] }}<wbr>{{ vm.at(vm.h.email)[1] }}</b><span class="ta-sp"></span><button type="button" class="ta-link ta-nowrap" ng-click="vm.notYou()" no-busy-guard>Not you?</button></div>
+          <button type="button" class="ta-btn ta-btn--primary lg-cta" ng-click="vm.send()" ng-disabled="vm.busy" no-busy-guard data-e2e="exm-si-send"><span class="ta-spin" ng-if="vm.busy"></span><i class="fas fa-paper-plane" ng-if="!vm.busy"></i>E-mail me a code</button>
+          <p class="ta-hint" ng-if="vm.wait" role="status" data-e2e="exm-si-wait">{{ vm.wait }}</p>
+          <div class="lg-or" ng-if="vm.pk">or</div>
+          <button type="button" class="ta-btn lg-passkey" ng-if="vm.pk" ng-click="vm.passkey()" ng-disabled="vm.busy" no-busy-guard><i class="fas fa-fingerprint"></i>Sign in with your passkey</button>
+          <div class="ta-note ta-note--fine"><span class="ta-ic ta-ic--sm"><i class="fas fa-lock"></i></span><div><b>What you can open</b><br>{{ vm.canOpen() }} You can sign in until 2 weeks after your last test and its paperwork.</div></div>
+        </div>
+      </div>
+
+      <!-- ═══ no invitation link (typed, bookmarked): the address, then the same code ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'ask'" data-e2e="exm-si-ask">
+        <div class="lg-hd"><div class="lg-eyebrow"><i class="fas fa-clipboard-check"></i>Examiner sign-in</div><h2>Sign in to your skill tests</h2><p>There is no password: we e-mail you a 6-digit code.</p></div>
+        <form class="lg-form" ng-submit="vm.send()" novalidate>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.emailErr}">
+            <label class="ta-label" for="exm-email">Your e-mail address</label>
+            <input class="ta-input" type="email" id="exm-email" ng-model="vm.email" ng-change="vm.emailErr = null" ng-model-options="{allowInvalid: true}" autocomplete="email" inputmode="email" placeholder="name@example.org" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <span class="ta-field__msg" ng-if="vm.emailErr">{{ vm.emailErr }}</span>
+            <span class="ta-hint" ng-if="!vm.emailErr">The address the club invited.</span>
+          </div>
+          <button type="submit" class="ta-btn ta-btn--primary lg-cta" ng-disabled="vm.busy" no-busy-guard><span class="ta-spin" ng-if="vm.busy"></span><i class="fas fa-paper-plane" ng-if="!vm.busy"></i>E-mail me a code</button>
+          <p class="ta-hint" ng-if="vm.wait" role="status" data-e2e="exm-si-wait">{{ vm.wait }}</p>
+          <div class="lg-or" ng-if="vm.pk">or</div>
+          <button type="button" class="ta-btn lg-passkey" ng-if="vm.pk" ng-click="vm.passkey()" ng-disabled="vm.busy" no-busy-guard><i class="fas fa-fingerprint"></i>Sign in with your passkey</button>
+          <div class="ta-note ta-note--fine"><span class="ta-ic ta-ic--sm"><i class="fas fa-lock"></i></span><div><b>What you can open</b><br>Only the skill tests clubs have asked you to examine. You can sign in until 2 weeks after your last test and its paperwork.</div></div>
+          <p class="ta-hint">Not examining? Club members <a class="ta-link" ui-sref="login" ng-click="vm.toMembers()" no-busy-guard>sign in with their password</a>.</p>
+        </form>
+      </div>
+
+      <!-- ═══ the code ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'code'" data-e2e="exm-si-code">
+        <div class="lg-hd"><div class="lg-eyebrow"><i class="fas fa-envelope"></i>Check your e-mail</div><h2>Type the code</h2><p>We sent a 6-digit code to <b class="ta-break">{{ vm.at(vm.sentTo)[0] }}<wbr>{{ vm.at(vm.sentTo)[1] }}</b>. It works once, for 10 minutes.</p></div>
+        <form class="lg-form" ng-submit="vm.go()" novalidate>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.err}">
+            <label class="ta-label" for="exm-code">Sign-in code</label>
+            <input class="ta-input lg-code" type="text" id="exm-code" ng-model="vm.code" ng-change="vm.typed()" inputmode="numeric" maxlength="7" placeholder="••••••" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <span class="ta-field__msg" ng-if="vm.err">{{ vm.err }}</span>
+            <span class="lg-attempts" ng-if="vm.tries !== null && vm.tries < 5 && vm.tries > 0">{{ vm.tries }} {{ vm.tries === 1 ? 'try' : 'tries' }} left</span>
+            <span class="ta-hint">Not there? Check your junk folder: it can take a minute.</span>
+          </div>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.stay" ng-change="vm.stayChanged()" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Stay signed in on this device</span><span class="ta-toggle__s">For 30 days. Leave it off on a computer other people use.</span></span><span class="ta-switch" aria-hidden="true"></span></label>
+          <button type="submit" class="ta-btn ta-btn--primary lg-cta" ng-disabled="vm.busy" no-busy-guard data-e2e="exm-si-go"><span class="ta-spin" ng-if="vm.busy"></span>Sign in</button>
+          <div class="lg-row"><button type="button" class="ta-link" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i> Back</button><span class="ta-sp"></span><button type="button" class="ta-link" ng-click="vm.resend()" no-busy-guard><i class="fas fa-paper-plane"></i> Send a new code</button></div>
+          <p class="ta-hint" ng-if="vm.wait" role="status" data-e2e="exm-si-wait">{{ vm.wait }}</p>
+        </form>
+        <p class="acs-line exm-line"><i class="fas fa-mobile-alt"></i><span>On the same phone or computer? Press <b>Sign me in</b> in that e-mail instead: there is no code to type.</span></p>
+      </div>
+
+      <!-- ═══ signing in: the runway ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'busy'" aria-live="polite" data-e2e="exm-si-busy">
+        <div class="lg-hd"><div class="lg-eyebrow"><i class="fas fa-plane"></i>Signing in</div><h2>Welcome{{ vm.nameNow ? ', ' + vm.nameNow : '' }}</h2><p>Just a moment: we are opening your skill tests.</p></div>
+        <div class="lg-busy"><ta-runway steps="vm.runSteps" step="vm.runStep" flying="true"></ta-runway></div>
+      </div>
+
+      <!-- ═══ a dead "Sign me in" link ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'dead'" data-e2e="exm-si-dead">
+        <div class="lg-done"><span class="lg-done__ic lg-done__ic--bad"><i class="fas fa-unlink"></i></span><h2>This sign-in link no longer works</h2><p>A link to sign in works once, for 10 minutes{{ vm.dead.other ? ', and only on the phone or computer where the code was asked for' : '' }}{{ vm.dead.at ? '. This one was sent ' + vm.dead.at : '' }}.</p></div>
+        <div class="lg-form">
+          <div class="ta-note ta-note--info" ng-if="vm.dead.email"><i class="fas fa-envelope"></i><div><b class="ta-break">{{ vm.at(vm.dead.email)[0] }}<wbr>{{ vm.at(vm.dead.email)[1] }}</b></div></div>
+          <button type="button" class="ta-btn ta-btn--primary lg-cta" ng-click="vm.deadSend()" ng-disabled="vm.busy" no-busy-guard><i class="fas fa-paper-plane"></i>E-mail me a new code</button>
+          <p class="ta-hint lg-hint">Still stuck? Ring the club that asked you to examine.</p>
+        </div>
+      </div>
+
+      <!-- ═══ too many codes today (the day's limits): the passkey, or the club (fable security 29 Nov 2026, finding 3) ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'toomany'" data-e2e="exm-si-toomany">
+        <div class="lg-done"><span class="lg-done__ic lg-done__ic--bad"><i class="fas fa-hand-paper"></i></span><h2>Too many codes today</h2><p>For safety, only a few sign-in codes go out each day. Try again tomorrow, or ring the club that asked you to examine.</p></div>
+        <div class="lg-form" ng-if="vm.pkAny">
+          <button type="button" class="ta-btn lg-passkey" ng-click="vm.passkey()" ng-disabled="vm.busy" no-busy-guard data-e2e="exm-si-toomany-pk"><i class="fas fa-fingerprint"></i>Sign in with your passkey</button>
+          <p class="ta-hint lg-hint">If you added a passkey on this phone or computer, it signs you in without a code.</p>
+        </div>
+      </div>
+
+      <!-- ═══ access ended ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'ended'" data-e2e="exm-si-ended">
+        <div class="lg-done"><span class="lg-done__ic lg-done__ic--bad"><i class="fas fa-hourglass-end"></i></span><h2>Your access has ended</h2><p>{{ vm.ended.until ? 'You could sign in until ' + vm.ended.until + ': 2' : '2' }} weeks after your last test and its paperwork. No skill test is arranged with you now.</p></div>
+        <ul class="cff-fx" ng-if="vm.ended.clubs.length"><li ng-repeat="c in vm.ended.clubs track by $index"><i class="fas fa-phone"></i><span>{{ c.name }}{{ c.phone ? ': ' + c.phone : '' }}</span></li></ul>
+        <p class="ta-hint lg-hint">If a club asks you to examine again, you get a new e-mail with a link.</p>
+      </div>
+
+      <!-- ═══ a full account (a member elsewhere, two-factor on): signs in as usual ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'usual'" data-e2e="exm-si-usual">
+        <div class="lg-hd"><div class="lg-eyebrow"><i class="fas fa-info-circle"></i>Examiner sign-in</div><h2>Sign in as usual</h2><p>{{ vm.h.first_name || 'You' }} already {{ vm.h.first_name ? 'has' : 'have' }} a ToAviate account: sign in with the password (and two-factor), or a passkey. The skill tests are in the menu, under Skill tests.</p></div>
+        <a class="ta-btn ta-btn--primary lg-cta" ui-sref="login" ng-click="vm.toMembers()" no-busy-guard>Sign in</a>
+      </div>
+
+      <!-- ═══ a signed-in member opening /examiner ═══ -->
+      <div class="lg-card" ng-if="vm.step === 'notfor'" data-e2e="exm-si-notfor">
+        <div class="lg-hd"><div class="lg-eyebrow"><i class="fas fa-info-circle"></i>Not for {{ vm.nf.first }}</div><h2>Only visiting examiners sign in here</h2>
+          <p ng-if="vm.nf.kind === 'ins'">{{ vm.nf.first }} signs in as usual (password and two-factor, or a passkey) and finds their skill tests in the Instructor Dashboard.</p>
+          <p ng-if="vm.nf.kind === 'admin'">{{ vm.nf.first }} signs in as usual (password and two-factor, or a passkey) and finds every skill test in the Instructor Dashboard or Manage Club.</p>
+          <p ng-if="vm.nf.kind === 'student'">{{ vm.nf.first }} signs in as usual and finds their skill test in My Account → Training.</p></div>
+        <button type="button" class="ta-btn ta-btn--primary lg-cta" ng-click="vm.notForGo()" no-busy-guard>{{ vm.nf.kind === 'ins' ? 'See ' + vm.nf.first + '’s skill tests' : vm.nf.kind === 'admin' ? 'See the club’s skill tests' : 'See their skill test' }}</button>
+      </div>
+
+    </div>
+    <footer class="lg-foot">
+      <a href="https://toaviate.com">Main website</a>
+      <a href="https://toaviate.com/privacy" target="_blank" rel="noopener">Privacy</a>
+      <span>© {{ vm.year }} ToAviate</span>
+    </footer>
+  </div>
+</div>

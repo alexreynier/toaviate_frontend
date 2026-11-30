@@ -59,8 +59,8 @@ app.filter('bov2PlaneModel', function () {
 
  app.controller('BookoutV2Controller', BookoutV2Controller);
 
-    BookoutV2Controller.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'InstructorCharges', 'PlaneService', '$http', '$cookieStore', 'AuthenticationService', 'CourseService', 'ToastService', 'AircraftChecksService', 'SoloRequirementsService', 'AirfieldHubService', 'CancellationFeesService', '$q'];
-    function BookoutV2Controller(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, InstructorCharges, PlaneService, $http, $cookieStore, AuthenticationService, CourseService, ToastService, AircraftChecksService, SoloRequirementsService, AirfieldHubService, CancellationFeesService, $q) {
+    BookoutV2Controller.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'InstructorCharges', 'PlaneService', '$http', '$cookieStore', 'AuthenticationService', 'CourseService', 'ToastService', 'AircraftChecksService', 'SoloRequirementsService', 'AirfieldHubService', 'CancellationFeesService', '$q', 'BriefFlowData'];
+    function BookoutV2Controller(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, InstructorCharges, PlaneService, $http, $cookieStore, AuthenticationService, CourseService, ToastService, AircraftChecksService, SoloRequirementsService, AirfieldHubService, CancellationFeesService, $q, BriefFlowData) {
         
         var vm = this;
 
@@ -1662,13 +1662,19 @@ app.filter('bov2PlaneModel', function () {
             vm.bookout.user_id = booking.user_id;
             vm.bookout.plane = booking.plane;
             vm.club_id = booking.club_id;
-            vm.bookout.lesson_id = $stateParams.lesson_id || 0;
+            // the lesson reaches the page on every way in (28 Nov 2026, package brief): the address, else the booking's own
+            // (bookings/for_bookout lesson / lesson_id) — My Account, the scheduler and Take another aircraft send 0
+            vm.bookout.lesson_id = (parseInt($stateParams.lesson_id, 10) || 0) || (booking.lesson && +booking.lesson.id) || (parseInt(booking.lesson_id, 10) || 0);
+            vm.bo_lesson_id = vm.bookout.lesson_id;
             // "YYYY-MM-DD HH:mm:ss" — new Date() on that is Invalid Date on iOS Safari
             vm.bookout.return = boParseDate(booking.end);
             vm.bookout.booking_start = boParseDate(booking.start);
             vm.bo_flight_date = $filter('date')(vm.bookout.booking_start, 'yyyy-MM-dd');   // <bo-presolo flight-date>
             // "a lesson is always on a course" (23 Nov 2026): is the course required, and the one chosen by itself
             vm.bo_course.rule = angular.isObject(booking.course_rule) ? booking.course_rule : null;
+            // a skill test still arranged on this booking (29 Nov 2026, Fable 5.2 fix): the hero names the test and its
+            // examiner instead of "Instructor: None · Self-fly" ({id, title, examiner} | null)
+            vm.bo_skill_test = angular.isObject(booking.skill_test) ? booking.skill_test : null;
 
             // what the draft restore must wait for (each resolves, never rejects)
             var bo_loads = [];
@@ -1714,7 +1720,7 @@ app.filter('bov2PlaneModel', function () {
                 // pre-set "I may send this student solo" so the provisional STUDENT SOLO airfield
                 // book-out is created on save; the pre-solo panel shows the readiness straight away.
                 // Other bookings are untouched (the instructor still picks the intent by hand).
-                if(parseInt(booking.solo, 10) === 1 && !vm.solo_intent){
+                if(parseInt(booking.solo, 10) === 1 && !vm.solo_intent && !booking.potential_solo){
                     vm.solo_intent = 'student_solo';
                 }
 
@@ -1809,12 +1815,17 @@ app.filter('bov2PlaneModel', function () {
             // vm.bookout.pic = selected_pic;
 
             vm.bo_loaded = true;
+            boSoloInit(booking);
+            // a solo still to record (29 Nov 2026, round 2): set up at once, and again after the draft (which may name another PIC)
+            boSoloRecInit(booking);
+            boSoloRecApply();
 
             // The pre-solo panel's "Review now" leaves the page and comes back:
             // once everything the form needs has arrived, put back what the
             // pilot had filled in (only on the book-out page itself — booked_out
             // shares this controller).
-            var bo_after_loads = function(){ boSeedDraftFromSwitch(); boRestoreDraft(); };
+            // (29 Nov 2026) from here the ready list may ask for the departure airfield, if it is still empty (boBuildReady)
+            var bo_after_loads = function(){ vm.bo_from_checked = true; boSeedDraftFromSwitch(); boRestoreDraft(); boSoloRecApply(); boSoloRecReveal(); };
             $q.all(bo_loads).then(bo_after_loads, bo_after_loads);
 
         }
@@ -2068,6 +2079,15 @@ app.filter('bov2PlaneModel', function () {
 
 
 
+                // the departure airfield (29 Nov 2026, Fable 5.2 fix): filled in from the aircraft's base, but a club with no
+                // home airfield (or a base that is not listed) leaves it empty, and the payload below threw on
+                // vm.bookout.from_airfield.id with nothing said
+                if(!boFromOk()){
+                    ToastService.highlightField('from_airfield');
+                    ToastService.warning('Missing Departure Airfield', 'Choose the airfield you are departing from.');
+                    return false;
+                }
+
                 //check the destination is entered if required
                 // (Other (4) shows the To picker too — without a destination the
                 // payload below threw on vm.bookout.to_airfield.id)
@@ -2222,6 +2242,12 @@ app.filter('bov2PlaneModel', function () {
                     // instructor (shown as "Pilot Authorising Flight").
                     bookout_obj.authorising_instructor_id = vm.bookout.instructor_id || 0;
                 }
+                // the v2 book-out always says its view of "Might X go solo today?" (28 Nov 2026, brief-be E7): the server
+                // checks it against the recorded answer; null when this flight asks nothing
+                bookout_obj.solo_answer = vm.bfl ? vm.bfl.answerKey() : null;
+                // the solo still to record, set up as it (29 Nov 2026, round 2): the server checks it is exactly that flight and then
+                // tells the tower nothing new (Models\SoloToRecord::bookout_records)
+                if (vm.bo_srec_on()) { bookout_obj.solo_recorded = true; }
 
                 // console.log("READY WITH: ", bookout_obj);
                 // return false;
@@ -2256,6 +2282,12 @@ app.filter('bov2PlaneModel', function () {
                             // the book-out's sheet, for "The airfields" on the booked-out page (<apr-airfields>)
                             if (data.add) { try { sessionStorage.setItem('bo_pls_' + vm.bookout.booking_id, String(data.add)); } catch (e) {} }
                             boDropDraft();
+                            // the solo recorded after it flew (29 Nov 2026, round 2): straight to its book-in, there is no flight to wait for
+                            if (data.solo_recorded && +data.add > 0) {
+                                ToastService.success('Solo booked out', 'Now book in ' + vm.bo_srec_first() + '\'s solo: the times, the meter and the landings', { confetti: false });
+                                $state.go('dashboard.my_account.book_in', { id: +data.add });
+                                return;
+                            }
                             $state.go('dashboard.v2.booked_out', {booking_id: vm.bookout.booking_id});
                         } else if (data.reason === 'briefing_required') {
                             // Manage Club v2 › Airfield: the destination asks every visitor to read its briefing — the tick, red
@@ -2271,6 +2303,16 @@ app.filter('bov2PlaneModel', function () {
                         } else if (data.reason === 'validation' && data.field === 'arrival_time') {
                             vm.bookout_airworthiness = { visible: false };
                             ToastService.warning('Arrival time', data.message || 'The arrival time is HH:MM.');
+                        } else if (data.reason === 'skill_test_day' || data.error === 'SKILL_TEST_NOT_TODAY') {
+                            // a skill test's booking is booked out on the test's own day only (29 Nov 2026, Fable 5.2 solo S1)
+                            vm.bookout_airworthiness = { visible: false };
+                            vm.bookout_pilot_checks = { visible: false };
+                            ToastService.warning('Not booked out', data.message || 'This booking is for your skill test: it can only be booked out on the day of the test.');
+                        } else if ((data.error === 'SOLO_NOT_ANSWERED' || data.error === 'SOLO_NOT_AUTHORISED' || data.error === 'SOLO_UNMET') && data.reason !== 'pilot_checks') {
+                            // the potential solo (28 Nov 2026, brief-be E7): nothing was booked out; redraw from the live answer
+                            vm.bookout_airworthiness = { visible: false };
+                            vm.bookout_pilot_checks = { visible: false };
+                            boSoloRefused(data);
                         } else if (data.reason === 'pilot_checks') {
                             // Force policy: the pilot re-validation failed. Show every
                             // failure; offer self-certify when currency is the only
@@ -2301,7 +2343,7 @@ app.filter('bov2PlaneModel', function () {
                             ToastService.error('Booking Problem', data.message || 'This booking could not be matched to the aircraft — please go back to the schedule and try again.');
                         } else if (data.reason === 'not_allowed') {
                             vm.bookout_airworthiness.working = false;
-                            ToastService.error('Not Your Flight', data.message || "Only the booking's member, its instructor, or a club manager can book this flight out.");
+                            ToastService.error('Not Your Flight', data.message || "Only the booking's pilot or its instructor can book it out.");
                         } else if (data.reason === 'booking_waiting_list') {
                             // C5 (8 Nov): a waiting-list place can't be booked out
                             vm.bookout_airworthiness.working = false;
@@ -3046,6 +3088,12 @@ OLD VERSION FOR LEGACY PURPOSES
                 var f = String(i.first_name || '').trim(), l = String(i.last_name || '').trim();
                 return (f ? f.charAt(0) + '. ' : '') + l;
             };
+            // the examiner of a skill test on this booking (29 Nov 2026), shortened like the instructor: "B. Visiting"
+            vm.bo_examiner_short = function(){
+                var n = String((vm.bo_skill_test && vm.bo_skill_test.examiner) || '').trim().split(/\s+/);
+                if (!n[0]) { return ''; }
+                return n.length > 1 ? n[0].charAt(0) + '. ' + n.slice(1).join(' ') : n[0];
+            };
             function boIntentShown(){
                 var b = vm.bookout;
                 return b.instructor_id > 0 && !!b.pic && b.pic.user_id == b.instructor_id && !!b.put;
@@ -3350,6 +3398,11 @@ OLD VERSION FOR LEGACY PURPOSES
                 var to = vm.bookout.to_airfield;
                 return !!to && !(to.id < 1 && to.title == "");
             }
+            // the departure airfield, the same rule (29 Nov 2026, Fable 5.2 fix: a club with no home airfield left it empty)
+            function boFromOk(){
+                var f = vm.bookout.from_airfield;
+                return !!f && (f.id > 0 || !!(f.title && String(f.title).trim()));
+            }
             vm.bo_ft_icon = function(id){
                 if (id == 1) { return 'fa-map-marker-alt'; }
                 if (id == 2) { return 'fa-plane-departure'; }
@@ -3515,11 +3568,13 @@ OLD VERSION FOR LEGACY PURPOSES
                     b.is_current ? 1 : 0,
                     b.flight_type ? b.flight_type.id : 0,
                     boDestinationOk() ? 1 : 0,
+                    vm.bo_from_checked ? (boFromOk() ? 'f1' : 'f0') : '', vm.bo_from_asked ? 'fa' : '',
                     p,
                     vm.bo_defects_count(), b.accept_defects === true ? 1 : 0,
                     ac.loading ? 1 : 0, ac.lookup_failed ? 1 : 0, ac.required ? 1 : 0, ac.submitted ? 1 : 0, boCheckLabel(),
                     boCheckFormDone() ? 1 : 0,
                     boSoloOutstanding(),
+                    vm.bfl ? [vm.bfl.on ? 1 : 0, vm.bfl.q || '-', vm.bfl.going() ? 1 : 0, vm.bfl.recYes() ? 1 : 0, vm.bfl.st].join('') : '',
                     (b.plane && b.plane.plane_type) || ''
                 ].join('|');
             }
@@ -3536,7 +3591,21 @@ OLD VERSION FOR LEGACY PURPOSES
                     items.push({ key: 'course', card: 'crew', t: vm.bo_course_chosen() ? 'Course: ' + b.selected_course.title : (b.authorised_solo ? 'The course this solo is on' : 'The course this lesson is on'),
                                  n: 'Choose the course', done: vm.bo_course_chosen() });
                 }
+                // the potential solo (28 Nov 2026): a REQUIRED item, never information; a dual flight is never asked
+                var m = vm.bfl;
+                if (m && m.on && !m.q) {
+                    // the student can't answer it: their instructor does (fix 28 Nov, brief-review finding 2)
+                    items.push({ key: 'solo', card: 'crew', t: 'Potential solo?', n: m.readOnly() ? (m.mine() ? 'Your instructor answers “' + m.question() + '” first' : 'The lesson’s instructor answers “' + m.question() + '” first') : 'Answer: ' + m.question().charAt(0).toLowerCase() + m.question().slice(1), done: false });
+                } else if (m && m.going()) {
+                    items.push({ key: 'solo', card: 'crew', t: m.recYes() ? 'Potential solo authorised' : 'Potential solo not authorised yet', n: 'Authorise the potential solo, or answer No', done: m.recYes() });
+                }
                 items.push({ key: 'ft', card: 'flight', t: 'Flight type', n: 'Choose the flight type', done: !!(b.flight_type && b.flight_type.id >= 1) });
+                // the departure airfield (29 Nov 2026, Fable 5.2 fix): asked only when it was not filled in from the aircraft's
+                // base (a club with no home airfield) once the page has loaded; then it stays on the list and ticks when chosen
+                if (vm.bo_from_checked && !boFromOk()) { vm.bo_from_asked = true; }
+                if (vm.bo_from_asked) {
+                    items.push({ key: 'from', card: 'flight', t: 'Departure airfield', n: 'Choose the departure airfield', done: boFromOk() });
+                }
                 if (boNeedsDestination()) {
                     items.push({ key: 'to', card: 'flight', t: 'Destination airfield', n: 'Choose the destination', done: boDestinationOk() });
                 }
@@ -3558,10 +3627,6 @@ OLD VERSION FOR LEGACY PURPOSES
                     items.push({ key: 'chk', card: 'check', t: label + ' completed', n: 'Complete the ' + label, done: boCheckFormDone() });
                 }
 
-                var so = boSoloOutstanding();
-                if (so > 0) {
-                    info.push({ key: 'solo', card: 'crew', t: 'Pre-solo: ' + boPlural(so, 'requirement') + ' outstanding', info: true });
-                }
 
                 var left = [], done = 0;
                 for (var i = 0; i < items.length; i++) {
@@ -3666,7 +3731,7 @@ OLD VERSION FOR LEGACY PURPOSES
             // ── pilot-checks modal: "Fix in the pre-solo panel" ──
             vm.bo_fix_presolo = function(){
                 if (vm.cancelPilotChecks) { vm.cancelPilotChecks(); } else { vm.bookout_pilot_checks = { visible: false }; }
-                $timeout(function(){ vm.bo_goto('crew'); }, 60);
+                $timeout(function(){ if (document.getElementById('bfl-solo')) { BriefFlowData.jump('auth', '#bfl-solo'); } else { vm.bo_goto('crew'); } }, 60);
             };
 
             // ── reject the aircraft (defects): Keep it / Amend booking / Cancel booking ──
@@ -3714,6 +3779,237 @@ OLD VERSION FOR LEGACY PURPOSES
                 });
             };
 
+            // ═══ the potential solo (28 Nov 2026, package brief; brief-to-book-out.html, approved 27 Nov) ═══
+            // A potential-solo booking (bookings.solo or a solo lesson, for_bookout potential_solo) asks "Might X go solo today?"
+            // here when the brief did not settle it; any other lesson with "I may send X solo" / "Authorise solo flight" needs
+            // the same explicit authorisation. BriefFlowData.solo is the model (the brief draws the same one); the server's truth
+            // is the recorded answer (POST solo_requirements/authorise); Book out sends solo_answer.
+            vm.bfl = null;            // the model
+            vm.bfl_from = null;       // the "From the brief" strip, when briefed and the viewer may open the brief
+            vm.bfl_settled = false;   // the brief answered it: one read-only line here
+
+            // ═══ "Record the solo" (29 Nov 2026, polish fix round 2; Fable 5.2 joins J3) ═══
+            // bookings/for_bookout solo_to_record (Models\SoloToRecord): a solo the instructor SENT on an earlier leg's book-in and
+            // then booked their own part in without ("Book in your part, then the solo"). It has flown and is on record nowhere,
+            // so for the instructor who records it the page opens set up as that solo: the student in command, the solo authorised
+            // by them, a note saying so (the brief's "might they go solo" lines are left out: it went), Book out names it, the save
+            // sends solo_recorded (the server then tells the tower nothing new: the airfield display showed STUDENT SOLO at Send
+            // solo) and goes straight to the solo's book-in. It comes from the server, so a reload, Back or a dropped tab keeps it;
+            // "Book out another leg instead" leaves it (the instructor's homes still offer the solo until it is recorded).
+            vm.bo_srec = null;          // S, when the viewer records it
+            vm.bo_srec_off = false;     // the instructor chose another leg instead
+            function boSoloRecInit(booking){
+                var s = booking && booking.solo_to_record;
+                vm.bo_srec = (angular.isObject(s) && s.can_record && s.student && +s.student.id > 0) ? s : null;
+            }
+            function boSoloRecApply(){
+                var s = vm.bo_srec, b = vm.bookout;
+                if (!s || vm.bo_srec_off || $state.current.name !== 'dashboard.v2.bookout_with_booking') { return; }
+                var stu = boFind(vm.pics || [], 'user_id', s.student.id);
+                if (!stu) { return; }
+                b.pic = stu;
+                $scope.update_pic();
+                b.authorised_solo = true;
+                vm.onAuthorisedSoloChange();
+            }
+            // the note is what the instructor reads first: once, when the page has settled, it is brought under the header if it
+            // is out of view (it arrives from the book-in's Finish, at the foot of that page; on a phone it sits below the fold)
+            var bo_srec_revealed = false;
+            function boSoloRecReveal(){
+                if (bo_srec_revealed || !vm.bo_srec_on()) { return; }
+                bo_srec_revealed = true;
+                $timeout(function(){
+                    var el = document.querySelector('[data-e2e="bo-srec"]');
+                    if (!el) { return; }
+                    var r = el.getBoundingClientRect(), hd = document.getElementById('main_header2'), top = (hd ? hd.offsetHeight : 50) + 12;
+                    if (!(r.top < top || r.bottom > $window.innerHeight - 120)) { return; }
+                    // the page's scroller: the body on a phone (it scrolls itself there), else the document
+                    var b = document.body, sc = (b.scrollHeight > b.clientHeight + 1 && /(auto|scroll)/.test($window.getComputedStyle(b).overflowY)) ? b : (document.scrollingElement || document.documentElement);
+                    sc.scrollTop = Math.max(0, sc.scrollTop + r.top - top);
+                }, 120);
+            }
+            // the form IS that solo: the student in command, authorised
+            vm.bo_srec_on = function(){
+                var s = vm.bo_srec, b = vm.bookout;
+                return !!(s && !vm.bo_srec_off && b && b.pic && +b.pic.user_id === +s.student.id && b.authorised_solo);
+            };
+            vm.bo_srec_first = function(){ return (vm.bo_srec && vm.bo_srec.student.first_name) || 'the student'; };
+            vm.bo_srec_by_me = function(){ var s = vm.bo_srec; return !!(s && s.sent_by && +s.sent_by.id === +vm.user.id); };
+            vm.bo_srec_sent = function(){ var s = vm.bo_srec, u = s && s.sent_at ? BriefFlowData.fromUtc(s.sent_at) : null; return u ? u.time : ''; };
+            // the brief's "Might X go solo today?" lines are about a solo still to come: left out while the form records one that
+            // went, once its authorisation is on record (otherwise they hold the step that authorises it)
+            vm.bo_srec_hide_bfl = function(){ return vm.bo_srec_on() && !!(vm.bfl && vm.bfl.recYes()); };
+            vm.bo_srec_setup = function(){ vm.bo_srec_off = false; boSoloRecApply(); };
+            vm.bo_srec_leave = function(){
+                var b = vm.bookout, ins = boFind(vm.pics || [], 'user_id', b.instructor_id);
+                vm.bo_srec_off = true;
+                b.authorised_solo = false;
+                vm.onAuthorisedSoloChange();
+                if (ins) { b.pic = ins; $scope.update_pic(); }
+            };
+            function boSoloInit(booking){
+                var club = +booking.club_id || 0, ins = booking.instructor && +booking.instructor.id > 0 ? booking.instructor : null;
+                var stu = boFind(vm.pics || [], 'user_id', booking.user_id) || null;
+                var stName = stu ? ((stu.first_name || '') + ' ' + (stu.last_name || '')).trim() : '';
+                var acc = vm.user.access || {}, admin = (acc.manager || []).indexOf(club) > -1 || (acc.super_admin || []).indexOf(club) > -1 || !!acc.toaviate_staff;
+                var can = booking.solo_can || { answer: false, authorise: false };
+                var rec = angular.isObject(booking.solo_authorisation) ? booking.solo_authorisation : null;
+                var lessonBooking = !!(ins && +booking.user_id > 0 && +ins.id !== +booking.user_id);
+                vm.bfl_settled = !!(booking.potential_solo && booking.brief && booking.brief.briefed && rec && rec.source === 'brief');
+                vm.bfl = BriefFlowData.solo({
+                    where: 'bookout', club: club, booking: { id: +booking.id, start: booking.start },
+                    student: { id: +booking.user_id, first: stu ? stu.first_name : '', name: stName },
+                    instructor: ins ? { id: +ins.id, name: BriefFlowData.name(ins) } : null,
+                    course: vm.bookout.course_id ? { id: +vm.bookout.course_id, short: (booking.course && (booking.course.short_title || booking.course.title)) || '' } : (booking.course ? { id: +booking.course.id, short: booking.course.short_title || booking.course.title } : null),
+                    lessonId: vm.bookout.lesson_id || null, can: { answer: !!can.answer, authorise: !!can.authorise, enter_exam: admin },
+                    on: !!booking.potential_solo && lessonBooking, rec: rec,
+                    intent: function(){ return !!vm.solo_intent || !!(boAuthShown() && vm.bookout.authorised_solo); },
+                    changed: function(m){ if (m.on) { vm.solo_intent = m.q === 'yes' ? 'student_solo' : null; } },
+                    beforeLeave: function(act, row){
+                        vm.saveDraft();
+                        var ret = { state: 'dashboard.my_account.bookout_with_booking', params: { booking_id: vm.bookout.booking_id, lesson_id: vm.bookout.lesson_id || 0 }, label: 'book-out', at: Date.now() };
+                        if (act === 'review' && row && row.f && row.f.attempt_id) { ret.attempt_id = row.f.attempt_id; }
+                        try { $window.sessionStorage.setItem('bo_return', JSON.stringify(ret)); } catch (e) {}
+                    }
+                });
+                if (vm.bfl.on) { vm.solo_intent = vm.bfl.q === 'yes' ? 'student_solo' : null; }
+                vm.bfl.load();
+                // "From the brief": the booking was briefed and the viewer may open its brief
+                var br = booking.brief;
+                // "Change it on the brief" only for whoever may open it (fix 28 Nov, brief-review finding 2: the student was sent to
+                // "You can't open this brief")
+                vm.bfl_can_open = !!(br && br.can_open);
+                if (br && br.briefed && br.can_open) {
+                    var at = BriefFlowData.fromUtc(br.at), by = br.by ? BriefFlowData.name(br.by) : '';
+                    var L = booking.lesson, C = booking.course;
+                    vm.bfl_from = {
+                        byLine: 'Briefed' + (by ? ' by ' + by : '') + (at ? ' at ' + at.time : ''),
+                        lesson: L ? L.title : '', course: C ? C.title : '',
+                        crew: (ins ? (+ins.id === +vm.user.id ? 'You' : BriefFlowData.name(ins)) + ' instructing ' : '') + (stName || 'the student'),
+                        pill: null, before: angular.isObject(booking.before_sum) ? booking.before_sum : null
+                    };
+                }
+                boSoloPill();
+                boAfterInit(booking);
+                // the brief said "Briefed" as it left: say it here, now that the book-out has opened (once)
+                var h = BriefFlowData.take('briefed:' + (+booking.id));
+                if (h) {
+                    ToastService.success('Briefed', (h.first || 'The student') + ' briefed on ' + (h.short || 'the lesson') + ': booking out ' + (h.reg || (booking.plane && booking.plane.registration) || 'the aircraft'), { confetti: false });
+                    // what came from the brief marks itself once
+                    $timeout(function(){ BriefFlowData.flashOnce(document.getElementById('bfl-from'), true); BriefFlowData.flashOnce(document.getElementById('bo-course'), true); BriefFlowData.flashOnce(document.getElementById('bfl-solo'), true); }, 120);
+                }
+            }
+            // booked out, "After the flight" (28 Nov 2026): where the lesson goes from here — the booking's instructor only
+            vm.bfl_after = null;
+            vm.bfl_sheet = null;
+            var boAfterUnwatch = null;
+            function boAfterInit(booking){
+                if ($state.current.name !== 'dashboard.v2.booked_out') { return; }
+                var ins = booking.instructor;
+                if (!(ins && +ins.id > 0 && +ins.id === +vm.user.id && +booking.user_id !== +vm.user.id)) { return; }
+                var stu = boFind(vm.pics || [], 'user_id', booking.user_id), first = (stu && stu.first_name) || 'the student';
+                var end = boParseDate(booking.end);
+                vm.bfl_after = { first: first, solo: null, out: '', back: end ? $filter('date')(end, 'HH:mm') : '' };
+                // the sheet: the id the book-out answered with (kept for this page), else the open book-outs
+                var kept = null;
+                try { kept = +$window.sessionStorage.getItem('bo_pls_' + booking.id) || null; } catch (e) { kept = null; }
+                BriefFlowData.openSheets(vm.user.id).then(function(res){
+                    var rows = ((res && res.bookouts) || []).filter(function(x){ return +x.booking_id === +booking.id; }).sort(function(a, b){ return +b.id - +a.id; });
+                    var hit = kept ? (rows.filter(function(x){ return +x.id === kept; })[0] || rows[0]) : rows[0];
+                    vm.bfl_sheet = hit ? +hit.id : kept;
+                    // when it was booked out = the sheet's created_at, a UTC timestamp (the DB session is +00:00): read it through
+                    // fromUtc, never as wall-clock time (fix 28 Nov, brief-review finding 6: an hour early in summer)
+                    var u = hit && hit.created_at ? BriefFlowData.fromUtc(hit.created_at) : null;
+                    if (u && vm.bfl_after) { vm.bfl_after.out = u.time; }
+                    if (vm.bfl_after) { vm.bfl_after.intent = (hit && hit.solo_intent) || ''; }
+                    // Send solo was pressed on the book-in page (29 Nov 2026, polish fixes brief round 1; Fable 5.2 solo nit 2): the
+                    // card says so, never "Send solo … sends" again. solo_sent_at is UTC, like created_at
+                    var sent = hit && hit.solo_sent_at ? BriefFlowData.fromUtc(hit.solo_sent_at) : null;
+                    if (vm.bfl_after) { vm.bfl_after.sent = sent ? sent.time : ''; vm.bfl_after.sentBy = hit ? +hit.authorised_by || 0 : 0; }
+                });
+                // one watcher however often the booking is (re)loaded (brief-review nit 16)
+                if (boAfterUnwatch) { boAfterUnwatch(); }
+                boAfterUnwatch = $scope.$watch(function(){ var m = vm.bfl; return m ? [m.on, m.q, m.going(), m.recYes(), m.st, (vm.bfl_after && vm.bfl_after.intent) || '', (vm.bfl_after && vm.bfl_after.sent) || ''].join('|') : ''; }, function(){
+                    var m = vm.bfl; if (!vm.bfl_after || !m) { return; }
+                    if (vm.bfl_after.sent) {
+                        var by = vm.bfl_after.sentBy, me = +vm.user.id;
+                        vm.bfl_after.solo = 'Sent solo at ' + vm.bfl_after.sent + (by > 0 && by === me ? ', authorised by you' : '') + '. The airfield display shows STUDENT SOLO.';
+                        return;
+                    }
+                    /* nothing answered (a classic or older book-out): never "Dual only today" for a flight booked out as a potential
+                       solo — say what the book-in's Send solo then does (brief-fix finding 3: the classic rules); otherwise nothing */
+                    if (!m.rec) {
+                        var it = vm.bfl_after.intent;
+                        vm.bfl_after.solo = it ? 'Booked out as a potential ' + (it === 'solo_check' ? 'solo check' : 'student solo') + ', with nothing answered on the brief or at the book-out. If on the day you judge it right, Send solo, on the flight’s book-in page, checks what a first solo needs and sends ' + first + '.' : null;
+                        return;
+                    }
+                    if (!m.on && !m.rec) { vm.bfl_after.solo = null; return; }
+                    if (!m.going() && !m.recYes()) { vm.bfl_after.solo = 'Dual only today: no potential solo.'; return; }
+                    if (m.recYes()) {
+                        var d = m.auth.done || {};
+                        vm.bfl_after.solo = 'Authorised by ' + (m.you() ? 'you' : (d.by || m.insName())) + ' at ' + (d.at || '') + (m.rec.source === 'bookout' ? ', at the book-out' : ', on the brief') + '. If on the day you judge it right, Send solo, on the flight’s book-in page, sends ' + first + ' without asking again, and the airfield display lights up.';
+                        return;
+                    }
+                    var un = BriefFlowData.unmet(m);
+                    vm.bfl_after.solo = 'Not authorised' + (un.length ? ': ' + BriefFlowData.list(un) + ' ' + (un.length === 1 ? 'is' : 'are') + ' not met' : '') + '.';
+                });
+            }
+            vm.bfl_home = function(){
+                BriefFlowData.hand('home', +vm.bookout.booking_id || +$stateParams.booking_id);
+                $state.go('dashboard.manage_user');
+            };
+            vm.bfl_book_in = function(){
+                if (vm.bfl_sheet) { $state.go('dashboard.my_account.book_in', { id: vm.bfl_sheet }); }
+                else { $state.go('dashboard.my_account'); }
+            };
+            function boSoloRefused(data){
+                var m = vm.bfl, first = m ? m.first() : 'the student';
+                if (m && data.authorisation !== undefined) { m.rec = data.authorisation; if (m.rec && m.on) { m.q = m.rec.answer; } m.sync(); }
+                if (data.error === 'SOLO_NOT_ANSWERED') {
+                    ToastService.warning('Answer first', (m && !m.readOnly()) ? 'First: might ' + first + ' go solo ' + m.dayWord() + '? Answer Yes or No' : (data.message || 'The instructor answers “Might you go solo today?” first.'));
+                } else if (data.error === 'SOLO_NOT_AUTHORISED') {
+                    ToastService.warning('Not authorised yet', m && m.on ? 'The potential solo isn’t authorised yet: authorise it, or answer No' : (data.message || 'The potential solo isn’t authorised yet.'));
+                } else {
+                    var un = (data.unmet || []).map(function(u){ return u.name; });
+                    ToastService.warning('Not booked out', first + ' can’t go solo ' + (m ? m.dayWord() : 'today') + ': ' + (un.length ? BriefFlowData.list(un) + ' ' + (un.length === 1 ? 'is' : 'are') + ' not met' : 'a requirement is not met') + '. Answer No to fly the lesson dual.');
+                    if (m) { m.load(); }
+                }
+                $timeout(function(){ var el = document.getElementById('bfl-solo'); if (el) { BriefFlowData.jump(data.error === 'SOLO_NOT_ANSWERED' ? 'q' : (data.unmet && data.unmet[0] ? data.unmet[0].id : 'auth'), '#bfl-solo'); } else { vm.bo_goto('crew'); } }, 60);
+            }
+            function boSoloPill(){ if (vm.bfl_from) { vm.bfl_from.pill = vm.bfl && vm.bfl.on ? BriefFlowData.soloPill(vm.bfl) : null; } }
+            $scope.$watch(function(){ return vm.bfl ? [vm.bfl.q, vm.bfl.recYes()].join('|') : ''; }, boSoloPill);
+            // the course on the form decides the requirements
+            $scope.$watch(function(){ return vm.bookout && vm.bookout.course_id; }, function(cid, was){
+                if (!vm.bfl || cid === was || !(+cid > 0)) { return; }
+                var c = boFind(vm.courses || [], 'id', cid);
+                vm.bfl.setCourse({ id: +cid, short: c ? (c.short_title || c.title) : '' });
+            });
+            // "Might this flight go solo?" chosen on a lesson that was not a potential solo: the same list and authorisation
+            $scope.$watch(function(){ return vm.solo_intent + '|' + !!(vm.bookout && vm.bookout.authorised_solo); }, function(){ if (vm.bfl) { vm.bfl.sync(); } });
+            vm.bfl_back = function(){
+                vm.saveDraft();
+                var b = vm.bookout;
+                BriefFlowData.hand('back:' + (+b.booking_id), 1);
+                ToastService.success('Back to the brief', 'Your book-out is kept as you left it', { confetti: false });
+                $state.go('dashboard.manage_user.briefing_lesson', { booking_id: b.booking_id, lesson_id: b.lesson_id || 0, club_id: b.club_id });
+            };
+            vm.bfl_my_account = function(){ vm.saveDraft(); };
+            // settled on the brief (and still so): the step is one read-only line, changed only on the brief
+            vm.bfl_ro = function(){ var m = vm.bfl; return !!(vm.bfl_settled && m && m.on && (m.q === 'no' || m.recYes())); };
+            // the read-only line when the brief settled it: "Potential solo authorised by you, Alex Reynier, at 10:52 today"
+            vm.bfl_authd = function(){
+                var m = vm.bfl; if (!m || !m.recYes()) { return ''; }
+                var d = m.auth.done || {}, you = m.you();
+                return 'Potential solo authorised by ' + (you ? 'you, ' + (d.name || m.insName()) + ',' : (d.by || m.insName())) + ' at ' + (d.at || '') + ' ' + m.doneDayWord();
+            };
+            vm.bfl_authd_sub = function(){
+                var m = vm.bfl; if (!m) { return ''; }
+                var c = m.count, met = m.rec && m.rec.met != null ? +m.rec.met : c.met;
+                /* "with all 3 of 3 requirements met" (drawn); one requirement: "with the 1 requirement met" (28 Nov 2026, brief usability) */
+                var how = !c.of ? '' : (+c.of === 1 && met === 1) ? ', with the 1 requirement met' : ', with ' + (met === +c.of ? 'all ' : '') + met + ' of ' + c.of + ' requirements met';
+                return 'On the brief' + how + '. ' + (m.mine() ? 'Whether you go is your instructor’s call on the day.' : 'Whether ' + m.first() + ' goes is still your call on the day.') + ' Read only here.';
+            };
+
             // ── draft: the pre-solo panel's "Review now" leaves and comes back ──
             // sessionStorage bo_draft_<booking_id>: what the pilot entered (not the
             // booking's own data), with a timestamp; restored once the page's
@@ -3757,6 +4053,7 @@ OLD VERSION FOR LEGACY PURPOSES
                     },
                     solo_intent: vm.solo_intent || null,
                     authorised_solo: !!b.authorised_solo,
+                    lesson_id: b.lesson_id || 0,   // 28 Nov 2026 (package brief): the lesson is kept with the draft
                     instructor_pax: vm.bo_instr.pax === true,   // 24 Nov 2026: the instructor aboard only as a passenger
                     course_id: b.selected_course ? b.selected_course.id : null,
                     tuition_id: b.tuition_required ? b.tuition_required.id : null,
@@ -3828,6 +4125,9 @@ OLD VERSION FOR LEGACY PURPOSES
                 }
 
                 vm.solo_intent = (d.solo_intent === 'student_solo' || d.solo_intent === 'solo_check') ? d.solo_intent : null;
+                // a potential solo's answer lives on the server, never in the draft (28 Nov 2026)
+                if (vm.bfl && vm.bfl.on) { vm.solo_intent = vm.bfl.q === 'yes' ? 'student_solo' : null; }
+                if (!(+b.lesson_id > 0) && +d.lesson_id > 0) { b.lesson_id = +d.lesson_id; vm.bo_lesson_id = b.lesson_id; }
                 b.authorised_solo = !!d.authorised_solo;
                 vm.bo_instr.pax = d.instructor_pax === true;   // 24 Nov 2026: the instructor aboard only as a passenger
                 b.is_current = !!d.is_current;

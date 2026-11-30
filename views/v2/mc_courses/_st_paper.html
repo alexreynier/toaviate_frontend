@@ -1,0 +1,64 @@
+<!-- Record a skill test / Record the retest, from a paper form (course-skilltest.js recDlg; 28 Nov 2026 build, package
+     skilltests; admins). Scope: dl (McCrsStPaperController), compiled onto <body> by McCrsSkillTests.paper(). Esc = the ×.
+     ta-dlg-trap (the built focus trap): Tab stays inside the dialog. -->
+<div class="ta-dlg-scrim" ng-click="dl.close()" ta-esc="dl.close()">
+  <div class="ta-dlg" data-e2e="st-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="crs-st-rec-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-clipboard-check"></i>{{ dl.C }} · from a paper form</div>
+      <div class="ta-dlg__title" id="crs-st-rec-t">{{ dl.re ? 'Record the retest' : 'Record a skill test' }}</div>
+      <div class="ta-dlg__sub" ng-if="dl.sub">{{ dl.sub }}</div></div>
+
+    <div class="ta-dlg__body" ng-if="dl.loading"><mc-skel n="4"></mc-skel></div>
+    <div class="ta-dlg__body" ng-if="!dl.loading && dl.err"><div class="ta-note ta-note--bad"><i class="fas fa-exclamation-triangle"></i><div>{{ dl.err }}</div></div></div>
+
+    <div class="ta-dlg__body" ng-if="!dl.loading && !dl.err && dl.op">
+      <div class="ta-note ta-note--info" ng-if="dl.a"><i class="fas fa-calendar-check"></i><div ng-bind-html="dl.arrNote"></div></div>
+      <div class="ta-note" ng-if="!dl.a"><i class="fas fa-file-alt"></i><div><b>For a paper result.</b> The examiner gave us a paper form: record what it says, with the signed form attached. A test arranged in ToAviate is recorded by its examiner on their own page.</div></div>
+
+      <div class="ta-field" ng-class="{'ta-field--error': dl.x.err === 'who'}"><label class="ta-label" for="crs-st-pwho">Student</label>
+        <mc-pick ng-model="dl.x.who" list="dl.students" pick-id="crs-st-pwho" noun="student" icon="fa-user-graduate" disabled="!!dl.a" error="dl.x.err === 'who'" on-change="dl.whoPicked(value)" wide></mc-pick>
+        <span class="ta-field__msg" ng-if="dl.x.err === 'who'">{{ dl.msg('who') }}</span>
+        <span class="ta-hint" ng-if="dl.x.err !== 'who'">Enrolled on {{ dl.C }}</span></div>
+      <div class="ta-note ta-note--warn" ng-if="dl.reNote"><i class="fas fa-redo"></i><div ng-bind-html="dl.reNote"></div></div>
+
+      <div class="ta-field" ng-class="{'ta-field--error': dl.x.err === 'date'}"><span class="ta-label">Flown on</span>
+        <ta-date-picker ng-model="dl.x.date" format="short" block="true" sr-label="Flown on" options="dl.dayOpts" ng-change="dl.picked()"></ta-date-picker>
+        <span class="ta-field__msg" ng-if="dl.x.err === 'date'">{{ dl.msg('date') }}</span></div>
+      <div class="crs-form__row">
+        <div class="ta-field" ng-class="{'ta-field--error': dl.x.err === 'ex'}"><label class="ta-label" for="crs-st-pex">Examiner</label>
+          <mc-pick ng-model="dl.x.ex" list="dl.exRows" pick-id="crs-st-pex" noun="examiner" icon="fa-user-tie" placeholder="Choose a name" error="dl.x.err === 'ex'" on-change="dl.picked()"></mc-pick>
+          <span class="ta-field__msg" ng-if="dl.x.err === 'ex'">{{ dl.msg('ex') }}</span>
+          <span class="ta-hint" ng-if="dl.x.err !== 'ex'">Who may examine the {{ dl.T.title }}, as kept in Instructors</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': dl.x.err === 'ac'}"><label class="ta-label" for="crs-st-pac">Aircraft</label>
+          <mc-ac-pick ng-model="dl.x.ac" key="id" list="dl.acList" pick-id="crs-st-pac" placeholder="Registration" error="dl.x.err === 'ac'" on-change="dl.picked()"></mc-ac-pick>
+          <span class="ta-field__msg" ng-if="dl.x.err === 'ac'">{{ dl.msg('ac') }}</span></div>
+      </div>
+
+      <div class="ta-field" ng-if="!dl.re" ng-class="{'ta-field--error': dl.x.err === 'res'}"><span class="ta-label" id="crs-st-res">Result</span>
+        <div class="ta-seg ta-seg--row" ng-attr-style="--seg-n:{{ dl.resSeg.length }}" role="radiogroup" aria-labelledby="crs-st-res"><button type="button" class="ta-seg__opt" ng-repeat="r in dl.resSeg track by r[0]" ng-class="{'ta-seg__opt--on': dl.x.res === r[0]}" role="radio" aria-checked="{{ dl.x.res === r[0] ? 'true' : 'false' }}" ng-click="dl.resPick(r[0])" no-busy-guard><i class="fas {{ r[2] }}"></i>{{ r[1] }}</button></div>
+        <span class="ta-field__msg" ng-if="dl.x.err === 'res'">{{ dl.msg('res') }}</span></div>
+
+      <div class="ta-field" ng-if="dl.showSecs" ng-class="{'ta-field--error': dl.x.err === 'sec'}"><span class="ta-label">{{ dl.re ? 'The sections flown again' : 'Sections' }}</span>
+        <div class="crs-st__secs">
+          <div class="crs-st__sec" ng-repeat="z in dl.secRows track by z.key"><span><b>{{ z.key }}</b> {{ z.title }}</span>
+            <div class="ta-seg ta-seg--row" ng-attr-style="--seg-n:{{ dl.secOpts.length }}" role="radiogroup" aria-label="Section {{ z.key }}"><button type="button" class="ta-seg__opt" ng-repeat="v in dl.secOpts track by v[0]" ng-class="{'ta-seg__opt--on': dl.x.sec[z.key] === v[0]}" role="radio" aria-checked="{{ dl.x.sec[z.key] === v[0] ? 'true' : 'false' }}" ng-click="dl.secPick(z.key, v[0])" no-busy-guard>{{ v[1] }}</button></div></div>
+        </div>
+        <span class="ta-field__msg" ng-if="dl.x.err === 'sec'">{{ dl.msg('sec') }}</span>
+        <span class="ta-hint" ng-if="dl.x.err !== 'sec'">{{ dl.re ? 'Any section not passed means the whole test is flown again.' : 'From the examiner’s report.' }}</span></div>
+
+      <div class="ta-field" ng-class="{'ta-field--error': dl.x.err === 'file'}"><span class="ta-label">The signed form</span>
+        <div class="ta-chips crs-wrapchips"><span class="ta-tag ta-tag--wrap" ng-repeat="f in dl.x.files track by f.id"><i class="fas {{ f.ic }}"></i>{{ f.name }}<button type="button" class="ta-link crs-st__fx" ng-click="dl.dropFile(f)" aria-label="Take {{ f.name }} off" no-busy-guard><i class="fas fa-times"></i></button></span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="dl.pick()" ng-disabled="dl.uploading" no-busy-guard><span class="ta-spin ta-spin--dark" ng-if="dl.uploading"></span><i class="fas fa-paperclip" ng-if="!dl.uploading"></i>{{ dl.uploading ? 'Sending…' : dl.x.files.length ? 'Add another file' : 'Choose a file' }}</button></div>
+        <input type="file" id="crs-st-file" class="crs-hidden" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" multiple crs-file="dl.files(files)">
+        <span class="ta-field__msg" ng-if="dl.x.err === 'file'">{{ dl.msg('file') }}</span>
+        <span class="ta-hint" ng-if="dl.x.err !== 'file'">{{ dl.fileHint }}</span></div>
+
+      <mc-delta rows="dl.delta" mod="stack" ng-if="dl.delta"></mc-delta>
+      <mc-effects items="dl.fx" ng-if="dl.fx"></mc-effects>
+    </div>
+
+    <div class="ta-dlg__ft"><span class="crs-line"><i class="fas fa-user-shield"></i> Admins</span><span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Cancel</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="dl.save()" ng-disabled="dl.loading || dl.err || dl.saving || dl.uploading"><span class="ta-spin" ng-if="dl.saving"></span><i class="fas fa-check" ng-if="!dl.saving"></i>Record it</button></div>
+  </div>
+</div>

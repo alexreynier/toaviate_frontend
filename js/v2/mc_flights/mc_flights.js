@@ -792,10 +792,12 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
     };
     function ccUndo(C, f) {
         var p = C.p, ins = p.instructor ? ((p.instructor.first_name || '') + ' ' + (p.instructor.last_name || '')).trim() : '', out = [], split = p.split;
-        out.push([null, 'quiet', '<b>' + esc(C.name) + ' is taken off the flight.</b> It leaves their logbook and their account' + (ins ? ', and ' + esc(ins) + '’s hours' : '') + '.']);
+        // final fix 6 (30 Nov 2026; Fable 5.2 final-confirm5 nit 3): an imported lesson's user IS its instructor: never the same name twice
+        var same = ins && ins === C.name;
+        out.push([null, 'quiet', '<b>' + esc(C.name) + ' is taken off the flight.</b> It leaves their logbook and their account' + (same ? ', and their hours as its instructor' : (ins ? ', and ' + esc(ins) + '’s hours' : '')) + '.']);
         if (C.theirs) { out.push([null, 'careful', '<b>The other half’s pilot is taken off it too.</b> It leaves their logbook and their account.']); }
         if (split) { out.push([null, 'quiet', '<b>This is half of a split flight.</b> Both halves are released and put back together as one flight.']); }
-        out.push([null, 'quiet', 'The booking is cancelled.']);
+        if (p.booking) { out.push([null, 'quiet', 'The booking is cancelled.']); }   // only a flight that has one (final fix 6)
         (f.invoices || []).forEach(function (i) {
             var paid = /^(paid|confirmed|paid_out)$/.test(i.status);
             if (/^(voided|void|credited|cancelled|refunded)$/.test(i.status)) { return; }

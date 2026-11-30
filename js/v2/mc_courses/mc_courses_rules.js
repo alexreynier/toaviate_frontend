@@ -38,7 +38,7 @@ function McCrsChecksController($scope, $state, McCrsData, McCrsKit, McClub, Toas
         McCrsData.policy(vm.club, p).then(function (d) {
             vm.busy = false;
             if (!d || d.success === false) { vm.policy = was; K.failed(d); return; }
-            ToastService.success('Solo book-outs: ' + K.POLICY.filter(function (x) { return x[0] === p; })[0][1].toLowerCase(), '');
+            ToastService.success('A licensed pilot’s checks at book-out: ' + K.POLICY.filter(function (x) { return x[0] === p; })[0][1].toLowerCase(), '');
         });
     };
     vm.open = function (r) { $state.go('dashboard.v2.mc_course', { course_id: r.id, tab: 'req' }); };

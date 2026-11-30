@@ -173,6 +173,9 @@ app.factory('CaaFormsService', CaaFormsService);
             srg2129:            { title: 'SRG2129 — failure report',                     category: 'skill_test',   family: 'skill_test' },
             srg1176:            { title: 'SRG1176 — IMC / IR(R) test report',            category: 'skill_test',   family: 'skill_test' },
             srg2199:            { title: 'SRG2199 — examiner record',                    category: 'skill_test',   family: 'skill_test' },
+            // 28 Nov 2026 (caatpl): the CAA's NPPL(A) report from CAP 3181 (no form number). Words only: it is NOT offered
+            // (the backend leaves it out of GET caa_forms/types, so no picker lists it) until the owner says so.
+            nppl_skill_test:    { title: 'CAP 3181 — NPPL(A) skill test report',         category: 'skill_test',   family: 'skill_test' },
             certified_true_copy:{ title: 'Certified true copy',                          category: 'certification',family: 'true_copy' },
             caa5016:            { title: 'CAA5016 — LAPL/PPL course completion',         category: 'certificate',  family: 'caa_certificate' },
             caa5017:            { title: 'CAA5017 — Night Rating course completion',     category: 'certificate',  family: 'caa_certificate' },
@@ -280,12 +283,62 @@ app.factory('CaaFormsService', CaaFormsService);
         };
 
         // SRG2129 carries two extra free-text blocks.
-        SCHEMAS.srg2129 = SCHEMAS.skill_test.concat([
+        // 28 Nov 2026 (caatpl): + the "Reasons for failure" table row by row (type 'rows': ≤ 6 rows of Section · Sub section ·
+        // Reasons), the Attempt box and the aircraft category tick. Fields marked v2:true are drawn by the v2 CAA form page
+        // only: schema(t) leaves them out (the classic editor has no control for them), schema(t, true) and the read-only
+        // displayGroups() include them, so a classic page still READS what a skill test filled in.
+        // 29 Nov 2026 (polish fix caaform r1): on SRG2129 the rating_tested box is "(Specify type of test or assessment)"
+        // (srg2129/issue_04.map.php), not a type rating: its own label there, the other forms unchanged
+        SCHEMAS.srg2129 = SCHEMAS.skill_test.map(function (g) {
+            if (g.title !== 'Test details') { return g; }
+            return angular.extend({}, g, { fields: g.fields.map(function (d) {
+                return d.key === 'rating_tested' ? angular.extend({}, d, { label: 'Type of test or assessment', hint: 'The test this report is for, e.g. "PPL(A) skill test"' }) : d;
+            }) });
+        }).concat([
             { title: 'Failure details', icon: 'fa-exclamation-triangle', fields: [
-                { key: 'failed_items',   label: 'Failed items',   type: 'textarea', full: true },
-                { key: 'retest_details', label: 'Retest details', type: 'textarea', full: true }
+                { key: 'failure_rows',   label: 'Reasons for failure', type: 'rows', full: true, v2: true, max: 6,
+                  cols: [{ key: 'section', label: 'Section', max: 10 }, { key: 'sub', label: 'Sub section', max: 20 }, { key: 'reason', label: 'Reasons', max: 200 }] },
+                // 28 Nov 2026 (caatpl fix, review 13): "Sections passed" ("1, 2, 3, 4"), the page's row only (no box on the CAA form)
+                { key: 'sections_passed', label: 'Sections passed', type: 'text', v2: true },
+                // hideWith: the v2 page leaves the old block out once a reasons row is filled in (the PDF then never prints it)
+                { key: 'failed_items',   label: 'Failed items',   type: 'textarea', full: true, hideWith: 'failure_rows' },
+                { key: 'retest_details', label: 'Retest details', type: 'textarea', full: true },
+                { key: 'attempt',        label: 'Attempt',        type: 'text', v2: true },
+                { key: 'aircraft_category', label: 'Aircraft category', type: 'select', v2: true, options: ['aeroplane'], optionLabels: { aeroplane: 'Aeroplane' } }
             ]}
         ]);
+
+        // 28 Nov 2026 (caatpl): SRG2128, SRG2130 and the NPPL(A) report (CAP 3181) print section 3, the training organisation
+        // (the club, its CAA approval reference, who recommended the applicant, the day training was completed), the Attempt and
+        // the Re-test Sections boxes, and a retest's first attempt. v2:true, as above. `key: 'org'` marks the group (the v2
+        // page keeps these labels as they are).
+        function skillTestWithOrg() {
+            return SCHEMAS.skill_test.map(function (g) {
+                if (g.title === 'Test details') {
+                    return angular.extend({}, g, { fields: g.fields.concat([
+                        { key: 'attempt',         label: 'Attempt',              type: 'text', v2: true },
+                        // hideEmpty: a first attempt's page leaves the retest rows out (caatpl fix, review nit 16)
+                        { key: 'retest_sections', label: 'Sections flown again', type: 'text', v2: true, hideEmpty: true }
+                    ]) });
+                }
+                if (g.title === 'Result') {
+                    var f = g.fields.slice();   // straight after the result, as drawn
+                    f.splice(1, 0,{ key: 'earlier_attempt', label: 'Sections from the first attempt', type: 'textarea', full: true, v2: true, hideEmpty: true });
+                    return angular.extend({}, g, { fields: f });
+                }
+                return g;
+            }).concat([
+                { key: 'org', title: 'Training organisation', icon: 'fa-building', fields: [
+                    { key: 'ato_dto_name',            label: 'Organisation',            type: 'text', v2: true },
+                    { key: 'ato_dto_ref',             label: 'Approval reference',      type: 'text', v2: true },
+                    { key: 'recommended_by',          label: 'Recommended by',          type: 'text', v2: true },
+                    { key: 'training_completed_date', label: 'Date training completed', type: 'date', v2: true }
+                ]}
+            ]);
+        }
+        SCHEMAS.srg2128 = skillTestWithOrg();
+        SCHEMAS.srg2130 = skillTestWithOrg();
+        SCHEMAS.nppl_skill_test = skillTestWithOrg();
 
         // Official CAA course-completion certificates (CAA5016/5017/5019/5020).
         // Identical field set; only the certificate_for vocabulary differs —
@@ -322,21 +375,33 @@ app.factory('CaaFormsService', CaaFormsService);
         SCHEMAS.caa5020 = caaCertificateSchema('Rating', ['aerobatic', 'banner_towing', 'mountain', 'flight_test'],
             { aerobatic: 'Aerobatic', banner_towing: 'Banner towing', mountain: 'Mountain', flight_test: 'Flight test' });
 
-        s.schema = function(form_type){
-            if (SCHEMAS[form_type]) { return SCHEMAS[form_type]; }   // per-type overrides (srg2129, caa50xx)
-            var fam = s.familyOf(form_type);
-            return (fam && SCHEMAS[fam]) || [APPLICANT_GROUP];
+        // all = true: every field, the v2-only ones (v2:true) included. Without it (the classic editor) those are left
+        // out; the answer is cached per type so the same object comes back each time.
+        var classicCache = {};
+        s.schema = function(form_type, all){
+            var groups = SCHEMAS[form_type];   // per-type overrides (srg2129, srg2128, srg2130, caa50xx)
+            if (!groups) { var fam = s.familyOf(form_type); groups = (fam && SCHEMAS[fam]) || [APPLICANT_GROUP]; }
+            if (all) { return groups; }
+            var hasV2 = groups.some(function(g){ return g.fields.some(function(f){ return f.v2; }); });
+            if (!hasV2) { return groups; }
+            if (!classicCache[form_type]) {
+                classicCache[form_type] = groups.map(function(g){
+                    return angular.extend({}, g, { fields: g.fields.filter(function(f){ return !f.v2; }) });
+                }).filter(function(g){ return g.fields.length > 0; });
+            }
+            return classicCache[form_type];
         };
 
         // Read-only rows for the view page + public signing page: only the
         // populated fields, formatted for humans.
         s.displayGroups = function(form_type, form_data) {
             var data = form_data || {};
-            return s.schema(form_type).map(function(group) {
+            return s.schema(form_type, true).map(function(group) {
                 var rows = [];
                 group.fields.forEach(function(f) {
                     var v = data[f.key];
                     if (v === undefined || v === null || v === '') { return; }
+                    if (f.type === 'rows' && !(angular.isArray(v) && v.length)) { return; }
                     rows.push({ label: f.label, value: formatValue(f, v) });
                 });
                 return { title: group.title, icon: group.icon, rows: rows };
@@ -345,6 +410,13 @@ app.factory('CaaFormsService', CaaFormsService);
 
         function formatValue(field, v) {
             if (field.type === 'bool') { return (v && v !== '0') ? 'Yes' : 'No'; }
+            // a table's rows on one line each ("Section 3 · En-route procedures"), joined for a plain text cell
+            if (field.type === 'rows') {
+                return (angular.isArray(v) ? v : []).map(function(r){
+                    r = r || {};
+                    return ['Section ' + (r.section || '?') + (r.sub ? ' (' + r.sub + ')' : ''), r.reason || ''].filter(Boolean).join(' · ');
+                }).join('; ');
+            }
             if (field.type === 'date' && window.moment && moment(v, 'YYYY-MM-DD', true).isValid()) {
                 return moment(v, 'YYYY-MM-DD').format('DD MMM YYYY');
             }

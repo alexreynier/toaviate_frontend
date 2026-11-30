@@ -1,0 +1,73 @@
+<!-- Arrange a skill test / Change {Hana}’s skill test (course-skilltest.js arrDlg; 28 Nov 2026 build, package skilltests).
+     Scope: dl (McCrsStArrangeController), compiled onto <body> by McCrsSkillTests.arrange(). Esc = the × (ta-esc).
+     ta-dlg-trap (the built focus trap): Tab stays inside the dialog. -->
+<div class="ta-dlg-scrim" ng-click="dl.close()" ta-esc="dl.close()">
+  <div class="ta-dlg" data-e2e="st-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="crs-st-arr-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-calendar-plus"></i>{{ dl.C }}</div>
+      <div class="ta-dlg__title" id="crs-st-arr-t">{{ dl.editing ? 'Change ' + dl.W.first(dl.old.student.name) + '’s skill test' : 'Arrange a skill test' }}</div>
+      <div class="ta-dlg__sub" ng-if="dl.T">{{ dl.T.title }}{{ dl.editing ? ': the day, the aircraft or the examiner' : ': the student, the day, the aircraft and the examiner' }}</div></div>
+
+    <div class="ta-dlg__body" ng-if="dl.loading"><mc-skel n="4"></mc-skel></div>
+    <div class="ta-dlg__body" ng-if="!dl.loading && dl.err"><div class="ta-note ta-note--bad"><i class="fas fa-exclamation-triangle"></i><div>{{ dl.err }}</div></div></div>
+
+    <div class="ta-dlg__body" ng-if="!dl.loading && !dl.err && dl.op">
+      <!-- the student -->
+      <div class="ta-field" ng-class="{'ta-field--error': dl.bad('who')}"><label class="ta-label" for="crs-st-who">Student</label>
+        <mc-pick ng-model="dl.x.who" list="dl.students" pick-id="crs-st-who" noun="student" icon="fa-user-graduate" disabled="dl.editing" error="dl.bad('who')" on-change="dl.whoPicked(value)" wide sub-wrap></mc-pick>
+        <span class="ta-field__msg" ng-if="dl.bad('who')">{{ dl.msg('who') }}</span>
+        <span class="ta-hint" ng-if="!dl.bad('who')">{{ dl.editing ? 'To arrange someone else’s test, call this one off' : 'On ' + dl.C + ', furthest on first' }}</span></div>
+
+      <!-- after a partial pass: what is flown · after a fail: the whole test · changing a retest: what carries over -->
+      <div class="ta-field" ng-if="dl.partial"><span class="ta-label" id="crs-st-re">What is flown</span>
+        <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-labelledby="crs-st-re"><button type="button" class="ta-seg__opt" ng-repeat="r in dl.reSeg track by r[0]" ng-class="{'ta-seg__opt--on': dl.x.re === r[0]}" role="radio" aria-checked="{{ dl.x.re === r[0] ? 'true' : 'false' }}" ng-click="dl.rePick(r[0])" no-busy-guard><i class="fas {{ r[2] }}"></i>{{ r[1] }}</button></div>
+        <span class="ta-hint">The partial pass of {{ dl.partial.date | mcDate }} left {{ dl.W.secList(dl.partial.out) }} to fly again; the sections passed then stay passed. How long that holds is a CAA rule to check.</span></div>
+      <div class="ta-note ta-note--warn" ng-if="dl.failed"><i class="fas fa-redo"></i><div><b>{{ dl.first }}’s last test was not passed.</b> The whole test is flown again.</div></div>
+      <div class="ta-note" ng-if="dl.editCarry"><i class="fas fa-redo"></i><div ng-bind-html="dl.editCarry"></div></div>
+
+      <!-- the day (the app's date picker), the start and how long the aircraft is booked -->
+      <div class="ta-field"><span class="ta-label">Day</span>
+        <ta-date-picker ng-model="dl.x.date" format="short" block="true" sr-label="Day" options="dl.dayOpts" ng-change="dl.datePicked()"></ta-date-picker></div>
+      <div class="crs-form__row">
+        <div class="ta-field" ng-class="{'ta-field--error': dl.bad('from')}"><label class="ta-label" for="crs-st-from">Starts at</label>
+          <mc-pick ng-model="dl.x.from" list="dl.times" pick-id="crs-st-from" noun="time" icon="fa-clock" placeholder="Choose a time" error="dl.bad('from')" on-change="dl.fromPicked(value)"></mc-pick>
+          <span class="ta-field__msg" ng-if="dl.bad('from')">{{ dl.msg('from') }}</span>
+          <span class="ta-hint" ng-if="!dl.bad('from')">{{ dl.to ? 'Ends at ' + dl.to + ', club time' : dl.lateToday ? 'No start is left today for ' + dl.W.hm(+dl.x.len) + ': choose another day' : 'Club time' }}</span></div>
+        <div class="ta-field"><span class="ta-label" id="crs-st-len">The aircraft is booked for</span>
+          <div class="ta-seg ta-seg--row" style="--seg-n:5" role="radiogroup" aria-labelledby="crs-st-len"><button type="button" class="ta-seg__opt" ng-repeat="l in dl.LENS track by l[0]" ng-class="{'ta-seg__opt--on': dl.lenSel() === l[0]}" role="radio" aria-checked="{{ dl.lenSel() === l[0] ? 'true' : 'false' }}" ng-click="dl.lenPick(l[0])" no-busy-guard>{{ l[1] }}</button></div>
+          <div class="crs-st__lenx" ng-if="dl.lenSel() === 'other'"><mc-pick ng-model="dl.lenX" list="dl.LEN_ALL" pick-id="crs-st-lenx" noun="length" icon="fa-hourglass-half" placeholder="Choose a length" label="How long" on-change="dl.lenPicked(value)"></mc-pick></div>
+          <span class="ta-hint">{{ dl.lenHint }}</span></div>
+      </div>
+
+      <!-- the aircraft: free for the whole slot first, the others say what is in the way -->
+      <div class="ta-field" ng-class="{'ta-field--error': dl.bad('ac')}"><label class="ta-label" for="crs-st-ac">Aircraft</label>
+        <mc-ac-pick ng-model="dl.x.ac" key="id" list="dl.acList" recent="dl.free" recent-label="{{ dl.freeLabel }}" pick-id="crs-st-ac" error="dl.bad('ac')" on-change="dl.acPicked(value)" wide sub-wrap></mc-ac-pick>
+        <span class="ta-field__msg" ng-if="dl.bad('ac')">{{ dl.msg('ac') }}</span>
+        <span class="ta-hint" ng-if="!dl.bad('ac') && !dl.x.from">Choose the start time to see which aircraft are free</span>
+        <span class="ta-hint" ng-if="!dl.bad('ac') && dl.x.from && dl.slotReady && !dl.noneFree">Free for all of {{ dl.x.from }}–{{ dl.to }} first; the others say what is in the way</span>
+        <span class="ta-hint" ng-if="!dl.bad('ac') && dl.x.from && dl.noneFree"><b>No aircraft is free for all of {{ dl.x.from }}–{{ dl.to }} on {{ dl.x.date | mcDay }}.</b><span ng-if="dl.nearest"> {{ dl.near }}<button type="button" class="ta-link" ng-click="dl.useNearest()" no-busy-guard>use {{ dl.nearest.from }}</button></span><span ng-if="!dl.nearest"> Try a shorter time or another day.</span></span></div>
+      <div class="ta-note ta-note--warn" ng-if="dl.move"><i class="fas fa-random"></i><div><span ng-bind-html="dl.move"></span>
+        <label class="ta-check crs-st__ack"><input type="checkbox" ng-model="dl.x.mv" ng-change="dl.tick()">{{ dl.moveTick }}</label>
+        <span class="ta-field__msg crs-st__ackmsg" ng-if="dl.x.err === 'mv'">{{ dl.msg('mv') }}</span></div></div>
+
+      <!-- the examiner: everyone who may examine this test (Instructors); a retest's own examiner first -->
+      <div class="ta-field" ng-class="{'ta-field--error': dl.bad('ex')}"><label class="ta-label" for="crs-st-ex">Examiner</label>
+        <mc-pick ng-model="dl.x.ex" list="dl.exRows" pick-id="crs-st-ex" noun="examiner" icon="fa-user-tie" error="dl.bad('ex')" on-change="dl.exPicked(value)" wide sub-wrap></mc-pick>
+        <span class="ta-field__msg" ng-if="dl.bad('ex')">{{ dl.msg('ex') }}</span>
+        <span class="ta-hint" ng-if="!dl.bad('ex')">{{ dl.exHint }}</span></div>
+      <div class="ta-note ta-note--info" ng-if="dl.otherEx"><i class="fas fa-file-signature"></i><div ng-bind-html="dl.otherEx"></div></div>
+      <div class="ta-note ta-note--warn" ng-if="dl.share"><i class="fas fa-balance-scale"></i><div><span ng-bind-html="dl.share"></span>
+        <label class="ta-check crs-st__ack"><input type="checkbox" ng-model="dl.x.ack" ng-change="dl.tick()">{{ dl.shareTick }}</label>
+        <span class="ta-field__msg crs-st__ackmsg" ng-if="dl.x.err === 'ack'">{{ dl.msg('ack') }}</span></div></div>
+
+      <!-- what it does -->
+      <mc-delta rows="dl.delta" mod="stack" ng-if="dl.delta"></mc-delta>
+      <mc-effects items="dl.fx" ng-if="dl.fx"></mc-effects>
+      <div class="ta-note" ng-if="dl.editing && dl.same"><i class="fas fa-equals"></i><div>Nothing is changed yet.</div></div>
+    </div>
+
+    <div class="ta-dlg__ft"><span class="crs-line"><i class="fas fa-lock"></i> For {{ dl.C }}</span><span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Cancel</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="dl.save()" ng-disabled="dl.loading || dl.err || dl.saving || (dl.editing && dl.same)"><span class="ta-spin" ng-if="dl.saving"></span><i class="fas fa-check" ng-if="!dl.saving"></i>{{ dl.editing ? 'Save the changes' : 'Arrange it' }}</button></div>
+  </div>
+</div>

@@ -15,7 +15,7 @@
       </div>
       <div class="crs-lhd__main"><span class="crs-mark crs-mark--lg" ng-class="{'crs-mark--solo': vm.l.kind === 'solo', 'crs-mark--ground': vm.l.kind === 'ground'}">{{ vm.l.n }}</span>
         <div class="crs-lhd__ttl"><h2><span class="crs-code" ng-if="vm.l.code">{{ vm.l.code }}</span>{{ vm.l.title }}</h2>
-          <p><span class="ta-pill ta-pill--{{ vm.K.kindPill(vm.l)[0] }}" ng-if="vm.K.kindPill(vm.l)"><i class="fas {{ vm.K.kindPill(vm.l)[2] }}"></i>{{ vm.K.kindPill(vm.l)[1] }}</span><span class="ta-pill" ng-if="!vm.K.kindPill(vm.l)"><i class="fas fa-user-friends"></i>Dual</span><span ng-repeat="t in vm.headLine() track by $index">{{ t }}</span></p></div></div>
+          <p><span class="ta-pill ta-pill--{{ vm.K.kindPill(vm.l)[0] }}" ng-if="vm.K.kindPill(vm.l)"><i class="fas {{ vm.K.kindPill(vm.l)[2] }}"></i>{{ vm.K.kindPill(vm.l)[1] }}</span><span class="ta-pill" ng-if="!vm.K.kindPill(vm.l)"><i class="fas fa-user-friends"></i>Dual</span><span class="ta-pill ta-pill--info ta-pill--wrap" ng-if="vm.psIsFirst()"><i class="fas fa-flag" aria-hidden="true"></i>First solo: the requirements start here</span><span ng-repeat="t in vm.headLine() track by $index">{{ t }}</span></p></div></div>
     </section>
     <div class="mc-tabsrow"><div class="ta-tabs" role="tablist" aria-label="{{ vm.l.name }}">
       <button type="button" class="ta-tab" ng-repeat="t in vm.tabs() track by t[0]" ng-class="{'ta-tab--on': vm.tab === t[0]}" role="tab" aria-selected="{{ vm.tab === t[0] ? 'true' : 'false' }}" ng-click="vm.setTab(t[0])" no-busy-guard><i class="fas {{ t[1] }}"></i>{{ t[2] }}<span class="ta-tab__n" ng-if="t[3] !== undefined">{{ t[3] }}</span></button>
@@ -40,7 +40,9 @@
             <div class="ta-field" ng-if="!vm.hire"><span class="ta-label">How it is flown</span>
               <div class="crs-kinds" role="radiogroup"><button type="button" class="ta-opt" ng-repeat="k in ['dual', 'solo', 'ground']" ng-class="{'ta-opt--on': vm.ld.kind === k}" role="radio" aria-checked="{{ vm.ld.kind === k ? 'true' : 'false' }}" ng-click="vm.setKind(k)" no-busy-guard>
                 <span class="ta-opt__ic"><i class="fas {{ vm.K.KINDS[k][1] }}"></i></span><span><span class="ta-opt__t">{{ vm.K.KINDS[k][0] }}</span><span class="ta-opt__s">{{ vm.K.KINDS[k][2] }}</span></span><span class="ta-opt__dot"></span></button></div>
-              <span class="ta-hint" ng-if="vm.ld.kind === 'solo'"><b>A solo lesson.</b> Its bookings show in the solo colour, the book-out starts as a solo, and the first solo lesson in the course is where the pre-solo checks apply.</span></div>
+              <span class="ta-hint" ng-if="vm.ld.kind === 'solo'"><b>A solo lesson.</b> Its bookings show in the solo colour, the book-out starts as a solo, and the first solo lesson in the course is where the pre-solo checks apply.</span>
+              <!-- 28 Nov 2026 (package solo; course-presolo.js kindNote): when the change moves where the requirements start -->
+              <div class="ta-note" ng-if="vm.psNote()" ng-class="'ta-note--' + vm.psNote().tone"><i class="fas fa-user-check"></i><div><b ng-if="vm.psNote().b">{{ vm.psNote().b }}</b> {{ vm.psNote().t }}<span ng-if="vm.psNote().own"><br ng-if="vm.psNote().b || vm.psNote().t">{{ vm.psNote().own }}</span></div></div></div>
             <div class="crs-form__row">
               <div class="ta-field" ng-class="{'ta-field--error': vm.lerr.field === 'dual'}"><span class="ta-label">{{ vm.ld.kind === 'solo' ? 'Planned dual time' : 'Planned time' }} <em>(optional)</em></span>
                 <div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.step('dual', -5)" ng-disabled="vm.ld.dual <= 0" aria-label="Five minutes less" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.ld.dual ? vm.K.hm(vm.ld.dual) : 'Not set' }}</span><button type="button" class="ta-stepper__b" ng-click="vm.step('dual', 5)" aria-label="Five minutes more" no-busy-guard><i class="fas fa-plus"></i></button></div></div>
@@ -61,6 +63,15 @@
         </section>
       </div>
       <aside class="ta-rail"><div class="crs-stack">
+        <!-- 28 Nov 2026 (package solo; course-presolo.js lessonCard): "Before this solo" on a solo lesson -->
+        <section class="ta-card" data-card="ps-lesson" ng-if="vm.psIsFirst()">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-check"></i></span><div class="ta-card__ttl"><h3>Before this solo</h3><p>The first solo on {{ vm.course.short }}: the course’s requirements start here</p></div></div>
+          <ul class="crs-means crs-means--tight"><li ng-repeat="x in vm.d.presolo.course_rows track by x.id"><i class="fas {{ vm.psIc(x.kind) }}"></i><span>{{ x.name }}</span></li>
+            <li class="crs-means__sep"><i class="fas fa-user-shield"></i><span>Then the instructor’s authorisation</span></li></ul>
+          <span class="crs-line" ng-if="!vm.d.presolo.course_rows.length">Nothing is set for the course: only the instructor’s authorisation.</span>
+          <div class="crs-foot"><span class="crs-line">Set on the course, for every solo from here on.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.psToCourse()" no-busy-guard>{{ vm.d.presolo.course_rows.length ? 'Change them' : 'Set them' }}</button></div>
+        </section>
+        <div class="crs-contents" ng-if="vm.psIsLater()" ng-include="'views/v2/mc_courses/_c_presolo.html'"></div>
         <section class="ta-card" data-card="where">
           <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>Where this {{ vm.w.lesson }} shows</h3><p>The same {{ vm.w.lesson }}, read by three people</p></div></div>
           <div class="crs-where" ng-if="!vm.hire">
@@ -192,4 +203,6 @@
   </div>
   <div class="crs-contents" ng-if="vm.sl.dlg" ng-include="'views/v2/mc_courses/_slot_dialogs.html'"></div>
   <div class="crs-contents" ng-if="vm.rec" ng-include="'views/v2/mc_courses/_rec_dialog.html'"></div>
+  <!-- before this solo: add / change, remove (28 Nov 2026, package solo) -->
+  <div class="crs-contents" ng-if="vm.ps.dlg" ng-include="'views/v2/mc_courses/_c_presolo_dialogs.html'"></div>
 </main>

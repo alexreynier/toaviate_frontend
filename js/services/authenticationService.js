@@ -1,7 +1,7 @@
     app.factory('AuthenticationService', AuthenticationService);
  
-    AuthenticationService.$inject = ['$http', '$cookieStore', '$rootScope', '$timeout', '$q', 'UserService', 'EnvConfig', 'authGate'];
-    function AuthenticationService($http, $cookieStore, $rootScope, $timeout, $q, UserService, EnvConfig, authGate) {
+    AuthenticationService.$inject = ['$http', '$cookieStore', '$cookies', '$rootScope', '$timeout', '$q', 'UserService', 'EnvConfig', 'authGate'];
+    function AuthenticationService($http, $cookieStore, $cookies, $rootScope, $timeout, $q, UserService, EnvConfig, authGate) {
         var service = {};
  
         service.Login = Login;
@@ -57,7 +57,11 @@
         var ACCESS_ARRAYS = ['manager', 'pilot', 'instructor', 'super_admin', 'passenger', 'sms_post'];
         // toaviate_staff: users.toaviate_staff, from GET users/{id}/access — what $rootScope.isToAviateStaff() reads
         // show_mc: holds a Manage Club v2 area somewhere (processAccess) — the v2 menu entry for role holders
-        var ACCESS_FLAGS = ['show_manager', 'show_sms', 'show_instructor', 'show_booking', 'show_approval_warning', 'toaviate_staff', 'show_mc'];
+        // show_examiner / examiner_only (28 Nov 2026 build, CONTRACT §5.6 / §7.3-6): sent flat beside toaviate_staff by GET
+        // users/{id}/access — the caller examines a skill test or is a Head of Training / admin of a club with skill tests
+        // ("Skill tests" in the menu); examiner_only = a visiting examiner with no membership anywhere (pinned to their tests)
+        var ACCESS_FLAGS = ['show_manager', 'show_sms', 'show_instructor', 'show_booking', 'show_approval_warning', 'toaviate_staff', 'show_mc',
+            'show_examiner', 'examiner_only'];
         // the admin club fields code may read before Rehydrate lands: the id
         // everywhere, the title (headers / trackers), the booking edit windows
         // (bookings / scheduler edit checks)
@@ -82,6 +86,8 @@
             // kept at every level (a number), because the boot splash in index.html reads it from this cookie
             var runway = runwayOf(cu.runway);
             if (runway !== null) { out.runway = runway; }
+            // "Stay signed in on this device" (28 Nov 2026 build): when the cookie outlives the browser, kept at every level
+            if (stayUntil(cu.stay_until)) { out.stay_until = cu.stay_until; }
             if (level < 4) {
                 out.first_name = cu.first_name;
                 out.last_name = cu.last_name;
@@ -119,6 +125,13 @@
             return (typeof x === 'number' && isFinite(x) && Math.floor(x) === x && x >= 1 && x <= 36) ? x : null;
         }
 
+        // A "stay signed in" end (an ISO date) as a Date while it is in the future and at most 31 days ahead, else null.
+        function stayUntil(x) {
+            if (!angular.isString(x) || x === '') { return null; }
+            var d = new Date(x), now = Date.now();
+            return (!isNaN(d.getTime()) && d.getTime() > now && d.getTime() <= now + 31 * 86400000) ? d : null;
+        }
+
         // What angular-cookies' $$cookieWriter measures: name=value, both URI-encoded.
         function cookieBytes(value) {
             return ('globals=' + encodeURIComponent(angular.toJson(value))).length;
@@ -127,9 +140,15 @@
         // Write the slim `globals` cookie from $rootScope.globals (which keeps
         // the full in-memory copy). Never over GLOBALS_COOKIE_BUDGET: trims
         // level by level and logs when it has to.
-        function PersistGlobals() {
+        // opts {days: n} (28 Nov 2026 build, CONTRACT §5.6 / §7.3-6; only the examiner sign-in passes it, for "Stay signed
+        // in on this device"): the cookie then expires in n days instead of with the browser, and every later write in that
+        // session keeps the same end (stay_until rides in the cookie). Default unchanged: a session cookie. Logout clears it.
+        function PersistGlobals(opts) {
             var g = $rootScope.globals;
             if (!g || !g.currentUser || !g.currentUser.id) { return; }
+            if (opts && Number(opts.days) > 0) {
+                g.currentUser.stay_until = new Date(Date.now() + Math.min(Number(opts.days), 31) * 86400000).toISOString();
+            }
             var slim = null, bytes = 0, level;
             for (level = 0; level <= 4; level++) {
                 slim = slimGlobals(g, level);
@@ -143,7 +162,12 @@
             if (level > 0) {
                 console.warn('globals cookie: trimmed to level ' + level + ' (' + bytes + ' bytes) to stay under ' + GLOBALS_COOKIE_BUDGET + '; the rest is rehydrated from the server.');
             }
-            $cookieStore.put('globals', slim);
+            var stay = stayUntil(g.currentUser.stay_until);
+            if (stay) {
+                $cookies.putObject('globals', slim, { expires: stay });
+            } else {
+                $cookieStore.put('globals', slim);
+            }
         }
 
         // The admin club to select from a get_all_admin_for_user list: the one
@@ -212,7 +236,7 @@
         function applyServerState(current, accessRes, clubsRes) {
             var accessOk = !!(accessRes && accessRes.success && angular.isArray(accessRes.access));
             if (accessOk) {
-                current.access = processAccess(accessRes.access, accessRes.toaviate_staff);
+                current.access = processAccess(accessRes.access, accessRes.toaviate_staff, accessRes);
                 current.runway = runwayOf(accessRes.runway);   // the person's loading runway (TaRunwayPref); null = 03 / 21
                 var ins = current.access.instructor;
                 if (ins.length === 0) {
@@ -499,10 +523,14 @@
 
         // staff: the access read's toaviate_staff (the account's ToAviate-staff flag). A caller that has only the
         // membership rows (none today) leaves it out and gets false.
-        function processAccess(access, staff){
+        // flags (28 Nov 2026 build): the whole access response, for the flat flags it carries beside toaviate_staff
+        // (show_examiner, examiner_only); left out = false.
+        function processAccess(access, staff, flags){
 
             var obj = {
                 toaviate_staff: Number(staff) === 1 || staff === true,
+                show_examiner: !!(flags && (Number(flags.show_examiner) === 1 || flags.show_examiner === true)),
+                examiner_only: !!(flags && (Number(flags.examiner_only) === 1 || flags.examiner_only === true)),
                 manager: [],
                 pilot: [],
                 instructor: [],
@@ -645,7 +673,7 @@
                                 id: user.id,
                                 first_name: user.first_name,
                                 last_name: user.last_name,
-                                access: processAccess(data.access, data.toaviate_staff),
+                                access: processAccess(data.access, data.toaviate_staff, data),
                                 runway: runwayOf(data.runway)   // the person's loading runway (TaRunwayPref); null = 03 / 21
                             }
                         };
@@ -719,7 +747,7 @@
                                 id: user.id,
                                 first_name: user.first_name,
                                 last_name: user.last_name,
-                                access: processAccess(data.access, data.toaviate_staff),
+                                access: processAccess(data.access, data.toaviate_staff, data),
                                 runway: runwayOf(data.runway)   // the person's loading runway (TaRunwayPref); null = 03 / 21
                             }
                         };

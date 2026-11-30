@@ -1,0 +1,44 @@
+<!-- The review's dialogs (review-ui.js overlay / preview): the decision sheet (phones) and "See it as <first> will". Scope: vm.
+     ta-dlg-trap (js/v2/core/dlgtrap.js): the keyboard goes into the dialog, Tab stays inside, the focus
+     comes back to the button that opened it (28 Nov 2026, qreview usability). -->
+
+<!-- ══ the decision sheet (phones) ══ -->
+<div class="ta-dlg-scrim qrv-sheet" ng-if="vm.sheet" ng-click="vm.sheetClose()" ta-esc="vm.sheetClose()">
+  <div class="ta-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="qrv-sh-t" ng-click="$event.stopPropagation()" data-e2e="qrv-sheet">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.sheetClose()" aria-label="Close" ng-disabled="vm.d.saving" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-gavel" aria-hidden="true"></i>{{ vm.d.changing ? 'Change the decision' : 'The decision' }}</div>
+      <div class="ta-dlg__title" id="qrv-sh-t">{{ vm.r.student.name }} · {{ vm.r.questionnaire.title }}</div>
+      <div class="ta-dlg__sub">{{ vm.noPts() ? vm.W.plural(vm.sc.n, 'written answer') : vm.numWord(vm.sc.got) + ' of ' + vm.numWord(vm.sc.max) + ' (' + vm.sc.pct + '%)' }}</div></div>
+    <div class="ta-dlg__body"><div ng-if="vm.sheet" ng-init="inSheet = true" ng-include="'views/v2/qreview/_decide.html'"></div></div>
+    <div class="ta-dlg__ft" ng-if="!vm.d.saving">
+      <button type="button" class="ta-btn" ng-click="vm.sheetClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary ta-btn--wrap" ng-if="vm.fx && !vm.d.sure" ng-disabled="vm.sc.tomark > 0" ng-click="vm.record()" data-k="record" no-busy-guard><i class="fas" ng-class="vm.d.dec === 'not_passed' ? 'fa-times' : 'fa-check-double'" aria-hidden="true"></i>{{ vm.fx.short }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ "See it as <first> will" ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'preview' && vm.pv" ng-click="vm.closeDlg()" ta-esc="vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="qrv-pv-t" ng-click="$event.stopPropagation()" data-e2e="qrv-preview">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-user-graduate" aria-hidden="true"></i>As {{ vm.pv.first }} will see it</div>
+      <div class="ta-dlg__title" id="qrv-pv-t">My Account › Training › {{ vm.r.questionnaire.title }}</div>
+      <div class="ta-dlg__sub">{{ vm.pv.head }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note ta-note--info" ng-if="vm.pv.before"><i class="fas fa-info-circle" aria-hidden="true"></i><div>Before you decide, {{ vm.pv.first }} sees “Waiting for your instructor”{{ vm.r.attempt.released && !vm.noPts() ? ' beside the score they already have' : '' }}. This is what they see once you send the result.</div></div>
+      <div class="qrv-pv__notes" ng-if="vm.notes"><span class="ta-sec-k">From your instructor</span><div class="bkg-quote">{{ vm.notes }}</div></div>
+      <div class="ta-note" ng-if="!vm.r.questionnaire.show_answers && !vm.noPts()"><i class="fas fa-eye-slash" aria-hidden="true"></i><div>This questionnaire keeps the right answers hidden, so {{ vm.pv.first }} sees only which answers were right.</div></div>
+      <div class="qrv-pv">
+        <div class="ta-panel ta-panel--white qrv-pv__r" ng-repeat="x in vm.pv.rows track by x.n">
+          <b>{{ x.n }}. {{ x.p }}</b>
+          <span class="qrv-pv__a">Your answer: {{ x.yours }}</span>
+          <span class="ta-pill ta-pill--pend" ng-if="x.wait"><i class="fas fa-hourglass-half" aria-hidden="true"></i>Waiting for your instructor</span>
+          <span class="ta-pill" ng-if="!x.wait" ng-class="'ta-pill--' + x.pill.tone"><i class="fas {{ x.pill.icon }}" aria-hidden="true" ng-if="x.pill.icon"></i>{{ x.pill.label }}</span>
+          <span class="crs-line" ng-if="x.key"><i class="fas fa-check-circle" aria-hidden="true"></i> The right answer: {{ x.key }}</span>
+          <div class="bkg-quote" ng-if="x.c">{{ x.c }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Close</button></div>
+  </div>
+</div>

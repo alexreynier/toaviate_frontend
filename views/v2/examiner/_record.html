@@ -1,0 +1,70 @@
+<!-- the student's record for this test (examiner.html 1.4 #30). vm.rec.mode: full (the test's examiner, inside the window) ·
+     closed (opens / closed) · other (the Head of Training, admins, another instructor: shown to the examiner only) · student
+     ("What Peter Hale can see"). -->
+<section class="ta-card" id="exm-rec" ng-if="vm.rec">
+
+  <!-- the student: what the examiner can see -->
+  <div class="cff-in" ng-if="vm.rec.mode === 'student'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>What {{ vm.exn }} can see</h3><p>Because {{ vm.exf }} examines {{ vm.V.visiting ? 'your test' : vm.t.examiner_teaches ? 'your test, and is your instructor too' : 'you, though not your instructor' }}</p></div></div>
+    <ul class="cff-fx">
+      <li><i class="fas fa-check"></i><span>Your whole training record: every flight with its lesson, grades and debrief, every lesson, your pre-solo checks, exams and questionnaires, your hours against the minimums, your medical, and {{ vm.t.arranged && vm.t.arranged.by && !vm.t.arranged.by_instructor ? 'that ' + vm.t.arranged.by + ' arranged this test' : vm.insn + '’s recommendation' }}.</span></li>
+      <li><i class="fas fa-check"></i><span>The aircraft’s papers and checks, and the club’s documents for members who fly.</span></li>
+      <li class="cff-fx--warn"><i class="fas fa-times"></i><span>Nothing else: not your other bookings, payments or messages.</span></li>
+    </ul>
+    <p class="acs-line exm-line" ng-if="vm.rec.win"><i class="fas fa-calendar-alt"></i><span>{{ vm.rec.win }}</span></p>
+    <p class="acs-line exm-line"><i class="fas fa-history"></i><span>{{ vm.rec.opened }}</span></p>
+  </div>
+
+  <!-- not the examiner -->
+  <div class="cff-in" ng-if="vm.rec.mode === 'other'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-graduate"></i></span><div class="ta-card__ttl"><h3>{{ vm.sn }}’s record for this test</h3><p>Shown here to the examiner only</p></div></div>
+    <div class="ta-note"><i class="fas fa-lock"></i><div>{{ vm.rec.words }}</div></div>
+    <div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openRecord()" no-busy-guard><i class="fas fa-user-graduate"></i>Open {{ vm.sf }}’s record</button></div>
+  </div>
+
+  <!-- outside a visiting examiner's window -->
+  <div class="cff-in" ng-if="vm.rec.mode === 'closed'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-graduate"></i></span><div class="ta-card__ttl"><h3>{{ vm.sn }}’s record for this test</h3></div></div>
+    <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-lock"></i></span><h4>{{ vm.rec.h }}</h4><p>{{ vm.rec.p }}</p></div>
+  </div>
+
+  <!-- the examiner, inside the window: the figures against the course's minimums first -->
+  <div class="cff-in" ng-if="vm.rec.mode === 'full'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-graduate"></i></span><div class="ta-card__ttl"><h3>{{ vm.sn }}’s record for this test</h3><p>{{ vm.rec.sub }}</p></div>
+      <span class="ta-card__right" ng-if="vm.rec.rec"><span class="ta-pill ta-pill--good"><i class="fas fa-thumbs-up"></i>Recommended</span></span></div>
+    <p class="acs-line exm-line exm-line--ok" ng-if="!vm.rec.share.warn"><i class="fas fa-user-check"></i><span>{{ vm.rec.share.notOwn ? vm.sf + ' is not your student: you see this record because you examine them. ' : '' }}{{ vm.rec.share.words }}{{ vm.rec.share.notOwn ? '' : ' An examiner should not test someone they gave more than a quarter of the instruction to (FCL.1005, to check).' }}</span></p>
+    <div class="ta-note ta-note--warn" ng-if="vm.rec.share.warn"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.rec.share.words }}</b> That is more than a quarter: an examiner should not normally test them (FCL.1005, to check). A warning only: there are times it is allowed, so nothing is stopped.</div></div>
+    <div class="ta-tiles">
+      <div class="ta-tile" ng-repeat="x in vm.rec.tiles track by $index" ng-class="{'ta-tile--attn': x.attn}">
+        <span class="ta-tile__k"><i class="fas" ng-class="x.ic"></i>{{ x.k }}</span><span class="ta-tile__v">{{ x.v }}</span>
+        <span class="ta-tile__s"><b ng-if="x.met">Met</b>{{ x.met && x.need ? ' · ' : '' }}{{ x.need ? x.need + ' needed' : '' }}{{ x.need && x.sub ? ' · ' : '' }}{{ x.sub }}</span>
+        <div class="ta-meter stu-trn-tile-meter" ng-show="x.pct !== null && x.pct !== undefined" ng-class="x.met ? 'ta-meter--good' : 'ta-meter--warn'"><div class="ta-meter__bar" ng-attr-style="--v:{{ x.pct }}%"></div></div>
+      </div>
+    </div>
+    <div class="ta-panel" ng-if="vm.rec.qxc">
+      <div class="ta-panel__hd"><i class="fas" ng-class="vm.rec.qxc.met ? 'fa-check-circle acs-good' : 'fa-exclamation-circle acs-warn'"></i>Qualifying cross-country<span class="ta-sp"></span><span class="ta-muted ta-num">{{ vm.D.date(vm.rec.qxc.date) }}</span></div>
+      <span>{{ vm.rec.qxc.route }}</span>
+      <span class="ta-hint">{{ vm.rec.qxc.hint }}</span>
+    </div>
+    <div class="ta-panel" ng-if="vm.rec.sp">
+      <div class="ta-panel__hd"><i class="fas fa-redo"></i>{{ vm.rec.sp.h }}</div>
+      <span class="ta-hint" ng-repeat="x in vm.rec.sp.list track by $index">{{ x }}</span>
+    </div>
+    <div class="ta-stack" ng-if="vm.rec.tags.length"><span class="ta-sec-k">Every tag the course counts</span>
+      <div class="ta-table-wrap ta-desk-only"><table class="ta-table"><thead><tr><th>Flight tag</th><th class="ta-r">Hours</th><th class="ta-r">With an instructor</th><th class="ta-r">Solo</th></tr></thead>
+        <tbody><tr ng-repeat="x in vm.rec.tags track by $index"><td>{{ x.t }}</td><td class="ta-r"><b>{{ x.total }}</b></td><td class="ta-r">{{ x.dual }}</td><td class="ta-r">{{ x.solo }}</td></tr></tbody></table></div>
+      <ul class="exm-tagl ta-phone-only"><li ng-repeat="x in vm.rec.tags track by $index"><span>{{ x.t }}<small>{{ x.dual }} with an instructor · {{ x.solo }} solo</small></span><b>{{ x.total }}</b></li></ul>
+    </div>
+    <dl class="cff-kept cff-kept--read">
+      <div><i class="fas fa-book-open"></i><span><b>Theory exams: {{ vm.rec.exams.passed }} of {{ vm.rec.exams.of }} passed</b><small>{{ vm.rec.exams.last }}</small>
+        <button type="button" class="ta-link" ng-if="vm.rec.exams.list.length" ng-click="vm.toggleExams()" aria-expanded="{{ vm.examsOpen }}" no-busy-guard><i class="fas" ng-class="vm.examsOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>{{ vm.examsOpen ? 'Hide the exams' : 'Show each exam' }}</button>
+        <ul class="cff-checks" ng-if="vm.examsOpen"><li class="cff-check" ng-repeat="e in vm.rec.exams.list track by $index"><i class="fas" ng-class="e.ok ? 'fa-check' : 'fa-minus'"></i><span>{{ e.t }} <small>· {{ e.d }}</small></span><b>{{ e.pct }}</b></li></ul></span></div>
+      <div><i class="fas fa-notes-medical"></i><span><b>{{ vm.rec.med.t }}</b><small>{{ vm.rec.med.s }}</small></span></div>
+      <div><i class="fas fa-tasks"></i><span><b>{{ vm.rec.course.t }}</b><small>{{ vm.rec.course.s }}</small><span class="ta-meter ta-meter--good stu-trn-tile-meter"><span class="ta-meter__bar" ng-attr-style="--v:{{ vm.rec.course.pct }}%"></span></span></span></div>
+    </dl>
+    <div class="stu-remark" ng-if="vm.rec.rec"><span class="ta-av" ng-attr-style="--av:{{ vm.track[0].av ? vm.track[0].av.colour : '' }}">{{ vm.track[0].av ? vm.track[0].av.code : '' }}</span><div><p><b>{{ vm.rec.rec.by }}</b> recommended {{ vm.sf }} for this test on {{ vm.D.day(vm.rec.rec.on) }}.</p></div></div>
+    <p class="acs-line exm-line" ng-if="!vm.rec.rec && vm.rec.arr"><i class="fas fa-user-shield"></i><span><b>{{ vm.rec.arr.by }}</b> arranged this test on {{ vm.D.day(vm.rec.arr.on) }}.</span></p>
+    <p class="acs-line exm-line"><i class="fas fa-info-circle"></i><span>From {{ vm.sf }}’s ToAviate training records, as they stand now. Flights logged elsewhere are not in them: the logbook is the record.</span></p>
+    <p class="acs-line exm-line"><i class="fas fa-history"></i><span>{{ vm.rec.win }}</span></p>
+  </div>
+</section>

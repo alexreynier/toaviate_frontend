@@ -69,11 +69,14 @@ function CfmV2Data($q, InsCore, CaaFormsService, UserService, MemberService, Ins
         srg1107_reval: ['SEP revalidation certificate', 'SRG1107', 'revalidation', ['applicant', 'instructor'], false, true, 'reval'],
         srg1157_skill_test: ['Skill test or proficiency check', 'SRG1157', 'skill_test', ['applicant', 'examiner'], false, false, 'skill_test'],
         srg1157_ir: ['Instrument rating test', 'SRG1157', 'skill_test', ['applicant', 'examiner'], false, false, 'skill_test'],
-        srg2128: ['PPL(A) skill test report', 'SRG2128', 'skill_test', ['applicant', 'examiner'], false, false, 'skill_test'],
+        /* 28 Nov 2026 (caatpl): SRG2128 has a third box, the Head of Training (section 3, the training organisation) */
+        srg2128: ['PPL(A) skill test report', 'SRG2128', 'skill_test', ['applicant', 'examiner', 'hot'], true, false, 'skill_test'],
         srg2130: ['CPL(A) skill test report', 'SRG2130', 'skill_test', ['applicant', 'examiner'], false, false, 'skill_test'],
         srg2129: ['Test failure report', 'SRG2129', 'skill_test', ['examiner'], false, false, 'skill_test'],
         srg1176: ['IMC / IR(R) test report', 'SRG1176', 'skill_test', ['applicant', 'examiner'], false, false, 'skill_test'],
         srg2199: ['Examiner record', 'SRG2199', 'skill_test', ['applicant', 'examiner'], false, false, 'skill_test'],
+        /* the NPPL(A) report (CAP 3181): words only. Not offered: the picker lists GET caa_forms/types, which leaves it out */
+        nppl_skill_test: ['NPPL(A) skill test report', 'CAP 3181', 'skill_test', ['applicant', 'examiner', 'hot'], true, false, 'skill_test'],
         certified_true_copy: ['Certified true copy', '', 'certification', ['hot'], true, false, 'true_copy'],
         caa5016: ['PPL course completion', 'CAA5016', 'certificate', ['instructor', 'hot'], true, false, 'caa_certificate'],
         caa5017: ['Night rating course completion', 'CAA5017', 'certificate', ['instructor', 'hot'], true, false, 'caa_certificate'],
@@ -188,12 +191,14 @@ function CfmV2Data($q, InsCore, CaaFormsService, UserService, MemberService, Ins
         var s = STATUS[f.status] || ['muted', 'Status unknown', 'fa-question'];
         return pill(s[0], s[1], s[2]);
     }
+    /* a form prepared from a skill test is signed in turn: the examiner, then the applicant (29 Nov 2026, polish) */
+    function waitsForExaminer(f) { var ex = sigOf(f, 'examiner'); return +f.skill_test_id > 0 && !!ex && ex.status === 'pending'; }
     function steps(f, me) {
-        var ty = typeOf(f.form_type), st = [{ t: 'Prepared', s: f.status === 'draft' ? 'now' : 'done' }];
-        ['applicant', 'instructor', 'examiner'].forEach(function (role) {
+        var ty = typeOf(f.form_type), st = [{ t: 'Prepared', s: f.status === 'draft' ? 'now' : 'done' }], wait = waitsForExaminer(f);
+        (+f.skill_test_id > 0 ? ['examiner', 'applicant', 'instructor'] : ['applicant', 'instructor', 'examiner']).forEach(function (role) {
             var s = sigOf(f, role) || (f.status === 'draft' && ty.signatures.indexOf(role) > -1 ? { status: 'pending' } : null);
             if (!s) { return; }
-            st.push({ t: s.signer_user_id && +s.signer_user_id === me ? 'You sign' : ROLE[role] + ' signs', s: s.status === 'signed' ? 'done' : s.status === 'declined' ? 'bad' : f.status === 'awaiting_signatures' ? 'now' : '' });
+            st.push({ t: s.signer_user_id && +s.signer_user_id === me ? 'You sign' : ROLE[role] + ' signs', s: s.status === 'signed' ? 'done' : s.status === 'declined' ? 'bad' : f.status === 'awaiting_signatures' && !(role === 'applicant' && wait) ? 'now' : '' });
         });
         var hot = sigOf(f, 'hot') || (ty.hot_countersign && f.status === 'draft' ? { status: 'pending' } : null);
         if (hot) { st.push({ t: 'Head of Training', s: hot.status === 'signed' ? 'done' : hot.status === 'declined' ? 'bad' : f.status === 'awaiting_hot' ? 'now' : '' }); }
@@ -225,6 +230,7 @@ function CfmV2Data($q, InsCore, CaaFormsService, UserService, MemberService, Ins
         if (s.status === 'signed') { p = pill('good', 'Signed ' + when(s.signed_at), 'fa-check'); }
         else if (s.status === 'declined') { p = pill('bad', 'Declined' + (s.signed_at ? ' ' + C.fDay(s.signed_at) : ''), 'fa-times-circle'); }
         else if (f.status === 'draft') { p = pill('muted', 'After it’s sent'); }
+        else if (s.role === 'applicant' && waitsForExaminer(f)) { p = pill('muted', 'After the examiner'); }
         else if (s.role === 'hot') { p = f.status === 'awaiting_hot' ? (c.isHot ? pill('warn', 'Waiting for you', 'fa-stamp') : pill('info', 'Waiting', 'fa-hourglass-half')) : pill('muted', 'After the others'); }
         else if (s.signer_user_id && +s.signer_user_id === me) { p = pill('warn', 'Waiting for you', 'fa-pen-nib'); }
         else if (s.is_external) { p = pill('pend', s.email_sent_at ? 'Emailed ' + C.fDay(s.email_sent_at) : 'Emailed', 'fa-envelope'); }
@@ -238,7 +244,7 @@ function CfmV2Data($q, InsCore, CaaFormsService, UserService, MemberService, Ins
         var ty = typeOf(f.form_type), me = c.me, box = mineBox(f, me);
         f.signatures = f.signatures || [];
         f._ty = ty;
-        f._docs = docsOf(f);
+        f._docs = ty.family === 'true_copy' ? docsOf(f) : '';   // a certified copy's documents (29 Nov 2026, polish: never a paper signature's scan)
         f._t = ty.short + (f._docs ? ' — ' + f._docs : '');
         f._code = ty.code;
         f._by = f.initiated_by_name || f.initiator_name || (c.person(f.initiated_by) || {}).name || 'an instructor';
@@ -262,6 +268,10 @@ function CfmV2Data($q, InsCore, CaaFormsService, UserService, MemberService, Ins
         f._qPill = f._any && !f._mine ? pill('pend', 'Any instructor can sign', 'fa-users') : f._st;
         f._waitQ = 'waiting since ' + C.fDay(f.locked_at || f.created_at);
         f._waitH = 'waiting since ' + C.fDay(f.updated_at || f.created_at);
+        if (+f.skill_test_id > 0) {   // in the order they sign: the examiner, the applicant, the Head of Training (29 Nov 2026, polish)
+            var SO = { examiner: 0, instructor: 0, applicant: 1, hot: 2 };
+            f.signatures = f.signatures.slice().sort(function (a, b) { return (SO[a.role] || 0) - (SO[b.role] || 0); });
+        }
         f._hotPills = f.signatures.filter(function (s) { return s.role !== 'hot'; }).map(function (s) { return pill('good', ROLE[s.role] + ' · ' + (s.signer_name || ''), 'fa-check'); });
         f._hay = [f.subject_name, ty.short, ty.code, ty.title, f.title, f._docs, f._by].join(' ').toLowerCase();
         // the opened row

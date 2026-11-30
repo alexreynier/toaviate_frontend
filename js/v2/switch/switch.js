@@ -67,12 +67,17 @@ function SwitchV2Data($http) {
 }
 
 // ───────────────────────────────────────────────────────────────────────
-// <swa-not-flying reg sub before can-switch busy on-switch on-amend on-cancel(reason) on-close>
+// <swa-not-flying reg sub before can-switch busy fixed on-switch on-amend on-cancel(reason) on-close>
+// fixed (optional, 29 Nov 2026, polish-joins): a sentence = the booking itself can't be changed or cancelled from here (an arranged
+// skill test: bookings PUT / DELETE answer SKILL_TEST_BOOKING); before booking out the sheet then offers only "Take another aircraft"
+// and says the sentence. Left out = as before.
 // ───────────────────────────────────────────────────────────────────────
 app.directive('swaNotFlying', ['$document', '$timeout', function ($document, $timeout) {
     return {
         restrict: 'E',
-        scope: { reg: '@', sub: '@', before: '=?', canSwitch: '=?', busy: '=?', onSwitch: '&', onAmend: '&', onCancel: '&', onClose: '&' },
+        // lines: how many tower lines cancelling this book-out withdraws (plane_log_sheets/incomplete switch.airfield_lines; final fix
+        // 29 Nov 2026): 0 → "the airfield is not told" (the recorded solo told it nothing); left out → today's words
+        scope: { reg: '@', sub: '@', before: '=?', canSwitch: '=?', busy: '=?', fixed: '@', lines: '=?', onSwitch: '&', onAmend: '&', onCancel: '&', onClose: '&' },
         templateUrl: 'views/v2/switch/_not_flying.html',
         controllerAs: 'nf',
         bindToController: true,

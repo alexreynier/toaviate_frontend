@@ -18,28 +18,30 @@
           <span class="ta-opt__ic"><i class="fas fa-exchange-alt"></i></span>
           <span><span class="ta-opt__t">Take another aircraft</span><span class="ta-opt__s">Same flight, another aircraft. {{ nf.before ? 'What you have entered is kept.' : 'Your book-out details are kept.' }}</span></span><span class="ta-opt__dot"></span>
         </button>
-        <button type="button" class="ta-opt" ng-if="nf.before" ng-class="{'ta-opt--on': nf.choice === 'amend'}" ng-click="nf.choose('amend')" no-busy-guard role="radio" aria-checked="{{ nf.choice === 'amend' }}" data-e2e="swa-dlg-amend">
+        <button type="button" class="ta-opt" ng-if="nf.before && !nf.fixed" ng-class="{'ta-opt--on': nf.choice === 'amend'}" ng-click="nf.choose('amend')" no-busy-guard role="radio" aria-checked="{{ nf.choice === 'amend' }}" data-e2e="swa-dlg-amend">
           <span class="ta-opt__ic"><i class="fas fa-calendar-alt"></i></span>
           <span><span class="ta-opt__t">Change the booking</span><span class="ta-opt__s">Another time or day. Opens the booking.</span></span><span class="ta-opt__dot"></span>
         </button>
-        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': nf.choice === 'cancel'}" ng-click="nf.choose('cancel')" no-busy-guard role="radio" aria-checked="{{ nf.choice === 'cancel' }}" data-e2e="swa-dlg-cancel">
+        <button type="button" class="ta-opt" ng-if="!(nf.before && nf.fixed)" ng-class="{'ta-opt--on': nf.choice === 'cancel'}" ng-click="nf.choose('cancel')" no-busy-guard role="radio" aria-checked="{{ nf.choice === 'cancel' }}" data-e2e="swa-dlg-cancel">
           <span class="ta-opt__ic"><i class="fas fa-times"></i></span>
           <span ng-if="nf.before"><span class="ta-opt__t">Cancel the booking</span><span class="ta-opt__s">Recorded as “Plane unserviceable”. No cancellation fee.</span></span>
           <span ng-if="!nf.before"><span class="ta-opt__t">Cancel the book-out</span><span class="ta-opt__s">No flight is recorded. Your booking stays, ready to book out again.</span></span>
           <span class="ta-opt__dot"></span>
         </button>
       </div>
+      <!-- an arranged skill test (29 Nov 2026, polish-joins): the booking moves or is called off with the test, by the club -->
+      <span class="ta-hint" ng-if="nf.before && nf.fixed" data-e2e="swa-dlg-fixed">{{ nf.fixed }}</span>
       <div class="ta-field swa-dlg__why" ng-if="!nf.before && nf.choice === 'cancel'">
         <label class="ta-label" for="swa-dlg-why">Why? <em>(optional)</em></label>
         <input class="ta-input" id="swa-dlg-why" type="text" ng-model="nf.reason" maxlength="300" placeholder="For example: the weather closed in" data-e2e="swa-dlg-reason">
-        <span class="ta-hint">The club sees the reason. The airfield is told the flight is not going.</span>
+        <span class="ta-hint" data-e2e="swa-dlg-told">The club sees the reason. {{ nf.lines === 0 ? 'The airfield is not told: this book-out sent it nothing.' : 'The airfield is told the flight is not going.' }}</span>
       </div>
     </div>
     <div class="ta-dlg__ft">
       <button type="button" class="ta-btn ta-btn--quiet" ng-click="nf.dismiss()" ng-disabled="nf.busy" no-busy-guard data-e2e="swa-dlg-keep">Keep {{ nf.reg }}</button>
       <span class="ta-sp"></span>
       <!-- one button whose words follow the choice (two ng-if buttons overlap while ngAnimate swaps them) -->
-      <button type="button" class="ta-btn" ng-class="nf.goClass()" ng-click="nf.go()" ng-disabled="nf.busy" data-e2e="swa-dlg-go">{{ nf.goLabel() }}<i class="fas fa-arrow-right" ng-show="nf.choice === 'switch'"></i></button>
+      <button type="button" class="ta-btn" ng-if="nf.canSwitch || !(nf.before && nf.fixed)" ng-class="nf.goClass()" ng-click="nf.go()" ng-disabled="nf.busy" data-e2e="swa-dlg-go">{{ nf.goLabel() }}<i class="fas fa-arrow-right" ng-show="nf.choice === 'switch'"></i></button>
     </div>
   </div>
 </div>

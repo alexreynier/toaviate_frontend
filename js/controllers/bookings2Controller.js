@@ -516,6 +516,9 @@
         // (make_booking sets instructor_id = self) — Who comes before What, so this no longer waits for an aircraft.
         vm.bkf_auto_instructor = function(){
             if(!vm.is_v2 || vm.booking_self || !vm.new_booking){ return false; }
+            // final fix 7: an instructor who picks themselves as the member flies on their own — never their own instructor
+            var bkf_u = vm.new_booking.user;
+            if(bkf_u && parseInt(bkf_u.user_id || bkf_u.id, 10) === parseInt(vm.user.id, 10)){ return false; }
             var club = vm.bkf_who_club();
             return !!(club > 0 && !vm.bkf_is_manager_at(club) && vm.bkf_is_staff_at(club));
         };
@@ -5501,7 +5504,12 @@
                     // chosen club, do not become the instructor either
                     if(vm.user.access.manager.indexOf(vm.club_id) > -1 || (vm.is_v2 && vm.bkf_is_manager_at(vm.club_id))){
                         //admin does not automatically become the instructor...
-                        booking.instructor_id = (vm.new_booking.instructor) ? vm.new_booking.instructor.id : 0;                
+                        booking.instructor_id = (vm.new_booking.instructor) ? vm.new_booking.instructor.id : 0;
+                    } else if(vm.is_v2 && parseInt(booking.user_id, 10) === parseInt(vm.user.id, 10)){
+                        // final fix 7 (owner, 30 Nov 2026: nobody books with themselves as instructor): an instructor who picks
+                        // themselves as the member is booking their own flying — the instructor they chose, else none
+                        var bkf_own_ins = (vm.new_booking.instructor) ? vm.new_booking.instructor.id : 0;
+                        booking.instructor_id = (parseInt(bkf_own_ins, 10) === parseInt(vm.user.id, 10)) ? 0 : bkf_own_ins;
                     } else {
                         //then its an instructor - so likely booking for student not just member
                         booking.instructor_id = vm.user.id;                

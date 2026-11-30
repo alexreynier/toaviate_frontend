@@ -18,6 +18,7 @@ function WebauthnService($http, $location, $q) {
     service.isSupported = isSupported;
     service.Login       = Login;          // full pre-auth ceremony → login2 shape
     service.Register    = Register;       // full add-passkey ceremony
+    service.RegisterVia = RegisterVia;    // the same ceremony through another pair of endpoints (28 Nov 2026: the examiner's passkey offer)
     service.List        = List;
     service.Rename      = Rename;
     service.Remove      = Remove;
@@ -63,7 +64,20 @@ function WebauthnService($http, $location, $q) {
     // {success:false, error:'WRONG_PASSWORD'|'ALREADY_REGISTERED'|
     //  'CHALLENGE_EXPIRED'|'CEREMONY_CANCELLED'|…, message}.
     function Register(password, label) {
-        return $http.post('/api/v1/webauthn/register_options', { password: password }).then(handleSuccess, handleError)
+        return registerCeremony('webauthn/register_options', { password: password }, 'webauthn/register_verify', label);
+    }
+
+    // ── Add a passkey through another options / verify pair (28 Nov 2026 build, package examiner): a visiting examiner has no
+    // password, so skill_tests/v2/passkey/options|verify stand in for register_options|register_verify on a session an
+    // e-mailed code made minutes ago (the server checks it). Same body, same answers as Register.
+    function RegisterVia(optionsPath, verifyPath, label) {
+        return registerCeremony(optionsPath, {}, verifyPath, label);
+    }
+
+    // The one add-a-passkey ceremony (options → the browser's prompt → verify) behind Register and RegisterVia (29 Nov 2026:
+    // RegisterVia was a copy of Register with two paths changed).
+    function registerCeremony(optionsPath, optionsBody, verifyPath, label) {
+        return $http.post('/api/v1/' + optionsPath, optionsBody).then(handleSuccess, handleError)
             .then(function (data) {
                 if (!data || data.success === false || !data.publicKey) {
                     return failureOf(data, 'Could not start passkey registration.');
@@ -72,7 +86,7 @@ function WebauthnService($http, $location, $q) {
                 var started = new Date().getTime();
                 return $q.when(navigator.credentials.create({ publicKey: publicKey }))
                     .then(function (cred) {
-                        return $http.post('/api/v1/webauthn/register_verify', {
+                        return $http.post('/api/v1/' + verifyPath, {
                             challenge_key: data.challenge_key,
                             label: label || 'Passkey',
                             credential: {

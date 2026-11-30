@@ -758,6 +758,11 @@ function InsAvailabilityV2Controller($scope, $state, $stateParams, $timeout, $do
             ToastService.warning('Nothing to change', 'That time off isn\'t coming up any more. You can add a new one here.');
             return;
         }
+        // final fix 9: time off brought in from BookedScheduler is changed only there (the server refuses: FROM_BOOKED_SCHEDULER)
+        if (h.from_booked_scheduler) {
+            ToastService.warning('Change it in BookedScheduler', 'This time off comes from BookedScheduler. You can add a new one here.');
+            return;
+        }
         var s0 = D.day(h.from), e0 = h.all_day ? D.holLast(h) : D.day(h.to), tEnd = C.fTime(h.to);
         if (!h.all_day && tEnd === '00:00' && e0 > s0) { e0 = C.addDays(e0, -1); tEnd = '23:00'; }
         vm.f = { start: s0, end: e0 > s0 ? e0 : null, allDay: !!h.all_day, from: h.all_day ? '09:00' : C.fTime(h.from), to: h.all_day ? '13:00' : tEnd,

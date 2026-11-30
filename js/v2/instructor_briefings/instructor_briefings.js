@@ -593,9 +593,10 @@ function BriefingsV2Controller($scope, $state, $timeout, $window, $sce, InsCore,
    one card per part of the brief, and Go flying (the rail on desktop, the bottom bar on phones).
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('BriefingLessonV2Controller', BriefingLessonV2Controller);
-BriefingLessonV2Controller.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$window', '$sce', '$q', 'InsCore', 'BriefingsV2Data', 'DebriefV2Data', 'ToastService'];
-function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $window, $sce, $q, InsCore, X, D, ToastService) {
+BriefingLessonV2Controller.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$window', '$sce', '$q', 'InsCore', 'BriefingsV2Data', 'DebriefV2Data', 'ToastService', 'BriefFlowData', 'QrvWords'];
+function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $window, $sce, $q, InsCore, X, D, ToastService, BF, QrvWords) {
     var vm = this, plural = InsCore.plural;
+    var reduceMq = $window.matchMedia ? $window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     var phoneMq = $window.matchMedia ? $window.matchMedia('(max-width: 768px)') : null;
     var contentSeq = 0, courseLoads = {};
 
@@ -609,6 +610,7 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
     vm.quiz = [];
     vm.snapFor = null;
     vm.skel3 = [1, 2, 3];
+    vm.flyStep = null;   // Go flying's runway: 0 saving on the booking, 1 opening the book-out
 
     vm.reload = load;
     load();
@@ -640,9 +642,25 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
         vm.B = {
             id: +b.id, clubId: +b.club_id || +$stateParams.club_id || 0, club: b.club_title || '', start: start, end: end, date: start.slice(0, 10),
             t0: InsCore.fTime(start), t1: InsCore.fTime(end), len: InsCore.len(b.minutes != null ? +b.minutes : InsCore.minutesBetween(start, end)),
-            solo: !!b.solo, briefed: !!b.briefed, out: !!b.booked_out, outAt: b.booked_out_at ? InsCore.fTime(b.booked_out_at) : '',
-            waiting: !!b.waiting_list, pending: b.pending_by || null, note: String(b.description || '').trim()
+            solo: !!b.solo, briefed: !!b.briefed, out: !!b.booked_out, outAt: b.booked_out_at ? ((BF.fromUtc(b.booked_out_at) || {}).time || InsCore.fTime(b.booked_out_at)) : '',
+            // out NOW (an open book-out, not booked in; 29 Nov 2026, polish fixes brief round 1): the brief then opens the booked-out
+            // page, never the book-out form again. An older backend sends no key: booked out = out
+            outNow: b.out_now === undefined ? !!b.booked_out : !!b.out_now,
+            waiting: !!b.waiting_list, pending: b.pending_by || null, note: String(b.description || '').trim(),
+            soloFlag: !!b.solo_flag,
+            // the server's "a lesson the question is asked on" (no voucher / maintenance / skill test; brief-review nit 9); null on an
+            // older backend = the page's own rule below
+            lessonBooking: b.lesson_booking === undefined ? null : !!b.lesson_booking
         };
+        /* 28 Nov 2026 (package brief, brief-be E5): who may do what here, the exams line, "Before this lesson" (qreview's
+           LessonPrep) and the booking's live answer to "Might X go solo today?" */
+        vm.can = angular.isObject(d.can) ? d.can : { book_out: true, answer: false, authorise: false, enter_exam: false };
+        vm.ins = d.instructor && +d.instructor.id > 0 ? { id: +d.instructor.id, name: X.name(d.instructor), first: X.first(d.instructor) } : null;
+        vm.exams = angular.isObject(d.exams) ? d.exams : null;
+        vm.prep = angular.isObject(d.before) ? d.before : null;
+        vm.beforeSum = angular.isObject(d.before_sum) ? d.before_sum : null;
+        vm.rec0 = angular.isObject(d.solo_authorisation) ? d.solo_authorisation : null;
+        vm.backFrom = !!BF.take('back:' + (+b.id));
         var st = d.student;
         vm.st = st && +st.id > 0 ? { id: +st.id, name: X.name(st) || 'Student', first: X.first(st), email: st.email || '', phone: st.phone_number || '' } : null;
         vm.who = vm.st ? vm.st.first : 'the student';
@@ -786,6 +804,7 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
         vm.C = C;
         var w = vm.W = X.why(L ? S.reason : (S.reason === 'no_lessons' || (C && nL === 0) ? 'no_lessons' : C ? 'none' : 'no_course'), S.from, vm.who, C ? C.t : '');
         var short = L ? X.lshort(L) : '', ww = X.whenWord(B.date);
+        vm.lshortL = short;
 
         // hero
         var total = L ? (L.total || nL) : null;
@@ -796,7 +815,7 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
             facts: [
                 { k: 'Student', v: vm.st ? vm.st.name : 'No student', s: C ? C.t : 'No course' },
                 { k: 'Booked', v: B.t0 + '–' + B.t1, s: ww + (ww.length < 9 ? ' · ' + InsCore.fDay(B.date) : '') + ' · ' + B.len },
-                { k: 'Aircraft', v: vm.ac.reg, s: [vm.ac.model, B.solo ? 'Solo' : 'Dual'].filter(Boolean).join(' · ') },
+                { k: 'Aircraft', v: vm.ac.reg, s: acLine(B.solo) },   /* "Cessna 152 · Dual", "… · Dual · potential solo" (owner, 29 Nov: flown dual first) */
                 { k: 'Lesson', v: L ? short : 'Not chosen', s: w.label }
             ]
         };
@@ -808,13 +827,25 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
             sub: L ? w.why : C ? (nL === 0 ? C.t + ' has no lessons yet: choose another course' : 'Choose the lesson on ' + C.t + ': Go flying saves it on the booking') : 'The booking has no course. Choose the course and the lesson: Go flying saves both on the booking.',
             objs: L ? (L.items.length || 'None') : '',
             check: !!(L && L.check),
-            checkTxt: L && L.solo ? 'A solo lesson: the book-out asks for the supervising instructor and solo checks.' : 'Signed off by the Head of Training\'s rules for check points.'
+            checkTxt: L && L.solo ? 'A solo lesson: ' + vm.who + ' may go solo ' + soloDay() + ', if on the day you judge it right. Just below you answer “Might ' + vm.who + ' go solo ' + soloDay() + '?”, and a solo needs your explicit authorisation.' : 'Signed off by the Head of Training\'s rules for check points.'
         };
+        // the exams line, on every brief (28 Nov 2026): "Exams: 4 of 9 passed · last: Air Law, 86% on Mon 2 Nov"
+        var ex = vm.exams;
+        vm.examsLine = L && ex && +ex.of > 0 ? { passed: +ex.passed || 0, of: +ex.of, last: ex.last ? (ex.last.title || 'Exam') + (ex.last.result != null ? ', ' + ex.last.result + '%' : '') + (ex.last.date ? ' ' + (InsCore.dayWord(ex.last.date) === 'Today' ? 'today' : 'on ' + InsCore.fDay(ex.last.date)) : '') : '' } : null;
+        soloModel();
+        // the hero's aircraft line follows the potential solo as the brief has it: the lesson chosen here, and "No, dual only"
+        if (vm.solo) { vm.H.facts[2].s = acLine(!!vm.solo.on && vm.solo.q !== 'no'); }
         vm.notes = [];
         if (B.waiting) { vm.notes.push({ k: 'wait', tone: 'warn', ic: 'fa-hourglass-half', b: 'On the waiting list.', t: 'The book-out opens once the booking has its place.' }); }
         else if (B.pending) { vm.notes.push({ k: 'pend', tone: 'warn', ic: 'fa-hourglass-half', b: 'Waiting for approval.', t: 'The book-out opens once the ' + (B.pending === 'club' ? 'club approves' : 'instructor approves') + ' the booking.' }); }
-        if (B.briefed) { vm.notes.push({ k: 'brf', tone: 'good', ic: 'fa-check-circle', b: 'Already briefed.', t: 'Go flying saves the lesson again and opens the book-out.' }); }
-        else if (B.out) { vm.notes.push({ k: 'out', tone: 'info', ic: 'fa-plane-departure', b: 'Booked out' + (B.outAt ? ' at ' + B.outAt : '') + ' without a brief.', t: 'Go flying marks it briefed and saves the lesson on the booking.' }); }
+        /* a booking already booked out (29 Nov 2026, polish fixes brief round 1; Fable 5.2 look should-fix 8): never "Go flying …
+           opens the book-out" again. Out now → "See the flight" (its booked-out page); flown → "Save the brief" at most */
+        var outAt = B.outAt ? ' at ' + B.outAt : '', reg = vm.ac.reg && vm.ac.reg !== '—' ? vm.ac.reg : 'The aircraft', crew = vm.can.book_out !== false;
+        var savedWords = B.briefed ? 'The brief is saved on the booking.' : 'Save the brief records it and the lesson on the booking.';
+        if (B.out && B.outNow) { vm.notes.push({ k: 'out', tone: 'info', ic: 'fa-plane-departure', b: reg + ' is booked out' + outAt + (B.briefed ? '.' : ', without a brief.'), t: !crew ? savedWords : B.briefed ? 'See the flight opens its booked-out page.' : 'See the flight saves the brief and the lesson on the booking, then opens its booked-out page.' }); }
+        else if (B.out) { vm.notes.push({ k: 'out', tone: 'good', ic: 'fa-plane-arrival', b: 'Flown: booked out' + outAt + ' and booked in.', t: savedWords }); }
+        else if (vm.backFrom) { vm.notes.push({ k: 'back', tone: 'info', ic: 'fa-undo-alt', b: 'Back from the book-out.', t: 'What you typed there is kept: Go flying takes you back to it as you left it.' }); }
+        else if (B.briefed) { vm.notes.push({ k: 'brf', tone: 'good', ic: 'fa-check-circle', b: 'Already briefed.', t: 'Go flying saves the lesson again and opens the book-out.' }); }
 
         // the parts of the brief (empty parts are left out, as v1)
         var p = [];
@@ -828,7 +859,14 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
         }
         vm.parts = p;
         vm.has = {}; p.forEach(function (x) { vm.has[x.id] = x; });
-        vm.nav = p.length > 1 ? [{ id: 'lesson', ic: 'fa-book-open', t: 'The lesson', n: '' }].concat(vm.quiz.length ? [{ id: 'quiz', ic: 'fa-question-circle', t: 'Pre-lesson questionnaire', n: '' }] : [], p) : [];
+        // the one box "Before this lesson (and a first solo)" (owner, 27 Nov 2026), then the parts
+        var solo = !!(vm.solo && vm.solo.on), boxP = L ? [{ id: 'before', ic: 'fa-book-reader', t: solo ? 'Before this lesson and a first solo' : 'Before this lesson', n: '' }] : [];
+        var soloP = solo ? [{ id: 'solo', ic: 'fa-user-check', t: 'Potential solo?', n: '' }] : [];
+        vm.box = solo ? { title: 'Before this lesson and a first solo', sub: 'Whether ' + vm.who + ' might go solo ' + soloDay() + ', what a first solo needs, and what they were asked to read, watch and answer' }
+            : { title: 'Before this lesson', sub: 'What ' + vm.who + ' was asked to read, watch and answer, and what they have done' };
+        vm.chips = soloP.concat(L ? [{ id: 'before', ic: 'fa-book-reader', t: 'Before this lesson', n: '' }] : [], p);
+        vm.nav = (p.length + boxP.length) > 1 ? [{ id: 'lesson', ic: 'fa-book-open', t: 'The lesson', n: '' }].concat(soloP, boxP, p) : [];
+        prepDerive();
         vm.fileIdx = Math.min(S.file, Math.max(0, vm.files.length - 1));
         vm.file = vm.files.length ? vm.files[vm.fileIdx] : null;
         // every file is read once the card shows (as v1 did), so a file that can't be read shows on its thumbnail at once
@@ -836,17 +874,155 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
 
         // the rail: what Go flying does
         vm.ready = !!L;
+        var bw = vm.prepWord, sp = solo ? vm.solo.pill : null;
         vm.sum = [
             { ic: 'fa-user', k: 'Student', v: vm.st ? vm.st.name : 'No student' },
             { ic: 'fa-calendar-alt', k: 'Booked', v: B.t0 + '–' + B.t1, em: ww },
             { ic: 'fa-plane', k: 'Aircraft', v: vm.ac.reg, em: vm.ac.type },
             L ? { ic: 'fa-book-open', k: 'Lesson', v: short, em: S.reason === 'booking' ? 'on the booking' : 'saved to the booking' } : { ic: 'fa-book-open', k: 'Lesson', v: '', emOnly: 'Not chosen yet' }
-        ];
-        vm.goSub = L ? 'Saves ' + short + ' on the booking, then opens the book-out' : 'Then Go flying saves it and opens the book-out';
-        vm.goSubPhone = L ? 'Saves ' + short + ' on the booking' : '';
+        ].concat(L && bw ? [{ ic: 'fa-book-reader', k: 'Before', pill: [bw.tone, bw.label, bw.icon] }] : [], sp ? [{ ic: 'fa-user-check', k: 'Potential solo', pill: sp }] : []);
+        goDerive(L, short);
 
         pickFields(C, nL);
     }
+
+    /* ════════ "Before this lesson and a first solo" (28 Nov 2026, package brief; brief-to-book-out.html, approved 27 Nov) ════════
+       A solo lesson (or a booking marked as a potential solo) asks "Might X go solo today?" in the ONE box, with the course's
+       requirements (solo's <prs-view>) and the explicit authorisation as the list's last row (BriefFlowData.solo). Go flying
+       waits for the answer and, under Yes, for the tick; it sends potential_solo to set_briefed. */
+    /* 'today' · 'on Sat 7 Nov' (the question and the tick name the booking's day when it is not today) */
+    function soloDay() { var d = vm.B ? vm.B.date : ''; return !d || InsCore.dayWord(d) === 'Today' ? 'today' : 'on ' + InsCore.fDay(d); }
+    function soloModel() {
+        var L = vm.L, B = vm.B; if (!B || !vm.S) { return; }
+        var lessonBooking = B.lessonBooking !== null ? B.lessonBooking : !!(vm.st && vm.ins && vm.st.id !== vm.ins.id);
+        var on = lessonBooking && !!((L && L.solo) || B.soloFlag);
+        var cid = (L && L.courseId) || vm.S.cid || null, C = cid ? courseOf(cid, true) : null, lid = L && !L.loading ? L.id : (L ? L.id : null);
+        if (!vm.solo) {
+            vm.solo = BF.solo({ where: 'brief', club: B.clubId, booking: { id: B.id, start: B.start }, student: vm.st ? { id: vm.st.id, first: vm.st.first, name: vm.st.name } : null,
+                instructor: vm.ins, course: cid ? { id: cid, short: C ? C.t : '' } : null, lessonId: lid, can: vm.can, on: on, rec: vm.rec0,
+                changed: function () { $scope.$evalAsync(derive); } });
+            vm.soloKey = (cid || 0) + ':' + (lid || 0);
+            if (on) { vm.solo.load(); }
+            return;
+        }
+        var m = vm.solo, key = (cid || 0) + ':' + (lid || 0);
+        m.o.lessonId = lid;
+        if (m.on !== on) { m.on = on; if (on && key === vm.soloKey) { m.load(); } else { m.sync(); } }
+        if (key !== vm.soloKey) {
+            vm.soloKey = key;
+            if (!on) { m.o.course = cid ? { id: cid, short: C ? C.t : '' } : null; return; }
+            if ((m.o.course && +m.o.course.id) === +cid) { m.load(); } else { m.setCourse(cid ? { id: cid, short: C ? C.t : '' } : null); }
+        }
+    }
+    /* "Before this lesson" (qreview's LessonPrep on the brief read; its drawing is <qrv-prep-list>): the knowledge check drawn
+       ONCE, in the potential-solo group (matched by questionnaire id), the rail's word and the line under Go flying */
+    function quizQid(a) { var k = String(a.key || ''); return k.indexOf('a:') === 0 ? 0 : +k.split(':')[0] || 0; }
+    function secsWords(s) { s = Math.max(0, Math.round(+s || 0)); var mn = Math.floor(s / 60), sc = s % 60; return mn ? mn + ' min' + (sc ? ' ' + sc + ' s' : '') : sc + ' s'; }
+    function prepDerive() {
+        var items = vm.prep && angular.isArray(vm.prep.items) ? vm.prep.items : null, solo = !!(vm.solo && vm.solo.on), hide = solo ? vm.solo.qids : [];
+        // qreview is live (QrvWords is injected: the controller can't start without it), so no probe of its words any more
+        // (brief-review nit 14); the built questionnaire rows remain only for a brief read with no "before" (LessonPrep null)
+        vm.prepMode = items ? 'qrv' : 'quiz';
+        vm.prepHide = hide;
+        var shown = items ? items.filter(function (it) { return !(it.kind === 'q' && hide.indexOf(+it.id) > -1); }) : null;
+        vm.prepShown = shown;
+        vm.quizShown = vm.quiz.filter(function (a) { return hide.indexOf(quizQid(a)) < 0; });
+        vm.prepMoved = vm.prepMode === 'qrv' ? !!(items && shown && items.length !== shown.length) : vm.quizShown.length !== vm.quiz.length;
+        vm.prepNone = vm.prepMode === 'qrv' ? !(shown && shown.length) : !vm.quizShown.length;
+        vm.prepWord = vm.L && vm.beforeSum ? vm.beforeSum : null;
+        var sm = vm.prep && vm.prep.summary;
+        vm.outstanding = !!(sm && ((+sm.to_review || 0) + (+sm.open || 0) + (+sm.not_started || 0) + (+sm.todo || 0) + (+sm.not_passed || 0)) > 0);
+        var hd = items ? QrvWords.headline(items, vm.who) : '';
+        vm.prepHead = angular.isArray(hd) ? (hd[1] || '') : (hd || '');
+        // the evidence line on the knowledge check's row: "Also this lesson's questionnaire, set on A13 First Solo · 17 of 18 on the multiple choice · took 15 min 20 s"
+        if (solo) {
+            var ev = {}, L = vm.L;
+            (items || []).forEach(function (it) {
+                if (it.kind !== 'q') { return; }
+                var t = it.take || {}, set = it.how && it.how.lesson_title ? it.how.lesson_title : (L ? String(L.t || '').replace(' - ', ' ') : '');
+                ev[+it.id] = 'Also this lesson’s questionnaire' + (set ? ', set on ' + set : '') + (t.mc && t.mc.max ? ' · ' + t.mc.got + ' of ' + t.mc.max + ' on the multiple choice' : '') + (t.secs ? ' · took ' + secsWords(t.secs) : '');
+            });
+            var evKey = angular.toJson(ev);
+            if (evKey !== vm.evKey) { vm.evKey = evKey; vm.solo.setEvidence(ev); }
+        }
+    }
+    /* Go flying, or "Save the brief" for someone who may not book this lesson out (Kate, an admin: decision 2, the build list) */
+    function goDerive(L, short) {
+        var B = vm.B, reg = vm.ac.reg && vm.ac.reg !== '—' ? vm.ac.reg : 'The aircraft';
+        vm.canBookOut = vm.can.book_out !== false;
+        /* booked out already (29 Nov 2026, polish fixes brief round 1; Fable 5.2 look should-fix 8): never the book-out form again.
+           'open' = out now and the caller is its crew → See the flight (its booked-out page); 'saved' = flown, or someone who may not
+           book it out → Save the brief at most. The potential solo was settled at the book-out: it no longer locks the button */
+        vm.outMode = B && B.out ? (B.outNow && vm.canBookOut ? 'open' : 'saved') : null;
+        var m = vm.solo, solo = !!(m && m.on), blk = solo && vm.can.book_out && !vm.outMode ? m.blocked() : null, word = vm.prepWord;
+        vm.blk = blk;
+        vm.blkLine = blk === 'answer' ? 'Answer “' + m.question() + '” first' : blk === 'auth' ? 'Authorise the potential solo first, or answer No' : '';
+        vm.flyText = vm.outMode === 'open' ? 'Briefed. Opening the flight…' : 'Briefed. Opening the book-out…';
+        vm.finalSub = !vm.outMode ? 'Finish the brief, then book out from here' : B.outNow ? reg + ' is booked out' + (B.outAt ? ' at ' + B.outAt : '') : 'Flown and booked in';
+        if (!L) { vm.goSub = vm.outMode ? 'Then save it on the booking' : 'Then Go flying saves it and opens the book-out'; vm.goSubPhone = ''; }
+        else if (vm.outMode === 'open') {
+            vm.goSub = B.briefed ? reg + ' is booked out: opens its booked-out page' : 'Saves ' + short + ' on the booking, then opens the booked-out page';
+            vm.goSubPhone = B.briefed ? reg + ' is booked out' : 'Saves ' + short + ', then opens the flight';
+        } else if (vm.outMode === 'saved') {
+            vm.goSub = (B.outNow ? reg + ' is booked out' : 'Flown and booked in') + ': saves ' + short + ' on the booking';
+            vm.goSubPhone = 'Saves ' + short + ' on the booking';
+        } else if (!vm.canBookOut) {
+            vm.goSub = 'Saves ' + short + ' on the booking. Only ' + bookOutWho() + ' can book it out.';
+            vm.goSubPhone = 'Saves ' + short + ' on the booking';
+        } else {
+            vm.goSub = blk ? vm.blkLine : 'Saves ' + short + ' on the booking' + (solo ? (m.q === 'yes' ? ', with a potential solo authorised,' : ' as a dual lesson,') : '') + ' then opens the book-out';
+            vm.goSubPhone = blk ? vm.blkLine : 'Saves ' + short + ' on the booking' + (vm.outstanding && word ? ' · ' + String(word.label || '').toLowerCase() : '');
+        }
+        var opens = vm.outMode === 'open' ? 'Opening the flight' : 'Opening the book-out';
+        vm.flySteps = { desk: ['Saving ' + short + ' on the booking', opens], phone: ['Saving ' + short, opens] };
+    }
+    /* The hero's aircraft words (29 Nov 2026, polish fixes brief round 1; Fable 5.2 look should-fix 2): the register's capitals
+       tidied as the aircraft page and the examiner's page do ("CESSNA AIRCRAFT COMPANY 152" → "Cessna 152", as the mockup draws);
+       a model that says no more than the maker ("CESSNA AIRCRAFT COMPANY -" → "Cessna") gives way to the type the rail and the
+       book-out use ("C152") */
+    function acModel(a) {
+        var m = String((a && a.model) || '').replace(/\s+-\s*$/, '').replace(/\b(aircraft|company|corporation|corp|inc|ltd|limited|industries)\b\.?/gi, '').replace(/\s{2,}/g, ' ').trim();
+        if (m === '-') { m = ''; }
+        // a word of letters only, three or more, with a vowel, is a name ("CESSNA" → "Cessna"); a code stays as written ("PA-28-161", "DA", "NG")
+        if (m && m === m.toUpperCase()) { m = m.split(' ').map(function (w) { return /^[A-Z]{3,}$/.test(w) && /[AEIOUY]/.test(w) ? w.charAt(0) + w.slice(1).toLowerCase() : w; }).join(' '); }
+        var type = String((a && a.type) || '').trim();
+        return (m && (/\s/.test(m) || /\d/.test(m) || !type)) ? m : type;
+    }
+    /* The hero's aircraft line: "Cessna 152 · Dual", and on a potential solo "Cessna 152 · Dual · potential solo". The owner, 29 Nov
+       2026: "potential solo means that the student MIGHT be good enough to go solo. This is assessed first by a DUAL flight": the
+       flight is dual, as the approved mockup draws it, and "potential solo" is the lesson's marker beside it */
+    function acLine(potential) { return [acModel(vm.ac), 'Dual', potential ? 'potential solo' : ''].filter(Boolean).join(' · '); }
+    /* "Alex Reynier or Laura" (the booking's pilot or its instructor: the only two who may book it out, 22 Nov 2026) */
+    function bookOutWho() { var a = vm.ins ? vm.ins.name : '', b = vm.st ? vm.st.first : ''; return a && b ? a + ' or ' + b : (a || b || 'the booking’s pilot or its instructor'); }
+    vm.hl = function (v) { BF.jump(v, '#brf-s-before'); };
+    /* "Brief a dual lesson instead" */
+    vm.dual = null;
+    vm.dualOpen = function () {
+        var e = vm.solo ? vm.solo.early() : ['warn', ''], t = String(e[1] || '').replace(/^[^:]+:\s*/, '');
+        vm.dual = { bad: e[0] === 'bad', sub: t.charAt(0).toUpperCase() + t.slice(1) };
+    };
+    vm.dualClose = function () { vm.dual = null; };
+    vm.dualPick = function (v) {
+        vm.dual = null;
+        if (v === 'same') { if (vm.solo) { vm.solo.answer('no', X.lshort(vm.L) + ' flown dual only today: nothing more is asked about a solo'); } return; }
+        vm.S.change = true; vm.cbClose();
+        if (vm.S.cid) { ensureCourse(vm.S.cid); }
+        derive();
+        $timeout(function () { vm.jump('lesson'); }, 30);
+    };
+    vm.examResults = function () {
+        if (!vm.st) { return; }
+        $state.go('dashboard.manage_user.student_records', { club_id: vm.B.clubId, student_id: vm.st.id, course_id: (vm.L && vm.L.courseId) || vm.S.cid || null, tab: 'exams' });
+    };
+    /* qreview's drawing calls back: review an attempt (the v2 review, else the classic page until it is mapped) */
+    vm.prepReview = function (item) {
+        var att = item && item.take && item.take.attempt_id;
+        if (!att) { return; }
+        if ($state.get('dashboard.v2.instructor_questionnaire_review')) { $state.go('dashboard.v2.instructor_questionnaire_review', { attempt_id: att, from: 'brief', booking_id: vm.B.id }); }
+        else { $state.go('dashboard.manage_club.questionnaire_review', { attempt_id: att }); }
+    };
+    /* its Remind dialog is its own (<qrv-prep-list> opens <qrv-remind>); after a reminder the brief reads "Before" again */
+    vm.remindSent = function () { X.brief(vm.B.id).then(function (d) { if (d && d.success !== false) { vm.prep = angular.isObject(d.before) ? d.before : vm.prep; vm.beforeSum = angular.isObject(d.before_sum) ? d.before_sum : vm.beforeSum; derive(); } }); };
 
     /* ════════ the pickers (<dbf-pick>, picker A: a dropdown on desktop, a bottom sheet with its own search on phones) ════════ */
     function lessonStatus(l, sugg) {
@@ -985,10 +1161,15 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
     };
     /* the jump links (the rail on desktop, chips on phones) scroll smoothly to their card */
     vm.jump = function (id) {
+        if (id === 'solo') { BF.jump('q'); return; }
         var el = document.getElementById('brf-s-' + id);
         if (el && el.scrollIntoView) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     };
-    vm.review = function (a) { if (a && a.attemptId) { $state.go('dashboard.manage_club.questionnaire_review', { attempt_id: a.attemptId }); } };
+    vm.review = function (a) {
+        if (!a || !a.attemptId) { return; }
+        if ($state.get('dashboard.v2.instructor_questionnaire_review')) { $state.go('dashboard.v2.instructor_questionnaire_review', { attempt_id: a.attemptId, from: 'brief', booking_id: vm.B.id }); }
+        else { $state.go('dashboard.manage_club.questionnaire_review', { attempt_id: a.attemptId }); }
+    };
     vm.snap = function () {
         if (!vm.st) { return; }
         vm.snapFor = { studentId: vm.st.id, bookingId: vm.B.id, name: vm.st.name, club: vm.B.club, reg: vm.ac.reg, type: vm.ac.type, model: vm.ac.model, colour: vm.ac.colour };
@@ -1007,10 +1188,38 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
             ToastService.warning('Choose the lesson first', S.cid ? 'Choose the lesson you\'re briefing first' : 'Choose the course and lesson first');
             return;
         }
+        var m = vm.solo, solo = !!(m && m.on), out = vm.outMode, go = vm.canBookOut && !out;
+        // booked out already and briefed: See the flight only opens its booked-out page (29 Nov 2026, polish fixes brief round 1)
+        if (out === 'open' && vm.B.briefed) { $state.go('dashboard.my_account.booked_out', { booking_id: vm.B.id }); return; }
+        // a potential solo: Go flying waits for the answer and, under Yes, the explicit authorisation (28 Nov 2026)
+        if (go && solo && m.blocked()) {
+            var why = m.blocked();
+            ToastService.warning(why === 'answer' ? 'Answer first' : 'Not authorised yet', why === 'answer' ? 'First: might ' + vm.who + ' go solo ' + soloDay() + '? Answer Yes or No' : 'The potential solo isn’t authorised yet: authorise it, or answer No');
+            vm.hl(why === 'answer' ? 'q' : 'auth');
+            return;
+        }
         var body = { course_id: L.courseId || S.cid || null, lesson_id: L.id };
+        // the page's view of the answer (the server checks it against the recorded one); only Go flying sends it: "Save the brief" doesn't
+        if (go && solo) { body.potential_solo = m.q || null; }
         S.saving = true;
         vm.cbClose();
         X.setBriefed(vm.B.id, body).then(function (res) {
+            if (res && res.success && out === 'open') {
+                // out now, briefed after the book-out: the brief is saved, then its booked-out page (never the book-out form)
+                S.saving = false; vm.B.briefed = true; vm.backFrom = false;
+                var fast0 = reduceMq && reduceMq.matches;
+                vm.flyStep = 0;
+                $timeout(function () { vm.flyStep = 1; }, fast0 ? 40 : 450);
+                $timeout(function () { $state.go('dashboard.my_account.booked_out', { booking_id: vm.B.id }); }, fast0 ? 80 : 900);
+                return;
+            }
+            if (res && res.success && !go) {
+                // someone who may not book it out: the brief is saved and they stay here
+                S.saving = false; vm.B.briefed = true; vm.backFrom = false;
+                ToastService.success('Briefed', X.lshort(L) + ' is saved on ' + (vm.st ? vm.st.first : 'the student') + '’s booking', { confetti: false });
+                derive();
+                return;
+            }
             if (res && res.success) {
                 var short = X.lshort(L), C = courseOf(body.course_id, true), raw = vm.raw || {};
                 X.remember({
@@ -1019,8 +1228,13 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
                     course: C ? { id: C.id, title: C.t } : raw.course, lesson: { id: L.id, number: L.n, title: L.t, aim: L.aim, solo: L.solo, course_id: body.course_id },
                     lesson_reason: S.reason, lesson_from: S.from
                 }, vm.st ? vm.st.first : '');
-                ToastService.success('Briefed', (vm.st ? vm.st.first : 'The student') + ' briefed on ' + short + ': booking out ' + vm.ac.reg, { confetti: false });
-                $state.go('dashboard.my_account.bookout_with_booking', { booking_id: vm.B.id, lesson_id: L.id });
+                // the book-out says "Briefed" once it has opened (BriefFlowData hand-off); meanwhile a short runway
+                BF.hand('briefed:' + vm.B.id, { first: vm.st ? vm.st.first : 'The student', short: short, reg: vm.ac.reg });
+                S.saving = false;
+                var fast = reduceMq && reduceMq.matches;
+                vm.flyStep = 0;
+                $timeout(function () { vm.flyStep = 1; }, fast ? 40 : 450);
+                $timeout(function () { $state.go('dashboard.my_account.bookout_with_booking', { booking_id: vm.B.id, lesson_id: L.id }); }, fast ? 80 : 900);
                 return;
             }
             S.saving = false;
@@ -1033,6 +1247,16 @@ function BriefingLessonV2Controller($scope, $state, $stateParams, $timeout, $win
     /* every refusal in our own words (the write guard's generic toast stays quiet for handled codes) */
     function refused(res) {
         var c = X.code(res), m = res && res.message && typeof res.message === 'object' ? res.message : (res || {}), reason = m.reason || (res && res.reason);
+        // the potential solo (brief-be E4): redraw from the live answer, say why, jump to the row
+        if ((c === 'SOLO_NOT_ANSWERED' || c === 'SOLO_NOT_AUTHORISED' || c === 'SOLO_UNMET') && vm.solo) {
+            var sm = vm.solo;
+            if (res.authorisation !== undefined) { sm.rec = res.authorisation; sm.q = sm.rec ? sm.rec.answer : (c === 'SOLO_NOT_ANSWERED' ? null : sm.q); }
+            if (c === 'SOLO_NOT_ANSWERED') { ToastService.warning('Answer first', 'First: might ' + vm.who + ' go solo ' + soloDay() + '? Answer Yes or No'); sm.sync(); vm.hl('q'); }
+            else if (c === 'SOLO_NOT_AUTHORISED') { ToastService.warning('Not authorised yet', 'The potential solo isn’t authorised yet: authorise it, or answer No'); sm.sync(); vm.hl('auth'); }
+            else { ToastService.warning('Not briefed', X.message(res) || (vm.who + ' can’t go solo ' + soloDay() + ': a requirement is not met. Answer No to fly the lesson dual.')); sm.load().then(function () { var u = res.unmet && res.unmet[0]; vm.hl(u ? u.id : 'q'); }); }
+            derive();
+            return;
+        }
         if (c === 'FORBIDDEN') { ToastService.error('Not briefed', 'Only the booking’s instructor or the club’s instructors can brief this lesson. Nothing was booked out.'); }
         else if (c === 'NOT_FOUND') { ToastService.error('Not briefed', 'This booking no longer exists: it may have been cancelled. Nothing was booked out.'); }
         else if (c === 'BAD_REQUEST' && reason === 'course_not_in_club') { ToastService.error('Not briefed', 'That course isn’t one of this club’s. Choose another course, then Go flying.'); vm.S.change = true; $timeout(function () { vm.jump('lesson'); }, 30); }

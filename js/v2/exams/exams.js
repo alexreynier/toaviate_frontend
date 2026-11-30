@@ -118,6 +118,17 @@ function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
         return o === 'passed' ? { tone: 'good', label: 'Passed', ic: 'fa-check' } : o === 'not_passed' ? { tone: 'bad', label: 'Not passed', ic: 'fa-times-circle' } : null;
     };
     X.notStarted = function (at) { return !!at && (at.started === false || at.started === 0 || at.started === '0'); };
+    /* THE score of an attempt (28 Nov 2026, qreview; Models\QuestionnaireScore): `score {got, max, pct}`, written answers counted
+       once an instructor marks them, and `to_mark` = written answers still to mark (null on the classic rule: an attempt not
+       scored since the migration). The classic auto_score / max_score (multiple choice only) are read only when the API sends no
+       `score` at all. null = nothing to show (not released to the student, or nothing to score against). */
+    X.scoreOf = function (at) {
+        if (!at) { return null; }
+        var s = at.score !== undefined ? at.score : (at.max_score != null ? { got: at.auto_score, max: at.max_score } : null);
+        if (!s || s.got === null || s.got === undefined || !(X.num(s.max) > 0)) { return null; }
+        var got = X.num(s.got), max = X.num(s.max), marked = at.score !== undefined && at.to_mark !== null && at.to_mark !== undefined;
+        return { got: got, max: max, pct: X.pct(got, max), toMark: marked ? (+at.to_mark || 0) : 0, marked: marked };
+    };
 
     /* ── the questionnaires hub: assignments + attempts merged per questionnaire (v1's mergeMine rule) ── */
     function attemptGroup(at) {
@@ -127,15 +138,39 @@ function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
         if (s === 'submitted') { return 'awaiting_review'; }
         return 'to_do';
     }
+    /* ONE row per questionnaire and context (29 Nov 2026, polish fix qreview round 2; Fable 5.2 e2e should-fix): the rows were
+       keyed by questionnaire but one was pushed per assignment and only the last got the attempt, so a fresh attempt set twice
+       from the review left a "Retake · Start retake" that did not exist ("You've already sent this one in", To do 1, never all
+       caught up). Now each assignment row takes the attempt the server linked to it (course_assignments/mine `attempt_id`: the
+       current take in its lesson or course); the same work set again (same questionnaire and context, or the same take) is
+       one row, the first in the server's order (still to do first, then newest); a current attempt no row took is a row of its
+       own; every other take is history, under the row of its own context. */
     X.merge = function (assignments, attempts) {
-        var byQ = {}, currentByQ = {};
+        var byId = {}, currentByQ = {}, used = {}, byKey = {}, qRows = {}, rows = [];
         attempts = attempts || [];
-        attempts.forEach(function (at) { var c = currentByQ[at.questionnaire_id]; if (!c || (+at.id || 0) >= (+c.id || 0)) { currentByQ[at.questionnaire_id] = at; } });
-        var current = {}; Object.keys(currentByQ).forEach(function (q) { current[currentByQ[q].id] = true; });
-        var history = {};
-        attempts.filter(function (at) { return !current[at.id]; }).forEach(function (at) { (history[at.questionnaire_id] = history[at.questionnaire_id] || []).push(at); });
-        Object.keys(history).forEach(function (q) { history[q].sort(function (a, b) { return (+b.id || 0) - (+a.id || 0); }); });
-        var rows = [];
+        attempts.forEach(function (at) { byId[+at.id] = at; var c = currentByQ[at.questionnaire_id]; if (!c || (+at.id || 0) >= (+c.id || 0)) { currentByQ[at.questionnaire_id] = at; } });
+        var attached = function (t) { return t === 'course' || t === 'lesson'; };
+        var keyOf = function (qid, t, id, timing, sitting) { return [qid, attached(t) ? t : '', attached(t) ? (+id || 0) : '', timing || '', +sitting || 0].join('|'); };
+        /* does take `at` belong to row r's context (CourseAssignments::take_matches: a row with no lesson or course takes any) */
+        var fits = function (r, at) {
+            if (String(at.questionnaire_id) !== String(r.qid)) { return false; }
+            if (attached(r.attach_type) && r.attach_id != null && (at.attach_type !== r.attach_type || +at.attach_id !== +r.attach_id)) { return false; }
+            if (r.sitting != null && +at.course_sitting_id !== +r.sitting) { return false; }
+            return !(r.timing != null && at.timing !== r.timing);
+        };
+        var add = function (r) { var list = qRows[r.qid] = qRows[r.qid] || []; if (list.length) { r.key = r.key + '_' + list.length; } list.push(r); rows.push(r); return r; };
+        var take = function (r, at) {
+            if (r.retakeOpen && r.linkedAttempt !== +at.id && attemptGroup(at) !== 'to_do') { return false; }   // the take before the retake: history, the row stays To do
+            used[+at.id] = true;
+            r.attempt = at; r.group = attemptGroup(at);
+            r.title = r.title || at.questionnaire_title || at.title;
+            r.target = at.target_title || r.target || null;
+            r.inProgress = r.group === 'to_do' && (at.status === 'opened' || at.status === 'in_progress')
+                && !X.notStarted(at) && !(r.linkedNotStarted && r.linkedAttempt === +at.id);
+            r.score = +at.score_released === 1 ? X.scoreOf(at) : null;   // THE score (written answers count once marked)
+            if (+at.attempt_number > 1 && r.group === 'to_do') { r.isRetake = true; }
+            return true;
+        };
         (assignments || []).forEach(function (a) {
             if (a.item_type === 'material') {
                 rows.push({ key: 'm' + a.id, item: 'material', id: a.item_id, title: a.item_title || 'Reading', message: X.trim(a.message), due: a.due_date || null,
@@ -145,37 +180,37 @@ function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
                     ft: a.file_type === 'video' ? 'video' : (a.file_type ? 'pdf' : null), failed: a.processing_status === 'failed' });
                 return;
             }
-            byQ[a.item_id] = { key: 'q' + a.item_id, item: 'q', qid: a.item_id, title: a.item_title, message: X.trim(a.message), due: a.due_date || null,
+            var k = keyOf(a.item_id, a.attach_type, a.attach_id, a.timing, a.course_sitting_id), linked = a.attempt_id ? byId[+a.attempt_id] : null;
+            if (byKey[k] || (linked && used[+linked.id])) { return; }   // the same work set again (a retake set twice, a re-share): one row
+            var r = byKey[k] = add({ key: 'q' + a.item_id, item: 'q', qid: a.item_id, title: a.item_title, message: X.trim(a.message), due: a.due_date || null,
                 setAt: a.assigned_at || a.created_at, attach_type: a.attach_type, attach_id: a.attach_id, timing: a.timing, sitting: a.course_sitting_id,
-                assignmentId: a.id, isRetake: +a.is_retake === 1, attempt: null, group: 'to_do',
+                assignmentId: a.id, isRetake: +a.is_retake === 1, attempt: null, group: 'to_do', history: [],
                 // C21 assignment detail
                 by: X.trim(a.assigned_by_name), target: X.trim(a.target_title) || null, booking: a.next_booking || null,
                 qn: +a.question_count || 0, limit: +a.time_limit_minutes || 0, instant: +a.instant_mc_score === 1,
                 // a retake set but not opened yet: its assignment is still open and links no attempt (or an older one)
                 retakeOpen: +a.is_retake === 1 && a.status !== 'completed', linkedAttempt: a.attempt_id ? +a.attempt_id : null,
-                linkedNotStarted: a.attempt_started === false || a.attempt_started === 0 || a.attempt_started === '0' };
-            rows.push(byQ[a.item_id]);   // keep the backend's order (due date, then newest) for both kinds
+                linkedNotStarted: a.attempt_started === false || a.attempt_started === 0 || a.attempt_started === '0' });   // the backend's order (due date, then newest) for both kinds
+            if (linked) { take(r, linked); }
         });
-        attempts.filter(function (at) { return current[at.id]; }).forEach(function (at) {
-            var r = byQ[at.questionnaire_id];
+        attempts.filter(function (at) { return currentByQ[at.questionnaire_id] === at && !used[+at.id]; }).forEach(function (at) {
+            var r = (qRows[at.questionnaire_id] || []).filter(function (x) { return !x.attempt && fits(x, at); })[0];
             if (!r) {
-                r = byQ[at.questionnaire_id] = { key: 'q' + at.questionnaire_id, item: 'q', qid: at.questionnaire_id, title: at.questionnaire_title || at.title,
-                    message: '', due: null, setAt: at.opened_at, attach_type: at.attach_type, attach_id: at.attach_id, timing: at.timing, sitting: at.course_sitting_id, assignmentId: null, attempt: null, group: 'to_do' };
-                rows.push(r);
+                r = add({ key: 'q' + at.questionnaire_id, item: 'q', qid: at.questionnaire_id, title: at.questionnaire_title || at.title,
+                    message: '', due: null, setAt: at.opened_at, attach_type: at.attach_type, attach_id: at.attach_id, timing: at.timing, sitting: at.course_sitting_id, assignmentId: null, attempt: null, group: 'to_do', history: [] });
             }
-            if (r.retakeOpen && r.linkedAttempt !== +at.id && attemptGroup(at) !== 'to_do') {
-                (history[r.qid] = history[r.qid] || []).unshift(at);   // the take before the retake: history, the row stays To do
-                return;
-            }
-            r.attempt = at; r.group = attemptGroup(at);
-            r.title = r.title || at.questionnaire_title || at.title;
-            r.target = at.target_title || r.target || null;
-            r.inProgress = r.group === 'to_do' && (at.status === 'opened' || at.status === 'in_progress')
-                && !X.notStarted(at) && !(r.linkedNotStarted && r.linkedAttempt === +at.id);
-            r.score = (+at.score_released === 1 && at.max_score != null && +at.max_score > 0) ? { auto: X.num(at.auto_score), max: X.num(at.max_score) } : null;
-            if (+at.attempt_number > 1 && r.group === 'to_do') { r.isRetake = true; }
+            take(r, at);
         });
-        Object.keys(byQ).forEach(function (k) { var r = byQ[k]; r.history = history[r.qid] || []; });
+        attempts.filter(function (at) { return !used[+at.id]; }).forEach(function (at) {
+            var list = qRows[at.questionnaire_id] || [], r = list.filter(function (x) { return fits(x, at); })[0] || list[0];
+            if (r) { r.history.push(at); }
+        });
+        Object.keys(qRows).forEach(function (q) {
+            qRows[q].forEach(function (r) {
+                r.history.sort(function (a, b) { return (+b.id || 0) - (+a.id || 0); });
+                r.history.forEach(function (at) { at._sc = +at.score_released === 1 ? X.scoreOf(at) : null; });
+            });
+        });
         rows.forEach(function (r) { r.st = X.rowStatus(r); r.act = X.rowAction(r); });
         return rows;
     };
@@ -241,7 +276,7 @@ function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
         CaaFormsService.Mine().then(function (d) {
             if (!d || d.success === false || hub.cur === 'caa') { return; }
             hub.sign = (d.forms || []).filter(function (f) {
-                return f.status === 'awaiting_signatures' && !f.read_only && (f.signatures || []).some(function (s) { return s.role === 'applicant' && s.status === 'pending' && (s.signer_user_id == null || +s.signer_user_id === me); });
+                return f.status === 'awaiting_signatures' && !f.read_only && !X.waitsForExaminer(f) && (f.signatures || []).some(function (s) { return s.role === 'applicant' && s.status === 'pending' && (s.signer_user_id == null || +s.signer_user_id === me); });
             }).length;
         });
     };
@@ -258,11 +293,16 @@ function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
     X.ROLE = { applicant: 'Applicant (you)', instructor: 'Instructor', examiner: 'Examiner', hot: 'Head of Training' };
     X.caaTitle = function (f) { return f.title || CaaFormsService.typeTitle(f.form_type); };
     X.caaStatus = function (f, need) { return need ? { tone: 'warn', label: 'Needs your signature', ic: 'fa-pen-nib' } : (CAA_STATUS[f.status] || { tone: 'muted', label: String(f.status || '').replace(/_/g, ' '), ic: '' }); };
+    /* a form prepared from a skill test is signed in turn: the examiner first, then the applicant (29 Nov 2026, polish: the list
+       said "Needs your signature" while the CAA form page said "After the examiner"; the server's "to sign" list follows too) */
+    X.waitsForExaminer = function (f) {
+        return +f.skill_test_id > 0 && (f.signatures || []).some(function (s) { return s.role === 'examiner' && s.status === 'pending'; });
+    };
     X.caaSteps = function (f) {
-        var sigs = f.signatures || [], st = [{ t: 'Prepared', s: f.status === 'draft' ? 'now' : 'done' }];
-        ['applicant', 'instructor', 'examiner'].forEach(function (role) {
+        var sigs = f.signatures || [], st = [{ t: 'Prepared', s: f.status === 'draft' ? 'now' : 'done' }], wait = X.waitsForExaminer(f);
+        (+f.skill_test_id > 0 ? ['examiner', 'applicant', 'instructor'] : ['applicant', 'instructor', 'examiner']).forEach(function (role) {
             var s = sigs.filter(function (x) { return x.role === role; })[0]; if (!s) { return; }
-            st.push({ t: role === 'applicant' ? 'You sign' : X.ROLE[role] + ' signs', s: s.status === 'signed' ? 'done' : (s.status === 'declined' ? 'bad' : (f.status === 'awaiting_signatures' ? 'now' : '')) });
+            st.push({ t: role === 'applicant' ? 'You sign' : X.ROLE[role] + ' signs', s: s.status === 'signed' ? 'done' : (s.status === 'declined' ? 'bad' : (f.status === 'awaiting_signatures' && !(role === 'applicant' && wait) ? 'now' : '')) });
         });
         var hot = sigs.filter(function (x) { return x.role === 'hot'; })[0];
         if (hot) { st.push({ t: 'Head of Training', s: hot.status === 'signed' ? 'done' : (hot.status === 'declined' ? 'bad' : (f.status === 'awaiting_hot' ? 'now' : '')) }); }
@@ -273,6 +313,7 @@ function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
     X.sigPill = function (f, s) {
         if (s.status === 'signed') { return { tone: 'good', label: 'Signed ' + X.fDay(s.signed_at), ic: 'fa-check' }; }
         if (s.status === 'declined') { return { tone: 'bad', label: 'Declined ' + X.fDay(s.signed_at), ic: 'fa-times-circle' }; }
+        if (s.role === 'applicant' && f.status === 'awaiting_signatures' && X.waitsForExaminer(f)) { return { tone: 'muted', label: 'After the examiner', ic: '' }; }
         if (s.role === 'applicant' && f.status === 'awaiting_signatures') { return { tone: 'warn', label: 'Waiting for you', ic: 'fa-pen-nib' }; }
         if (s.role === 'hot' && f.status !== 'awaiting_hot') { return { tone: 'muted', label: 'After the others', ic: '' }; }
         return { tone: 'info', label: 'Waiting', ic: 'fa-hourglass-half' };
@@ -365,8 +406,8 @@ function QxHubV2Controller($rootScope, $q, $state, CourseAssignmentService, Ques
 
 /* ═════ PAGE: take a questionnaire (one question per screen, soft timer, check your answers, submit) ═════ */
 app.controller('QxTakeV2Controller', QxTakeV2Controller);
-QxTakeV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$interval', '$document', '$window', 'QuestionnaireService', 'CourseService', 'CourseAssignmentService', 'ToastService', 'QxV2Data'];
-function QxTakeV2Controller($rootScope, $scope, $state, $stateParams, $interval, $document, $window, QuestionnaireService, CourseService, CourseAssignmentService, ToastService, QxV2Data) {
+QxTakeV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$interval', '$document', '$window', 'QuestionnaireService', 'CourseService', 'CourseAssignmentService', 'ToastService', 'QxV2Data', '$timeout'];
+function QxTakeV2Controller($rootScope, $scope, $state, $stateParams, $interval, $document, $window, QuestionnaireService, CourseService, CourseAssignmentService, ToastService, QxV2Data, $timeout) {
     var vm = this, X = QxV2Data;
     vm.X = X;
     vm.qid = $stateParams.questionnaire_id;
@@ -408,6 +449,9 @@ function QxTakeV2Controller($rootScope, $scope, $state, $stateParams, $interval,
         vm.limit = (+vm.q.time_limit_minutes || 0) * 60;
         vm.elapsed = +vm.attempt.time_spent_seconds || 0;
         vm.mcN = vm.questions.filter(isMC).length; vm.ftN = vm.questions.length - vm.mcN;
+        // a written question worth marks counts in the score once marked (25 Nov rule): the words before the test say so (29 Nov 2026,
+        // polish carry-over; owner question 31): only then, so a questionnaire whose written answers carry no marks reads as drawn
+        vm.ftMarked = vm.questions.some(function (qq) { return !isMC(qq) && +qq.points > 0; });
         vm.retake = +vm.attempt.attempt_number > 1;
         var saved = 0;
         (data.answers || []).forEach(function (a) {
@@ -453,9 +497,27 @@ function QxTakeV2Controller($rootScope, $scope, $state, $stateParams, $interval,
         var a = vm.answers[qq.id], id = +o.id;
         if (+qq.multi_select === 1) { var i = a.selected.indexOf(id); if (i > -1) { a.selected.splice(i, 1); } else { a.selected.push(id); } }
         else { a.selected = [id]; }
-        dirty = true;
+        changed();
     };
-    vm.typed = function () { dirty = true; };
+    vm.typed = function () { changed(); };
+    // "Saves as you go" (29 Nov 2026, polish fix, joins): a change is saved a moment after the student stops (SOON_MS), and at once
+    // when the tab is hidden or the page unloads, so a reload or a phone that drops the tab keeps the answers. Before, it saved
+    // every 30 seconds or on leaving through the app only. One save at a time; a change made during one is saved after it.
+    var SOON_MS = 1200, soon = null, saving = null, again = false;
+    function changed() {
+        dirty = true;
+        if (soon) { $timeout.cancel(soon); }
+        soon = $timeout(function () { soon = null; save(true); }, SOON_MS);
+    }
+    function flush() {
+        if (soon) { $timeout.cancel(soon); soon = null; }
+        if (vm.attempt && vm.attempt.id && vm.step !== 'done' && vm.step !== 'intro' && (dirty || unsaved > 0)) { save(true); }
+    }
+    // outside Angular: the save's $http only leaves in a digest, so these run it in one (the request goes before the page does)
+    function onHide() { if (document.visibilityState === 'hidden') { onLeave(); } }
+    function onLeave() { if ($scope.$root.$$phase) { flush(); } else { $scope.$apply(flush); } }
+    document.addEventListener('visibilitychange', onHide);
+    $window.addEventListener('pagehide', onLeave);
     vm.summary = function (qq) {
         var a = vm.answers[qq.id] || {};
         if (!answered(qq)) { return +qq.required === 1 ? 'Not answered yet' : 'Not answered · optional'; }
@@ -507,16 +569,21 @@ function QxTakeV2Controller($rootScope, $scope, $state, $stateParams, $interval,
     function save(force) {
         if (!vm.attempt || !vm.attempt.id || vm.step === 'done') { return { then: function (f) { f(); } }; }
         if (!force && !dirty && unsaved < 30) { return { then: function (f) { f(); } }; }
+        if (saving) { again = true; return saving; }   // one at a time: what changed meanwhile goes in the next one
         var add = unsaved; unsaved = 0; dirty = false;
-        return QuestionnaireService.SaveAttempt(vm.attempt.id, { answers: payload(), add_seconds: add }).then(function (d) {
+        saving = QuestionnaireService.SaveAttempt(vm.attempt.id, { answers: payload(), add_seconds: add }).then(function (d) {
+            saving = null;
             if (d && d.success !== false) { vm.savedAt = new Date().toTimeString().slice(0, 5); vm.saveFailed = false; }
             else { vm.saveFailed = true; unsaved += add; dirty = true; }   // keep the time + changes for the next try (every 30 s, or Save and leave)
+            if (again) { again = false; if (dirty && vm.step !== 'done' && !vm.submitting && d && d.success !== false) { save(true); } }
             return d;
         });
+        return saving;
     }
     function submit() {
         vm.submitting = true;
         if (timer) { $interval.cancel(timer); timer = null; }
+        if (soon) { $timeout.cancel(soon); soon = null; }
         QuestionnaireService.Submit(vm.attempt.id, { answers: payload(), add_seconds: unsaved }).then(function (data) {
             vm.submitting = false;
             if (!data || !data.success) {
@@ -526,9 +593,12 @@ function QxTakeV2Controller($rootScope, $scope, $state, $stateParams, $interval,
             unsaved = 0; dirty = false;
             vm.attempt = data.attempt || vm.attempt;
             vm.dlg = null; vm.step = 'done';
-            vm.instant = vm.attempt && +vm.attempt.score_released === 1 && vm.attempt.max_score != null && +vm.attempt.max_score > 0
-                ? { auto: X.num(vm.attempt.auto_score), max: X.num(vm.attempt.max_score) } : null;
-            ToastService.success('Submitted', vm.instant ? ('Scored ' + vm.instant.auto + ' / ' + vm.instant.max) : 'Your instructor will review it with you.');
+            vm.instant = vm.attempt && +vm.attempt.score_released === 1 ? X.scoreOf(vm.attempt) : null;   // THE score so far
+            var tm = vm.instant ? vm.instant.toMark : 0;
+            vm.instantLine = !vm.instant ? '' : tm ? 'Your instructor still has to mark ' + (tm === 1 ? 'your written answer' : 'your ' + tm + ' written answers') + ', so your score can go up.'
+                : vm.ftAnswered() ? 'Your instructor reviews your ' + X.plural(vm.ftAnswered(), 'written answer') + ' and adds feedback.'
+                : vm.instant.marked ? 'That’s your score.' : 'That’s your score for the multiple-choice questions.';
+            ToastService.success('Submitted', vm.instant ? ('Scored ' + vm.instant.got + ' / ' + vm.instant.max + (vm.instant.toMark ? ' so far' : '')) : 'Your instructor will review it with you.');
             scrollTop();
         });
     }
@@ -536,6 +606,9 @@ function QxTakeV2Controller($rootScope, $scope, $state, $stateParams, $interval,
     $document.on('keydown', onKey);
     $scope.$on('$destroy', function () {
         $document.off('keydown', onKey);
+        document.removeEventListener('visibilitychange', onHide);
+        $window.removeEventListener('pagehide', onLeave);
+        if (soon) { $timeout.cancel(soon); soon = null; }
         if (timer) { $interval.cancel(timer); timer = null; }
         if (vm.attempt && vm.attempt.id && vm.step !== 'done' && vm.step !== 'intro' && (dirty || unsaved > 0)) {
             QuestionnaireService.SaveAttempt(vm.attempt.id, { answers: payload(), add_seconds: unsaved });
@@ -604,8 +677,15 @@ function QxResultV2Controller($rootScope, $state, $stateParams, $timeout, Questi
             var points = +def.points || +a.points || +a.awarded_points || 0;   // a.points: the question's max (on the attempt since C17)
             var r = { i: i, prompt: a.prompt || def.prompt, mc: mc, sel: sel, answered: sel.length > 0 || !!X.trim(a.free_text_answer), text: a.free_text_answer || '',
                 right: right, opts: opts, keyKnown: keyKnown, comment: vm.released ? X.trim(a.instructor_comment) : '', required: def.required != null ? +def.required === 1 : (a.required == null ? true : (a.required === true || +a.required === 1)) };
+            // 28 Nov 2026 (qreview): a written question worth points is marked Right / Part / Wrong and counts in the score
+            r.pts = mc ? 0 : (+def.points || +a.points || 0);
+            var given = vm.released && a.awarded_points !== null && a.awarded_points !== undefined && a.awarded_points !== '' ? X.num(a.awarded_points) : null;
             if (mc && vm.released) { r.kind = right ? 'good' : 'bad'; r.pill = right ? { tone: 'good', label: 'Right' + (points ? ' · ' + (a.awarded_points != null ? X.num(a.awarded_points) : points) + ' of ' + points : ''), ic: 'fa-check' } : { tone: 'bad', label: 'Wrong' + (points ? ' · 0 of ' + points : ''), ic: 'fa-times' }; }
             else if (mc) { r.kind = ''; r.pill = { tone: 'muted', label: 'Not marked yet', ic: '' }; }
+            else if (r.pts > 0 && given !== null) {
+                var wm = !r.answered ? ['bad', 'Not answered', 'fa-times'] : given >= r.pts ? ['good', 'Right', 'fa-check'] : given <= 0 ? ['bad', 'Wrong', 'fa-times'] : ['warn', 'Part', 'fa-adjust'];
+                r.kind = wm[0]; r.pill = { tone: wm[0], label: wm[1] + ' · ' + given + ' of ' + r.pts, ic: wm[2] };
+            }
             else if (vm.reviewed || r.comment) { r.kind = 'info'; r.pill = { tone: 'info', label: 'Written · reviewed', ic: 'fa-comment-dots' }; }
             else { r.kind = 'pend'; r.pill = { tone: 'pend', label: 'Awaiting review', ic: 'fa-hourglass-half' }; }
             return r;
@@ -617,24 +697,34 @@ function QxResultV2Controller($rootScope, $state, $stateParams, $timeout, Questi
         vm.ftAnswered = vm.rows.filter(function (r) { return !r.mc && r.answered; }).length;
         vm.mcN = mcRows.length; vm.mcRight = mcRows.filter(function (r) { return r.right; }).length;
         vm.ftN = vm.rows.length - vm.mcN;
-        vm.hasScore = vm.released && vm.attempt.max_score != null && X.num(vm.attempt.max_score) > 0;
-        vm.pctScore = vm.hasScore ? X.pct(vm.attempt.auto_score, vm.attempt.max_score) : null;
-        vm.wrongN = vm.released ? mcRows.filter(function (r) { return !r.right; }).length : 0;
+        // THE score (28 Nov 2026, qreview): what the instructor's desk and "See it as … will" show; written answers count once marked
+        vm.score = vm.released ? X.scoreOf(vm.attempt) : null;
+        vm.hasScore = !!vm.score;
+        vm.pctScore = vm.hasScore ? vm.score.pct : null;
+        var wPts = vm.score && vm.score.marked && vm.rows.some(function (r) { return r.pts > 0; });   // written answers that count
+        var mcWrong = vm.released ? mcRows.filter(function (r) { return !r.right; }).length : 0;
+        vm.wrongN = vm.rows.filter(function (r) { return r.kind === 'bad'; }).length;
+        vm.scoreNote = !vm.hasScore ? '' : wPts ? (vm.score.toMark && !vm.reviewed ? 'The score counts every question: written answers too, once your instructor marks them.' : 'The score counts every question, written answers included.')
+            : vm.mcN ? 'The score counts the ' + vm.mcN + ' multiple-choice questions' + (vm.marksEach ? ', ' + vm.marksEach + (vm.marksEach === 1 ? ' mark' : ' marks') + ' each' : '') + '.' + (vm.ftN ? ' Written answers get feedback, not marks.' : '') : '';
+        vm.waitNote = !vm.released ? 'Your instructor hasn’t reviewed this yet. These are your answers as you sent them; marks and feedback appear here once they have.'
+            : !wPts ? 'Your multiple-choice score is in. Your instructor still has to review your written answers — feedback appears here when they have.'
+            : vm.score.toMark ? 'Your score so far is in. Your instructor still has to mark ' + (vm.score.toMark === 1 ? 'your written answer' : 'your ' + vm.score.toMark + ' written answers') + ', so it can go up. Marks and feedback appear here when they have.'
+            : 'Your score is in. Your instructor still has to review it: feedback appears here when they have.';
         // the club hides the key (show_correct_answers off): say why wrong answers don't show the right one
-        vm.keyHidden = vm.wrongN > 0 && !mcRows.some(function (r) { return r.keyKnown; });
+        vm.keyHidden = mcWrong > 0 && !mcRows.some(function (r) { return r.keyKnown; });
         vm.chips = [{ k: 'all', label: 'All', n: vm.rows.length }, { k: 'wrong', label: 'Wrong', n: vm.wrongN, attn: true }, { k: 'written', label: 'Written', n: vm.ftN }].filter(function (c) { return c.k === 'all' || c.n; });
         var kinds = {}; vm.rows.forEach(function (r) { kinds[r.kind] = 1; });
-        vm.legend = [['good', 'Right'], ['bad', 'Wrong'], ['', 'Not marked yet'], ['info', 'Written · reviewed'], ['pend', 'Awaiting review']].filter(function (l) { return kinds[l[0]]; });
+        vm.legend = [['good', 'Right'], ['warn', 'Part'], ['bad', 'Wrong'], ['', 'Not marked yet'], ['info', 'Written · reviewed'], ['pend', 'Awaiting review']].filter(function (l) { return kinds[l[0]]; });
         var oc = X.outcome(vm.attempt), ocAt = vm.attempt.outcome_at || vm.attempt.reviewed_at;
         vm.sub = vm.reviewed ? ((oc ? oc.label + (vm.attempt.outcome_by_name ? ' · ' + vm.attempt.outcome_by_name : '') : 'Reviewed') + (ocAt || vm.attempt.reviewed_at ? ' · ' + X.fDay(oc ? ocAt : vm.attempt.reviewed_at) : '')) : (vm.released ? 'Score in · your instructor still reviews your written answers' : 'Waiting for your instructor to review it');
     }
-    vm.show = function (r) { return vm.rf === 'all' || (vm.rf === 'wrong' && r.mc && vm.released && !r.right) || (vm.rf === 'written' && !r.mc); };
+    vm.show = function (r) { return vm.rf === 'all' || (vm.rf === 'wrong' && r.kind === 'bad') || (vm.rf === 'written' && !r.mc); };
 }
 
 /* ═════ PAGE: lesson material (PDF or video), engagement tracked as in v1 ═════ */
 app.controller('QxMaterialV2Controller', QxMaterialV2Controller);
-QxMaterialV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$interval', '$timeout', '$sce', 'CourseMaterialService', 'CourseAssignmentService', 'QuestionnaireService', 'ToastService', 'QxV2Data'];
-function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $interval, $timeout, $sce, CourseMaterialService, CourseAssignmentService, QuestionnaireService, ToastService, QxV2Data) {
+QxMaterialV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$interval', '$timeout', '$sce', '$http', '$window', '$document', 'CourseMaterialService', 'CourseAssignmentService', 'QuestionnaireService', 'ToastService', 'QxV2Data', 'TaDocFull'];
+function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $interval, $timeout, $sce, $http, $window, $document, CourseMaterialService, CourseAssignmentService, QuestionnaireService, ToastService, QxV2Data, TaDocFull) {
     var vm = this, X = QxV2Data;
     vm.X = X;
     vm.id = $stateParams.material_id;
@@ -642,18 +732,24 @@ function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $inter
     vm.kind = null; vm.processing = false; vm.failed = false;
     vm.access = null; vm.others = [];
     vm.done = false;
-    var beat = null, seconds = 0, revoke = null, blobUrl = null;
+    var beat = null, revoke = null, blobUrl = null, dead = false;
+    /* 28 Nov 2026 (qreview, the honest reading): the PDF is shown page by page in the app's own viewer (pdf.js), a download is
+       its own recorded step, a link opens the other website and records the press; while the page is in front and in use (a
+       touch in the last 2 minutes, or the video playing) it sends a beat every 20 s (POST course_materials/{id}/beat): the
+       server counts the time itself, never a number from here (Models\ReadingTrack). */
+    vm.pdf = null; vm.page = 1; vm.pages = 0; vm.pdfFail = false;
+    var sitting = null, touched = Date.now(), imgs = {}, rendering = null;
 
     CourseMaterialService.Get(vm.id).then(function (meta) {
         var m = (meta && meta.item) ? meta.item : meta;
         if (!m || (meta && meta.success === false)) { vm.loading = false; vm.error = X.msg(meta) || 'This material couldn’t be opened.'; return; }
         vm.m = m;
         if (m.my_access) { vm.access = m.my_access; vm.done = +m.my_access.completed === 1; }   // C21: my progress on the material itself
-        vm.kind = m.file_type === 'video' ? 'video' : 'pdf';
+        vm.kind = m.file_type === 'video' ? 'video' : m.file_type === 'link' ? 'link' : 'pdf';
         vm.paras = String(m.description || '').split(/\n\s*\n/).map(X.trim).filter(Boolean);
-        vm.eyebrow = vm.kind === 'video' ? 'Video' + (+m.duration_seconds ? ' · ' + X.mmss(m.duration_seconds) : '')
+        vm.eyebrow = vm.kind === 'link' ? 'On another website' + (m.site_name ? ' · ' + m.site_name : '') : vm.kind === 'video' ? 'Video' + (+m.duration_seconds ? ' · ' + X.mmss(m.duration_seconds) : '')
             : 'PDF' + (+m.pdf_pages ? ' · ' + X.plural(+m.pdf_pages, 'page') : '') + (+m.file_size ? ' · ' + sizeText(+m.file_size) : '');
-        if (vm.kind === 'video') { loadVideo(m); } else { loadPdf(); }
+        if (vm.kind === 'video') { loadVideo(m); } else if (vm.kind === 'link') { vm.loading = false; } else { loadPdf(); }
         // my progress + the rest of the same lesson / course come from the target's list (it carries my_access);
         // the target's published questionnaires join the "Also for this lesson" list
         if (m.attach_type && m.attach_id) {
@@ -661,8 +757,8 @@ function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $inter
                 var items = (d && d.items) || [];
                 items.forEach(function (x) { if (+x.id === +vm.id) { vm.access = x.my_access || null; vm.done = vm.done || !!(x.my_access && +x.my_access.completed === 1); } });
                 vm.others = items.filter(function (x) { return +x.id !== +vm.id; }).map(function (x) {
-                    var vid = x.file_type === 'video';
-                    return { m: x, title: x.title, ic: vid ? 'fa-film' : 'fa-file-pdf', sub: (vid ? 'Video' + (+x.duration_seconds ? ' · ' + X.mmss(x.duration_seconds) : '') : 'PDF' + (+x.pdf_pages ? ' · ' + X.plural(+x.pdf_pages, 'page') : '')) + (x.my_access && +x.my_access.completed === 1 ? ' · done' : '') };
+                    var vid = x.file_type === 'video', lnk = x.file_type === 'link';
+                    return { m: x, title: x.title, ic: vid ? 'fa-film' : lnk ? 'fa-external-link-alt' : 'fa-file-pdf', sub: (vid ? 'Video' + (+x.duration_seconds ? ' · ' + X.mmss(x.duration_seconds) : '') : lnk ? 'On another website' : 'PDF' + (+x.pdf_pages ? ' · ' + X.plural(+x.pdf_pages, 'page') : '')) + (x.my_access && +x.my_access.completed === 1 ? ' · done' : '') };
                 }).concat(vm.others.filter(function (o) { return o.q; }));
             });
             QuestionnaireService.GetForTarget(m.attach_type, m.attach_id).then(function (d) {
@@ -688,7 +784,57 @@ function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $inter
             blobUrl = toBlobUrl(data.data_uri);
             vm.pdfUrl = $sce.trustAsResourceUrl(blobUrl || data.data_uri);
             vm.rawUrl = blobUrl || data.data_uri;
-            heartbeat();
+            vm.fileName = vm.m.original_name || ((vm.m.title || 'Reading') + '.pdf');
+            openPdf(data.data_uri);   // the beats start once the page count is known
+        });
+    }
+    function bytesOf(uri) {
+        var p = String(uri).split(','), bin = atob(p[1] || ''), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { arr[i] = bin.charCodeAt(i); }
+        return arr;
+    }
+    /* the app's own viewer: one page at a time on a canvas (the browser's PDF reader has download / print buttons the app can't see) */
+    function openPdf(uri) {
+        if (!$window.pdfjsLib) { vm.pdfFail = true; heartbeat(); return; }
+        try {
+            $window.pdfjsLib.getDocument({ data: bytesOf(uri) }).promise.then(function (pdf) {
+                $scope.$applyAsync(function () { if (dead) { return; } vm.pdf = pdf; vm.pages = pdf.numPages || 0; vm.page = 1; draw(); heartbeat(); });
+            }, function () { $scope.$applyAsync(function () { vm.pdfFail = true; heartbeat(); }); });
+        } catch (e) { vm.pdfFail = true; heartbeat(); }
+    }
+    function draw() {
+        if (!vm.pdf) { return; }
+        var n = vm.page, my = rendering = {};
+        vm.pdf.getPage(n).then(function (pg) {
+            $timeout(function () {
+                var cv = $document[0].getElementById('qx-pdf-canvas'), stage = cv && cv.parentNode;
+                if (!cv || my !== rendering || dead) { return; }
+                /* 29 Nov 2026 (qreview polish): a sheet of paper on the grey desk, as drawn (.qx-page), never wider than 680px: a
+                   10pt line still reads at about 14px; "Open full size" is there for more */
+                var w = Math.max(240, Math.min(680, (stage.clientWidth || 600) - 28)), base = pg.getViewport({ scale: 1 }), scale = Math.min(2.5, w / base.width), dpr = Math.min(2, $window.devicePixelRatio || 1);
+                var vp = pg.getViewport({ scale: scale * dpr });
+                cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+                cv.style.width = Math.floor(vp.width / dpr) + 'px'; cv.style.height = Math.floor(vp.height / dpr) + 'px';
+                pg.render({ canvasContext: cv.getContext('2d'), viewport: vp });
+            });
+        });
+    }
+    vm.turn = function (d) {
+        var n = vm.page + d;
+        if (!vm.pdf || n < 1 || n > vm.pages) { return; }
+        vm.page = n; touched = Date.now(); draw();   // the next beat carries the page (the server ignores beats < 10 s apart)
+    };
+    /* one page as a picture, for the lightbox (made when it is first asked for) */
+    function pageImage(i) {
+        if (imgs[i] || !vm.pdf) { return; }
+        imgs[i] = { url: null, kind: 'image', title: vm.m.title, sub: 'Page ' + (i + 1) + ' of ' + vm.pages };
+        vm.pdf.getPage(i + 1).then(function (pg) {
+            var vp = pg.getViewport({ scale: 2 }), cv = $document[0].createElement('canvas');
+            cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+            pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise.then(function () {
+                // TaDocFull reads the page in a watcher that returns nothing, so it needs one more digest to draw a late url
+                $scope.$applyAsync(function () { imgs[i].url = cv.toDataURL('image/png'); $timeout(angular.noop); });
+            }, angular.noop);   // a page that can't be drawn keeps its frame ("Page N of M"); the reader's own page still shows
         });
     }
     /* 23 Nov 2026: the video is played by <ta-video> (js/v2/core/video.js: the hosted player, in byte ranges, no download);
@@ -710,17 +856,66 @@ function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $inter
             return URL.createObjectURL(new Blob([arr], { type: mime }));
         } catch (e) { return null; }
     }
-    function heartbeat() {   // engagement time, every 15 s (v1)
-        beat = $interval(function () { seconds += 15; CourseMaterialService.Track(vm.id, { add_seconds: 15 }); }, 15000);
+    /* a beat every 20 s while the page is in front and in use; the video counts while it plays */
+    function videoEl() { return $document[0].querySelector('ta-video video'); }
+    function sendBeat(force) {
+        if (dead || !vm.m) { return; }
+        var v = videoEl(), playing = !!(v && !v.paused && !v.ended);
+        if (!force && ($document[0].visibilityState === 'hidden' || (!playing && Date.now() - touched > 120000))) { return; }
+        var body = { sitting_id: sitting };
+        if (vm.kind === 'pdf') { body.page = vm.page; body.pages = vm.pages || null; }
+        if (v) {
+            var ranges = [];
+            try { for (var i = 0; i < Math.min(10, v.played.length); i++) { ranges.push([Math.floor(v.played.start(i)), Math.ceil(v.played.end(i))]); } } catch (e) { ranges = []; }
+            body.position = Math.floor(v.currentTime || 0); body.played = ranges; body.rate = v.playbackRate || 1; body.ended = !!v.ended;
+        }
+        $http.post('/api/v1/course_materials/' + (+vm.id) + '/beat', body).then(function (r) {
+            var d = r && r.data;
+            if (d && d.sitting_id) { sitting = d.sitting_id; }
+            // "Time spent" moves with the time the server counted (28 Nov 2026: my_access.total_time_seconds includes it)
+            if (d && d.counted && +d.added > 0 && !dead) { vm.access = angular.extend({}, vm.access || {}, { total_time_seconds: (+(vm.access && vm.access.total_time_seconds) || 0) + (+d.added) }); }
+        }, angular.noop);
     }
-    vm.fullScreen = function () { if (vm.rawUrl) { window.open(vm.rawUrl, '_blank'); } };
+    function heartbeat() {
+        if (beat) { return; }
+        sendBeat(true);
+        beat = $interval(function () { sendBeat(false); }, 20000);
+    }
+    function touch() { touched = Date.now(); }
+    ['pointerdown', 'keydown', 'scroll', 'wheel', 'touchstart'].forEach(function (e) { $window.addEventListener(e, touch, { passive: true }); });
+    vm.fullScreen = function () {
+        if (!vm.pdf) { if (vm.rawUrl) { $window.open(vm.rawUrl, '_blank'); } return; }
+        pageImage(vm.page - 1);
+        TaDocFull.open({ index: vm.page - 1, count: function () { return vm.pages; }, actions: false,
+            at: function (i) { pageImage(i); return imgs[i]; },
+            onIndex: function (i) { touch(); vm.page = i + 1; draw(); } });
+    };
+    /* "Download a copy": its own step, recorded as a download; the bytes are the ones already here */
+    vm.download = function () {
+        if (!vm.rawUrl || vm.dl) { return; }
+        vm.dl = true;
+        $http.post('/api/v1/course_materials/' + (+vm.id) + '/download', { sitting_id: sitting }).then(angular.noop, angular.noop)['finally'](function () {
+            vm.dl = false;
+            var a = $document[0].createElement('a');
+            a.href = vm.rawUrl; a.download = vm.fileName || 'reading.pdf'; a.rel = 'noopener';
+            $document[0].body.appendChild(a); a.click(); $document[0].body.removeChild(a);
+        });
+    };
+    /* a link: the other website opens on the press (a new tab can't carry the sign-in), and the press is recorded */
+    vm.openLink = function () {
+        var u = vm.m && vm.m.url;
+        if (!u || !/^https?:\/\//i.test(u)) { return; }
+        var w = $window.open(u, '_blank', 'noopener,noreferrer');
+        if (w) { try { w.opener = null; } catch (e) {} }
+        $http.post('/api/v1/course_materials/' + (+vm.id) + '/go', {}).then(function (r) { var d = r && r.data; if (d && d.success) { vm.access = angular.extend({}, vm.access || {}, { link_opened_at: new Date() }); } }, angular.noop);
+    };
     vm.markDone = function () {
         vm.marking = true;
-        CourseMaterialService.Track(vm.id, { add_seconds: seconds % 15, completed: true }).then(function (d) {
+        CourseMaterialService.Track(vm.id, { add_seconds: 0, completed: true }).then(function (d) {
             vm.marking = false;
             if (d && d.success === false) { ToastService.error('Not marked', X.msg(d) || 'Try again in a moment.'); return; }
             vm.done = true;
-            ToastService.success('Marked as done', 'Your instructor can see you’ve ' + (vm.kind === 'video' ? 'watched' : 'read') + ' it.');
+            ToastService.success('Marked as done', 'Your instructor can see you’ve ' + (vm.kind === 'video' ? 'watched' : vm.kind === 'link' ? 'looked at' : 'read') + ' it.');
         });
     };
     vm.open = function (o) {
@@ -732,7 +927,10 @@ function QxMaterialV2Controller($rootScope, $scope, $state, $stateParams, $inter
         $state.go('dashboard.my_account.questionnaires');
     };
     $scope.$on('$destroy', function () {
-        if (beat) { $interval.cancel(beat); }
+        if (beat) { $interval.cancel(beat); sendBeat(true); }
+        dead = true;
+        ['pointerdown', 'keydown', 'scroll', 'wheel', 'touchstart'].forEach(function (e) { $window.removeEventListener(e, touch); });
+        if (vm.pdf && vm.pdf.destroy) { try { vm.pdf.destroy(); } catch (e) {} }
         if (revoke) { revoke(); }
         if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }
     });
@@ -886,6 +1084,7 @@ function QxCaaV2Controller($rootScope, $q, $state, CaaFormsService, ToastService
                 forms.forEach(function (f) { byId[f.id] = f; });
                 var sign = [];
                 queue.forEach(function (q) {
+                    if (q.role === 'applicant' && byId[q.id] && X.waitsForExaminer(byId[q.id])) { return; }   // the examiner signs first
                     var f = byId[q.id] || decorate(angular.extend({ signatures: [] }, q));
                     f.need = true; f.role = q.role; f.st = X.caaStatus(f, true);
                     if (!byId[q.id]) { byId[q.id] = f; }
@@ -894,7 +1093,7 @@ function QxCaaV2Controller($rootScope, $q, $state, CaaFormsService, ToastService
                 forms.forEach(function (f) {   // a form about me with my applicant signature pending also needs me
                     if (sign.indexOf(f) > -1) { return; }
                     var mine = (f.signatures || []).filter(function (s) { return s.role === 'applicant' && s.status === 'pending' && (+s.signer_user_id === vm.me || s.signer_user_id == null); })[0];
-                    if (mine && f.status === 'awaiting_signatures' && !f.read_only) { f.need = true; f.role = 'applicant'; f.st = X.caaStatus(f, true); sign.push(f); }
+                    if (mine && f.status === 'awaiting_signatures' && !f.read_only && !X.waitsForExaminer(f)) { f.need = true; f.role = 'applicant'; f.st = X.caaStatus(f, true); sign.push(f); }
                 });
                 vm.sign = sign;
                 vm.rest = forms.filter(function (f) { return sign.indexOf(f) < 0; });

@@ -38,14 +38,17 @@
         <span class="ta-row__end"><i class="fas fa-chevron-down ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
       </button>
       <div class="ta-detail" ng-if="vm.stu === r.enrolment_id">
-        <div class="crs-sfacts"><span><span class="ta-pill ta-pill--{{ vm.K.STU[r.status][0] }}"><i class="fas {{ vm.K.STU[r.status][2] }}"></i>{{ vm.K.STU[r.status][1] }}</span></span><span>{{ vm.sinceLine(r) }}</span>
+        <div class="crs-sfacts"><span><span class="ta-pill ta-pill--good" ng-if="r.status === 'finished' && r.finished_skill_test_id > 0"><i class="fas fa-flag-checkered"></i>Completed by the skill test</span><span class="ta-pill ta-pill--{{ vm.K.STU[r.status][0] }}" ng-if="!(r.status === 'finished' && r.finished_skill_test_id > 0)"><i class="fas {{ vm.K.STU[r.status][2] }}"></i>{{ vm.K.STU[r.status][1] }}</span></span><span>{{ vm.sinceLine(r) }}</span>
           <span ng-if="r.pre.of && r.status === 'on'">Before the course: {{ r.pre.done >= r.pre.of ? 'everything done' : (r.pre.of - r.pre.done) + ' still to do' }}</span></div>
         <div class="ta-field" ng-if="r.status === 'on' && vm.m"><label class="ta-label" for="crs-sins-{{ r.enrolment_id }}">Their instructor</label>
           <mc-pick ng-model="vm.stuIns[r.enrolment_id]" list="vm.teachers" pick-id="crs-sins-{{ r.enrolment_id }}" none="Nobody yet" placeholder="Nobody yet" noun="instructor" icon="fa-user" on-change="vm.setIns(r, value)"></mc-pick>
           <span class="ta-hint">Their bookings start with this instructor, who sees them under My students. Any instructor who teaches {{ vm.c.short }} can still fly with them.</span></div>
-        <div class="crs-feeline crs-examline" ng-if="vm.d.exams.length && r.status === 'on' && vm.m"><span class="ta-ic"><i class="fas fa-file-signature"></i></span>
-          <span class="crs-chk__txt"><b>Written exams</b><span>A result is entered on the student, when they sit it here or bring proof of one sat elsewhere. A pass ticks the course’s exam requirements.</span></span>
-          <span class="crs-chk__acts"><mct-exam-result user-id="{{ r.user_id }}" course-id="{{ vm.cid }}" club-id="{{ vm.club }}" label="Enter an exam result" on-saved="vm.loadStudents()"></mct-exam-result></span></div>
+        <div class="crs-feeline crs-examline" ng-if="vm.d.exams.length && r.status === 'on' && vm.m"><span class="ta-ic" ng-class="{'ta-ic--good': r._ex.all}"><i class="fas fa-file-signature"></i></span>
+          <span class="crs-chk__txt"><b>{{ r._ex ? r._ex.t : 'Written exams' }}</b><span>{{ r._ex ? r._ex.s : 'A result is entered on the student, when they sit it here or bring proof of one sat elsewhere. A pass ticks the course’s exam requirements.' }}</span></span>
+          <span class="crs-chk__acts"><mct-exam-result user-id="{{ r.user_id }}" course-id="{{ vm.cid }}" club-id="{{ vm.club }}" first="{{ r.name }}" label="Enter an exam result" on-saved="vm.loadStudents()"></mct-exam-result></span></div>
+        <!-- the student's skill test line (28 Nov 2026 build, package skilltests; mounted by the foundation, CONTRACT §7.3-13) — draws
+             nothing until the directive exists -->
+        <crs-st-line class="crs-contents" club-id="vm.club" course-id="vm.cid" student="r" mode="course" on-see="vm.setTab('req')" on-changed="vm.loadStudents()"></crs-st-line>
         <div class="crs-feeline" ng-repeat="f in r.fees track by f.id"><span class="ta-ic" ng-class="{'ta-ic--good': f.status === 'charged', 'ta-ic--info': f.status === 'pending'}"><i class="fas" ng-class="f.status === 'pending' ? 'fa-hourglass-half' : 'fa-receipt'"></i></span>
           <span class="crs-chk__txt"><b>Enrolment fee · {{ f.title }} {{ vm.K.money(f.amount) }}</b><span>{{ vm.feeWords(f) }}</span></span>
           <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-if="f.invoice && vm.canInvoice()" ng-click="vm.invoice(f)" no-busy-guard>Invoice</button>

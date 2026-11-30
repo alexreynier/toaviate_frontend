@@ -1,0 +1,21 @@
+<!-- <qrv-prep-list> — "Before this lesson", the whole block with no chrome (js/v2/qreview/qreview_prep.js; review-prep.js vBrief()).
+     The host page gives the card (and its title). Scope: the directive's (v, W). -->
+<div class="qrv-pp" data-e2e="qrv-prep">
+  <mc-empty ng-if="!v.all.length" cls="ta-empty--box" icon="fa-book-open" title="Nothing is set before this lesson"
+            text="No reading, video or questionnaire is attached before {{ lessonWord() }} or before the {{ courseWord() }}, and nothing is open from earlier lessons. Admins add them in Manage Club › Courses › {{ courseWord() }} › {{ lessonWord() }} › Before and after."></mc-empty>
+  <div class="ta-note prs-hl" ng-if="v.all.length" ng-class="v.hd[0] ? 'ta-note--' + v.hd[0] : ''" role="status"><i class="fas {{ hdIc() }}" aria-hidden="true"></i><div><b>{{ v.hd[1] }}</b></div></div>
+  <button type="button" class="ta-btn ta-btn--sm qrv-pp__all" ng-if="v.all.length && canRem() && v.remindable.length" ng-click="remind(v.remindable)" no-busy-guard><i class="fas fa-bell" aria-hidden="true"></i>Remind {{ first }} about {{ v.remindable.length === 1 ? 'it' : 'these ' + v.remindable.length }}</button>
+  <div class="qrv-pp__g" ng-if="v.lesson.length">
+    <span class="ta-sec-k">For this lesson</span>
+    <div class="prs-g"><qrv-prep-line ng-repeat="x in v.lesson track by x.key" item="x" first="first" can="can" since="since" booking="booking" on-review="review(item)" on-remind="remindOne(item)"></qrv-prep-line></div>
+  </div>
+  <div class="qrv-pp__g" ng-if="v.open.length || v.done.length">
+    <span class="ta-sec-k">Still open from before</span>
+    <div class="prs-g" ng-if="v.open.length"><qrv-prep-line ng-repeat="x in v.open track by x.key" item="x" first="first" can="can" since="since" booking="booking" on-review="review(item)" on-remind="remindOne(item)"></qrv-prep-line></div>
+    <p class="crs-line qrv-pp__none" ng-if="!v.open.length">Nothing: everything set before, on earlier lessons and the course, is done.</p>
+    <button type="button" class="ta-link qrv-pp__fold" ng-if="v.done.length" ng-click="v.fold = !v.fold" aria-expanded="{{ v.fold ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="v.fold ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>{{ v.fold ? 'Hide' : 'Show' }} the {{ W.plural(v.done.length, 'thing') }} done before</button>
+    <div class="prs-g" ng-if="v.fold && v.done.length"><qrv-prep-line ng-repeat="x in v.done track by x.key" item="x" first="first" can="can" since="since" booking="booking" on-review="review(item)" on-remind="remindOne(item)"></qrv-prep-line></div>
+  </div>
+  <p class="qrv-pp__honest" ng-if="v.all.length"><i class="fas fa-info-circle" aria-hidden="true"></i>{{ W.honesty(first) }}</p>
+  <qrv-remind ng-if="rem" club="club" student="student" items="rem" booking="booking" on-sent="afterSent({ results: results, sent: sent, emailed: emailed })" on-close="closeRem()"></qrv-remind>
+</div>

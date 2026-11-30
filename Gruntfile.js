@@ -188,6 +188,16 @@ module.exports = function (grunt) {
                     // mc · home · Manage Club home and search
                     'css/v2/mc-home.css',
                     // ── /Manage Club v2 ──
+                    // ── 28 Nov 2026 build (mockups/v2-build/b28/CONTRACT.md §7.3-2; the same order as index.html) ──
+                    // b28 · solo · the shared first-solo readiness drawing (prs-)
+                    'css/v2/presolo.css',
+                    // b28 · qreview · the questionnaire review + "Before this lesson" (qrv-)
+                    'css/v2/questionnaire-review.css',
+                    // b28 · brief · the brief into the book-out (bfl-)
+                    'css/v2/brief-flow.css',
+                    // b28 · examiner · the examiner's own page and sign-in (exm-)
+                    'css/v2/examiner.css',
+                    // ── /28 Nov 2026 build ──
                     'libs/css/slider.css',
                     'css/calendar.css',
                     'css/instructor-schedule.css',

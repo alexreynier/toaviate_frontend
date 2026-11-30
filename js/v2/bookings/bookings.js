@@ -74,6 +74,18 @@ function BookingsV2Data($http, $location, SchedulerV2Service) {
     service.firstName = firstName;
     service.kindLabel = function (k) { return SchedulerV2Service.kindLabel(k); };
     service.kindIcon = function (k) { return KIND_ICONS[k] || 'fa-calendar'; };
+    // 29 Nov 2026 (skilltests, Fable 5.2 round 2): what a booking is — a skill test's booking (no instructor on purpose) says
+    // "PPL(A) skill test" with the test's icon, as on the scheduler card; any other booking its kind
+    // 29 Nov 2026 (the owner: a potential solo "is assessed first by a DUAL flight … booked out DUAL for the first flight"): a
+    // 'solo' booking with its instructor on it is a DUAL lesson (flownKind: the dual icon, colour and word), and "potential solo"
+    // is the lesson's marker beside it (the Potential solo pill, or potentialSolo → " · potential solo" after the words)
+    service.hasInstructor = function (b) { return !!(b && ((b.instructor && (+b.instructor.id > 0 || b.instructor.name)) || b.role === 'instructor')); };
+    service.flownKind = function (b) { return SchedulerV2Service.flownAs(b && b.kind, service.hasInstructor(b)); };
+    service.potentialSolo = function (b) { return !!b && !b.skill_test && SchedulerV2Service.potentialSolo(b.kind, service.hasInstructor(b)); };
+    service.whatLabel = function (b) { return b && b.skill_test ? (b.skill_test.title || 'Skill test') : service.kindLabel(service.flownKind(b)); };
+    service.whatIcon = function (b) { return b && b.skill_test ? 'fa-clipboard-check' : service.kindIcon(service.flownKind(b)); };
+    // the words in one line: "Dual lesson" + mid ("with Kate Ellis") + " · potential solo" on a potential solo
+    service.whatWords = function (b, mid) { return service.whatLabel(b) + (mid || '') + (service.potentialSolo(b) ? ' · potential solo' : ''); };
     service.state = state;
     service.paxState = paxState;
     service.notFinal = notFinal;
@@ -254,8 +266,8 @@ function BookingCancelV2Controller($scope, $element, $timeout, $document, Cancel
     cx.withWho = function () {
         var b = cx.booking || {};
         if (b.role === 'instructor') { return (b.pilot && b.pilot.name ? b.pilot.name : 'Student') + (b.instructor ? ' with ' + b.instructor.name : ''); }
-        var what = b.lesson ? b.lesson.title : BookingsV2Data.kindLabel(b.kind);
-        return what + (b.instructor ? ' with ' + b.instructor.name : '');
+        var mid = b.instructor ? ' with ' + b.instructor.name : '';   // a potential solo: "Dual lesson with Kate Ellis · potential solo" (29 Nov 2026)
+        return b.lesson ? b.lesson.title + mid : BookingsV2Data.whatWords(b, mid);
     };
     cx.goLabel = function () {
         if (cx.waiting()) { return 'Leave the waiting list'; }
@@ -571,7 +583,7 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
         if (!next) { live.forEach(function (b) { if (!next && !(b.waiting_list > 0)) { next = b; } }); }
         if (next) {
             var m = D.minutesBetween(vm.nowStr, next.start), cd = m > 0 && m < 24 * 60 ? 'in ' + D.len(m) : '';
-            var whoTxt = next.role === 'instructor' ? (next.pilot && next.pilot.name) : (next.instructor ? 'with ' + next.instructor.name : D.kindLabel(next.kind).toLowerCase());
+            var whoTxt = next.role === 'instructor' ? (next.pilot && next.pilot.name) : (next.instructor ? 'with ' + next.instructor.name : next.skill_test ? D.whatLabel(next) : D.kindLabel(next.kind).toLowerCase());
             out.push({ cls: 'ta-tile--progress', icon: 'fa-plane-departure', k: 'Next flight', words: true,
                 v: (D.daysBetween(vm.today, next.date) === 0 ? 'Today ' : D.fDay(next.start) + ', ') + D.fTime(next.start),
                 s: [next.aircraft ? next.aircraft.reg : '', whoTxt, cd].filter(Boolean).join(' · ') });
@@ -608,10 +620,12 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
     function uniq(a) { var o = []; a.forEach(function (x) { if (o.indexOf(x) < 0) { o.push(x); } }); return o; }
 
     // card words
-    function title(b) { return b.lesson ? b.lesson.title : D.kindLabel(b.kind); }
+    function title(b) { return b.lesson ? b.lesson.title : D.whatLabel(b); }
     function subParts(b) {
         var p = [];
-        if (b.lesson) { p.push(D.kindLabel(b.kind)); }
+        // the kind's word, "Dual lesson" on a potential solo too (owner, 29 Nov 2026: flown dual first; the Potential solo pill beside
+        // it is the lesson's marker); left out only where the pill alone says it (a potential solo with no instructor on it)
+        if (b.lesson && !(b.solo && !D.potentialSolo(b))) { p.push(D.whatLabel(b)); }
         if (b.course) { p.push(b.course.title); }
         if (b.voucher_id > 0) { p.push('Voucher'); }
         if (vm.multiClub() && b.club_name) { p.push(b.club_name); }
@@ -621,6 +635,7 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
     function who(b) {
         if (b.role === 'instructor') { return { kind: 'member', name: (b.pilot && b.pilot.name) || 'Student', title: 'Student' }; }
         if (b.instructor) { return { kind: 'instructor', name: b.instructor.name, code: b.instructor.code, colour: b.instructor.colour, title: b.instructor.name + ' (instructor)' }; }
+        if (b.skill_test) { return { kind: 'examiner', name: b.skill_test.examiner_name || 'The examiner', title: 'Examiner' }; }   // 29 Nov 2026 (skilltests)
         return { kind: 'none', name: 'No instructor' };
     }
 
@@ -1217,7 +1232,7 @@ function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, Bookin
     };
     vm.withWho = function () {
         var b = vm.b; if (!b) { return ''; }
-        var what = b.lesson ? b.lesson.title : (b.kind ? D.kindLabel(b.kind) : 'Booking');
+        var what = b.lesson ? b.lesson.title : (b.kind ? D.whatWords(b) : 'Booking');   // "Dual lesson · potential solo" (29 Nov 2026)
         if (b.role === 'instructor' && b.pilot && b.pilot.name) { return what + ' · ' + b.pilot.name + (b.instructor ? ' with ' + b.instructor.name : ''); }
         return what + (b.instructor ? ' with ' + b.instructor.name : '');
     };

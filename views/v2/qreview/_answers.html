@@ -1,0 +1,82 @@
+<!-- The answers, one after another (review-ui.js vAnswers / vAnswer). Scope: QrvReviewController as vm. -->
+<section class="ta-card qrv-answers" aria-label="{{ vm.r.student.first }}’s answers">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list-ol" aria-hidden="true"></i></span>
+    <div class="ta-card__ttl"><h3>{{ vm.r.student.first }}’s answers</h3><p>{{ vm.W.plural(vm.sc.n, 'question') }}, in the order they answered them{{ vm.sc.c.right && vm.f === 'all' ? '. Right answers are folded: press one to open it' : '' }}</p></div>
+    <span class="ta-card__right ta-desk-only"><span class="qrv-nav">
+      <button type="button" class="ta-ib" ng-click="vm.step(-1)" ng-disabled="vm.atStart()" aria-label="The answer before" no-busy-guard><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
+      <button type="button" class="ta-ib" ng-click="vm.step(1)" ng-disabled="vm.atEnd()" aria-label="The next answer" no-busy-guard><i class="fas fa-arrow-down" aria-hidden="true"></i></button></span></span>
+  </div>
+  <div class="ta-chips" role="group" aria-label="Show">
+    <button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-class="{'ta-chip--on': c[0] === vm.f, 'ta-chip--attn': c[0] === 'tomark'}" aria-pressed="{{ c[0] === vm.f ? 'true' : 'false' }}" ng-click="vm.filt(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button>
+  </div>
+  <div class="dbf-kbd qrv-keys" ng-if="vm.canMark()" aria-hidden="true">
+    <span><kbd>↑</kbd> <kbd>↓</kbd> the one before, the next</span>
+    <span ng-if="!vm.noPts()"><kbd>1</kbd> right</span><span ng-if="!vm.noPts()"><kbd>2</kbd> part</span><span ng-if="!vm.noPts()"><kbd>3</kbd> wrong</span>
+    <span><kbd>C</kbd> comment</span>
+    <span ng-if="!vm.noPts()"><kbd>N</kbd> next to mark</span><span ng-if="!vm.noPts()"><kbd>P</kbd> passed</span><span ng-if="!vm.noPts()"><kbd>X</kbd> not passed</span>
+  </div>
+  <div class="qrv-list">
+    <article class="qrv-ans" ng-repeat="x in vm.visible track by x.id" id="qrv-a-{{ x.i }}" data-i="{{ x.i }}"
+             ng-class="['qrv-ans--' + x.st, {'qrv-ans--open': x.open, 'qrv-ans--cur': x.cur, 'qrv-ans--in': vm.anim === 'open:' + x.i, 'qrv-ans--flash': vm.flash === x.i}]">
+      <button type="button" class="qrv-ans__hd" ng-click="vm.toggle(x)" aria-expanded="{{ x.open ? 'true' : 'false' }}" no-busy-guard>
+        <span class="qrv-ans__n">{{ x.i + 1 }}</span>
+        <span class="qrv-ans__q"><b>{{ x.q.prompt }}</b><small>{{ x.meta }}</small></span>
+        <span class="qrv-ans__st"><span class="ta-pill" ng-class="'ta-pill--' + x.pill.tone"><i class="fas {{ x.pill.icon }}" aria-hidden="true" ng-if="x.pill.icon"></i>{{ x.pill.label }}</span></span>
+        <i class="fas fa-chevron-down qrv-ans__chev" aria-hidden="true"></i>
+      </button>
+      <div class="qrv-ans__body" ng-if="x.open">
+        <span class="crs-line" ng-if="x.q.help"><i class="fas fa-lightbulb" aria-hidden="true"></i> {{ x.q.help }}</span>
+        <span class="crs-line" ng-if="x.q.link"><i class="fas fa-link" aria-hidden="true"></i> Reading link: {{ x.q.link }}</span>
+        <figure class="qx-fig" ng-if="vm.img[x.q.id]"><img ng-src="{{ vm.img[x.q.id] }}" alt=""></figure>
+
+        <!-- multiple choice: the options, the pick and the right one -->
+        <div class="qx-ros" ng-if="x.q.type === 'mc'">
+          <div class="qx-ro" ng-repeat="o in x.opts track by $index" ng-class="o.cls"><i class="{{ o.ic }}" aria-hidden="true"></i><span>{{ o.label }}</span><span class="qx-ro__tag" ng-if="o.tag">{{ o.tag }}</span></div>
+        </div>
+        <span class="crs-line" ng-if="x.q.type === 'mc' && x.q.multi"><i class="fas fa-info-circle" aria-hidden="true"></i> It scores only when every right answer is ticked and nothing else.</span>
+
+        <!-- written: what they wrote, beside what a good answer says -->
+        <div class="qrv-two" ng-if="x.q.type !== 'mc'">
+          <div class="ta-panel ta-panel--white qrv-said"><span class="ta-sec-k">{{ vm.r.student.first }} wrote</span>
+            <p class="qx-answer" ng-if="x.said">{{ x.said }}</p>
+            <p class="qx-answer qrv-said__none" ng-if="!x.said">{{ vm.r.student.first }} left this out{{ x.q.required ? '' : ': it is optional, so it scores 0 and needs no mark' }}.</p></div>
+          <div class="ta-panel qrv-said qrv-said--key" ng-if="x.q.model_answer"><span class="ta-sec-k">What a good answer says</span><p class="qx-answer">{{ x.q.model_answer }}</p></div>
+        </div>
+
+        <!-- last time (a retake) -->
+        <div class="ta-note ta-note--dashed qrv-last" ng-if="x.last">
+          <span class="ta-sec-k"><i class="fas fa-history" aria-hidden="true"></i> Last time · attempt {{ vm.r.previous.n }}</span>
+          <div class="qrv-last__r"><span>{{ x.last.lt }}</span><span class="ta-pill" ng-class="'ta-pill--' + x.last.pill.tone"><i class="fas {{ x.last.pill.icon }}" aria-hidden="true" ng-if="x.last.pill.icon"></i>{{ x.last.pill.label }}</span></div>
+          <span class="crs-line" ng-if="x.last.c"><i class="fas fa-comment-dots" aria-hidden="true"></i> {{ vm.prevBy() || 'The instructor' }}: {{ x.last.c }}</span>
+        </div>
+
+        <!-- the mark: one press -->
+        <div class="qrv-mark" role="group" aria-label="Mark question {{ x.i + 1 }}" ng-if="x.btns">
+          <button type="button" class="qrv-mk qrv-mk--right" ng-class="{'qrv-mk--on': x.st === 'right'}" aria-pressed="{{ x.st === 'right' ? 'true' : 'false' }}" ng-click="vm.mark(x, 'right')" no-busy-guard><i class="fas fa-check" aria-hidden="true"></i>Right<b>{{ vm.numWord(x.q.points) }}</b></button>
+          <button type="button" class="qrv-mk qrv-mk--part" ng-if="x.q.points > 1" ng-class="{'qrv-mk--on': x.st === 'part'}" aria-pressed="{{ x.st === 'part' ? 'true' : 'false' }}" ng-click="vm.mark(x, 'part')" no-busy-guard><i class="fas fa-adjust" aria-hidden="true"></i>Part<b>{{ x.partV }} of {{ vm.numWord(x.q.points) }}</b></button>
+          <button type="button" class="qrv-mk qrv-mk--wrong" ng-class="{'qrv-mk--on': x.st === 'wrong'}" aria-pressed="{{ x.st === 'wrong' ? 'true' : 'false' }}" ng-click="vm.mark(x, 'wrong')" no-busy-guard><i class="fas fa-times" aria-hidden="true"></i>Wrong<b>0</b></button>
+          <span class="ta-stepper qrv-step" ng-if="x.st === 'part' && x.q.points > 2">
+            <button type="button" class="ta-stepper__b" ng-click="vm.partBy(x, -1)" ng-disabled="x.m.points <= 1" aria-label="One point less" no-busy-guard><i class="fas fa-minus" aria-hidden="true"></i></button>
+            <span class="ta-stepper__n">{{ vm.numWord(x.m.points) }}</span>
+            <button type="button" class="ta-stepper__b" ng-click="vm.partBy(x, 1)" ng-disabled="x.m.points >= x.q.points - 1" aria-label="One point more" no-busy-guard><i class="fas fa-plus" aria-hidden="true"></i></button></span>
+          <button type="button" class="ta-link qrv-undo" ng-if="x.undo" ng-click="vm.unOvr(x)" no-busy-guard><i class="fas fa-undo" aria-hidden="true"></i>Put back the automatic mark ({{ x.autoLabel }})</button>
+          <span class="qrv-mark__hint" ng-if="x.st === 'tomark'">Yours to mark: it saves as you press</span>
+        </div>
+        <div class="qrv-mark qrv-mark--auto" ng-if="x.auto">
+          <span class="crs-line"><i class="fas fa-bolt" aria-hidden="true"></i> Marked automatically against the right answers</span>
+          <button type="button" class="ta-link" ng-click="vm.ovrOn(x)" no-busy-guard><i class="fas fa-pen" aria-hidden="true"></i>Change the mark</button>
+        </div>
+
+        <!-- the comment for the student -->
+        <div class="ta-field qrv-cmtbox" ng-if="vm.canMark() && x.cOpen">
+          <label class="ta-label" for="qrv-c-{{ x.i }}">A comment for {{ vm.r.student.first }}</label>
+          <textarea class="ta-input ta-textarea qrv-cmt" id="qrv-c-{{ x.i }}" ng-model="x.m.comment" ng-change="vm.cmtChange(x)" maxlength="5000" placeholder="{{ x.cWrong ? 'What to read again, or why the right answer is right' : 'Something for ' + vm.r.student.first + ' to read with the result' }}"></textarea>
+          <span class="ta-hint">{{ vm.r.student.first }} sees it with their result. It saves as you type.</span>
+        </div>
+        <button type="button" class="ta-link qrv-addc" ng-if="vm.canMark() && !x.cOpen" ng-click="vm.cmtOpen(x)" no-busy-guard><i class="fas fa-comment-dots" aria-hidden="true"></i>{{ x.cWrong ? 'Explain it to ' + vm.r.student.first : 'Add a comment for ' + vm.r.student.first }}</button>
+        <div class="bkg-quote" ng-if="!vm.canMark() && x.m.comment">{{ x.m.comment }}<small>Comment for {{ vm.r.student.first }}</small></div>
+      </div>
+    </article>
+    <div class="qrv-none" ng-if="!vm.visible.length">Nothing to show here. <button type="button" class="ta-link" ng-click="vm.filt('all')" no-busy-guard>Show every answer</button></div>
+  </div>
+</section>

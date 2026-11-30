@@ -1,0 +1,84 @@
+<!-- Manage Club v2 › Instructors › Examiners › a visiting examiner (dashboard.v2.mc_examiner). Design:
+     mockups/manage-club/instructors.html, page "A visiting examiner" (instructors-examiners.js visitor()). McExaminerController
+     (js/v2/mc_instructors/mc_examiners.js). Prefix mci-. -->
+<main class="ta-page mci">
+  <!-- loading · could not load -->
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the examiner"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Examiners</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button>
+    </mc-empty>
+  </section>
+
+  <!-- the hero -->
+  <section class="ta-hero mc-hero mci-hero mci-exhero" aria-label="{{ vm.e.name }}" ng-if="vm.d && !vm.err">
+    <div class="ta-hero__top"><a class="ta-hero__back" href ng-click="vm.back()"><i class="fas fa-arrow-left"></i>All examiners</a><mc-tag area="ops"></mc-tag></div>
+    <div class="mc-hero__row">
+      <div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas fa-user-tie mci-exhero__ic"></i></span>
+        <div><div class="ta-hero__title">{{ vm.e.name }}</div><div class="mc-hero__sub"><span>Visiting examiner{{ vm.e.about ? ' · ' + vm.e.about : '' }}</span><span class="mc-hero__st" ng-class="vm.st.hero ? 'mc-hero__st--' + vm.st.hero : ''"><i></i>{{ vm.st.label }}</span></div></div></div>
+      <div class="mc-hero__btns">
+        <button type="button" class="ta-hero__btn" ng-if="vm.can.change && vm.e.access === 'invited'" ng-click="vm.dl.resend(vm.e)"><i class="fas fa-paper-plane"></i>Send the invitation again</button>
+        <button type="button" class="ta-hero__btn" ng-if="vm.can.change && vm.e.access === 'none'" ng-click="vm.dl.reinvite(vm.e)"><i class="fas fa-envelope"></i>Invite again</button>
+        <button type="button" class="ta-hero__btn" ng-if="vm.can.change && vm.e.access !== 'none'" ng-click="vm.dl.revoke(vm.e, vm.arranged, vm.e.signed)" no-busy-guard><i class="fas fa-user-slash"></i>Take away their access</button>
+        <button type="button" class="ta-hero__btn" ng-click="vm.sees()" no-busy-guard><i class="fas fa-eye"></i>What {{ vm.first }} sees</button>
+      </div>
+    </div>
+    <div class="ta-hero__facts mc-facts-4"><div class="ta-hero__fact" ng-repeat="f in vm.facts"><div class="ta-hero__fact-k">{{ f.k }}</div><div class="ta-hero__fact-v" ng-class="{'ta-hero__fact-v--wrap': f.wrap}">{{ f.v }}</div></div></div>
+  </section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="vm.d && !vm.err">
+    <div class="mci-cards">
+      <!-- what they may examine -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-tie"></i></span><div class="ta-card__ttl"><h3>What {{ vm.first }} may examine</h3><p>At {{ vm.clubTitle }}. {{ vm.can.change ? 'Each tick saves as you make it.' : 'Only the club’s staff can change who examines.' }}</p></div>
+          <span class="ta-card__right" ng-if="vm.can.change"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.dl.edit(vm.e, vm.arranged)" no-busy-guard><i class="fas fa-pen"></i>Change</button></span></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.e.access === 'none'"><i class="fas fa-user-slash"></i><div><b>{{ vm.first }} has no access,</b> so examines nothing here until invited again. The ticks are kept for that.</div></div>
+        <div class="mci-co__kinds mci-co__kinds--flat" role="group" aria-label="What {{ vm.first }} may examine">
+          <button type="button" class="mci-kind" ng-repeat="k in vm.K.list track by k.key" ng-class="{'mci-kind--on': vm.e._on[k.key], 'mci-kind--ro': !vm.can.change}" ng-click="vm.dl.tick(vm.e, k.key, vm.arranged)" ng-disabled="!vm.can.change" aria-pressed="{{ vm.e._on[k.key] ? 'true' : 'false' }}"><i class="fas" ng-class="vm.e._on[k.key] ? 'fa-check' : 'fa-plus'"></i><span><b>{{ k.title }}</b><small>{{ k._formWords }}</small></span></button>
+        </div>
+        <span class="mci-line">Examiner number: <b>{{ vm.e.number || 'not entered yet' }}</b>. It fills in the examiner’s box on the CAA forms. {{ vm.first }} can type or correct it on a form, and it is remembered for the next one.</span>
+      </section>
+
+      <!-- the skill tests with them -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-check"></i></span><div class="ta-card__ttl"><h3>Skill tests with {{ vm.first }}</h3><p>Arranged on the courses. {{ vm.first }} sees only these.</p></div></div>
+        <div class="mci-slots" ng-if="vm.all.length"><mci-ex-test class="mci-inc" ng-repeat="x in vm.all track by x.id" x="x"></mci-ex-test></div>
+        <span class="mci-line" ng-if="!vm.all.length">None yet. Arrange one on a course, with {{ vm.first }} as the examiner.</span>
+        <div class="ta-note ta-note--dashed mci-excx" ng-repeat="c in vm.cxLines track by c.t.id"><i class="fas fa-calendar-times"></i><span>{{ c.line }}<span ng-if="vm.coursesOk()"> · <button type="button" class="ta-link" ng-click="vm.again(c.t)" no-busy-guard>Arrange it again</button></span></span></div>
+      </section>
+    </div>
+
+    <aside class="ta-rail"><div class="mci-cards">
+      <!-- access to ToAviate -->
+      <section class="ta-card mci-exacc">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-key"></i></span><div class="ta-card__ttl"><h3>Access to ToAviate</h3><p>The simple examiner sign-in: no membership, nothing to pay</p></div></div>
+        <div class="ta-note ta-note--info"><i class="fas fa-clock"></i><div>{{ vm.access }}</div></div>
+        <dl class="mc-kv">
+          <div><dt>E-mail</dt><dd>{{ vm.e.email ? vm.mail(vm.e.email)[0] : '—' }}<wbr>{{ vm.mail(vm.e.email)[1] }}</dd></div>
+          <div><dt>Mobile</dt><dd ng-class="{'mc-kv__v--quiet': !vm.e.phone}">{{ vm.e.phone || 'Not given' }}</dd></div>
+          <div><dt>Invited</dt><dd>{{ vm.invitedOn }}<span class="mc-kv__s" ng-if="vm.invitedBy">{{ vm.invitedBy }}</span></dd></div>
+          <div><dt>Signed in</dt><dd ng-class="{'mc-kv__v--quiet': !vm.e.last_signin_at}">{{ vm.signedIn }}</dd></div>
+        </dl>
+        <span class="mci-line mci-exsig"><i class="fas fa-signature"></i><span>{{ vm.sig }}</span></span>
+        <div class="stu-mf__log stu-mf__log--days" aria-label="History" ng-if="vm.log.length"><div class="stu-mf__logr" ng-repeat="l in vm.log track by $index"><span class="stu-mf__logw">{{ l.day }}</span><span>{{ l.t }}</span></div></div>
+        <div class="mci-foot" ng-if="vm.can.change">
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.e.access === 'invited'" ng-click="vm.dl.resend(vm.e)"><i class="fas fa-paper-plane"></i>Send the invitation again</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.dl.edit(vm.e, vm.arranged)" no-busy-guard><i class="fas fa-pen"></i>Change their details</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.e.access === 'none'" ng-click="vm.dl.reinvite(vm.e)"><i class="fas fa-envelope"></i>Invite again</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-line" ng-if="vm.e.access !== 'none'" ng-click="vm.dl.revoke(vm.e, vm.arranged, vm.e.signed)" no-busy-guard><i class="fas fa-user-slash"></i>Take away their access</button>
+        </div>
+      </section>
+
+      <!-- what they can see and do -->
+      <section class="ta-card mci-exanchor" id="mci-exsee">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>What {{ vm.first }} can see and do</h3><p>Read only, for the skill tests arranged with {{ vm.first }}: from the moment {{ vm.first }} is put on one until 2 weeks after its paperwork</p></div></div>
+        <mc-effects items="vm.seeOk"></mc-effects>
+        <span class="ta-label">Never</span>
+        <mc-effects items="vm.seeNo"></mc-effects>
+      </section>
+    </div></aside>
+  </div>
+
+  <mci-ex-dialogs class="mci-inc" api="vm.dl" club="vm.club" club-title="vm.clubTitle" kinds="vm.K" can="vm.can.change" today="vm.today" on-saved="vm.saved()"></mci-ex-dialogs>
+</main>

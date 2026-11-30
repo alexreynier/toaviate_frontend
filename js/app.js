@@ -3916,9 +3916,33 @@ var app = angular
         // and calls this to acknowledge. Clear the flag BEFORE navigating so
         // the $locationChangeStart guard lets the login navigation through
         // (which also stores the return URL, as with any → /login hop).
+        // ── A visiting examiner's browser (29 Nov 2026, Fable 5.2 end to end) ──
+        // js/v2/examiner marks the browser (localStorage toaviate_exm_device) when an examiner-only account signs in with a code
+        // or a link, or uses its pages. Signed out there, a skill-test page — or a CAA form link from their e-mails — goes to the
+        // examiner sign-in (/examiner: an e-mailed code; they have no password), never /login; the page is kept for 30 minutes
+        // (toaviate_exm_return) and opened after the sign-in. Sign out and the logged-out overlay use the same rule.
+        var EXM_PATHS = /^\/dashboard\/(v2\/skill_tests(\/\d+(\/(result|form))?)?|caa_form\/\d+|v2\/caa_form\/\d+)$/;
+        $rootScope.exmDevice = function() {
+            var o = null;
+            try { o = JSON.parse(localStorage.getItem('toaviate_exm_device') || 'null'); } catch (e) { o = null; }
+            return !!(o && +o.uid > 0 && +o.at > Date.now() - 400 * 86400000);
+        };
+        $rootScope.exmSendToSignIn = function(url) {
+            url = String(url || '');
+            var path = url.split('?')[0];
+            if (!$rootScope.exmDevice() || !EXM_PATHS.test(path)) { return false; }
+            var m = /caa_form\/(\d+)$/.exec(path), back = m ? '/dashboard/v2/skill_tests?form=' + m[1] : url;
+            // m: the page as a MEMBER opens it — on a shared computer the link may be a student's or the Head of Training's, and the
+            // examiner sign-in's "sign in with their password" hands it to the members' sign-in (toaviate_return_url) (Fable 5.2, 29 Nov 2026)
+            try { localStorage.setItem('toaviate_exm_return', JSON.stringify({ p: back, m: path, exp: Date.now() + 30 * 60000 })); } catch (e) {}
+            $location.url('/examiner');
+            return true;
+        };
+
         $rootScope.sessionUnfreeze = function() {
             $rootScope.sessionFrozen = false;
             try { $uibModalStack.dismissAll(); } catch (e) {}   // no stale modals left over on the login screen
+            if ($rootScope.exmSendToSignIn($location.url())) { return; }   // a visiting examiner signs in again with a code
             $location.path('/login');
         };
 
@@ -4004,7 +4028,10 @@ var app = angular
             // Manage Club v2 build (19 Nov 2026): the public v2 pages its packages register (js/v2/caa_form, js/v2/mc_airfield,
             // js/v2/voucher_public) — also in publicPages below
             'caa_form_confirm_v2', 'airfield_bookout_form_v2', 'airfield_bookout_display_v2',
-            'voucher_claim', 'voucher_claim_code', 'voucher_parent', 'voucher_desk'];
+            'voucher_claim', 'voucher_claim_code', 'voucher_parent', 'voucher_desk',
+            // 28 Nov 2026 build (mockups/v2-build/b28/CONTRACT.md §6, §7.3-3): a visiting examiner's sign-in (js/v2/examiner) —
+            // also in publicPages below
+            'examiner_signin'];
 
         $rootScope.$on('$stateChangeSuccess', function(event, toState, toParams, fromState, fromParams) {
             if (fromState && fromState.name) {
@@ -4131,7 +4158,8 @@ var app = angular
             '/v2/bookout-display',          // public airfield tower board, v2 (token)
             '/voucher',                     // voucher claim page (/voucher, /voucher/:code — the printed voucher's QR)
             '/voucher_parent',              // a parent / guardian confirms for an under-18 (token, e-mailed)
-            '/voucher_desk'                 // the one-time desk code scanned at the club (token, 15 minutes)
+            '/voucher_desk',                // the one-time desk code scanned at the club (token, 15 minutes)
+            '/examiner'                     // a visiting examiner signs in with an e-mailed code (28 Nov 2026 build; examiner_signin)
         ];
         // Shared with the HTTP interceptor: a 401 on a public page is never a
         // session expiry (the page needs no session), so it must not freeze it.
@@ -4226,7 +4254,7 @@ var app = angular
                 // - 401s from services also send users to /login, which is public, so
                 //   this guard won't bounce again from there — no redirect loop.
                 event.preventDefault();
-                $location.path('/login');
+                if (!$rootScope.exmSendToSignIn($location.url())) { $location.path('/login'); }   // a visiting examiner's browser → /examiner
             } else {
                 // need to expand on this with regards to access control
                 // $rootScope.globals.currentUser.access_level;
@@ -4251,6 +4279,19 @@ var app = angular
                     securityPaths.indexOf(currentPath) === -1) {
                     event.preventDefault();
                     $location.path(securityPaths[0]);
+                    return;
+                }
+
+                // A visiting examiner (28 Nov 2026 build, CONTRACT §7.3-3): access.examiner_only = no live membership
+                // anywhere and a live visiting club_examiners row. Their only place in the app is their skill tests, so any
+                // other /dashboard path goes there. UX only: the server gates every read (skill_tests/v2/* through
+                // SkillTestAccess; Manage Club refuses them NOT_A_MEMBER). The pages are js/v2/examiner's (dashboard.v2.skill_tests*).
+                var cuAccess = $rootScope.globals.currentUser.access || {};
+                if (cuAccess.examiner_only === true && currentPath.indexOf('/dashboard/v2/skill_tests') !== 0) {
+                    event.preventDefault();
+                    // a CAA form link (their "Form completed" e-mail) opens that test's form page (29 Nov 2026, Fable 5.2)
+                    var exmForm = /^\/dashboard\/(v2\/)?caa_form\/(\d+)$/.exec(currentPath);
+                    if (exmForm) { $location.url('/dashboard/v2/skill_tests?form=' + exmForm[2]); } else { $location.path('/dashboard/v2/skill_tests'); }
                     return;
                 }
 

@@ -24,8 +24,12 @@
 .crs-confirm { grid-column: 1 / -1; display: grid; gap: 6px; padding-top: 8px; }
 .crs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 12px; border-top: 1px solid var(--ta-paper-3); }
 .crs-foot .crs-line > i { margin-right: 6px; }
+/* 29 Nov polish: a dialog's footer note gives way first, so a long button ("Copy it to {club}") stays beside Cancel on the right
+   instead of dropping, left-aligned, to a line of its own; nothing moves when everything fits. Phones keep ta-base's stacked footer. */
+@media (min-width: 769px) { .ta-dlg__ft > .crs-line { flex: 1 1 0; } .ta-dlg__ft > .crs-line + .ta-sp { flex: none; } }
 .crs-dot { font-size: 7px; color: var(--ta-warn); vertical-align: middle; margin-right: 6px; }
 .crs-tag--good { background: var(--ta-good-bg); color: var(--ta-good-ink); }
+.crs-tag--warn { background: var(--ta-warn-bg); color: var(--ta-warn-ink); }   /* its amber sibling (28 Nov 2026, skill test: "Not asked for before finishing yet") */
 .crs-nomatch { padding: 22px 16px; font-size: 13px; color: var(--ta-muted); }
 .crs-empty__btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .crs-wrapchips { flex-wrap: wrap; overflow: visible; }
@@ -285,7 +289,7 @@
 .crs-cell > .crs-ins { display: inline-flex; font-size: 13px; color: var(--ta-ink); }
 .crs-feeline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
 .crs-feeline > .crs-confirm { padding-top: 6px; }
-@media (max-width: 768px) { .crs-feeline { grid-template-columns: auto minmax(0, 1fr); } .crs-feeline > .crs-chk__acts { grid-column: 1 / -1; } .crs-feeline .ta-btn--sm { min-height: 44px; flex: 1 1 auto; } }
+@media (max-width: 768px) { .crs-feeline { grid-template-columns: auto minmax(0, 1fr); } .crs-feeline > .crs-chk__acts { grid-column: 1 / -1; flex-wrap: wrap; } .crs-feeline .ta-btn--sm { min-height: 44px; flex: 1 1 auto; } }   /* wrap: three buttons at 320px (28 Nov 2026, skilltests usability) */
 .crs-req__chain { flex-wrap: wrap; align-items: center; gap: 4px 7px; margin-top: 6px; font-size: 12px; color: var(--ta-muted); }
 .crs-chk .crs-req__chain { display: flex; }   /* a row of its own under the tags (.crs-chk__txt > span is display: block) */
 .crs-req__chain i { font-size: 10px; color: var(--ta-faint); } .crs-req__chain i.fa-arrow-right { font-size: 9px; }
@@ -396,3 +400,141 @@
 .crs-up__n { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-size: 12.5px; color: var(--ta-muted); }
 .crs-up__n b { font-size: 15px; font-weight: 700; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .crs-up .ta-meter__bar { transition: none; } }
+
+/* ── 28 Nov 2026: before the first solo (crs-ps; package solo) ── */
+/* The course's list, a solo lesson's extras and a ToAviate template's list ("Before the first solo", _c_presolo.html), the strip above the
+   first solo lesson, the Pilot checks card, the library's solo lessons. Built on .ta-card, .crs-chks / .crs-chk (the rows), .ta-tag,
+   .ta-ic--*, .ta-note (the undo strip, the sort note), .ta-empty--box (ta-base), .ta-flash (a row that just changed), <mc-delta>,
+   <mc-effects>; what follows is only what nothing else draws. */
+.crs-ps { scroll-margin-top: calc(var(--ta-top-offset, 50px) + 12px); }   /* ?open=presolo scrolls the card to just under the header */
+.crs-ps__sum { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+/* the card's rhythm as drawn (29 Nov polish): a little more air between the summary, the rows, the authorisation, the rule and the foot */
+.crs-ps__list { margin-bottom: 4px; }
+.crs-chk.crs-ps__auth { margin-top: 6px; }
+.crs-ps__foot { margin-top: 12px; }
+.crs-ps__sum i { margin-right: 6px; color: var(--ta-faint); }
+.crs-ps__sum b { color: var(--ta-ink); }
+.crs-ps__r--bad .crs-chk__txt > span:first-of-type { color: var(--ta-bad-ink); }
+.crs-ps__n--in { animation: ta-pop 0.3s ease backwards; }
+/* the fixed last row: the instructor's authorisation (not a requirement) */
+.crs-chk.crs-ps__auth { grid-template-columns: auto minmax(0, 1fr); padding: 12px; border: 1px dashed var(--ta-zone-line); border-radius: var(--ta-r-tile); background: var(--ta-zone-wash); }
+.crs-ps__auth .crs-chk__txt > span:first-of-type { color: var(--ta-ink-2); }
+/* the rule (as drawn: a thin zone edge) */
+.crs-ps__rule { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--ta-zone); border-radius: 0 var(--ta-r-tile) var(--ta-r-tile) 0; background: var(--ta-paper-2); font-size: 13px; line-height: 1.5; color: var(--ta-ink-2); }
+.crs-ps__rule > i { margin-top: 3px; color: var(--ta-zone-ink); }
+.crs-ps__rule b { color: var(--ta-ink); }
+/* after a remove: "Put it back" on the right */
+.crs-ps__undo { flex-wrap: wrap; align-items: center; }
+.crs-ps__undo > i { margin-top: 0; color: var(--ta-muted); }
+.crs-ps__undo .ta-link { margin-left: auto; }
+.crs-ps__lline > i { margin-right: 6px; color: var(--ta-faint); }
+.crs-ps__zone { color: var(--ta-zone-ink); }   /* an icon in the zone's ink (Add a course: "Before the first solo, it brings") */
+/* a solo lesson's card sits in the rail: the actions go under the words */
+.crs-ps--rail .crs-chk, .crs-ps--rail .crs-chk.crs-sortrow { grid-template-columns: auto minmax(0, 1fr); }
+.crs-ps--rail .crs-chk.crs-sortrow:has(.crs-grip) { grid-template-columns: auto auto minmax(0, 1fr); }
+.crs-ps--rail .crs-chk > .crs-chk__acts { grid-column: 2 / -1; justify-self: start; }
+/* the strip above the first solo lesson (Lessons tab) */
+.crs-ps__gate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--ta-line); border-left: 3px solid var(--ta-t-solo); background: var(--ta-wash-solo); }
+.crs-ps__gatet { min-width: 0; }
+.crs-ps__gatet b { display: block; font-size: 13.5px; color: var(--ta-ink); }
+.crs-ps__gatet span { display: block; font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+/* Pilot checks: a student's solo, three numbered lines */
+.crs-ps__steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.5; color: var(--ta-ink-2); }
+.crs-ps__steps b { color: var(--ta-ink); }
+/* the Course library: a template's solo lessons */
+.crs-ps__sololist { display: grid; }
+.crs-ps__solo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ta-paper-3); font-size: 13.5px; }
+.crs-ps__solo:first-child { border-top: 0; }
+.crs-ps__solo b { margin-right: 8px; color: var(--ta-ink); }
+/* shared course pieces extended for it: the kind tiles in two compact columns on a phone; a tighter "means" list with green icons */
+.crs-means--tight { gap: 7px; }
+.crs-means--tight li > i { color: var(--ta-good); }
+.crs-means__sep { padding-top: 7px; border-top: 1px dashed var(--ta-line); }
+.crs-kinds--compact .ta-opt__t { font-size: 13.5px; }   /* as drawn: "A questionnaire" stays on one line in a phone's two columns */
+.crs-means--tight li.crs-means__sep > i { color: var(--ta-zone-ink); }
+@media (max-width: 639px) {
+  .crs-kinds--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .crs-kinds--compact .ta-opt { padding: 8px 10px; gap: 8px; }
+  .crs-kinds--compact .ta-opt__dot { display: none; }
+  .crs-kinds--compact .ta-opt__ic { width: 30px; height: 30px; }
+}
+@media (max-width: 768px) {
+  .crs-ps__gate { padding: 10px 12px; }
+  .crs-ps__gate > .ta-btn { grid-column: 1 / -1; min-height: 44px; }
+  .crs-ps__undo .ta-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .crs-ps__foot > .ta-btn { flex: 1 1 auto; }
+  .crs-ps__foot > .ta-sp { display: none; }   /* 29 Nov polish: at 320 Reorder sat half-width on the right beside an empty spacer */
+}
+@media (prefers-reduced-motion: reduce) { .crs-ps__n--in { animation: none; } }
+/* ── end before the first solo ── */
+
+/* ── 28 Nov 2026: the skill test (crs-st; package skilltests) ── */
+/* A course › Requirements › Skill test, its two dialogs and the Students tab's line (js/v2/mc_courses/mc_courses_skilltest.js,
+   views/v2/mc_courses/_st_*.html). Built on .ta-card, .crs-chks / .crs-chk (the rows), .crs-foot, .crs-line, .crs-el__empty,
+   .crs-feeline, .crs-form__row, .ta-sec-k (the small headings), .ta-tag / .ta-pill / .ta-ic / .ta-av, .ta-seg, .ta-note,
+   .ta-check, .ta-flash (a row that just changed), .ta-field__msg, <mc-pick>, <mc-ac-pick>, <ta-date-picker>, <mc-delta>,
+   <mc-effects>; what follows is only what nothing else draws. */
+.crs-st { scroll-margin-top: calc(var(--ta-top-offset, 50px) + 12px); }   /* ?open=st scrolls the card to just under the header */
+.crs-st__h { margin: 14px 0 2px; }
+.crs-st__h:first-of-type { margin-top: 4px; }
+.crs-st .crs-foot { margin: 8px 0 6px; }
+/* a row whose words run to several lines keeps its picture at the top */
+.crs-st__top > .ta-ic, .crs-st__top > .ta-av { align-self: start; margin-top: 2px; }
+/* a result's papers: a CAA form or an attached file, opened from its tag (.ta-tag .ta-tag--brand .ta-tag--wrap draw it;
+   this is only what a tag that is a button needs) */
+button.ta-tag.crs-st__paper { border: 1px solid var(--ta-brand-line); font-family: inherit; text-align: left; cursor: pointer; }
+button.ta-tag.crs-st__paper:hover, button.ta-tag.crs-st__paper:focus-visible { background: var(--ta-tint-2); }
+.crs-st .crs-chk__tags { align-items: center; }   /* a taller paper tag on a phone never stretches the pills beside it */
+/* a line with its icon under a row: what happens next, the carry-over, a booking to move, who recorded the result */
+.crs-chk__txt > .crs-st__next { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; color: var(--ta-ink-2); }
+.crs-st__next > i { flex: none; font-size: 11px; color: var(--ta-muted); }
+.crs-st__next--carry > i { color: var(--ta-accent); }
+.crs-chk__txt > .crs-st__next--move { color: var(--ta-warn-ink); }
+.crs-st__next--move > i { color: var(--ta-warn); }
+.crs-st__next .ta-link { font-size: inherit; }
+/* a row's name opens the test's own page (the examiner page) */
+.crs-st__go { color: inherit; text-decoration: none; }
+.crs-st__go:hover, .crs-st__go:focus { color: inherit; text-decoration: underline; }
+/* "Only admins …" in place of the buttons */
+.crs-st__ro > i { margin-right: 6px; }
+.crs-chk__acts > .crs-st__ro, .crs-foot > .crs-st__ro { max-width: 260px; }
+/* The aircraft is booked for: the segment under the words, Other's list under it */
+.crs-chk__txt > .crs-st__lenset { display: block; max-width: 420px; margin-top: 8px; }
+.crs-st__lenx { margin-top: 8px; }
+.crs-chk__txt > .crs-st__lenhint { margin-top: 6px; }
+.crs-st__lenhint > i { margin-right: 5px; }
+/* the tick under a note (move the bookings by hand · the FCL.1005 share): .ta-check as it is, on a line of its own */
+.ta-note .crs-st__ack { display: flex; margin-top: 10px; }
+.crs-st__ackmsg { display: block; margin-top: 4px; }
+/* a paper result's sections: the title and its Passed · To fly again · Not taken */
+.crs-st__secs { display: grid; gap: 6px; }
+.crs-st__sec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 6px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--ta-paper-3); font-size: 13px; color: var(--ta-ink-2); }
+.crs-st__sec:first-child { border-top: 0; }
+.crs-st__sec b { display: inline-block; min-width: 16px; color: var(--ta-ink); }
+/* 28 Nov 2026 build (examiner): the same rows on a full page (the examiner's result): roomier, the choices wider */
+.crs-st__secs--wide .crs-st__sec { padding: 10px 0; font-size: 13.5px; }
+@media (min-width: 769px) { .crs-st__secs--wide .crs-st__sec { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); } }
+.crs-st__secs--wide .crs-st__sec:first-child { padding-top: 2px; }
+/* the signed form's files: a tag each (.ta-tag--wrap), with a × */
+.crs-st__fx { margin-left: 2px; font-size: 11px; color: var(--ta-muted); }
+/* 29 Nov polish: from 992 to 1199px the card sits beside the rail and is ~610px wide, so an arranged test's three buttons squeezed its
+   words into a 205px column; there the buttons go under the words, as on a phone and in the rail */
+@media (min-width: 992px) and (max-width: 1199px) {
+  .crs-chk.crs-st__arr { grid-template-columns: auto minmax(0, 1fr); }
+  .crs-chk.crs-st__arr > .crs-chk__acts { grid-column: 2 / -1; justify-self: start; }
+}
+@media (max-width: 768px) {
+  .crs-st .crs-foot > .ta-sp { display: none; }   /* 29 Nov polish: the foot's button fills the line, as its flex says */
+  .crs-st__sec { grid-template-columns: minmax(0, 1fr); }
+  .crs-st__top > .crs-chk__acts:empty { display: none; }
+  .crs-st .crs-foot > .ta-btn { flex: 1 1 auto; }
+  .crs-st__arr > .crs-chk__acts { flex-wrap: wrap; }
+  button.ta-tag.crs-st__paper { min-height: 44px; }
+  .crs-chk__txt > .crs-st__lenset { max-width: none; }
+  .crs-st__next .ta-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .ta-note .crs-st__ack { min-height: 44px; }
+  .crs-st__fx { min-width: 44px; min-height: 44px; justify-content: center; }
+  /* a row's name that opens the examiner page: a 44px touch target, the row's look unchanged (the padding is given back) */
+  .crs-st__go { display: block; padding-block: 14px; margin-block: -14px; }
+}
+/* ── end skill test ── */

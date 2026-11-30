@@ -1,7 +1,8 @@
 <!-- the dialogs of a "Before" / "After" card (course-content.js contentDlg): add a questionnaire, reading (add / change),
-     share with students, the answers so far, who opened it. Scope: vm (McCrsSlots: vm.sl.dlg = { k, s, r }, vm.sl.x). -->
+     share with students, the answers so far, who opened it. Scope: vm (McCrsSlots: vm.sl.dlg = { k, s, r }, vm.sl.x).
+     ta-dlg-trap (the built focus trap): the keyboard goes in, Tab stays inside, the focus comes back (28 Nov 2026, qreview usability). -->
 <div class="ta-dlg-scrim" ng-click="vm.slClose()" ta-esc="vm.slClose()">
-  <div class="ta-dlg" ng-class="{'ta-dlg--wide': vm.sl.dlg.k === 'video'}" role="dialog" aria-modal="true" aria-labelledby="crs-sdlg-t" ng-click="$event.stopPropagation()">
+  <div class="ta-dlg" ta-dlg-trap ng-class="{'ta-dlg--wide': vm.sl.dlg.k === 'video'}" role="dialog" aria-modal="true" aria-labelledby="crs-sdlg-t" ng-click="$event.stopPropagation()">
 
     <!-- ═══ Play a video (the hosted player; owner, 23 Nov 2026) ═══ -->
     <div class="crs-inc" ng-if="vm.sl.dlg.k === 'video'">
@@ -44,6 +45,35 @@
       <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.slClose()" no-busy-guard>Cancel</button>
         <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.sl.x.mode === 'new'" ng-click="vm.slAddQ()" ng-disabled="vm.sl.busy"><i class="fas fa-arrow-right"></i>Create it and write the questions</button>
         <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.sl.x.mode === 'have'" ng-click="vm.slAddQ()" ng-disabled="!vm.sl.x.pick || vm.sl.busy"><i class="fas fa-check"></i>Add it here</button></div>
+    </div>
+
+    <!-- ═══ 28 Nov 2026 (qreview): Add — the kind first (it decides what an instructor can be told) ═══ -->
+    <div class="crs-inc" ng-if="vm.sl.dlg.k === 'kind'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.slClose()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-plus"></i>{{ vm.slLabel(vm.sl.dlg.s) }}</div><div class="ta-dlg__title" id="crs-sdlg-t">What would you like to add?</div><div class="ta-dlg__sub">The kind decides what an instructor can be told about it</div></div>
+      <div class="ta-dlg__body"><div class="qx-also">
+        <button type="button" class="ta-opt" ng-click="vm.slKind('q')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-clipboard-list"></i></span><span><span class="ta-opt__t">Questionnaire</span><span class="ta-opt__s">Score, pass mark, your decision</span></span><i class="fas fa-chevron-right ta-muted"></i></button>
+        <button type="button" class="ta-opt" ng-click="vm.slKind('pdf')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-file-pdf"></i></span><span><span class="ta-opt__t">PDF</span><span class="ta-opt__s">Read on the website, or downloaded</span></span><i class="fas fa-chevron-right ta-muted"></i></button>
+        <button type="button" class="ta-opt" ng-click="vm.slKind('video')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-film"></i></span><span><span class="ta-opt__t">Video you upload</span><span class="ta-opt__s">Opened, played to the end, how often</span></span><i class="fas fa-chevron-right ta-muted"></i></button>
+        <button type="button" class="ta-opt" ng-click="vm.slKind('link')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-external-link-alt"></i></span><span><span class="ta-opt__t">Link to another website</span><span class="ta-opt__s">Only that the link was pressed</span></span><i class="fas fa-chevron-right ta-muted"></i></button>
+      </div></div>
+      <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.slClose()" no-busy-guard>Cancel</button></div>
+    </div>
+
+    <!-- ═══ 28 Nov 2026 (qreview): a link to another website ═══ -->
+    <div class="crs-inc" ng-if="vm.sl.dlg.k === 'link'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.slClose()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-external-link-alt"></i>{{ vm.slLabel(vm.sl.dlg.s) }}</div><div class="ta-dlg__title" id="crs-sdlg-t">A link to another website</div><div class="ta-dlg__sub">The student opens it from their Training; instructors see only that the link was pressed</div></div>
+      <div class="ta-dlg__body"><div class="crs-contents">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.sl.x.err === 'title'}"><label class="ta-label" for="l-title">Title</label><input class="ta-input" id="l-title" ng-model="vm.sl.x.title" ng-change="vm.sl.x.err = null" placeholder="Safety Sense 01: good airmanship" maxlength="255"><span class="ta-hint" ng-if="vm.sl.x.err === 'title'">Give it a title</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.sl.x.err === 'url'}"><label class="ta-label" for="l-url">The address</label><input class="ta-input" id="l-url" type="url" inputmode="url" ng-model="vm.sl.x.url" ng-model-options="{allowInvalid: true}" ng-change="vm.sl.x.err = null" placeholder="https://" maxlength="1000"><span class="ta-hint" ng-if="vm.sl.x.err === 'url'">An address that starts with https:// or http://</span></div>
+        <div class="ta-field"><label class="ta-label" for="l-site">The site’s name <em>(optional)</em></label><input class="ta-input" id="l-site" ng-model="vm.sl.x.site" placeholder="UK CAA" maxlength="120"><span class="ta-hint">Shown as “On the UK CAA website”; left out, the address’s own name is used</span></div>
+        <div class="ta-field"><label class="ta-label" for="l-desc">What it is and why to read it <em>(optional)</em></label><textarea class="ta-input ta-textarea" id="l-desc" ng-model="vm.sl.x.desc"></textarea></div>
+        <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.sl.x.pub" ng-true-value="1" ng-false-value="0"><span class="ta-toggle__txt"><span class="ta-toggle__t">Publish it straight away</span><span class="ta-toggle__s">{{ vm.sl.x.pub ? 'Students see it at once' : 'Keep it as a draft for now' }}</span></span><span class="ta-switch"></span></label></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.sl.x.err === '_'"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.sl.x.msg }}</div></div>
+      </div></div>
+      <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.slClose()" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.slSaveLink()" ng-disabled="vm.sl.busy"><i class="fas fa-check"></i>Add the link</button></div>
     </div>
 
     <!-- ═══ Add reading or a video / its title and description ═══ -->
@@ -106,9 +136,11 @@
         <div class="ta-note ta-note--warn" ng-if="vm.sl.x.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.sl.x.err }}</div></div>
         <div class="crs-el__empty" ng-if="!vm.sl.x.loading && !vm.sl.x.err && !vm.sl.x.rows.length">Nobody has done it yet.</div>
         <div class="crs-rows" ng-if="vm.sl.x.rows.length">
-          <div class="crs-rows__r" ng-repeat="a in vm.sl.x.rows"><span class="ta-ic"><i class="fas fa-user"></i></span>
-            <span class="crs-pk__txt"><b>{{ a.student_name || 'A student' }}</b><small>{{ vm.slWhen(a.submitted_at || a.opened_at) }}<span ng-if="a.time_spent_seconds"> · {{ vm.slMinutes(a.time_spent_seconds) }}</span></small></span>
-            <span><span class="ta-pill ta-pill--{{ vm.slStatus(a)[0] }}"><i class="fas {{ vm.slStatus(a)[2] }}"></i>{{ vm.slStatus(a)[1] }}</span></span><b class="crs-rows__n">{{ vm.slScore(a) }}</b></div>
+          <!-- 28 Nov 2026 (qreview): each row opens its review -->
+          <button type="button" class="crs-rows__r qrv-rowbtn" ng-repeat="a in vm.sl.x.rows" ng-click="vm.slReview(a)" ng-disabled="a.status !== 'submitted' && a.status !== 'reviewed'" no-busy-guard><span class="ta-av ta-av--member ta-av--sm" title="Member"><i class="fas fa-user"></i></span>
+            <span class="crs-pk__txt"><b>{{ a.student_name || 'A student' }}</b><small>{{ vm.slWhen(a.submitted_at || a.opened_at) }}<span ng-if="a.time_spent_seconds"> · {{ vm.slSecs(a.time_spent_seconds) }}</span> · attempt {{ a.attempt_number || 1 }}</small>
+              <span class="ta-pill" ng-if="a._ps" ng-class="'ta-pill--' + a._ps[0]">{{ a._ps[1] }}</span></span>
+            <span><span class="ta-pill ta-pill--{{ vm.slStatus(a)[0] }}"><i class="fas {{ vm.slStatus(a)[2] }}"></i>{{ vm.slStatus(a)[1] }}</span></span><b class="crs-rows__n">{{ vm.slScore(a) }}</b></button>
         </div>
       </div>
       <div class="ta-dlg__ft"><span class="crs-line">Instructors mark them, add notes and release them.</span><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.slClose()" no-busy-guard>Close</button>

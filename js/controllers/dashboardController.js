@@ -159,6 +159,8 @@
 
         vm.logout = function(){
             //alert("LOG ME OUT");
+            // a visiting examiner (access.examiner_only, no password) signs in again with an e-mailed code at /examiner (29 Nov 2026)
+            var examinerOnly = !!(vm.user && vm.user.access && vm.user.access.examiner_only);
             AuthenticationService.Logout(function(data){
 
                            AuthenticationService.ClearCredentials();
@@ -169,7 +171,7 @@
                             // Clear return URL — this is an intentional logout, not a session timeout
                             try { localStorage.removeItem('toaviate_return_url'); } catch(e) {}
 
-                            $location.path('/login');
+                            $location.path(examinerOnly ? '/examiner' : '/login');
 
 
                          

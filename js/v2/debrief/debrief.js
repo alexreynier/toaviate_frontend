@@ -41,8 +41,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 
 /* ── reads, writes and words (the API goes through the v1 services, so both designs share one access rule) ── */
 app.factory('DebriefV2Data', DebriefV2Data);
-DebriefV2Data.$inject = ['$q', 'InsCore', 'BookingService', 'CourseService', 'PlaneService'];
-function DebriefV2Data($q, InsCore, BookingService, CourseService, PlaneService) {
+DebriefV2Data.$inject = ['$q', '$http', 'InsCore', 'BookingService', 'CourseService', 'PlaneService'];
+function DebriefV2Data($q, $http, InsCore, BookingService, CourseService, PlaneService) {
     var AV = ['#2563eb', '#db2777', '#059669', '#7c3aed', '#ea580c', '#0891b2', '#b45309', '#4f46e5'];
     var X = {
         AV: AV,
@@ -65,6 +65,11 @@ function DebriefV2Data($q, InsCore, BookingService, CourseService, PlaneService)
             });
         },
         files: function (lessonId) { return CourseService.GetLessonContentFiles(lessonId); },
+        // 28 Nov 2026 (qreview): what the student finds after this lesson (the two reads Courses already makes)
+        after: function (lessonId) {
+            var get = function (u) { return $http.get(u).then(function (r) { return (r && r.data && r.data.items) || []; }, function () { return []; }); };
+            return $q.all([get('/api/v1/questionnaires/target/lesson/' + (+lessonId) + '?timing=post'), get('/api/v1/course_materials/target/lesson/' + (+lessonId) + '?timing=post')]);
+        },
         fileData: function (fileId) { return CourseService.GetLessonContentFileData(fileId); },
         plane: function (planeId, clubId) { return PlaneService.GetById(planeId, clubId); },
         save: function (payload) { return CourseService.CreateTrainingRecord(payload); },
@@ -474,6 +479,23 @@ function DebriefV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         L.items = (vm.itemsBy[l.id] || []).slice();
         return L;
     }
+    /* 28 Nov 2026 (qreview): the last card says what the student finds after this lesson, one line each */
+    var afterSeq = 0;
+    function loadAfter(lessonId) {
+        var my = ++afterSeq;
+        vm.after = [];
+        if (!(+lessonId > 0)) { return; }
+        X.after(lessonId).then(function (r) {
+            if (my !== afterSeq) { return; }
+            var KIND = { pdf: 'a PDF', video: 'a video', link: 'a link to another website' }, KIC = { pdf: 'fa-file-pdf', video: 'fa-film', link: 'fa-external-link-alt' };
+            vm.after = (r[0] || []).filter(function (q) { return +q.is_published !== 0; }).map(function (q) {
+                // written answers always come to the instructor, even when the multiple choice scores itself (28 Nov 2026, qreview fix)
+                var w = +q.written_count > 0, auto = +q.instant_mc_score && +q.question_count > +q.written_count;
+                return { ic: 'fa-clipboard-list', t: q.title + ' (a questionnaire). ' + (auto && !w ? 'It scores itself.' : auto ? 'The multiple choice scores itself; the written answers come to you to mark.' : 'It comes to you to read when they send it in.') };
+            }).concat((r[1] || []).filter(function (m) { return +m.is_published !== 0; }).map(function (m) { return { ic: KIC[m.file_type] || 'fa-file', t: m.title + ' (' + (KIND[m.file_type] || 'reading') + ').' }; }));
+        });
+    }
+    $scope.$watch(function () { return vm.S && vm.S.lessonId; }, function (id) { loadAfter(id); });
     function setLesson(id, sugg) {
         var S = vm.S, seq = ++lessonSeq, l = vm.lessonsById[id];
         S.lessonId = id; S.sugg = sugg; S.brief = false; S.tab = null; S.file = 0;

@@ -1,9 +1,9 @@
 <!-- Manage Club v2 › Instructors — the team (dashboard.v2.mc_instructors). Design: mockups/manage-club/instructors.html,
      pages "The team" and "Who teaches what". McInstructorsTeamController (js/v2/mc_instructors). Prefix mci-. -->
 <main class="ta-page mci">
-  <mc-bar icon="fa-chalkboard-teacher" area="ops" title="Instructors" sub="{{ vm.barSub() }}">
-    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
-      <div class="ta-tabs" role="tablist" aria-label="Members">
+  <mc-bar icon="fa-chalkboard-teacher" area="ops" title="Instructors" sub="{{ vm.barSub() }}" back-state="{{ vm.backState }}" back-label="{{ vm.backLabel }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.teamOk">
+      <div class="ta-tabs" role="tablist" aria-label="Members" crs-tabs-in-view="'instructors'">
         <button type="button" class="ta-tab" ng-repeat="t in vm.hubTabs" ng-class="{'ta-tab--on': t.k === 'instructors'}" role="tab" aria-selected="{{ t.k === 'instructors' ? 'true' : 'false' }}" ng-click="vm.hub(t)" no-busy-guard><i class="fas {{ t.ic }}"></i>{{ t.t }}</button>
       </div>
       <span class="mc-baracts"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addInstructor()" no-busy-guard><i class="fas fa-user-plus"></i><span>Add an instructor</span></button></span>
@@ -18,22 +18,23 @@
     <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
   </section>
 
-  <!-- the view switch + find -->
-  <div class="mci-viewrow" ng-if="vm.wk && !vm.err && vm.n">
-    <div class="ta-seg ta-seg--row mci-view" style="--seg-n:2" role="tablist" aria-label="View">
-      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.view !== 'what'}" ng-click="vm.setView('when')" role="tab" aria-selected="{{ vm.view !== 'what' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-calendar-week"></i>Who teaches when</button>
+  <!-- the view switch (three views since 28 Nov: Examiners; a viewer who isn't Ops sees the Examiners view only) + find -->
+  <div class="mci-viewrow" ng-if="((vm.wk && !vm.err && vm.n) || vm.view === 'exam') && (vm.teamOk || vm.exMany)">
+    <div class="ta-seg ta-seg--row mci-view mci-view--3" style="--seg-n:3" role="tablist" aria-label="View" ng-if="vm.teamOk">
+      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.view === 'when'}" ng-click="vm.setView('when')" role="tab" aria-selected="{{ vm.view === 'when' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-calendar-week"></i>Who teaches when</button>
       <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.view === 'what'}" ng-click="vm.setView('what')" role="tab" aria-selected="{{ vm.view === 'what' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-th"></i>Who teaches what</button>
+      <button type="button" class="ta-seg__opt mci-view__ex" ng-class="{'ta-seg__opt--on': vm.view === 'exam'}" ng-click="vm.setView('exam')" role="tab" aria-selected="{{ vm.view === 'exam' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-user-tie"></i>Examiners</button>
     </div>
-    <label class="ta-search mci-find" ng-if="!vm.reorder && vm.n > 8"><i class="fas fa-search"></i><input type="search" id="mci-q" placeholder="Find an instructor" ng-model="vm.q" ng-change="vm.filter()" aria-label="Find an instructor" autocomplete="off"></label>
+    <label class="ta-search mci-find" ng-if="!vm.reorder && (vm.n > 8 || (vm.view === 'exam' && vm.exMany))"><i class="fas fa-search"></i><input type="search" id="mci-q" placeholder="Find an instructor" ng-model="vm.q" ng-change="vm.filter()" aria-label="Find an instructor" autocomplete="off"></label>
   </div>
 
   <!-- nobody yet -->
-  <section class="ta-card" ng-if="vm.wk && !vm.err && !vm.n">
+  <section class="ta-card" ng-if="vm.wk && !vm.err && !vm.n && vm.view !== 'exam'">
     <mc-empty icon="fa-chalkboard-teacher" title="No instructors yet" text="An instructor is a member with the Instructor switch on. Turn it on on a member’s page, or invite someone as an instructor."><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addInstructor()" no-busy-guard><i class="fas fa-user-plus"></i>Add an instructor</button></mc-empty>
   </section>
 
   <!-- ═══ WHO TEACHES WHEN ═══ -->
-  <section class="ta-card" aria-label="The week" ng-if="vm.wk && !vm.err && vm.n && vm.view !== 'what'">
+  <section class="ta-card" aria-label="The week" ng-if="vm.wk && !vm.err && vm.n && vm.view === 'when'">
     <div class="mci-wk__hd">
       <div class="mci-wk__ttl"><h3>Who teaches when</h3><p>Hours each instructor offers at {{ vm.clubTitle }}, the lessons booked in them, and time off</p></div>
       <div class="mci-wk__nav">
@@ -86,8 +87,9 @@
   </section>
 
   <!-- the team list (and Reorder) -->
-  <section class="ta-list mci-list" ng-class="{'mci-list--sort': vm.reorder}" aria-label="The team" ng-if="vm.wk && !vm.err && vm.n && vm.view !== 'what'" mci-sort="vm.moveTo(id, to)">
-    <div class="ta-list__tools"><div class="mci-listhd"><h3>The team</h3><span class="mci-line">{{ vm.reorder ? 'Reordering' : 'In the order they appear on the scheduler' }}</span><span class="ta-sp"></span>
+  <section class="ta-list mci-list" ng-class="{'mci-list--sort': vm.reorder}" aria-label="The team" ng-if="vm.wk && !vm.err && vm.n && vm.view === 'when'" mci-sort="vm.moveTo(id, to)">
+    <div class="ta-list__tools"><div class="mci-listhd"><h3>The team</h3><span class="mci-line">{{ vm.reorder ? 'Reordering' : 'In the order they appear on the scheduler' }}</span>
+      <span class="ta-chips mci-lf" role="group" aria-label="Show" ng-if="!vm.reorder && (vm.exN || vm.lf === 'ex')"><button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.lf !== 'ex'}" ng-click="vm.setLf('all')" aria-pressed="{{ vm.lf !== 'ex' ? 'true' : 'false' }}" no-busy-guard>Everyone<span class="ta-chip__n">{{ vm.n }}</span></button><button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.lf === 'ex'}" ng-click="vm.setLf('ex')" aria-pressed="{{ vm.lf === 'ex' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-user-tie"></i>Examiners<span class="ta-chip__n">{{ vm.exN }}</span></button></span><span class="ta-sp"></span>
       <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.n > 1 && vm.can.configure" ng-class="{'ta-btn--primary': vm.reorder}" ng-click="vm.toggleReorder()" ng-disabled="vm.ordering" title="Change the order instructors appear in on the scheduler"><i class="fas" ng-class="vm.reorder ? 'fa-check' : 'fa-sort'"></i>{{ vm.reorder ? 'Done' : 'Reorder' }}</button></div></div>
     <div class="ta-note ta-note--info mc-flush" ng-if="vm.reorder"><i class="fas fa-grip-vertical"></i><div>This is the order of the instructor rows on the scheduler. <b>Drag an instructor by the handle</b> to where they should be, or use the arrows. <b>Done</b> saves it.</div></div>
     <div class="ta-list__cols" ng-if="!vm.reorder"><span></span><span>Instructor</span><span>Courses</span><span>This month</span><span>Right now</span><span></span></div>
@@ -102,7 +104,7 @@
       </div>
     </div>
     <div class="mci-inc" ng-if="!vm.reorder">
-      <div class="ta-row" ng-repeat="i in vm.shown track by i.user_id">
+      <div class="ta-row" ng-repeat="i in vm.listed track by i.user_id">
         <button type="button" class="ta-row__main" ng-click="vm.open(i)" aria-label="{{ i.name }}, {{ i.status.label }}" no-busy-guard>
           <span class="ta-row__lead"><span class="ta-av" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span></span>
           <span class="ta-row__txt mci-nm"><b>{{ i.name }}</b><span><span ng-repeat="t in i._tags" class="{{ t.cls }}"><i class="fas {{ t.ic }}" ng-if="t.ic"></i>{{ t.t }}</span></span></span>
@@ -114,8 +116,9 @@
           <span class="ta-row__end"><i class="fas fa-chevron-right ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
         </button>
       </div>
-      <div class="mci-nomatch" ng-if="!vm.shown.length">No instructor matches “{{ vm.q }}”.</div>
+      <div class="mci-nomatch" ng-if="!vm.listed.length">{{ vm.lf === 'ex' && !vm.q ? 'No instructor examines here yet.' : 'No instructor matches “' + vm.q + '”.' }}</div>
     </div>
+    <div class="mci-exmore" ng-if="!vm.reorder && vm.lf === 'ex'"><i class="fas fa-user-tie"></i><span>{{ vm.visitingLine() }}</span><button type="button" class="ta-link" ng-click="vm.setView('exam')" no-busy-guard>All examiners <i class="fas fa-arrow-right"></i></button></div>
   </section>
 
   <!-- ═══ WHO TEACHES WHAT ═══ -->
@@ -190,7 +193,10 @@
   <div class="ta-note ta-note--warn" ng-if="vm.view === 'what' && vm.teach && (vm.openL || vm.openE)"><i class="fas fa-unlock"></i><div><b>{{ vm.openL && vm.openE ? 'Nothing is ticked, so nobody is restricted:' : vm.openL ? 'No course or instruction type is ticked, so lessons are not restricted:' : 'No experience is ticked, so trial lessons and experiences are not restricted:' }}</b> every instructor is offered. The first tick switches the rule on for the whole club.</div></div>
   <div class="ta-note ta-note--info" ng-if="vm.view === 'what' && vm.teach"><i class="fas fa-info-circle"></i><div>When a member books a lesson, only the instructors who teach that course <b>and</b> that instruction type are offered; for a trial lesson or experience, only those ticked for it. A line nobody teaches can’t be booked with an instructor.</div></div>
 
-  <div class="ta-note" ng-if="vm.wk && !vm.err"><i class="fas fa-info-circle"></i><div><b>An instructor is a member with the Instructor switch on.</b> Their membership, documents and money are on their member page; this page is the teaching side: when, what, and who can book them.</div></div>
+  <!-- ═══ EXAMINERS (28 Nov 2026; package examiners: js/v2/mc_instructors/mc_examiners.js) ═══ -->
+  <div class="mci-inc" ng-if="vm.view === 'exam' && !vm.err" ng-include="'views/v2/mc_instructors/_examiners.html'"></div>
+
+  <div class="ta-note" ng-if="(vm.wk && !vm.err) || vm.view === 'exam'"><i class="fas fa-info-circle"></i><div><b>An instructor is a member with the Instructor switch on.</b> Their membership, documents and money are on their member page; this page is the teaching side: when, what, and who can book them.</div></div>
 
   <!-- ═══ dialogs: one line · several instructors · what they teach ═══ -->
   <div class="ta-dlg-scrim" ng-if="vm.dlg" ng-click="vm.closeDlg()">

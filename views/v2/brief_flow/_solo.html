@@ -1,0 +1,20 @@
+<!-- <bfl-solo m where part list-always labelled-by> (js/v2/brief_flow/brief_flow.js; part = 'ask' | 'list' | both): "Might X go solo today?" — the segment
+     (nothing chosen at first), the line under it, then the shared list (<prs-view>, missing first) whose LAST row is the explicit
+     authorisation under Yes. A course that sets nothing: <prs-unset> and, under Yes, the authorisation alone. -->
+<div class="ta-seg ta-seg--row bfl-soloq" role="radiogroup" ng-if="m.on && part !== 'list'" ng-attr-aria-labelledby="{{ labelledBy || undefined }}" ng-attr-aria-label="{{ labelledBy ? undefined : m.question() }}" data-e2e="bfl-seg">
+  <button type="button" class="ta-seg__opt" role="radio" ng-class="{'ta-seg__opt--on': m.q === 'yes'}" aria-checked="{{ m.q === 'yes' }}" ng-click="pick('yes')" ng-disabled="m.readOnly() || m.busy" no-busy-guard data-e2e="bfl-yes"><i class="fas fa-user" aria-hidden="true"></i>Yes, a potential solo</button>
+  <button type="button" class="ta-seg__opt" role="radio" ng-class="{'ta-seg__opt--on': m.q === 'no'}" aria-checked="{{ m.q === 'no' }}" ng-click="pick('no')" ng-disabled="m.readOnly() || m.busy" data-e2e="bfl-no"><i class="fas fa-user-friends" aria-hidden="true"></i>No, dual only</button>
+</div>
+<div ng-if="m.on && part !== 'list'" ng-switch="m.q ? m.q : (m.readOnly() ? 'ro' : 'none')">
+  <p class="bfl-say" ng-switch-when="none"><i class="fas fa-info-circle" aria-hidden="true"></i><span>{{ where === 'bookout' ? 'Nothing is chosen yet. Book out waits for your answer.' : 'Nothing is chosen yet. Go flying waits for your answer; under Yes, your authorisation is the last row of the list below.' }}</span></p>
+  <p class="bfl-say" ng-switch-when="ro"><i class="fas fa-info-circle" aria-hidden="true"></i><span>{{ m.mine() ? 'Your instructor answers this, on the brief or here at the book-out, and authorises a potential solo.' : 'The lesson’s instructor answers this and authorises a potential solo.' }}{{ m.adminOnly() ? ' As an admin you can enter an exam result below.' : '' }}</span></p>
+  <div class="ta-note" ng-switch-when="no" data-e2e="bfl-dual"><i class="fas fa-user-friends" aria-hidden="true"></i><div>Dual only today: nothing more is asked about a solo.</div></div>
+  <div ng-switch-when="yes"><p class="bfl-say" ng-if="where !== 'bookout'"><i class="fas fa-info-circle" aria-hidden="true"></i><span>A potential solo: everything below must be met, then your authorisation. Whether {{ m.first() }} goes is still your call on the day.</span></p></div>
+</div>
+<div class="bfl-list" ng-if="part !== 'ask' && showList()" data-e2e="bfl-list">
+  <prs-view ng-if="m.rows.length" mode="{{ where === 'bookout' ? 'flat' : 'bare' }}" status="m.status" rows="m.rows" student="m.o.student" course="{{ m.o.course.short }}" acts="acts(row)" on-act="onAct(row, act)" auth="m.withAuth() ? m.auth : null" flash="m.flash" dual="true" potential="true"></prs-view>
+  <prs-unset ng-if="!m.rows.length" course="{{ m.o.course.short || 'this course' }}" course-id="m.o.course.id" student="m.o.student" by="{{ m.insName() }}" you="m.you()" here="true" can-set="m.o.can.enter_exam"></prs-unset>
+  <prs-view ng-if="!m.rows.length && m.withAuth()" mode="auth" status="m.status" rows="m.rows" student="m.o.student" course="{{ m.o.course.short }}" on-act="onAct(row, act)" auth="m.auth" flash="m.flash" potential="true"></prs-view>
+</div>
+<div class="bfl-list" ng-if="part !== 'ask' && listLoading()" role="status" aria-busy="true" aria-label="Loading what a first solo needs" data-e2e="bfl-list-loading"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></div>
+<p class="ta-note ta-note--warn" ng-if="part !== 'ask' && m.st === 'error'" role="status"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><span>The requirements before {{ m.first() }}’s first solo didn’t load. <button type="button" class="ta-link" ng-click="m.load()" no-busy-guard>Try again</button></span></p>

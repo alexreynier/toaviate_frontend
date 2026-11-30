@@ -11,8 +11,8 @@
 // Booking card
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('SchedulerBookingCardController', SchedulerBookingCardController);
-SchedulerBookingCardController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'BookingService', 'CancellationFeesService', 'ToastService', 'bookingId', 'ctx', 'McClub'];
-function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Service, BookingService, CancellationFeesService, ToastService, bookingId, ctx, McClub) {
+SchedulerBookingCardController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'BookingService', 'CancellationFeesService', 'ToastService', 'bookingId', 'ctx', 'McClub', '$state'];
+function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Service, BookingService, CancellationFeesService, ToastService, bookingId, ctx, McClub, $state) {
     var vm = this;
     vm.ctx = ctx || {};
     vm.loading = true;
@@ -30,6 +30,7 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
     // What the chip already told us keeps the header meaningful while the detail loads.
     var summary = vm.ctx.summary || {};
     vm.kind = summary.kind || 'dual';
+    vm.flown = SchedulerV2Service.flownAs(vm.kind, +summary.instructor_id > 0);   // a potential solo is flown dual first (below)
     load();
 
     function load() {
@@ -55,8 +56,11 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         b.instructor = b.instructor || null;
         b.pilot = b.pilot || {};
         vm.kind = b.kind || 'dual';
-        vm.kindLabel = SchedulerV2Service.kindLabel(vm.kind);
-        vm.kindColour = SchedulerV2Service.kindColour(vm.kind);
+        // 29 Nov 2026 (the owner: a potential solo is "booked out DUAL for the first flight"): with its instructor on it, the card
+        // says what is flown, "Dual lesson" (the dual icon and colour), and the Potential solo pill beside it is the lesson's marker
+        vm.flown = SchedulerV2Service.flownAs(vm.kind, !!(b.instructor && (+b.instructor.id > 0 || b.instructor.name)));
+        vm.kindLabel = SchedulerV2Service.kindLabel(vm.flown);
+        vm.kindColour = SchedulerV2Service.kindColour(vm.flown);
         vm.acColour = b.aircraft.colour || '#94a3b8';
         vm.dateText = SchedulerV2Service.fmtLongDate(b.start);
         vm.rangeText = SchedulerV2Service.fmtRange(b.start, b.end);
@@ -73,6 +77,16 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         // "Student" only when the backend says so (pilot.is_student; an older payload without the flag keeps the old word)
         vm.pilotSub = vm.hiddenPilot ? '' : (vm.kind === 'dual' || vm.kind === 'solo' ? (b.course || (b.pilot.is_student === false ? '' : 'Student')) : (vm.kind === 'trial' ? 'Trial lesson' : (vm.kind === 'hire' ? 'Self-fly hire' : '')));
         vm.noInstructorSub = vm.kind === 'solo' ? 'Potential solo' : (vm.kind === 'hire' ? 'Self-fly hire' : (vm.kind === 'trial' ? 'To be assigned' : ''));
+        // 29 Nov 2026 (skilltests, Fable 5.2 review): a skill test's booking says so — "PPL(A) skill test", the examiner in place
+        // of "Instructor: None" — and an arranged one is changed or called off on the course's Skill test card (the server sends
+        // can_edit / can_cancel false; course_id only to the club's admins and Ops staff, the link only while Manage Club is on
+        // the booking's club)
+        vm.skillTest = b.skill_test || null;
+        if (vm.skillTest) {
+            vm.kindLabel = vm.skillTest.title || 'Skill test';
+            vm.pilotSub = vm.hiddenPilot ? '' : 'Student';
+            vm.skillTestLink = +vm.skillTest.course_id > 0 && String(McClub.id('ops')) === String(b.club_id);
+        }
         // Potential solo (bookings.solo OR the lesson's solo flag — guide §1): why it is one
         vm.soloTip = !b.solo ? '' : (b.solo_source === 'lesson' ? 'The lesson is a solo lesson' : 'Flagged as a potential solo by club staff');
         // BookedScheduler import references ("[BS:AE040641]") stay in the data but are not shown (owner, 9 Nov)
@@ -88,6 +102,9 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         vm.contact = (b.contact && (b.contact.phone || b.contact.email)) ? b.contact : null;
         vm.telHref = vm.contact && vm.contact.phone ? 'tel:' + String(vm.contact.phone).replace(/[^+\d]/g, '') : '';
         vm.mailHref = vm.contact && vm.contact.email ? 'mailto:' + vm.contact.email : '';
+        // 28 Nov 2026 (qreview): "Before this lesson" — sent to the club's instructors and admins only, like the contact details
+        vm.beforeLine = b.before_line && b.before_link ? b.before_line : null;
+        vm.beforeLink = b.before_link || null;
         var bookedParts = [];
         if (b.created_at) { bookedParts.push(SchedulerV2Service.fmtShortDate(b.created_at)); }
         if (b.booked_by) { bookedParts.push('by ' + b.booked_by); }
@@ -97,6 +114,7 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         vm.canEdit = !!b.can_edit;
         vm.canCancel = !!b.can_cancel;
         vm.canBookOut = !!b.can_book_out;
+        vm.canRecordSolo = !vm.canBookOut && !!(b.solo_to_record && b.solo_to_record.can_record);   // 29 Nov 2026, round 2 (Models\SoloToRecord)
         vm.canBookIn = !!b.can_book_in;
         vm.canViewRecords = !!b.can_view_records;
         vm.canViewHistory = !!b.can_view_history;
@@ -117,6 +135,20 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
     vm.history = function () { $uibModalInstance.close({ action: 'history', booking: vm.b }); };
     // Rental items (23 Nov 2026): the club's staff (vm.contact is only sent to them) open "Who has what" on the booking's day
     vm.rentalWho = function () { $uibModalInstance.close({ action: 'rental', booking: vm.b }); };
+    // "See what is set" → Before their next lesson (js/v2/qreview), for this booking; Back there returns to the scheduler
+    vm.beforeOpen = function () {
+        var l = vm.beforeLink;
+        if (!l) { return; }
+        $uibModalInstance.dismiss('before');
+        $state.go('dashboard.v2.instructor_before_lesson', { student_id: l.student_id, club_id: l.club_id, booking_id: l.booking_id, from: 'scheduler' });
+    };
+    // 29 Nov 2026 (skilltests): the course's Skill test card, where a test's booking is changed or called off
+    vm.skillTestOpen = function () {
+        var t = vm.skillTest;
+        if (!t || !(+t.course_id > 0)) { return; }
+        $uibModalInstance.dismiss('skill_test');
+        $state.go('dashboard.v2.mc_course', { course_id: +t.course_id, tab: 'req', open: 'st' });
+    };
     // a booking that has gone (cancelled / moved elsewhere) → close AND refresh the schedule behind
     vm.close = function () { if (vm.gone) { $uibModalInstance.close({ action: 'refetch' }); } else { $uibModalInstance.dismiss('cancel'); } };
     vm.retry = load;

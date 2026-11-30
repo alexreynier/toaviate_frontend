@@ -1,11 +1,11 @@
-<div class="sbk" ng-class="'sbk--' + vm.kind">
+<div class="sbk" ng-class="'sbk--' + vm.flown">
 
   <!-- header in the aircraft's colour -->
   <div class="sbk__hd" ng-style="{'border-left-color': vm.acColour}">
     <div class="sbk__handle" aria-hidden="true"></div>
     <h3 class="sbk__title">
       <span class="sbk__kind" ng-style="{'background': vm.kindColour}" title="{{ vm.kindLabel }}">
-        <i class="fas" ng-class="{'fa-user-friends': vm.kind === 'dual', 'fa-user': vm.kind === 'solo', 'fa-key': vm.kind === 'hire', 'fa-star': vm.kind === 'trial', 'fa-wrench': vm.kind === 'maint'}"></i>
+        <i class="fas" ng-class="vm.skillTest ? 'fa-clipboard-check' : {'fa-user-friends': vm.flown === 'dual', 'fa-user': vm.flown === 'solo', 'fa-key': vm.flown === 'hire', 'fa-star': vm.flown === 'trial', 'fa-wrench': vm.flown === 'maint'}"></i>
       </span>
       <span ng-show="vm.b">{{ vm.b.aircraft.reg }} <span class="sbk__actag" ng-show="vm.b.aircraft.type">{{ vm.b.aircraft.type }}</span></span>
       <span ng-show="!vm.b">Booking</span>
@@ -27,7 +27,7 @@
   <div ng-show="vm.b && vm.step === 'card'">
     <div class="sbk__body">
       <div class="sbk__chips">
-        <span class="sbk__pill">{{ vm.kindLabel }}</span>
+        <span class="sbk__pill" ng-hide="vm.b.solo && vm.flown === 'solo'">{{ vm.kindLabel }}</span>
         <span class="sbk__pill" ng-class="vm.b.status === 'pending' ? 'sbk__pill--pend' : 'sbk__pill--ok'" ng-show="!vm.isMaint">{{ vm.statusLabel }}</span>
         <span class="sbk__pill sbk__pill--wait" ng-show="vm.waiting"><i class="fas fa-hourglass-half"></i> Waiting list</span>
         <span class="sbk__pill sbk__pill--live" ng-show="vm.inProgress"><i class="fas fa-plane"></i> Booked out</span>
@@ -54,7 +54,15 @@
             <div class="sbk__nm">{{ vm.b.instructor.name }}</div>
           </div>
         </div>
-        <div class="sbk__person" ng-show="!vm.b.instructor || !(vm.b.instructor.id > 0)">
+        <!-- 29 Nov 2026 (skilltests): a skill test's booking has no instructor on purpose; its examiner is shown instead -->
+        <div class="sbk__person" ng-show="vm.skillTest" data-e2e="sbk-examiner">
+          <div class="sbk__av sbk__av--plain"><i class="fas fa-user-tie" aria-hidden="true"></i></div>
+          <div>
+            <div class="sbk__role">Examiner</div>
+            <div class="sbk__nm">{{ vm.skillTest.examiner_name || 'Arranged with the club' }}</div>
+          </div>
+        </div>
+        <div class="sbk__person" ng-show="!vm.skillTest && (!vm.b.instructor || !(vm.b.instructor.id > 0))">
           <div class="sbk__av sbk__av--plain">—</div>
           <div>
             <div class="sbk__role">Instructor</div>
@@ -81,6 +89,17 @@
         <div class="sbk__contact-row" ng-show="vm.contact.email"><i class="fas fa-envelope"></i> <span>{{ vm.contact.email }}</span> <a ng-href="{{ vm.mailHref }}" class="sbk__contact-link">Email</a></div>
       </div>
 
+      <!-- 29 Nov 2026 (skilltests): an arranged skill test's booking moves or is called off with the test, on the course's Skill test
+           card — said to the club's admins and Ops staff (the server sends them course_id) -->
+      <div class="sbk__contact" ng-if="vm.skillTest && vm.skillTest.state === 'arranged' && vm.skillTest.course_id > 0" data-e2e="sbk-skilltest">
+        <div class="sbk__contact-row"><i class="fas fa-clipboard-check"></i> <span>To change or call off this skill test, use the {{ vm.skillTest.short }} course’s Skill test card.</span> <a href="" class="sbk__contact-link" ng-show="vm.skillTestLink" ng-click="vm.skillTestOpen()" no-busy-guard>Open it</a></div>
+      </div>
+
+      <!-- 28 Nov 2026 (qreview): before this lesson — club staff only (the server sends before_line to its instructors and admins) -->
+      <div class="sbk__contact" ng-if="vm.beforeLine" data-e2e="sbk-before">
+        <div class="sbk__contact-row"><i class="fas fa-book-open"></i> <span>Before this lesson: <qrv-prep-word summary="vm.beforeLine"></qrv-prep-word></span> <a href="" class="sbk__contact-link" ng-click="vm.beforeOpen()" no-busy-guard>See what is set</a></div>
+      </div>
+
       <div class="sbk__notes" ng-show="vm.notes">
         <div class="sbk__k">{{ vm.isMaint ? 'Reason' : 'Notes' }}</div>
         <div class="sbk__notes-text">{{ vm.notes }}</div>
@@ -102,6 +121,8 @@
 
     <div class="sbk__act">
       <button type="button" class="sbk__btn sbk__btn--shortcut" ng-show="vm.canBookOut" ng-click="vm.bookOut()" no-busy-guard><i class="fas fa-plane-departure"></i> Book out</button>
+      <!-- a solo sent on this booking's book-in, still to record (29 Nov 2026, round 2): its book-out is set up as the solo -->
+      <button type="button" class="sbk__btn sbk__btn--shortcut" ng-show="vm.canRecordSolo" ng-click="vm.bookOut()" no-busy-guard data-e2e="sbk-srec"><i class="fas fa-user-graduate"></i> Book out the solo</button>
       <button type="button" class="sbk__btn sbk__btn--shortcut" ng-show="vm.canBookIn" ng-click="vm.bookIn()" no-busy-guard><i class="fas fa-plane-arrival"></i> Book in</button>
       <button type="button" class="sbk__btn" ng-show="vm.canViewRecords" ng-click="vm.trainingRecord()" no-busy-guard title="This student's training records"><i class="fas fa-graduation-cap"></i> Training record</button>
       <button type="button" class="sbk__btn" ng-show="vm.canViewHistory" ng-click="vm.history()" no-busy-guard title="Who booked, moved or edited this booking"><i class="fas fa-history"></i> History</button>

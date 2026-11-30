@@ -30,6 +30,9 @@ function SchedulerV2Service($http, $location, $q) {
 
     service.kindLabel = kindLabel;
     service.kindColour = kindColour;
+    service.potentialSolo = potentialSolo;                 // 29 Nov 2026 (the owner): a potential solo is flown DUAL first
+    service.flownAs = flownAs;
+    service.kindWords = kindWords;
     service.statusLabel = statusLabel;
     service.fmtTime = fmtTime;
     service.fmtRange = fmtRange;
@@ -45,7 +48,8 @@ function SchedulerV2Service($http, $location, $q) {
     // state + tables (declared BEFORE the return — a `var` below it is hoisted but never assigned)
     var monthCache = {};                 // 'club|YYYY-MM' → { at, data }
     var MONTH_TTL = 10 * 60 * 1000;
-    var KIND_LABELS = { dual: 'Dual lesson', solo: 'Solo', hire: 'Self-fly hire', trial: 'Trial lesson', maint: 'Maintenance' };
+    // a booking of the 'solo' kind is a lesson that MAY go solo: "Potential solo", never "Solo" (owner, 27 Nov 2026; 29 Nov polish fix)
+    var KIND_LABELS = { dual: 'Dual lesson', solo: 'Potential solo', hire: 'Self-fly hire', trial: 'Trial lesson', maint: 'Maintenance' };
     var KIND_COLOURS = { dual: '#2d5a8e', solo: '#7c3aed', hire: '#0d9488', trial: '#d97706', maint: '#94a3b8' };
     var WALL_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/;   // the wall-clock digits of any API/lib datetime string
     var OFFSET_RE = /(Z|[+-]\d{2}:?\d{2})$/;                                      // …and whether it carries a zone suffix
@@ -139,6 +143,15 @@ function SchedulerV2Service($http, $location, $q) {
 
     function kindLabel(kind) { return KIND_LABELS[kind] || 'Booking'; }
     function kindColour(kind) { return KIND_COLOURS[kind] || KIND_COLOURS.dual; }
+    /* What a booking of the 'solo' kind is (29 Nov 2026), the owner: "potential solo means that the student MIGHT be good enough
+       to go solo. This is assessed first by a DUAL flight … So they are "potential solo", yet booked out DUAL for the first
+       flight". With its instructor on it, it IS a dual lesson: it reads "Dual lesson" (the dual icon and colour where a page shows
+       the kind) with "potential solo" beside it as the lesson's marker (the solo pill, or "Dual lesson · potential solo" where
+       the kind is said in one line). With no instructor on it, it stays a "Potential solo". "Supervised solo" only once the
+       instructor has sent the student solo (Send solo / a split): the pages that know it say so themselves. */
+    function potentialSolo(kind, hasInstructor) { return kind === 'solo' && !!hasInstructor; }
+    function flownAs(kind, hasInstructor) { return potentialSolo(kind, hasInstructor) ? 'dual' : kind; }
+    function kindWords(kind, hasInstructor) { return potentialSolo(kind, hasInstructor) ? KIND_LABELS.dual + ' · potential solo' : kindLabel(kind); }
     function statusLabel(status) { return status === 'pending' ? 'Awaiting instructor confirmation' : 'Confirmed'; }
 
     // ── Times ──────────────────────────────────────────────────────────

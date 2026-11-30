@@ -13,7 +13,8 @@
          exam_record_id,                            change a result that has no sale behind it (with result: { … } if known)
          user_id, course_id, exam_id?, student?, course?   no sale: "sat elsewhere" (the exam is picked from the course) }
      <mct-exam-result club-id="{{ … }}" purchase-id="{{ … }}" | user-id="{{ … }}" course-id="{{ … }}" [exam-id] [row="x"]
-                      [label="Enter a result"] [on-saved="vm.reload(result)"]>   a button that opens it (attributes are text).
+                      [label="Enter a result"] [first="{{ the student's name }}"] [on-saved="vm.reload(result)"]>   a button that opens it
+                      (attributes are text).
    The pass is worked out from the exam's pass mark (the server decides; the dialog says it as you type); "The sheet gives no
    percentage" asks Passed / Not passed by hand. Ops staff may use it (server: admin + ops); deleting a result is Admin only.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -49,6 +50,8 @@ function MctExamResult($rootScope, $compile, $q, $timeout, $http, $sce, McClub, 
         scope.scoreN = function () { var s = parseFloat(String(R.score).replace(',', '.')); return String(R.score).trim() !== '' && !isNaN(s) && s >= 0 && s <= 100 ? s : null; };
         scope.verdict = function () { if (R.nopct) { return R.pass; } var s = scope.scoreN(); return s == null ? null : s >= scope.mark(); };
         scope.first = function () { return (R.student && R.student.first_name) || 'the student'; };
+        /* the same at the start of a sentence (29 Nov 2026: "… 75%). the student can sit it again") */
+        scope.First = function () { var f = scope.first(); return f.charAt(0).toUpperCase() + f.slice(1); };
         scope.setPass = function (v) { R.pass = v; R.err = {}; };
         scope.noPct = function (v) { R.nopct = v; R.err = {}; if (v) { R.score = ''; } };
         scope.sit = function (n) { R.sitting = Math.max(1, R.sitting + n); };
@@ -158,7 +161,8 @@ mctExamResultDirective.$inject = ['MctExamResult'];
 function mctExamResultDirective(MctExamResult) {
     return {
         restrict: 'E',
-        scope: { clubId: '@', purchaseId: '@', recordId: '@', userId: '@', courseId: '@', examId: '@', label: '@', row: '=?', onSaved: '&?' },
+        /* first = the student's name (optional, 29 Nov 2026): the dialog then names them ("Sam can sit it again") */
+        scope: { clubId: '@', purchaseId: '@', recordId: '@', userId: '@', courseId: '@', examId: '@', label: '@', first: '@', row: '=?', onSaved: '&?' },
         template: '<button type="button" class="ta-btn ta-btn--sm mct-xr-btn" ng-click="go()" no-busy-guard><i class="fas fa-pen"></i>{{ words() }}</button>',
         link: function (scope) {
             scope.words = function () {
@@ -168,7 +172,8 @@ function mctExamResultDirective(MctExamResult) {
             };
             scope.go = function () {
                 MctExamResult.open({ club_id: +scope.clubId || undefined, row: scope.row || null, purchase_id: +scope.purchaseId || 0, exam_record_id: +scope.recordId || 0,
-                    user_id: +scope.userId || 0, course_id: +scope.courseId || 0, exam_id: +scope.examId || 0 }).then(function (out) {
+                    user_id: +scope.userId || 0, course_id: +scope.courseId || 0, exam_id: +scope.examId || 0,
+                    student: scope.first ? { first_name: String(scope.first).trim().split(' ')[0], last_name: String(scope.first).trim().split(' ').slice(1).join(' ') } : null }).then(function (out) {
                     if (out && out.saved && scope.onSaved) { scope.onSaved({ result: out.result }); }
                 });
             };

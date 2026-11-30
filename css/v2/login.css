@@ -21,6 +21,13 @@ body.ta-login { margin: 0; padding: 0; background: var(--ta-ground); }
 /* the logo is navy on transparent: a white plate at night (the public share page does the same) */
 body.night-mode .lg-logo img { background: #fff; border-radius: 8px; padding: 4px 8px; height: 38px; }
 @media (max-width: 899px) { .lg-top { height: 54px; padding: 0 16px; } .lg-top__links { gap: 18px; font-size: 13.5px; } .lg-logo img { height: 26px; } }
+/* the two links never wrap (29 Nov 2026, polish fix: at 390 night, 360 and 320 "Main website" and "Sign in" each broke onto two
+   lines beside the logo): the links keep their width and the logo gives way, scaled inside its own box (and night plate) */
+.lg-logo { min-width: 0; }
+.lg-logo img { max-width: 100%; object-fit: contain; }
+.lg-top__links { flex: none; }
+.lg-top__links a { white-space: nowrap; }
+@media (max-width: 389px) { .lg-top { gap: 12px; } .lg-top__links { gap: 14px; } }
 
 /* ── the card on the ground ── */
 .lg-side { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -54,6 +61,13 @@ body.night-mode .lg-logo img { background: #fff; border-radius: 8px; padding: 4p
 @media (max-width: 899px) { .lg-foot { padding: 0 16px 74px; } }
 .lg-foot a { color: var(--ta-muted); font-weight: 600; text-decoration: none; }
 .lg-foot a:hover, .lg-foot a:focus { color: var(--ta-accent); text-decoration: none; }
+/* phones: 44px touch targets for the header's and the footer's links without changing the look — an invisible hit area, as core.css
+   gives the small ta-base controls (on ::before: a header link's ::after is its "on" underline). 29 Nov 2026, examiner usability:
+   Help was 30 × 32, the logo 26 tall, the footer's links 18 tall. */
+@media (max-width: 768px) {
+  .lg-logo, .lg-foot a { position: relative; }
+  .lg-logo::before, .lg-top__links a::before, .lg-foot a::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
 /* the code box: six digits, big and spaced */
 .lg-code { font-size: 26px; font-weight: 800; letter-spacing: 0.32em; text-align: center; font-variant-numeric: tabular-nums; min-height: 56px; }
 .lg-code::placeholder { letter-spacing: 0.32em; font-weight: 600; color: var(--ta-faint); }

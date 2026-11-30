@@ -323,6 +323,12 @@ app.controller('LoginController', LoginController);
                     $location.path('/invitations/' + paymentGate.token + '/your_club');
                     return;
                 }
+                // A visiting examiner (28 Nov 2026 build, CONTRACT §7.3-7): no membership anywhere, so their only place is
+                // their skill tests (the route guard in app.js keeps them there too)
+                if (response && response.access && response.access.examiner_only === true) {
+                    $location.path('/dashboard/v2/skill_tests');
+                    return;
+                }
 
                  // Check for a stored return URL from a prior auto-logout
                  var returnUrl = null;

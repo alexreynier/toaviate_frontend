@@ -2874,7 +2874,9 @@ app.directive('bkiPickField', function () {
         vm.send_solo = function(force){
             if (vm.solo_send.working) { return; }
             vm.solo_send.working = true;
-            var opts = {};
+            // the v2 book-in sends the explicit authorisation's key (28 Nov 2026, brief-be E8): the solo goes on the booking's
+            // live, valid Yes, recorded on the brief or at the book-out, and its authoriser becomes authorised_by
+            var opts = { with_authorisation: 1 };
             if (force) { opts.force_override = 1; }
             BookoutService.SendSolo(vm.bookout.id, opts).then(function(data){
                 vm.solo_send.working = false;
@@ -2884,14 +2886,43 @@ app.directive('bkiPickField', function () {
                     vm.bookout.solo_sent_at = new Date();
                     vm.bookout.authorised_by = data.authorised_by;
                     ToastService.success('Solo sent!', 'Student solo confirmed — the airfield display has been updated. Have a great flight!');
-                } else if (data && data.reason === 'pilot_checks'){
-                    vm.solo_send.failures = data.failures || [{ message: data.message || 'The pre-solo checks did not pass.' }];
+                } else if (data && data.error === 'SOLO_NOT_AUTHORISED'){
+                    vm.solo_send.failures = [];
+                    vm.solo_send.can_force = false;
+                    ToastService.warning('Not authorised', data.message || 'The potential solo isn’t authorised for this flight: the lesson’s instructor authorises it first.');
+                } else if (data && data.error === 'FORBIDDEN'){
+                    // fix 28 Nov (brief-review finding 1): only the lesson's instructor sends the solo they authorised
+                    vm.solo_send.can_force = false;
+                    ToastService.warning('Not sent', data.message || 'Only the lesson’s instructor can send the solo.');
+                } else if (data && data.error === 'NOT_A_LESSON'){
+                    ToastService.warning('No solo to send', data.message || 'This flight is a skill test, so there is no solo to send.');
+                } else if (data && (data.error === 'SOLO_UNMET' || data.reason === 'pilot_checks')){
+                    // fix 28 Nov (brief-review nit 11): every SOLO_UNMET carries reason pilot_checks; list the server's rows, else
+                    // its unmet names, else its sentence
+                    var fails = (data.failures && data.failures.length) ? data.failures
+                        : (data.unmet || []).map(function(u){ return { message: u.name + ' is not met', state: u.state }; });
+                    vm.solo_send.failures = fails.length ? fails : [{ message: data.message || 'The pre-solo checks did not pass.' }];
                     vm.solo_send.can_force = data.can_force_override === true;
                     ToastService.warning('Solo blocked', data.message || 'The pre-solo checks did not pass — see the details on screen.');
                 } else {
                     ToastService.error('Solo not sent', (data && data.message) || 'Could not send the solo — please try again.');
                 }
             });
+        };
+
+        // fix 28 Nov (brief-review finding 1): Send solo is the instructor's own act ("if on the day I judge it right"); the server
+        // refuses the student, an admin who isn't an instructor and ToAviate staff (and, once an answer is recorded, anyone but the
+        // lesson's instructor), so the button shows only to an instructor of the club who is not the student
+        vm.bk_viewer_is_student = function(){
+            var b = vm.bookout || {}, me = +((vm.user && vm.user.id) || 0);
+            var student = +(b.put_id || (b.put && b.put.user_id) || 0);
+            if (!student && +b.instructor_id > 0 && +b.user_id !== +b.instructor_id) { student = +b.user_id || 0; }
+            return !!me && me === student;
+        };
+        vm.bk_may_send_solo = function(){
+            var b = vm.bookout || {}, me = +((vm.user && vm.user.id) || 0);
+            if (!me || vm.bk_viewer_is_student()) { return false; }
+            return ((vm.user.access && vm.user.access.instructor) || []).some(function(c){ return +c === +b.club_id; });
         };
 
         vm.cancel_solo = function(){
@@ -2903,11 +2934,73 @@ app.directive('bkiPickField', function () {
                     vm.solo_send.failures = [];
                     vm.bookout.solo_sent_at = null;
                     vm.bookout.solo_intent = null;
-                    ToastService.success('Solo stood down', 'No problem — the planned solo has been removed from the airfield display.');
+                    ToastService.success('Solo stood down', 'No problem — the potential solo has been removed from the airfield display.');
                 } else {
                     ToastService.error('Not stood down', (data && data.message) || 'Could not stand the solo down — please try again.');
                 }
             });
+        };
+
+        // ── after Send solo (29 Nov 2026, polish fix, joins S3): a solo is recorded only as its own part (a split at the stop where
+        //    the instructor got out; else this part booked in and the solo booked out as the next leg, the student in command) or
+        //    as the whole flight with the student in command. Finished as it stood, the flight went in as one dual lesson and the
+        //    solo was nowhere: the page now says so (the note under "Solo sent") and asks once before finishing that way.
+        vm.bk_solo_owed = function(){
+            var b = vm.bookout || {};
+            return !!(b.solo_intent && b.solo_sent_at && b.booked_in != 1 && !vm.this_was_supervised_solo && !b.authorised_solo
+                && vm.split_flight_confirmation != 1 && !vm.split_prev_leg && vm.bk_may_send_solo());
+        };
+        vm.bk_solo_split = function(){
+            vm.bk.dlg = null;
+            vm.split_crew_mode = 'solo';   // "who flew part 2": the student, authorised (split_crew_options)
+            vm.bk_split_open();
+            vm.bk_goto('times');
+        };
+        // "Book in your part, then the solo" (round 2, 29 Nov 2026, Fable 5.2 joins J3): this part goes in as the dual lesson and the
+        // book-out of the SAME booking opens next in its "record the solo" mode: the server knows the solo is still to record
+        // (Models\SoloToRecord: bookings/for_bookout solo_to_record), so the mode survives a reload, Back or a dropped tab, and the
+        // instructor's homes offer "Book out the solo" until it is
+        vm.bk_solo_leg = function(){ vm.bk.dlg = null; vm.bk.soloNext = true; vm.bk_add_leg(); };
+        // "it was all a dual lesson": the solo did not happen, so it is stood down first (solo_sent_at cleared, the STUDENT SOLO
+        // line closed on the airfield display), then the flight is finished as it stands. Kept, the stamp read as a solo flown
+        // (SoloRequirements::has_flown_solo) and as a solo still to record (round 2, 29 Nov 2026)
+        vm.bk_solo_dual = function(){
+            vm.bk.dlg = null;
+            if (vm.solo_send.working) { return; }
+            vm.solo_send.working = true;
+            BookoutService.CancelSolo(vm.bookout.id).then(function(data){
+                vm.solo_send.working = false;
+                if (data && data.success){
+                    vm.solo_send.failures = [];
+                    vm.bookout.solo_sent_at = null;
+                    vm.bookout.solo_intent = null;
+                    vm.bk.soloDual = true;
+                    // the stand-down changes the server's context: a fresh quote brings it back (context_changed), then finish on it
+                    schedule_quote();
+                    vm.bk_fresh_quote().then(function(){ vm.bk_finish(); });
+                } else {
+                    ToastService.error('Not finished', (data && typeof data.message === 'string' && data.message) || 'The solo could not be stood down, so nothing was booked in. Please try again.');
+                }
+            }, function(){ vm.solo_send.working = false; });
+        };
+        vm.bk_solo_whole = function(){
+            var b = vm.bookout || {};
+            var sid = +(b.put_id || (b.put && b.put.user_id) || 0);
+            var student = (vm.pics || []).find(function(p){ return +p.user_id === sid; });
+            vm.bk.dlg = null;
+            if(!student){ ToastService.warning('Student not found', 'Choose ' + vm.bk_student_first() + ' as pilot in command by hand, under Crew & lesson.'); vm.bk_goto('crew'); return; }
+            // the authoriser: whoever sent the solo, else the lesson's instructor (enter_student_solo_mode keeps it)
+            var by = +(b.authorised_by || b.instructor_id || 0);
+            var instr = (vm.instructors || []).find(function(i){ return +i.user_id === by; });
+            vm.bookout.pic = student;
+            vm.bookout.pic_id = student.user_id;
+            vm.this_claim_was_instructional = true;
+            enter_student_solo_mode();
+            if(instr && +instr.user_id !== +student.user_id){ vm.bookout.instructor = instr; vm.bookout.instructor_id = instr.user_id; }
+            vm.bookout.authorised_solo = true;
+            preselect_course_and_tuition();
+            vm.calculate_invoice_for_flight();
+            vm.bk_goto('crew');
         };
 
         vm.picIsInstructor = function(){
@@ -4300,6 +4393,14 @@ app.directive('bkiPickField', function () {
                         vm.show_loading = false;
                         bki_course_ask(typeof data.message === 'string' ? data.message : '');
 
+                    } else if(bki_solo_refused(data, typeof data.message === 'string' ? data.message : '')){
+
+                        vm.show_loading = false;   // a student solo nobody authorised (29 Nov 2026): said, and the crew card opened
+
+                    } else if(bki_crew_refused(data, typeof data.message === 'string' ? data.message : '')){
+
+                        vm.show_loading = false;   // the crew's instructor refused (final fix 4): said on the crew card, a split's part 2 too
+
                     } else if(data.error && BOOK_IN_REFUSALS[data.error]){
 
                         // refused before anything was saved (§16.2) — this used to fall into
@@ -4846,7 +4947,7 @@ app.directive('bkiPickField', function () {
             PlaneService.GetOpenIssues(booking.plane_id)
             .then(function (data) {
                     ////console.log("data is : ", data);
-                   vm.reported_defects = data;
+                   vm.reported_defects = angular.isArray(data) ? data : [];
                 });
 
               PlaneService.GetAllSheetReceipts(vm.bookout.id)
@@ -4927,6 +5028,7 @@ app.directive('bkiPickField', function () {
                 }
 
                 vm.bookout.authorised_solo = (booking.authorised_solo == 1)? true : false;
+                vm.bk_booked_out_solo_pic = (booking.authorised_solo == 1) ? +(booking.pic_id || 0) : 0;   // booked out as this pilot's solo (vm.bk_solo_needs_instructor)
                 if(booking.authorised_solo == 1 && booking.instructor_id > 0){
                     vm.this_claim_was_instructional = true;
                     vm.this_was_supervised_solo = true;
@@ -5347,9 +5449,64 @@ app.directive('bkiPickField', function () {
             if(sh.payer_id > 0){ b.payer_id = sh.payer_id; }
             vm.calculate_invoice_for_flight();
         }
+        // final fix 6 (30 Nov 2026; Fable 5.2 final-confirm5 should-fix 3): a flight Cancel claim released opens with the crew it had
+        // (context sheet.kept_crew: its pilot in command, pilot under training and instructor). The person who instructed it is shown by
+        // name and counts as an instructor on THIS flight (picIsInstructor, the pickers), also when their Instructor switch is off today:
+        // the server books exactly that crew in. Filled once, into empty places only; anything chosen by hand stays.
+        var kept_done = false;
+        function kept_crew(){ return (vm.ctx && vm.ctx.sheet && vm.ctx.sheet.kept_crew) || null; }
+        function kept_mark(){
+            var kc = kept_crew(); if(!kc){ return; }
+            (kc.people || []).forEach(function(k){
+                var id = +k.user_id; if(!(id > 0)){ return; }
+                var mark = function(p){ if(+p.user_id === id){ p.kept = true; if(k.instructor){ p.instructor = 1; } } };
+                if(!person_of(id)){ vm.pics = (vm.pics || []).concat([{ user_id: id, name: k.name, first_name: k.first_name, last_name: k.last_name, instructor: k.instructor ? 1 : 0, kept: true }]); }
+                (vm.pics || []).forEach(mark);
+                if(k.instructor){
+                    if(!(vm.instructors || []).some(function(p){ return +p.user_id === id; })){ vm.instructors = (vm.instructors || []).concat([{ user_id: id, name: k.name, first_name: k.first_name, last_name: k.last_name, instructor: 1, kept: true }]); }
+                    (vm.instructors || []).forEach(mark);
+                }
+            });
+        }
+        $scope.$watch(function(){ return vm.instructors; }, function(){ if(kept_done){ kept_mark(); } });   // the instructors' list may arrive later
+        function apply_kept(){
+            var kc = kept_crew(), b = vm.bookout;
+            if(!kc || kept_done || !b || !(kc.pic_id > 0)){ return; }   // nobody in command on record: nothing the page can fill in
+            kept_done = true;
+            kept_mark();
+            var filled = false;
+            if(!(b.pic_id > 0)){ var p = person_of(kc.pic_id); if(p){ b.pic = p; b.pic_id = p.user_id; filled = true; } }
+            if(+b.pic_id !== +kc.pic_id){ return; }   // someone else in command already: the rest of the kept crew is not theirs
+            // final fix 7 (Fable 5.2 final-confirm6 should-fix 2): the instructor flying alone (in command, named as its instructor, nobody
+            // under training) is filled in as its pilot in command only, "Instructional flight" off: there is no student to choose (the page
+            // asked for one and could not finish). The server takes that crew as the one the record kept. A student under training, or an
+            // instructor who is not the pilot in command (a supervised solo's authoriser), is filled in as before
+            var kc_student = kc.put_id > 0 && +kc.put_id !== +kc.pic_id;
+            var kc_teaches = kc_student || (kc.instructor_id > 0 && +kc.instructor_id !== +kc.pic_id);
+            if(kc_teaches && kc.instructor_id > 0 && !(b.instructor_id > 0)){ var i = person_of(kc.instructor_id); if(i){ b.instructor = i; b.instructor_id = i.user_id; filled = true; } }
+            if(kc_student && !(b.put_id > 0)){ var s = person_of(kc.put_id); if(s){ b.put = s; b.put_id = s.user_id; filled = true; } }
+            if(b.put_id > 0 || b.instructor_id > 0){
+                vm.this_claim_was_instructional = true;
+                if(b.put_id > 0 && !(b.payer_id > 0 && b.payer_id != b.pic_id)){ b.payer_id = b.put_id; }
+                preselect_course_and_tuition();
+            } else if(!(b.payer_id > 0)){ b.payer_id = b.pic_id; }
+            if(filled){ vm.bk.kept = { pic_id: +kc.pic_id, put_id: kc_student ? +kc.put_id : 0, instructor_id: kc_teaches ? +kc.instructor_id : 0 }; }
+            vm.calculate_invoice_for_flight();
+        }
+        // the quiet line under "Pilot in command" while the crew is the one the flight had
+        vm.bk_kept_line = function(){
+            var k = vm.bk.kept, b = vm.bookout || {}, kc = kept_crew();
+            if(!k || !kc || +b.pic_id !== k.pic_id || +(b.put_id || 0) !== k.put_id || +(b.instructor_id || 0) !== k.instructor_id){ return ''; }
+            var line = 'Filled in with the crew this flight had before its claim was cancelled.';
+            var ins = (kc.people || []).filter(function(p){ return p.instructor; })[0];
+            // (only while they are named as its instructor: the instructor flying alone is filled in as pilot in command only, final fix 7)
+            if(ins && !ins.instructs_now && +(b.instructor_id || 0) === +ins.user_id){ line += ' ' + ins.name + ' taught it, so is named as its instructor, though not one of the club’s instructors today.'; }
+            return line;
+        };
         function set_context(ctx){
             vm.ctx = ctx;
             apply_link(ctx);
+            apply_kept();
             if(ctx && ctx.club){
                 vm.club = vm.club || { id: ctx.club.id, title: '' };
                 vm.club.vat_registered = !!ctx.club.vat_registered;
@@ -5382,6 +5539,16 @@ app.directive('bkiPickField', function () {
             return opts.some(function(o){ return o.user_id == vm.bookout.payer_id; });
         };
         vm.bk_payer_choice = function(){ return !!(vm.ctx && vm.ctx.payer_options && (vm.ctx.payer_options.length > 1 || !vm.bk_payer_ok())); };
+        // final fix 8 (owner, 30 Nov 2026: "maybe a note that this person has left the club, otherwise no"): the context marks a payer
+        // option left_club (sent to the club's staff only); nothing is blocked, the invoice still goes to them. One quiet line under
+        // "Invoice to …", for the payer chosen by hand or by default, and a "Left the club" second line in the payer picker
+        function payer_option(id){ id = +id; return ((vm.ctx && vm.ctx.payer_options) || []).filter(function(o){ return +o.user_id === id; })[0] || null; }
+        vm.bk_payer_left = function(){
+            var id = vm.bookout && vm.bookout.payer_id, o = id > 0 ? payer_option(id) : null;
+            if(!(o && o.left_club === true)){ return ''; }
+            var first = vm.bk_first(id) || String(o.name || '').trim().split(/\s+/)[0] || 'This person';
+            return first + ' has left the club. The invoice still goes to their account.';
+        };
 
         // the save (today's PUT) posts the QUOTE's lines — the server's figures — in v1's invoice item shape
         function invoice_items_from_quote(q){
@@ -6083,6 +6250,10 @@ app.directive('bkiPickField', function () {
             else if(b.instructor_id > 0 && !(b.tuition_id > 0) && !vfl){ e.tuition = 'Choose the tuition'; }
             if(!e.pic && !(b.payer_id > 0)){ e.pic = 'Choose the pilot in command again'; }
             if(!e.pic && b.payer_id > 0 && vm.bk_payer_ok && !vm.bk_payer_ok()){ e.payer = 'Choose who the invoice goes to'; }
+            // the server refused this crew's instructor (bki_crew_refused): its sentence, on the field the instructor is chosen in
+            var cr = vm.bk && vm.bk.crewRefused;
+            // a refusal of a split's part 2 (split_two.*; final fix 6) is said on part 2's own place, the confirmed split's note
+            if(cr && cr.sig === crew_sig() && !Object.keys(e).length){ e[cr.split ? 'split' : (vm.this_was_supervised_solo ? 'instr' : 'pic')] = cr.message; }
             return e;
         }
         vm.bk_crew_err = function(f){ return vm.bk.showErr ? (crew_errs()[f] || '') : ''; };
@@ -6110,8 +6281,8 @@ app.directive('bkiPickField', function () {
                          done: !!ft && !!from && (!vm.bk_needs_to() || !!to) });
             items.push({ k: 'land', card: 'land', t: 'Landings counted', n: 'Count your landings', done: vm.bk_land_total() > 0 || vm.bk.noLand });
             items.push({ k: 'def', card: 'def', t: 'New defects answered', n: 'Answer “Any new defects?”', done: !!vm.bk.defMode });
-            var ce = first_key(crew_errs());
-            items.push({ k: 'crew', card: 'crew', t: 'Crew & lesson', n: ce || 'Check crew & lesson', done: !ce });
+            var cerrs = crew_errs(), ce = first_key(cerrs);
+            items.push({ k: 'crew', card: cerrs.split ? 'times' : 'crew', t: 'Crew & lesson', n: ce || 'Check crew & lesson', done: !ce });   // part 2's crew: the split's note (final fix 6)
             var pending = items.filter(function(i){ return !i.done; });
             if(!pending.length && vm.quote && !vm.quote.complete){
                 items.push({ k: 'charges', card: 'charges', t: 'Charges worked out', n: vm.quote.error === 'UNAVAILABLE' ? 'Work out the charges again (the server didn\'t answer)' : 'The charges can\'t be worked out yet — check the times and readings', done: false });
@@ -6131,7 +6302,7 @@ app.directive('bkiPickField', function () {
                     vm.bk.defMode, b.pic && b.pic.user_id, b.put_id, vm.quote && vm.quote.error, vm.quote && (vm.quote.fields || []).join(','), b.instructor_id, b.tuition_id, b.payer_id, vm.this_claim_was_instructional, vm.this_was_supervised_solo,
                     vm.split_flight, vm.split_flight_confirmation, (vm.lubricant_receipts || []).length, vm.quote && vm.quote.complete, vm.quote && vm.quote.quote_hash,
                     vm.ctx && vm.ctx.context_hash, vm.claim_a_flight && vm.claim_a_flight.length,
-                    b.plane_charges && b.plane_charges.charge_type, vm.td && vm.td.mode].join('|');
+                    b.plane_charges && b.plane_charges.charge_type, vm.td && vm.td.mode, vm.bk.crewRefused ? vm.bk.crewRefused.sig : ''].join('|');
         }
         $scope.$watch(ready_key, function(){ vm.bk.ready = build_ready(); });
 
@@ -6275,13 +6446,59 @@ app.directive('bkiPickField', function () {
             return true;
         }
         vm.bk_block = function(card){ vm.bk.showErr = true; vm.bk_goto(card); };
+        // after vm.bk_goto(card): the field the server refused is brought to the middle of the window, so its message is never left
+        // under the phones' fixed bottom bar (the Crew card is taller than the room above the bar; final fix 5, 29 Nov 2026: the crew
+        // refusal's message sat at 727–779px under a bar starting at 698px on a 390 phone)
+        function bk_show_field(id){
+            $timeout(function(){ var el = document.getElementById(id); if(el && el.scrollIntoView){ try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e){ el.scrollIntoView(); } } }, 450);
+        }
         // the course is missing (the server's COURSE_REQUIRED): the field turns red and the page goes to it
         function bki_course_ask(message){
             vm.bk.showErr = true;
             ToastService.warning('Choose the course', (typeof message === 'string' && message) ? message : vm.bk_course_ask() + ' A lesson is always on a course.');
             vm.bk_goto('crew');
-            $timeout(function(){ var el = document.getElementById('bki-course'); if(el && el.scrollIntoView){ try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e){ el.scrollIntoView(); } } }, 450);
+            bk_show_field('bki-course');
         }
+        // a student solo the server won't record (29 Nov 2026, polish fixes round 1; Fable 5.2 e2e solo M2): nobody authorised it for
+        // this flight (FORBIDDEN, reason solo_not_authorised), or a requirement before the first solo is missing (detail SOLO_UNMET).
+        // Nothing was saved: the server's sentence, and the page goes to the crew card. True when it was one of those.
+        // Round 2 (29 Nov 2026, polish fixes round 2, carry-over): a skill test is never booked in as a solo (reason skill_test_not_solo)
+        function bki_solo_refused(data, message){
+            if(!data || data.error !== 'FORBIDDEN' || !(data.reason === 'solo_not_authorised' || data.reason === 'skill_test_not_solo' || data.detail === 'SOLO_UNMET')){ return false; }
+            var names = (data.detail === 'SOLO_UNMET' && angular.isArray(data.unmet)) ? data.unmet.map(function(u){ return u && u.name; }).filter(Boolean) : [];
+            ToastService.warning('Not booked in as a solo', names.length ? 'Still missing before the first solo: ' + names.join(', ') + '.'
+                : (String(message || '').replace(/^Not booked in as a solo: /, '') || 'Only the instructor who authorised the solo can book it in as a solo.'));
+            vm.bk_goto('crew');
+            return true;
+        }
+        // the server refused the crew's INSTRUCTOR (29 Nov 2026, final fix 4; Fable 5.2 final-confirm3 nit; PlaneLogSheets::
+        // book_in_crew_refusal: VALIDATION_ERROR, reason crew, field instructor_id or split_two.instructor_id). Nothing was saved. Its
+        // sentence is said, on the Crew step too: "Crew & lesson" is not ticked and the field shows it, until the crew is changed
+        // (crew_sig). Before, the toast said "check the instructor" or "check the details" and the rail then blamed the times.
+        function crew_sig(){
+            var b = vm.bookout || {};
+            return [b.pic && b.pic.user_id, b.pic_id, b.put_id, b.instructor_id, vm.this_claim_was_instructional, vm.this_was_supervised_solo,
+                vm.split_two && vm.split_two.crew_mode].join('|');
+        }
+        function bki_crew_refused(data, message){
+            if(!data || data.error !== 'VALIDATION_ERROR' || data.reason !== 'crew'){ return false; }
+            var text = String(message || '') || 'Choose the instructor who flew, or nobody, then finish again.';
+            var field = String(data.field || 'instructor_id'), split = field.indexOf('split_two.') === 0 && vm.split_flight_confirmation == 1;
+            vm.bk.crewRefused = { message: text, field: field, sig: crew_sig(), split: split };
+            vm.bk.showErr = true;
+            ToastService.warning('Check the instructor', text);
+            // the place crew_errs() puts the sentence: part 2's (the confirmed split's note, in the Times card) or part 1's crew field
+            vm.bk_goto(split ? 'times' : 'crew');
+            bk_show_field(split ? 'bki-split-done' : (vm.this_was_supervised_solo ? 'bki-instr' : 'bki-pic'));
+            return true;
+        }
+        // the signed-in person is the student made pilot in command of a solo the book-out did not carry (their own solo booked out,
+        // or one sent from this page): the server records it only on the instructor's authorisation for the booking (bki_solo_refused)
+        vm.bk_solo_needs_instructor = function(){
+            var b = vm.bookout || {}, me = +((vm.user && vm.user.id) || 0);
+            if(!vm.this_was_supervised_solo || !me || +b.pic_id !== me || b.solo_sent_at){ return false; }
+            return vm.bk_booked_out_solo_pic !== me;
+        };
 
         /* ── the save: C4.3 POST plane_log_sheets/v2/book_in/{pls} — the server prices, saves, then charges. Split flights
               (and a refused SPLIT_NOT_SUPPORTED) stay on today's PUT plane_log_sheets/booking_in through v1's book_in_flight. ── */
@@ -6332,6 +6549,8 @@ app.directive('bkiPickField', function () {
                 if(code === 'FORBIDDEN' && data.reason === 'CARD_MACHINE_STAFF_ONLY'){   // C10: nothing saved; the same quote works with another method
                     return { ok: false, error: 'CARD_MACHINE_STAFF_ONLY', message: msg || 'This club\'s card machine is for staff use.' };
                 }
+                if(bki_solo_refused(data, msg)){ return { ok: false, error: code }; }
+                if(bki_crew_refused(data, msg)){ return { ok: false, error: code }; }
                 if(code === 'FORBIDDEN'){ ToastService.warning('Not allowed', msg || 'You can\'t book this flight in.'); return { ok: false, error: code }; }
                 if(code === 'VALIDATION_ERROR'){
                     var bad = data.fields || (data.message && data.message.fields) || [];
@@ -6384,6 +6603,8 @@ app.directive('bkiPickField', function () {
             // booked in already (new card): the button pays the card form
             if(vm.bk.committed && vm.pay && vm.pay.after){ vm.pay.go(); return; }
             if(stop_if_not_ready()){ return; }
+            // a solo was sent and nothing records it yet: asked once (29 Nov 2026, polish fix, joins S3)
+            if(vm.bk_solo_owed() && !vm.bk.soloDual){ vm.bk.dlg = 'solo'; return; }
             vm.bk.busy = true;
             vm.bk_fresh_quote().then(function(q){
                 vm.bk.busy = false;
@@ -6430,7 +6651,7 @@ app.directive('bkiPickField', function () {
             else if(o === 'credit_paid'){ var cp = vm.bk.committed && vm.bk.committed.payment; sub = (cp && cp.status === 'paid_from_credit') ? money(cp.amount) + ' paid from your account credit' : (q.credit && q.credit.words) || ''; }   // Q26
             else if(o === 'invoice'){ sub = money(due) + ' invoiced to ' + payer; }
             else if(o === 'machine_unpaid'){ sub = money(due) + ' to pay — it is on an invoice to ' + payer; }
-            else if(o === 'next'){ sub = 'Now book out the next leg'; }
+            else if(o === 'next'){ sub = vm.bk.soloNext ? 'Your part is in as the dual lesson. Now book out ' + vm.bk_student_first() + '\'s solo to record it' : 'Now book out the next leg'; }
             else if(o === 'split'){ sub = 'Part 2 waits as an open flight'; }
             else { sub = ''; }
             if(o === 'pay_failed'){ sub = money(due) + ' is on an invoice to ' + payer + ' — ' + (String(vm.bk.payFailMsg || 'the payment didn\'t go through').replace(/[.\s]+$/, '')) + '. Pay it from Invoices & payments.'; }
@@ -6899,7 +7120,9 @@ app.directive('bkiPickField', function () {
             });
         };
         vm.bk_is_mine = function(d){ return !!vm.bk.mine[d.id]; };
-        vm.bk_existing_defects = function(){ return (vm.reported_defects || []).filter(function(d){ return !vm.bk.mine[d.id]; }).length; };
+        // a refused read (FORBIDDEN: no access to the aircraft's documents) answers an object, not a list: count nothing, never throw
+        // in the digest (found by brief-fix's walk, 28 Nov 2026)
+        vm.bk_existing_defects = function(){ return (angular.isArray(vm.reported_defects) ? vm.reported_defects : []).filter(function(d){ return !vm.bk.mine[d.id]; }).length; };
 
         /* ═════ smart pickers (shared .ta-pick + .ta-pickmenu): pic, put, instr, course, tuition, from, to, flight ═════ */
         var PK_TITLE = { payer: 'Who pays', pic: 'Pilot in command', put: 'Student', instr: 'Authorising instructor', course: 'Course', tuition: 'Tuition received', from: 'From', to: 'To', flight: 'Tracker flights' };
@@ -7053,7 +7276,8 @@ app.directive('bkiPickField', function () {
             } else if(pk.f === 'payer'){
                 var po = ((vm.ctx && vm.ctx.payer_options) || []).filter(function(o){ return !ql || String(o.name || '').toLowerCase().indexOf(ql) > -1; });
                 if(po.length){ groups.push({ label: 'Who the invoice goes to', items: po.map(function(o){ var p = person_of(o.user_id) || { user_id: o.user_id, name: o.name };
-                    return { id: o.user_id, kind: 'person', p: p, t: o.name, sub: o.user_id == b.pic_id ? 'Pilot in command' : o.user_id == b.put_id ? 'Student' : o.user_id == b.user_id ? 'The booking\'s member' : '' }; }) }); }
+                    var role = o.user_id == b.pic_id ? 'Pilot in command' : o.user_id == b.put_id ? 'Student' : o.user_id == b.user_id ? 'The booking\'s member' : '';
+                    return { id: o.user_id, kind: 'person', p: p, t: o.name, sub: [role, o.left_club === true ? 'Left the club' : ''].filter(Boolean).join(' · ') }; }) }); }   // final fix 8
                 else { empty = { t: 'No one to choose', s: '' }; }
             } else if(pk.f === 'course'){
                 var cs = (vm.club_courses || []).filter(function(c){ return String(c.title || '').toLowerCase().indexOf(ql) > -1; });

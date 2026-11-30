@@ -89,6 +89,8 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     vm.askCancelBookout = function (row) { vm.cbo = row.key; vm.nf = row; };
     vm.keepBookout = function () { vm.cbo = null; vm.nf = null; };
     vm.nfCanSwitch = function (row) { return !!(row && row.b && row.b.id && row.raw && row.raw['switch'] && row.raw['switch'].other_aircraft > 0); };
+    /* how many tower lines cancelling it withdraws (0 for the recorded solo: the sheet says the airfield is not told; final fix 29 Nov 2026) */
+    vm.nfLines = function (row) { var s = row && row.raw && row.raw['switch']; return s && typeof s.airfield_lines === 'number' ? s.airfield_lines : undefined; };
     vm.nfSwitch = function (row) { vm.nf = null; vm.cbo = null; $state.go('dashboard.v2.switch_aircraft', { booking_id: row.b.id }); };
     vm.cancelBookout = cancelBookout;
     vm.startCancel = function (row) { vm.cx = row.b; };
@@ -142,12 +144,12 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
                 mergeAttn();
             }
             if (!up.success && !bo.success && !td.bookings) { vm.loadFailed = true; }
-            build(bo.bookouts || [], td, up.success ? (up.bookings || []) : []);
+            build(bo.bookouts || [], td, up.success ? (up.bookings || []) : [], up.success ? (up.solos_to_record || []) : []);
             buildGroups();
         }, function () { vm.loading = false; vm.loadFailed = true; });
     }
 
-    function build(bookouts, td, upRows) {
+    function build(bookouts, td, upRows, solos) {
         var byId = {};
         upRows.forEach(function (b) { byId[b.id] = b; });
         // v1-only rows (an unfinished flight from an earlier day) name only a registration and an instructor id:
@@ -167,16 +169,50 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
             var b = merge(byId[bk.id], bk);
             var overdue = b.end && vm.nowStr > D.parse(b.end).format('YYYY-MM-DD HH:mm:ss');
             shown[bk.id] = true;
+            // a potential solo's lesson, once out, says what was booked out (29 Nov 2026, polish fix): sent solo · still a potential
+            // solo · "No, dual only" = a dual lesson
+            // a solo sent on this flight, or this flight booked out as the student's authorised solo (round 2, 29 Nov 2026): the
+            // instructor's card names the student's solo ("B28's solo", never "Student solo with B28"), and the book-out's people
+            // on board (the dual part's) are not repeated beside it
+            // (the owner, 29 Nov 2026: a potential solo is "booked out DUAL for the first flight": booked out as one, it reads "Dual
+            // lesson · potential solo"; "No, dual only" a plain dual lesson; sent solo, the student's solo)
+            var soloNow = !b.skill_test && (!!x.solo_sent_at || +x.authorised_solo === 1);
+            var what = soloNow ? 'Student solo' : (b.kind === 'solo' && !b.skill_test) ? D.kindLabel('dual') : D.whatLabel(b);
+            var mark = !soloNow && b.kind === 'solo' && !b.skill_test && !!x.solo_intent ? ' · potential solo' : '';
+            var first = b.pilot && b.pilot.name ? D.firstName(b.pilot.name) : '';
             rows.push({
                 type: 'bookout', key: 'o' + x.id, b: b, raw: x, role: b.role,
+                kind: soloNow ? 'solo' : (b.kind === 'solo' && !b.skill_test) ? 'dual' : '', kindIcon: soloNow ? 'fa-user' : '', kindWords: soloNow ? (b.role === 'instructor' ? 'Supervised solo' : 'Student solo') : what + mark,
                 state: overdue ? { tone: 'warn', label: 'Overdue', icon: 'fa-clock' } : { tone: 'info', label: 'Flying now', icon: 'fa-plane-departure' },
-                title: D.kindLabel(b.kind) + (b.role === 'instructor' && b.pilot.name ? ' with ' + D.firstName(b.pilot.name) : ''),
+                title: (soloNow && b.role === 'instructor' && first) ? first + '’s solo' : what + (b.role === 'instructor' && first ? ' with ' + first : '') + mark,   /* whatLabel: a skill test says so (29 Nov 2026) */
                 sub: b.lesson ? b.lesson.title : '',
                 from: airfield(x.from_airport), to: airfield(x.to_airport),
-                outAt: x.created_at ? D.fTime(x.created_at) : '', pob: x.pob
+                outAt: x.created_at ? D.fTime(x.created_at) : '', pob: soloNow ? null : x.pob   // a solo has its student alone aboard: the dual part's count is not repeated (final fix 3)
             });
         });
         var blocker = rows.length ? rows[0].b : null;
+
+        // 1b · a solo sent on a book-in whose dual part was booked in on its own: the instructor books it out to record it
+        //      (bookings/v2/upcoming solos_to_record, Models\SoloToRecord; round 2, 29 Nov 2026, Fable 5.2 joins J3)
+        (solos || []).forEach(function (s) {
+            if (!s || !s.student || shown['r' + s.booking_id]) { return; }
+            shown['r' + s.booking_id] = true;
+            var name = ((s.student.first_name || '') + ' ' + (s.student.last_name || '')).trim();
+            var reg = s.aircraft && s.aircraft.registration;
+            var b = angular.extend({}, byId[s.booking_id] || {}, {
+                id: +s.booking_id, club_id: +s.club_id, start: s.start, end: s.end, date: String(s.start || '').slice(0, 10),
+                minutes: D.minutesBetween(s.start, s.end), kind: 'solo', role: 'instructor',
+                pilot: { id: +s.student.id, name: name }, lesson: s.lesson || null,
+                aircraft: reg ? (knownAc[reg] || { reg: reg, type: '' }) : null
+            });
+            rows.push({
+                type: 'solo', key: 'r' + s.booking_id, b: b, raw: s, role: 'instructor',
+                kind: 'solo', kindIcon: 'fa-user', kindWords: 'Supervised solo',   // sent solo: the solo's own icon (29 Nov 2026); the instructor's word, as the Instructor Dashboard (final fix 3)
+                state: { tone: 'warn', label: 'Solo to record', icon: 'fa-user-graduate' },
+                title: (s.student.first_name || 'The student') + '’s solo',
+                sub: s.lesson ? s.lesson.title : ''
+            });
+        });
 
         // 2 · the tracker split a flight in two → book in the second leg
         (td.to_complete_split || []).forEach(function (x) {
@@ -211,7 +247,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
             rows.push({
                 type: 'booking', key: 'b' + b.id, b: b, raw: v1 || null, role: b.role,
                 state: homeState(b),
-                title: D.kindLabel(b.kind) + (b.role === 'instructor' && b.pilot && b.pilot.name ? ' with ' + D.firstName(b.pilot.name) : ''),
+                title: D.whatWords(b, b.role === 'instructor' && b.pilot && b.pilot.name ? ' with ' + D.firstName(b.pilot.name) : ''),   // "Dual lesson with B28 · potential solo" 
                 sub: b.lesson ? b.lesson.title : '',
                 waiting: D.notFinal(b),
                 briefLesson: (v1 && v1.lesson && v1.lesson.id) || (b.lesson && b.lesson.id) || 0
@@ -224,7 +260,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
             var n = future.shift();
             rows.push({
                 type: 'next', key: 'n' + n.id, b: n, role: n.role, state: homeState(n),
-                title: D.kindLabel(n.kind) + (n.role === 'instructor' && n.pilot && n.pilot.name ? ' with ' + D.firstName(n.pilot.name) : ''),
+                title: D.whatWords(n, n.role === 'instructor' && n.pilot && n.pilot.name ? ' with ' + D.firstName(n.pilot.name) : ''),
                 sub: n.lesson ? n.lesson.title : '', waiting: D.notFinal(n)
             });
         }
@@ -263,6 +299,8 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     }
     // ONE helper for every booking state on this page (guidelines 4.6)
     function homeState(b) {
+        // a skill test whose result is saved (29 Nov 2026, polish fix): flown, no Book out / Cancel; the row opens the test
+        if (b.skill_test && b.skill_test.state === 'result') { return { tone: 'good', label: 'Result saved', icon: 'fa-clipboard-check' }; }
         if (b.waiting_list > 0) { return { tone: 'pend', label: 'Waiting list', icon: 'fa-hourglass-half' }; }
         if (b.status === 'pending') {
             if (b.can_approve) { return { tone: 'warn', label: 'Needs your confirmation', icon: 'fa-exclamation-circle' }; }
@@ -283,6 +321,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
         else if (what === 'leg' || what === 'bookout') { $state.go('dashboard.my_account.bookout_with_booking', { booking_id: b.id }); }
         else if (what === 'brief') { $state.go('dashboard.manage_user.briefing_lesson', { booking_id: b.id, lesson_id: row.briefLesson || 0, club_id: b.club_id }); }
         else if (what === 'sched') { $state.go('dashboard.scheduler_v2', { date: b.date }); }
+        else if (what === 'test' && b.skill_test && b.skill_test.id) { $state.go('dashboard.v2.skill_test', { id: b.skill_test.id }); }
     }
 
     function cancelBookout(row, reason) {

@@ -112,6 +112,10 @@ body[data-zone="club"] {
 .ta-stack { display: grid; gap: 12px; min-width: 0; }
 .ta-cols { display: grid; gap: 12px; }
 @media (min-width: 992px) { .ta-cols--rail { grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; } .ta-cols--rail > .ta-rail { position: sticky; top: 70px; } }
+/* 28 Nov 2026 (qreview usability): --fit = a rail that can grow taller than the screen (a decision under a score and notes) scrolls
+   on its own while it is stuck, so its last button is never thousands of pixels of answers away. Opt-in; the padding (given back by
+   the margin) keeps card shadows and focus rings from being cut at its edges; it ends above the bottom-right v2 switch (16 + 40px). */
+@media (min-width: 992px) { .ta-cols--rail > .ta-rail--fit { max-height: calc(100vh - 136px - var(--ta-head-extra, 0px)); overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 10px; margin: -4px -6px 0; scrollbar-width: thin; } }
 @media (min-width: 769px) { .ta-cols--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } }
 
 /* ═════ page bar (the default header) ═════ */
@@ -122,6 +126,7 @@ body[data-zone="club"] {
 .ta-bar__icon { width: 40px; height: 40px; border-radius: 10px; flex: none; background: var(--ta-grad); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
 .ta-bar__title h2 { font-size: 19px; }
 .ta-bar__title p { margin-top: 2px; font-size: 13px; color: var(--ta-muted); }
+.ta-bar__title > div { min-width: 0; } .ta-bar__title h2 { overflow-wrap: anywhere; }   /* 28 Nov 2026 (qreview usability): a long name in the bar's title (Featherstonehaugh-Montgomery-Smythe) breaks inside the bar at 320 instead of widening the page past the screen, as .ta-hero__title does */
 .ta-back { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 36px; height: 36px; border: 0; border-radius: 10px; background: var(--ta-paper-3); color: var(--ta-muted); font-size: 13px; font-weight: 600; text-decoration: none; }
 .ta-back:focus { color: var(--ta-muted); }   /* on an <a>: keeps its colour on keyboard focus (the app's a:focus outweighs a class) */
 .ta-back:hover { color: var(--ta-accent); text-decoration: none; }
@@ -146,11 +151,14 @@ body[data-zone="club"] {
 .ta-hero__head { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .ta-hero__badge { width: 52px; height: 52px; border-radius: 15px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); font-size: 22px; }
 .ta-hero__title { font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+.ta-hero__title { overflow-wrap: anywhere; }   /* 28 Nov 2026: a long name (Featherstonehaugh-Montgomery) breaks inside the hero at 320 instead of widening it past the screen */
 .ta-hero__sub { font-size: 13px; color: rgba(255,255,255,0.8); margin-top: 5px; }
 .ta-hero__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ta-hero__fact { padding: 9px 11px; border-radius: var(--ta-r-tile); background: rgba(255,255,255,0.11); border: 1px solid rgba(255,255,255,0.16); min-width: 0; }
 .ta-hero__fact-k { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.72); }
 .ta-hero__fact-v { font-size: 15px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a value in words that may not fit a narrow phone ("Not signed in yet" at 320px): it wraps instead of being cut (28 Nov 2026) */
+.ta-hero__fact-v--wrap { white-space: normal; overflow-wrap: anywhere; }
 .ta-hero__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.26); color: #fff; font-weight: 700; font-size: 13px; }
 .ta-hero__btn:hover { background: rgba(255,255,255,0.24); }
 @media (min-width: 769px) {
@@ -188,6 +196,7 @@ body[data-zone="club"] {
 
 .ta-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding: 1px; }
 .ta-chips::-webkit-scrollbar { display: none; }
+.ta-chips--wrap { flex-wrap: wrap; overflow: visible; }   /* 28 Nov 2026 (qreview usability): a short row of choices or tags that wraps instead of scrolling sideways (a dialog's "Do it by"; it cut "No date" off at 375) */
 .ta-chip { border: 1px solid var(--ta-line); background: var(--ta-paper); color: var(--ta-ink-2); font-size: 12.5px; font-weight: 700; padding: 6px 11px; border-radius: var(--ta-r-pill); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .ta-chip:hover { border-color: var(--ta-line-2); background: var(--ta-paper-2); }
 .ta-chip__n { font-size: 11px; font-weight: 800; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
@@ -205,6 +214,9 @@ body[data-zone="club"] {
   .ta-bar__row--tools .ta-search, .ta-list__tools .ta-search { flex: 1 1 220px; max-width: 320px; margin-left: auto; }
   .ta-search input { height: 38px; font-size: 13.5px; }
 }
+/* a list's search on a phone takes the whole row under the chips (29 Nov 2026, examiner polish fix: it shrank to its input's own
+   width, narrower than the card, and cut its placeholder: "Search lesson, date, a") */
+@media (max-width: 768px) { .ta-list__tools .ta-search { flex: 1 1 100%; } }
 
 /* ═════ cards + inset panels ═════ */
 .ta-card { background: var(--ta-paper); border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); box-shadow: var(--ta-shadow-1); padding: 16px; display: grid; gap: 14px; align-content: start; min-width: 0; }
@@ -222,8 +234,10 @@ body[data-zone="club"] {
 .ta-card__ttl h3 { font-size: 15px; }
 .ta-card__ttl p { margin-top: 2px; font-size: 12.5px; color: var(--ta-muted); }
 .ta-card__right { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.ta-card__right--wrap { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }   /* 29 Nov 2026 (caatpl, final review): two or more pills / chips that wrap under each other instead of widening the card past a 320px phone */
 .ta-panel { background: var(--ta-paper-2); border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); padding: 12px 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
 .ta-panel--white { background: var(--ta-paper); }
+.ta-panel--tint { background: var(--ta-tint-2); border-color: var(--ta-brand-line); }   /* 28 Nov 2026 build: a panel in the brand's wash */
 .ta-panel__hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 800; font-size: 13.5px; }
 .ta-sec-k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
 @media (min-width: 769px) { .ta-card { padding: 20px; } .ta-card--flush { padding: 0; } .ta-card__ttl h3 { font-size: 16px; } }
@@ -275,7 +289,9 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-row__lead { grid-area: lead; align-self: start; }
 .ta-row__txt { grid-area: main; min-width: 0; }
 .ta-row__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 700; font-size: 14px; line-height: 1.3; color: var(--ta-ink); }
+.ta-row__title--3 { -webkit-line-clamp: 3; }   /* 29 Nov 2026 (examiner, fable fixes): a title that must keep its end (a long name, then "· PPL(A) skill test") on a phone */
 .ta-row__sub { display: block; font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ta-row__sub--wrap { white-space: normal; overflow-wrap: break-word; }   /* 28 Nov 2026 build (examiner): a second line that wraps instead of being cut (29 Nov: a word longer than the line breaks too) */
 .ta-row__meta { grid-area: meta; display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; }
 .ta-row__date { font-size: 12.5px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
 .ta-row__end { grid-area: end; text-align: right; }
@@ -317,6 +333,7 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-pill--pend { background: var(--ta-tint); color: var(--ta-brand); border: 1.5px dashed var(--ta-brand-2); padding: 2px 8px; }
 .ta-pill--muted { background: var(--ta-paper-3); color: var(--ta-muted); }
 .ta-pill--solo { background: var(--ta-wash-solo); color: #5b21b6; }
+.ta-pill--wrap { white-space: normal; max-width: 100%; line-height: 1.3; overflow-wrap: normal; word-break: normal; }   /* 28 Nov 2026 build: a long pill wraps instead of overflowing */
 
 /* ═════ domain marks ═════ */
 .ta-kind { flex: none; width: 34px; height: 34px; border-radius: 9px; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; background: var(--k, var(--ta-t-dual)); }
@@ -331,6 +348,7 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-av { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--av, var(--ta-brand-2)); color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; }
 .ta-av--sm { width: 24px; height: 24px; font-size: 9.5px; }
 .ta-av--member { background: var(--ta-paper-3); color: var(--ta-faint); font-size: 13px; }
+.ta-av--lg { width: 40px; height: 40px; font-size: 15px; }   /* 28 Nov 2026 (qreview): a page's subject (who the page is about) */
 .ta-icao { font-family: var(--ta-mono); font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--ta-brand); }
 .ta-route { display: inline-flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
 .ta-route > span { color: var(--ta-muted); font-weight: 600; font-size: 12.5px; }
@@ -338,6 +356,8 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-money { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
 .ta-money--credit { color: var(--ta-good); }
 .ta-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--ta-muted); background: var(--ta-paper-3); border-radius: var(--ta-r-sm); padding: 2px 7px; white-space: nowrap; }
+.ta-tag--brand { background: var(--ta-tint); color: var(--ta-accent); }   /* 28 Nov 2026 (package solo): "Came with ToAviate's HCAP" */
+.ta-tag--wrap { white-space: normal; max-width: 100%; line-height: 1.3; }   /* 28 Nov 2026 (solo usability): a long tag wraps on a 320px phone, like .ta-pill--wrap */
 .ta-ref { font-family: var(--ta-mono); font-size: 12px; background: var(--ta-paper-3); padding: 1px 6px; border-radius: 5px; overflow-wrap: anywhere; }
 .ta-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 0; }
 .ta-fact { min-width: 0; margin: 0; }
@@ -345,6 +365,9 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-fact dd, .ta-fact__v { margin: 1px 0 0; font-size: 13px; font-weight: 600; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ta-fact dd small { font-weight: 500; color: var(--ta-muted); font-size: 12px; }
 @media (min-width: 769px) { .ta-facts--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 28 Nov 2026 build: five facts in a row on a wide screen, three on a tablet, two on a phone */
+@media (min-width: 769px) { .ta-facts--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .ta-facts--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 /* ═════ forms ═════ */
 .ta-form { display: grid; gap: 14px; }
@@ -376,6 +399,15 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-seg__opt--on { background: var(--ta-paper); color: var(--ta-ink); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), 0 0 0 1.5px var(--ta-brand-2); }
 .ta-seg__opt--on i { color: var(--ta-brand-2); }
 .ta-seg--row .ta-seg__opt { flex-direction: row; gap: 7px; }
+.ta-seg--lg .ta-seg__opt { min-height: 54px; font-size: 15px; font-weight: 800; }   /* 28 Nov 2026 build (integrate; was .exm-res): a segment that IS the decision (the examiner's Pass · Partial pass · Fail) */
+/* each choice keeps its words on one line: a longer one ("Partial pass") takes the room it needs from the shorter ones, which
+   stay equal (29 Nov 2026, examiner polish fix: at 360 it wrapped to two lines) */
+.ta-seg--lg { grid-template-columns: repeat(var(--seg-n, 2), minmax(max-content, 1fr)); }
+.ta-seg--lg .ta-seg__opt { white-space: nowrap; }
+/* 28 Nov 2026 build (examiner): a chosen option in the tone of what it means (a pass, a section to fly again, a fail) */
+.ta-seg__opt--on.ta-seg__opt--good, .ta-seg__opt--on.ta-seg__opt--good i { color: var(--ta-good-ink); }
+.ta-seg__opt--on.ta-seg__opt--warn, .ta-seg__opt--on.ta-seg__opt--warn i { color: var(--ta-warn-ink); }
+.ta-seg__opt--on.ta-seg__opt--bad, .ta-seg__opt--on.ta-seg__opt--bad i { color: var(--ta-bad-ink); }
 
 .ta-toggle { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); cursor: pointer; margin: 0; font-weight: 400; }
 .ta-toggle:hover { border-color: var(--ta-line-2); }
@@ -426,17 +458,21 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-btn--good:focus { color: #fff; }
 .ta-btn--good:hover { background: var(--ta-good); color: #fff; border-color: transparent; }   /* like --primary: gradient → solid (.ta-btn:hover made it pale) */
 .ta-btn--sm { min-height: 32px; padding: 6px 11px; font-size: 12.5px; }
+.ta-btn--lg { min-height: 48px; }   /* 28 Nov 2026 build (examiner): a row of large choices (sign it here · print it · e-mail it) */
 .ta-btn--block { width: 100%; }
+.ta-btn--wrap { white-space: normal; text-align: center; min-width: 0; overflow-wrap: anywhere; }   /* 28 Nov 2026 (qreview usability): a label with a name in it ("Review the next one · Bartholomew-Alexander Featherstonehaugh…") wraps instead of widening its card past the phone */
 .ta-btn[disabled], .ta-btn--disabled { opacity: 0.6; cursor: default; transform: none; }
 .ta-ib { flex: none; width: 32px; height: 32px; border-radius: var(--ta-r-control); border: 1px solid var(--ta-line); background: var(--ta-paper); color: var(--ta-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; transition: background 0.15s ease, color 0.15s ease; }
 .ta-ib:hover { background: var(--ta-paper-2); color: var(--ta-ink); border-color: var(--ta-line-2); }
+.ta-ib[disabled], .ta-ib[disabled]:hover { opacity: 0.4; cursor: default; background: var(--ta-paper); color: var(--ta-muted); border-color: var(--ta-line); }   /* 29 Nov 2026 (courses polish): one disabled look, as .ta-stepper__b[disabled]; a reorder list's first ↑ and last ↓ looked pressable and did nothing */
 .ta-link { border: 0; background: none; padding: 0; font-size: 13px; font-weight: 700; color: var(--ta-accent); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .ta-link:hover, .ta-link:focus { text-decoration: underline; color: var(--ta-accent); }
+.ta-break { overflow-wrap: anywhere; }   /* 29 Nov 2026 (Fable review): an e-mail address or another long unbroken word inside a sentence breaks to fit a 320px phone instead of widening the page */
 .ta-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; animation: ta-spin 0.7s linear infinite; display: inline-block; flex: none; }
 .ta-spin--dark { border-color: var(--ta-line); border-top-color: var(--ta-brand-2); }
 @keyframes ta-spin { to { transform: rotate(360deg); } }
 @media (max-width: 768px) {
-  .ta-btn { min-height: 44px; } .ta-btn--sm { min-height: 36px; }
+  .ta-btn { min-height: 44px; } .ta-btn--sm { min-height: 36px; } .ta-btn--lg { min-height: 48px; }
   .ta-ib { width: 44px; height: 44px; }
   .ta-chip, .ta-scope__opt { min-height: 40px; }
 }
@@ -448,6 +484,37 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-note--warn { background: var(--ta-warn-bg); color: var(--ta-warn-ink); }
 .ta-note--bad { background: var(--ta-bad-wash); color: var(--ta-bad-ink); border: 1px solid var(--ta-bad-line); }
 .ta-note--good { background: var(--ta-good-wash); color: var(--ta-good-ink); border: 1px solid var(--ta-good-line); }
+/* 28 Nov 2026 (package solo; solo-review finding 5, one shared look instead of page copies): --lead = a card's headline (larger
+   words); --fine = the fine print under a list (a quiet bordered line, brand icon); --dashed = a quiet dashed line ("nothing set",
+   the look .hm-quiet / .bkg-quiet / .msc-quiet draw on their own pages; not --quiet: claim.html already names that one, undrawn) */
+.ta-note--lead { padding: 12px 14px; font-size: 15px; }
+.ta-note--lead > i { margin-top: 3px; }
+.ta-note--fine { background: var(--ta-paper-2); border: 1px solid var(--ta-line); font-size: 12.5px; line-height: 1.5; color: var(--ta-muted); }
+.ta-note--fine > i { color: var(--ta-brand-2); }
+.ta-note--fine b { color: var(--ta-ink); }
+.ta-note--dashed { background: var(--ta-paper-2); border: 1px dashed var(--ta-line-2); line-height: 1.5; color: var(--ta-muted); text-align: left; }
+.ta-note--dashed > i { margin-top: 3px; color: var(--ta-faint); }
+.ta-note--dashed b { color: var(--ta-ink-2); }
+
+/* the declaration tick (28 Nov 2026, package solo; solo-review finding 5): a 22px box and its words in a tile. --ask = the tick the
+   page waits for ("I authorise Laura to fly solo today …", brand line + tint, larger words); --on ticked; --off not possible yet.
+   Markup: <label class="ta-oath"><input type="checkbox"><span><b>…</b><small>…</small></span></label>. The CAA form's declaration
+   (signing sheet, public signing page, the examiner's sign dialog) is on it too since 29 Nov 2026: its .cff-oath copy is gone, and
+   its declaration text is a plain <span> under the <b> (13px, --ta-ink-2: the words are read before signing, not fine print). */
+.ta-oath { display: flex; align-items: flex-start; gap: 12px; justify-self: stretch; margin: 0; padding: 12px 14px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); font-weight: 400; cursor: pointer; }
+.ta-oath input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--ta-brand-2); cursor: pointer; }
+.ta-oath > span { display: grid; gap: 3px; min-width: 0; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.ta-oath b { font-size: 13.5px; line-height: 1.35; color: var(--ta-ink); }
+.ta-oath small { font-size: 12.5px; color: var(--ta-muted); }
+.ta-oath:focus-within { box-shadow: var(--ta-focus); }
+.ta-oath--ask { border: 2px solid var(--ta-brand-2); background: var(--ta-tint-2); }
+.ta-oath--ask b { font-size: 15px; }
+.ta-oath--on { border-color: var(--ta-good); background: var(--ta-good-wash); }
+.ta-oath--on b { color: var(--ta-good-ink); }
+.ta-oath--off { border-style: dashed; border-color: var(--ta-line-2); background: var(--ta-paper-2); cursor: not-allowed; }
+.ta-oath--off input { cursor: not-allowed; }
+.ta-oath--off b { color: var(--ta-muted); }
+.ta-field--error .ta-oath { border-color: var(--ta-bad); background: var(--ta-bad-wash); }
 
 /* ═════ steps tracker + meter ═════ */
 .ta-steps { display: inline-flex; align-items: center; flex-wrap: wrap; row-gap: 4px; }
@@ -467,6 +534,7 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-meter--warn .ta-meter__bar { background: var(--ta-warn); }
 .ta-meter--bad .ta-meter__bar { background: var(--ta-bad); }
 .ta-meter--good .ta-meter__bar { background: var(--ta-good); }
+.ta-meter--lg { height: 10px; }   /* 28 Nov 2026 (qreview): the meter a card is about (a score) */
 
 /* ═════ tables (dense numbers only — prefer rows) ═════ */
 .ta-table-wrap { overflow-x: auto; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
@@ -486,18 +554,24 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-empty__ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ta-group); color: var(--ta-brand); display: inline-flex; align-items: center; justify-content: center; font-size: 22px; }
 .ta-empty h4 { font-size: 15px; }
 .ta-empty p { color: var(--ta-muted); font-size: 13px; max-width: 42ch; }
+/* 28 Nov 2026 build: an empty state inside a card or editor — a compact dashed box with a smaller icon (the look .cst-empty made;
+   Settings' two empty states moved onto it on 29 Nov) */
+.ta-empty--box { padding: 22px 16px 24px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper); }
+.ta-empty--box .ta-empty__ic { width: 44px; height: 44px; border-radius: var(--ta-r-tile); font-size: 18px; }
 .ta-skel { border-radius: var(--ta-r-tile); background: linear-gradient(90deg, var(--ta-skel) 0%, var(--ta-skel-2) 50%, var(--ta-skel) 100%); background-size: 200% 100%; animation: ta-shimmer 1.3s ease-in-out infinite; min-height: 14px; }
 @keyframes ta-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
 /* ═════ dialogs + bottom sheets (append the scrim to <body>) ═════ */
 .ta-dlg-scrim { position: fixed; inset: 0; top: var(--ta-top-offset, 0px); z-index: 10050; background: var(--ta-scrim); display: flex; align-items: center; justify-content: center; padding: 20px; color: var(--ta-ink); font-family: var(--ta-font); font-size: 14px; font-weight: 400; line-height: 1.45; text-align: left; animation: ta-fade 0.15s ease-out backwards; }
 .ta-dlg { width: min(520px, 100%); max-height: 100%; overflow-y: auto; background: var(--ta-paper); border-radius: var(--ta-r-dialog); box-shadow: var(--ta-shadow-3); animation: ta-pop 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards; }
+.ta-dlg { overscroll-behavior: contain; }   /* 28 Nov 2026: a swipe that reaches the end of a sheet no longer scrolls the page behind */
 .ta-dlg--wide { width: min(900px, 100%); }
 .ta-dlg__grab { display: none; width: 40px; height: 4px; border-radius: 2px; background: var(--ta-line-2); margin: -6px auto 12px; }
 /* record dialog: about a thing — tinted header with the thing's colour as the edge */
 .ta-dlg__hd { position: relative; padding: 18px 56px 14px 20px; border-left: 8px solid var(--edge, var(--ta-brand-2)); background: var(--ta-tint-2); }
 .ta-dlg__eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ta-muted); display: flex; align-items: center; gap: 8px; }
 .ta-dlg__title { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; margin-top: 4px; }
+.ta-dlg__title { overflow-wrap: break-word; }   /* 28 Nov 2026: the same in a dialog's title */
 .ta-dlg__amt { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .ta-dlg__sub { font-size: 13px; color: var(--ta-ink-2); margin-top: 2px; }
 .ta-dlg__x { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--ta-paper); color: var(--ta-muted); font-size: 20px; line-height: 1; box-shadow: 0 1px 3px rgba(30, 58, 95, 0.15); display: inline-flex; align-items: center; justify-content: center; }
@@ -528,6 +602,21 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
   .ta-dlg .ta-dlg__ft::before { animation: ta-ft-band linear both; animation-timeline: --ta-dlg-y; }
 }
 @keyframes ta-ft-band { from, 98% { opacity: 1; } to { opacity: 0; } }
+/* the keyboard: a Tab stop in a long dialog is never left UNDER its stuck footer (29 Nov 2026, Fable fix; 1280 x 720 left 4 of 16
+   stops of "Invite a visiting examiner" behind the buttons). The dialog keeps the footer's room at its foot when the browser
+   scrolls a focused control into view: 58px of buttons + the 12px band on a computer, 66px on a phone, up to 120px where a narrow
+   phone wraps the buttons onto two rows. Only focus / scrollIntoView use it; the look is unchanged. */
+.ta-dlg { scroll-padding-bottom: 84px; }
+@media (max-width: 768px) { .ta-dlg { scroll-padding-bottom: 92px; } }
+@media (max-width: 420px) { .ta-dlg { scroll-padding-bottom: 140px; } }
+.ta-dlg--ft-flow, .ta-dlg:has(sig-pad, cff-pad, canvas) { scroll-padding-bottom: 0; }
+/* .ta-dlg--ft-stick (29 Nov 2026, examiner polish fix): a signing sheet that keeps its buttons in view ON A COMPUTER, pad or no
+   pad (1440 × 900 left "Sign the form" below the window); on a phone it still flows, so nothing covers the pad. Opt-in. */
+@media (min-width: 769px) {
+  .ta-dlg.ta-dlg--ft-stick:has(sig-pad, cff-pad, canvas) .ta-dlg__ft { position: sticky; }
+  .ta-dlg.ta-dlg--ft-stick:has(sig-pad, cff-pad, canvas) .ta-dlg__ft::before { content: ""; }
+  .ta-dlg.ta-dlg--ft-stick:has(sig-pad, cff-pad, canvas) { scroll-padding-bottom: 84px; }
+}
 .ta-dlg__done { display: grid; justify-items: center; gap: 8px; padding: 28px 22px 8px; text-align: center; }
 .ta-dlg__check { width: 64px; height: 64px; border-radius: 50%; background: var(--ta-good-bg); color: var(--ta-good); display: inline-flex; align-items: center; justify-content: center; font-size: 28px; animation: ta-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
 .ta-dlg__done h3 { font-size: 19px; }
@@ -535,17 +624,41 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 /* a selectable option row inside a dialog (payment method, reason…) */
 .ta-opt { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 11px 12px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); text-align: left; color: inherit; transition: border-color 0.15s ease, background 0.15s ease; }
 .ta-opt:hover { border-color: var(--ta-line-2); }
+.ta-opt[disabled] { opacity: 0.6; cursor: default; }   /* 28 Nov 2026 (solo usability): one disabled look, as .ta-btn[disabled]; the pages' own copies (bookin / mc-flights / mc-money / mc-vouchers) were removed on 29 Nov 2026 (polish carry-over) */
+/* (29 Nov 2026, Fable fix) options a page disables only while it saves (Pilot checks, Invoices while paying, CAA forms new …) dim
+   after 0.2 s, so a quick save never flickers them; they come back at once (the plain .ta-opt has no opacity transition) */
+.ta-opt[disabled] { transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease 0.2s; }
+.ta-opt[disabled]:not(.ta-opt--on):hover { border-color: var(--ta-line); }
 .ta-opt__ic { width: 36px; height: 36px; border-radius: 10px; background: var(--ta-paper-3); color: var(--ta-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
 .ta-opt__t { display: block; font-weight: 700; font-size: 14px; }
+.ta-opt--lg .ta-opt__t { font-size: 15px; }   /* 28 Nov 2026 build (integrate; was .qrv-choice): an option that IS the decision (the questionnaire review's Passed / Not passed) */
 .ta-opt__s { display: block; font-size: 12.5px; color: var(--ta-muted); }
 .ta-opt__dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ta-line-2); display: inline-flex; align-items: center; justify-content: center; }
 .ta-opt--on { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
 .ta-opt--on .ta-opt__ic { background: var(--ta-grad); color: #fff; }
 .ta-opt--on .ta-opt__dot { border-color: var(--ta-brand-2); }
 .ta-opt--on .ta-opt__dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ta-brand-2); }
+/* 28 Nov 2026 (qreview): a toned choice, chosen — Passed / Completed (good), Not passed (bad); the debrief's "Completed" and the
+   questionnaire review's decision draw it */
+.ta-opt--good.ta-opt--on { border-color: var(--ta-good); background: var(--ta-good-wash); }
+.ta-opt--good.ta-opt--on .ta-opt__ic { background: var(--ta-grad-good); }
+.ta-opt--good.ta-opt--on .ta-opt__dot { border-color: var(--ta-good); }
+.ta-opt--good.ta-opt--on .ta-opt__dot::after { background: var(--ta-good); }
+.ta-opt--bad.ta-opt--on { border-color: var(--ta-bad); background: var(--ta-bad-wash); }
+.ta-opt--bad.ta-opt--on .ta-opt__ic { background: var(--ta-grad-bad); }
+.ta-opt--bad.ta-opt--on .ta-opt__dot { border-color: var(--ta-bad); }
+.ta-opt--bad.ta-opt--on .ta-opt__dot::after { background: var(--ta-bad); }
 @keyframes ta-fade { from { opacity: 0; } }
 @keyframes ta-pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 @keyframes ta-sheet { from { opacity: 0; transform: translateY(30%); } }
+/* "glows once" (28 Nov 2026 build, CONTRACT §0.17): a row or card that just changed gets the class for ONE render (the page
+   adds it once and takes it away), a good wash fading over 2 s; --brand = a brand wash with an inset left bar. The one shared
+   copy of the per-page "row glows once" rules; off under prefers-reduced-motion. */
+.ta-flash { animation: ta-flash 2s ease-out backwards; }
+.ta-flash--brand { animation-name: ta-flash-brand; }
+@keyframes ta-flash { from { background-color: var(--ta-good-wash); } }
+@keyframes ta-flash-brand { from { background-color: var(--ta-tint); box-shadow: inset 3px 0 0 var(--ta-brand-2); } }
+@media (prefers-reduced-motion: reduce) { .ta-flash, .ta-flash--brand { animation: none; } }
 @media (max-width: 600px) {
   .ta-dlg-scrim { align-items: flex-end; padding: 0; }
   .ta-dlg, .ta-dlg--wide { width: 100%; max-height: 92%; border-radius: var(--ta-r-sheet) var(--ta-r-sheet) 0 0; animation-name: ta-sheet; padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -555,6 +668,7 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
   .ta-dlg__body { padding: 14px 16px; }
   .ta-dlg__ft { padding: 0 16px 20px; }
   .ta-dlg__ft .ta-btn { flex: 1 1 auto; min-height: 46px; }
+  .ta-dlg__ft .ta-btn { white-space: normal; text-align: center; }   /* 28 Nov 2026: a label longer than the sheet wraps (it overflowed the sheet at 320) */
   .ta-dlg__ft .ta-sp { display: none; }
 }
 
@@ -587,6 +701,7 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-ic--warn { background: var(--ta-warn-bg); color: var(--ta-warn-ink); }
 .ta-ic--bad { background: var(--ta-bad-bg); color: var(--ta-bad-ink); }
 .ta-ic--info { background: var(--ta-info-bg); color: var(--ta-info-ink); }
+.ta-ic--solo { background: var(--ta-paper); color: var(--ta-t-solo); }   /* 28 Nov 2026 (package solo): the solo colour, on paper (it sits on the solo wash) */
 /* a section heading between cards: title + one line, an optional action on the right */
 .ta-sh { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 4px 2px 0; }
 .ta-sh h3 { font-size: 16px; }
@@ -610,7 +725,14 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-ready__ttl h3 { font-size: 16px; display: flex; align-items: center; gap: 7px; }
 .ta-ready__ttl h3 i { color: var(--ta-good); }
 .ta-ready__ttl p { margin-top: 2px; font-size: 12.5px; color: var(--ta-muted); }
+.ta-ready__ttl h3 .ta-pill i { color: inherit; }   /* 28 Nov 2026 (qreview): a status pill in the title keeps its own tone */
 .ta-ready__count, .ta-ready__meter, .ta-ready__row, .ta-ready__phone { display: none; }
+/* 28 Nov 2026 (qreview, "Before their next lesson"): .ta-ready--page = a readiness card that IS the page, not a rail over a bottom
+   bar: its header wraps (an action goes under the words, the full width on phones) and the rail's phone compaction below (smaller
+   padding and title, no sentence) does not apply */
+.ta-ready--page .ta-ready__hd { flex-wrap: wrap; }
+.ta-ready--page .ta-ready__ttl { flex-basis: 240px; }
+@media (max-width: 768px) { .ta-ready--page .ta-ready__hd .ta-btn { width: 100%; justify-content: center; } }
 .ta-ring { position: relative; flex: none; width: 58px; height: 58px; }
 .ta-ring svg { display: block; width: 58px; height: 58px; transform: rotate(-90deg); }
 .ta-ring circle { fill: none; stroke-width: 6; }
@@ -638,9 +760,9 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-ready__remind { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--ta-muted); }
 .ta-ready__remind i { margin-top: 2px; color: var(--ta-accent); }
 @media (max-width: 991px) {
-  .ta-ready { padding: 12px 14px; gap: 10px; }
-  .ta-ring, .ta-ready__ttl p, .ta-ready__remind, .ta-ck--opt { display: none; }
-  .ta-ready__ttl h3 { font-size: 14.5px; }
+  .ta-ready:not(.ta-ready--page) { padding: 12px 14px; gap: 10px; }
+  .ta-ring, .ta-ready__remind, .ta-ck--opt, .ta-ready:not(.ta-ready--page) .ta-ready__ttl p { display: none; }
+  .ta-ready:not(.ta-ready--page) .ta-ready__ttl h3 { font-size: 14.5px; }
   .ta-ready__count { display: inline; flex: none; font-size: 12px; font-weight: 800; color: var(--ta-muted); }
   .ta-ready__meter { display: block; }
   .ta-cks { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
@@ -691,6 +813,18 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-sum__v { min-width: 0; font-weight: 600; color: var(--ta-ink-2); overflow-wrap: anywhere; }
 .ta-sum__v em { font-style: normal; color: var(--ta-faint); font-weight: 500; }
 @media (max-width: 768px) { .ta-sum__row { grid-template-columns: 22px minmax(0, 1fr); } .ta-sum__k, .ta-sum__v { grid-column: 2; } .ta-sum__row > i { grid-row: span 2; } }
+/* --narrow (29 Nov 2026, brief fixes round 1): a summary in a 320px rail — the key column 84px (the longest key, "POTENTIAL", still
+   fits; two-word keys wrap as before), so a value's pill ("Not answered") keeps to one line. Phones are unchanged (stacked) */
+@media (min-width: 769px) { .ta-sum--narrow .ta-sum__row { grid-template-columns: 22px 84px minmax(0, 1fr); } }
+/* --plain (28 Nov 2026, package brief; booked out "After the flight"): the same rows as sentences — no box and no icons, the key a
+   bold word in its own column, the value in ordinary weight with its own bold words; one column on a small phone */
+.ta-sum--plain { gap: 8px; border: 0; border-radius: 0; background: none; overflow: visible; }
+.ta-sum--plain .ta-sum__row { grid-template-columns: 118px minmax(0, 1fr); gap: 2px 12px; padding: 0; border-top: 0; line-height: 1.45; }
+.ta-sum--plain .ta-sum__k { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ta-ink); }
+.ta-sum--plain .ta-sum__v { font-weight: 400; overflow-wrap: normal; }
+.ta-sum--plain .ta-sum__v b { font-weight: 700; color: var(--ta-ink); }
+@media (max-width: 768px) { .ta-sum--plain .ta-sum__k { grid-column: 1; } .ta-sum--plain .ta-sum__v { grid-column: 2; } }
+@media (max-width: 560px) { .ta-sum--plain .ta-sum__row { grid-template-columns: minmax(0, 1fr); } .ta-sum--plain .ta-sum__k, .ta-sum--plain .ta-sum__v { grid-column: 1; } }
 
 /* ═════ steppers: − n + ═════ */
 .ta-stepper { flex: none; display: inline-flex; align-items: center; gap: 6px; }
@@ -832,6 +966,7 @@ a.ta-row__main:focus { text-decoration: none; color: inherit; }   /* keyboard fo
 .ta-combo__txt { flex: 1 1 auto; min-width: 0; display: grid; line-height: 1.25; }
 .ta-combo__t { font-size: 14.5px; font-weight: 800; letter-spacing: 0.01em; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ta-combo__s { font-size: 12px; font-weight: 500; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-combo__s--wrap { white-space: normal; overflow-wrap: break-word; }   /* 29 Nov 2026 (courses, Fable 5.2): a second line whose end is the point ("Booked 10:00–12:00 by Sam, lesson") wraps instead of being cut, like .ta-row__sub--wrap */
 .ta-combo__r { flex: none; display: grid; justify-items: end; line-height: 1.25; font-size: 13px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
 .ta-combo__r small { font-size: 11.5px; font-weight: 500; color: var(--ta-muted); }
 .ta-combo__on { flex: none; color: var(--ta-accent); font-size: 12px; }

@@ -41,6 +41,10 @@ body.design-v2 { --ta-top-offset: 60px; --ta-head-extra: 10px; }
 :where(.v2-host, .ta-dlg-scrim, .ta-pickmenu) input,
 :where(.v2-host, .ta-dlg-scrim, .ta-pickmenu) select,
 :where(.v2-host, .ta-dlg-scrim, .ta-pickmenu) textarea { font-weight: 400; }
+/* styles.css's reset `html, body, div, span, … b … { font-weight: inherit }` (0,0,1) undoes bootstrap's `b, strong { 700 }`:
+   a <b> outside a .ta-page (the sign-in pages: lg-) read as plain text (28 Nov 2026 build, examiner). Back to bold, as the
+   mockups draw it, at 0,0,1 (later file wins the tie; every class rule still wins). Inside a .ta-page ta-base already did it. */
+:where(.v2-host, .ta-dlg-scrim, .ta-pickmenu) b, :where(.v2-host, .ta-dlg-scrim, .ta-pickmenu) strong { font-weight: 700; }
 /* styles.css `.ng-valid.ng-dirty { border-color:#8f9 }` / `.ng-invalid.ng-dirty { border-color:#E88 }` (0,2,0) paint every
    typed-in field green / red. Restate ta-base's own field borders for dirty fields (same order: normal, focus, error). */
 .ta-input.ng-dirty, .ta-select.ng-dirty, .ta-textarea.ng-dirty, .ta-search input.ng-dirty { border-color: var(--ta-line); }
@@ -92,6 +96,12 @@ body.design-v2 { --ta-top-offset: 60px; --ta-head-extra: 10px; }
 :where(.v2-host, .ta-dlg-scrim) output { display: inline; padding: 0; color: inherit; font-size: inherit; line-height: inherit; }
 /* styles.css `p, ul, ol, table, pre, dl { margin-bottom: 20px }` (+ its reset's vertical-align: baseline on th) */
 :where(.v2-host, .ta-dlg-scrim) table { margin-bottom: 0; }
+/* a .ta-card outside a .ta-page (the booked-out page's root is .bod, 28 Nov 2026): its title took styles.css's `h3 { margin-top:
+   75px }` and bootstrap's p margin, which `.ta-page :where(h3, p)` undoes only inside a page. 0,1,0: ta-base's `.ta-card__ttl p`
+   (margin-top 2px, 0,1,1) still wins. And its colour (styles.css `h3, h4, h5, h6 { color: #494949 }`): the title read dark grey on
+   the night card, unreadable (brief usability); inherit = the card's ink, as `.ta-page :where(h3)` does inside a page; ta-base's
+   `.ta-card__ttl p` colour (0,1,1) still wins for the line under it */
+:where(.v2-host, .ta-dlg-scrim) .ta-card__ttl :where(h3, p) { margin: 0; color: inherit; }
 
 /* the page ground the mockups are drawn on (decision: v2 pages sit on the grey ground) */
 body.ta-v2 { background: var(--ta-ground); }
@@ -310,6 +320,7 @@ body[data-nav="find_slot"] #main_menu li a[ui-sref="dashboard.slot_search"],
 body[data-nav="instructor"] #main_menu li a[ui-sref="dashboard.manage_user"],
 body[data-nav="manage_club"] #main_menu li a[ui-sref="dashboard.manage_club"],
 body[data-nav="manage_club"] #main_menu li a[ui-sref="dashboard.manage_club.sms"],
+body[data-nav="skill_tests"] #main_menu li a[ui-sref="dashboard.v2.skill_tests"],   /* the examiner's pages (28 Nov 2026 build) */
 body[data-nav="admin"] #main_menu li a[ui-sref="dashboard.super_admin"] { color: var(--ta-zone, #2d5a8e); }
 /* Manage Club v2 (19 Nov 2026): graphite is the menu's own ink, so its lit link is bold, in the dark ink (mockups/manage-club/
    css/mockup-only.css .on) — a solid day colour: the header stays white at night, where the zone's graphite turns pale */
@@ -322,6 +333,7 @@ body[data-zone="club"][data-nav="manage_club"] #main_menu li a[ui-sref="dashboar
   body[data-nav="instructor"] #main_menu li a[ui-sref="dashboard.manage_user"],
   body[data-nav="manage_club"] #main_menu li a[ui-sref="dashboard.manage_club"],
   body[data-nav="manage_club"] #main_menu li a[ui-sref="dashboard.manage_club.sms"],
+  body[data-nav="skill_tests"] #main_menu li a[ui-sref="dashboard.v2.skill_tests"],
   body[data-nav="admin"] #main_menu li a[ui-sref="dashboard.super_admin"] { box-shadow: inset 3px 0 0 var(--ta-zone, #2d5a8e); font-weight: 600; }
 }
 
@@ -336,6 +348,26 @@ body.ta-docfull-open .demo_version_notice { visibility: hidden; }
    and drawn; the bar's own ground runs on under it. */
 @media (max-width: 768px) {
   body:has(> .demo_version_notice):not(.ta-docfull-open):not(.sdv-body):not(.atb-body) .ta-actionbar { padding-bottom: calc(25px + env(safe-area-inset-bottom, 0px)); }
+}
+/* the keyboard (a phone or a tablet with one): a Tab stop is never left UNDER a page's fixed bottom bar. The page's scroller
+   keeps the bar's room at its foot (body scrolls on phones, the window from 769px): .ta-page--has-bar pages (.ta-actionbar,
+   88px with the stripe above) and the v2 book-out (.bo-ready__foot, fixed to 991px, up to 118px). Only where the browser
+   scrolls a focused field or button into view, or a page's scrollIntoView; the look is unchanged (28 Nov 2026, brief usability:
+   Yes / No and the book-out's steps were focused behind the bars). */
+@media (max-width: 768px) {
+  :root:has(body.ta-v2 .ta-page--has-bar), body.ta-v2:has(.ta-page--has-bar) { scroll-padding-bottom: 96px; }
+}
+@media (max-width: 991px) {
+  :root:has(body.ta-v2 .bo-ready__foot), body.ta-v2:has(.bo-ready__foot) { scroll-padding-bottom: 126px; }
+}
+/* a toast never sits ON a page's fixed bottom bar: the toast roots stand 24px from the bottom (styles.css) and catch the tap, so
+   on a phone "Potential solo authorised" covered Go flying for three seconds and took the press meant for it (29 Nov 2026, brief
+   polish). Over the same bars as the block above, with the same room. */
+@media (max-width: 768px) {
+  body.ta-v2:has(.ta-page--has-bar) :is(.payok-root, .payfail-root, .ta-warn-root) { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 991px) {
+  body.ta-v2:has(.bo-ready__foot) :is(.payok-root, .payfail-root, .ta-warn-root) { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ── phones: an open <ta-combo> search covers the whole screen, as the mockups draw it. The fixed app header (z-index
@@ -356,10 +388,24 @@ body.ta-docfull-open .demo_version_notice { visibility: hidden; }
 @media (min-width: 769px) { :where(.v2-host, .ta-dlg-scrim) .ta-field .tadp-btn { min-height: 42px; } }
 
 /* ── phones: 44px touch targets without changing the approved look — an invisible hit area centred on the small
-   controls (ta-base sizes them 18–36px). .ta-dlg__x is already absolutely positioned, so it only gets the ::after. ── */
+   controls (ta-base sizes them 18–36px). .ta-dlg__x is already absolutely positioned, so it only gets the ::after.
+   (.mch-findbtn, the Manage Club bar's Search square beside Back: added 28 Nov 2026, qreview usability. button.cff-mx__c, a CAA
+   form's item squares where they can be marked, 38 × 34 on a phone: added 29 Nov 2026, examiner usability. .bo-back, the v2
+   book-out hero's "My Account" pill (36px), and a .bo-linkbtn standing alone in a book-out section ("Change it on the brief",
+   32px): added 29 Nov 2026, brief polish; inline ones in a sentence are left alone. .ta-time__btn, <ta-time>'s "Show the times"
+   clock (36px, absolutely positioned inside the field like .ta-dlg__x, so only the ::after): added 29 Nov 2026, polish fix.
+   The brief's jump links (.bfl-sum__go) are NOT here: several sit on adjacent lines of one sentence, where a centred 44px box
+   per link covers the words of the next one; they get their own hit area in css/v2/brief-flow.css, 29 Nov 2026, brief fixes
+   round 2.) ── */
 @media (max-width: 768px) {
-  :where(.v2-host, .ta-dlg-scrim) :is(.ta-hero__back, .ta-btn--sm, .ta-tab, .v2-back, .fw-phase__station-btn, .ta-back, .ta-tile__go, .ta-chip, .ta-link, .ta-left > li > button, .ta-scope__opt, .ta-check, .ta-combo__x) { position: relative; }
-  :where(.v2-host, .ta-dlg-scrim) :is(.ta-dlg__x, .ta-hero__back, .ta-btn--sm, .ta-tab, .v2-back, .fw-phase__station-btn, .ta-back, .ta-tile__go, .ta-chip, .ta-link, .ta-left > li > button, .ta-scope__opt, .ta-check, .ta-combo__x)::after {
+  :where(.v2-host, .ta-dlg-scrim) :is(.ta-hero__back, .ta-btn--sm, .ta-tab, .v2-back, .fw-phase__station-btn, .ta-back, .ta-tile__go, .ta-chip, .ta-link, .ta-left > li > button, .ta-scope__opt, .ta-check, .ta-combo__x, .mch-findbtn, button.cff-mx__c, .bo-back, .bo-sec > .bo-linkbtn) { position: relative; }
+  :where(.v2-host, .ta-dlg-scrim) :is(.ta-dlg__x, .ta-time__btn, .ta-hero__back, .ta-btn--sm, .ta-tab, .v2-back, .fw-phase__station-btn, .ta-back, .ta-tile__go, .ta-chip, .ta-link, .ta-left > li > button, .ta-scope__opt, .ta-check, .ta-combo__x, .mch-findbtn, button.cff-mx__c, .bo-back, .bo-sec > .bo-linkbtn)::after {
     content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
   }
 }
+/* ── the keyboard never lands a control under the fixed header: Shift+Tab up a page (or a focus() / scrollIntoView of a
+   control) scrolled it to the window's top edge, behind #main_header2 (28 Nov 2026, skilltests usability). The page's
+   controls only (a dialog scrolls itself, under no header); zero specificity, so a page's own scroll-margin still wins.
+   At the bottom it stops clear of the floating "v2 designs" pill (16px + 40px); phones have no floating pill on v2 pages. ── */
+:where(.v2-host :is(a[href], button, input, textarea, [tabindex]):not(.ta-dlg-scrim *)) { scroll-margin-top: calc(var(--ta-top-offset, 50px) + 12px); scroll-margin-bottom: 72px; }
+@media (max-width: 768px) { :where(.v2-host :is(a[href], button, input, textarea, [tabindex]):not(.ta-dlg-scrim *)) { scroll-margin-bottom: 24px; } }

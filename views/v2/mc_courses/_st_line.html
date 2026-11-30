@@ -1,0 +1,24 @@
+<!-- One student's skill test, ONE line (course-skilltest.js stuLine; 28 Nov 2026 build, package skilltests). Scope: sl
+     (McCrsStLineController). mode="course": the opened row of a course's Students tab (between Written exams and the fees);
+     mode="instructor": Instructor Dashboard › Students › Exams & forms, in a card of its own (owner C8). Built on .crs-feeline. -->
+<div class="crs-contents" ng-if="!sl.ins">
+  <div class="crs-feeline" ng-repeat="o in sl.lines track by $index">
+    <span class="ta-ic" ng-class="o.tone ? 'ta-ic--' + o.tone : ''"><i class="fas fa-clipboard-check"></i></span>
+    <span class="crs-chk__txt"><b>{{ o.title }}</b><span>{{ o.sub }}</span></span>
+    <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-if="o.btn" ng-class="{'ta-btn--primary': o.btn.primary}" ng-click="sl.act(o)" no-busy-guard><i class="fas {{ o.btn.ic }}" ng-if="o.btn.ic"></i>{{ o.btn.t }} <i class="fas fa-arrow-right" ng-if="o.btn.k === 'see'"></i></button><span class="crs-line crs-st__ro" ng-if="o.ro"><i class="fas fa-lock"></i>{{ o.ro }}</span></span>
+  </div>
+</div>
+<section class="ta-card" ng-if="sl.ins && sl.lines.length" data-e2e="stu-skilltest">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-check"></i></span><div class="ta-card__ttl"><h3>Skill test</h3><p>{{ sl.lines[0].course.short }}: the test, who examines it and the result</p></div></div>
+  <div class="crs-feeline" ng-repeat="o in sl.lines track by $index">
+    <span class="ta-ic" ng-class="o.tone ? 'ta-ic--' + o.tone : ''"><i class="fas fa-clipboard-check"></i></span>
+    <span class="crs-chk__txt"><b>{{ o.title }}</b><span>{{ o.sub }}</span></span>
+    <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-if="o.btn" ng-class="{'ta-btn--primary': o.btn.primary}" ng-click="sl.act(o)" no-busy-guard><i class="fas {{ o.btn.ic }}" ng-if="o.btn.ic"></i>{{ o.btn.t }}</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="o.test && sl.hasTestPage()" ng-click="sl.goTest(o)" no-busy-guard>See it <i class="fas fa-arrow-right"></i></button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="o.test && o.test.can.change" ng-click="sl.change(o)" no-busy-guard><i class="fas fa-pen"></i>Change</button>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="o.test && o.test.can.call_off" ng-click="sl.offAsk(o)" aria-label="Call off {{ o.test.student.name }}’s skill test" aria-expanded="{{ sl.ask === o.test.id ? 'true' : 'false' }}" data-st-off="{{ o.test.id }}" no-busy-guard><i class="fas fa-times"></i>Call off</button>
+      <span class="crs-line crs-st__ro" ng-if="o.ro"><i class="fas fa-lock"></i>{{ o.ro }}</span></span>
+    <div class="crs-confirm" ng-if="o.test && sl.ask === o.test.id"><div class="ta-confirm ta-confirm--inline"><span>{{ o.q }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="sl.keep(o)" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="sl.callOff(o)" ng-disabled="sl.busy">Call it off</button></div>
+      <span class="crs-line">The booking is cancelled. {{ sl.W.emailed([o.test.examiner ? o.test.examiner.name : '', o.test.student.name, o.test.instructor ? o.test.instructor.name : '']) }}.</span></div>
+  </div>
+</section>

@@ -46,7 +46,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
             controller: 'McCrsHubController',
             controllerAs: 'hub',
             reloadOnSearch: false,
-            data: { mcArea: 'admin', mcOpen: ['accounting'] }
+            // 28 Nov 2026 build (CONTRACT §7.3-12, owner C7): Ops staff open Courses too, read only (they use the Skill test card)
+            data: { mcArea: 'admin', mcOpen: ['accounting', 'ops'] }
         })
         .state('dashboard.v2.mc_course_add', {
             url: '/manage_club/add_course',
@@ -61,7 +62,9 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
             controller: 'McCrsCourseController',
             controllerAs: 'vm',
             reloadOnSearch: false,
-            data: { mcArea: 'admin', mcOpen: ['accounting'] }
+            // 28 Nov 2026 build (CONTRACT §7.3-12, owner C7): Ops staff open a course too, read only (the Skill test card);
+            // ?tab=req&open=presolo | st | starr:<user_id> | strec:<test_id> land on the requirement / test asked for
+            data: { mcArea: 'admin', mcOpen: ['accounting', 'ops'] }
         })
         .state('dashboard.v2.mc_lesson_add', {
             url: '/manage_club/edit_course/:course_id/add_lesson',
@@ -174,11 +177,17 @@ function McCrsData($http) {
         renamePhase: function (c, cid, from, to) { return post(c, '/courses/' + id(cid) + '/phase', { from: from, to: to }); },
         tagAdd: function (c, cid, body) { return post(c, '/courses/' + id(cid) + '/tags', body); },
         tagPut: function (c, tid, body) { return put(c, '/tags/' + id(tid), body); },
-        tagDel: function (c, tid) { return del(c, '/tags/' + id(tid)); },
+        tagDel: function (c, tid, confirm) { return del(c, '/tags/' + id(tid), { confirm: confirm ? 1 : null }); },
         reqAdd: function (c, cid, body) { return post(c, '/courses/' + id(cid) + '/requirements', body); },
         reqPut: function (c, rid, body) { return put(c, '/requirements/' + id(rid), body); },
         reqDel: function (c, rid, cid) { return del(c, '/requirements/' + id(rid), { course_id: id(cid) || null }); },
         usual: function (c, cid) { return post(c, '/courses/' + id(cid) + '/usual_requirements'); },
+        /* 28 Nov 2026 (package solo, solo-be.md): before the first solo — reorder (Done), what a change does (writes nothing), put back */
+        reqOrder: function (c, cid, body) { return post(c, '/courses/' + id(cid) + '/requirements_order', body); },
+        reqPreview: function (c, cid, body) { return post(c, '/courses/' + id(cid) + '/requirements_preview', body); },
+        reqPutBack: function (c, rid, body) { return post(c, '/requirements/' + id(rid) + '/put_back', body); },
+        /* the examiners package's read (CONTRACT §5.3 E1): its counts per test, for the "Which test" rows */
+        examinerCounts: function (c) { return $http.get('/api/v1/manage_club/v2/examiners/' + id(c)).then(ok, bad); },
         enrol: function (c, cid, body) { return post(c, '/courses/' + id(cid) + '/enrol', body); },
         enrolmentPut: function (c, eid, body) { return put(c, '/enrolments/' + id(eid), body); },
         finish: function (c, eid, body) { return post(c, '/enrolments/' + id(eid) + '/finish', body); },
@@ -286,16 +295,21 @@ function McCrsKit(McFmt, $state, ToastService) {
         exam: ['Written exam', 'fa-file-signature', 'Ticks itself when a pass is entered on the student', 1],
         questionnaire: ['Questionnaire', 'fa-clipboard-list', 'Ticks itself from the student’s latest attempt', 1],
         hours: ['Flying hours', 'fa-hourglass-half', 'Ticks itself from the student’s logbook', 1],
-        lessons: ['Lessons signed off', 'fa-list-ol', 'Ticks itself when every lesson of the course is signed off', 1]
+        lessons: ['Lessons signed off', 'fa-list-ol', 'Ticks itself when every lesson of the course is signed off', 1],
+        /* 28 Nov 2026 (package solo, CONTRACT §0.5): a skill test, met by the examiner's Pass (course-skilltest.js) */
+        skill_test: ['Skill test', 'fa-clipboard-check', 'Met only by a Pass, or by passing the sections still to pass after a partial pass. The examiner or an admin records the result: it never ticks itself', 0]
     };
-    var CHK_ORDER = ['signoff', 'age', 'medical', 'licence', 'exam', 'questionnaire', 'hours', 'lessons'];
+    var CHK_ORDER = ['signoff', 'age', 'medical', 'licence', 'exam', 'questionnaire', 'hours', 'lessons', 'skill_test'];
     /* the API's hours_of keys */
     var HRS = [['total', 'total time'], ['pic', 'as pilot in command (P1)'], ['course', 'on this course'], ['dual', 'dual'], ['solo', 'solo'], ['night', 'at night'], ['instrument', 'by sole reference to instruments']];
     var LICS = ['PPL(A)', 'LAPL(A)', 'PPL(A) or LAPL(A)', 'CPL(A)', 'Night rating', 'IR(R)', 'FI certificate'];
     var RATS = [['', 'No rating needed'], ['SEP (land)', 'A valid SEP (land) rating'], ['MEP (land)', 'A valid MEP (land) rating'], ['Night', 'A night rating'], ['IR(R)', 'A valid IR(R)']];
-    var POLICY = [['allow', 'Don’t check', 'fa-door-open', 'A solo book-out goes through whatever is open. The requirements are a list for instructors to work through.'],
-        ['warn', 'Warn', 'fa-exclamation-triangle', 'The book-out goes through, and shows what is still open.'],
-        ['force', 'Stop the book-out', 'fa-hand-paper', 'A student solo can’t be booked out with a requirement open. An admin can override it.']];
+    /* 28 Nov 2026 (package solo; course-presolo.js POLICY_NEW): the club's choice is about a LICENSED pilot's own checks; a student's
+       solo is the same whatever it says (owner, 24 Nov). "An admin can go ahead for them." without "with a reason": the book-out
+       asks none (CONTRACT §11) */
+    var POLICY = [['allow', 'Don’t check', 'fa-door-open', 'A licensed pilot’s book-out goes through whatever is out of date. The checks are there for the office to look at.'],
+        ['warn', 'Warn', 'fa-exclamation-triangle', 'The book-out goes through, and shows what is out of date.'],
+        ['force', 'Stop the book-out', 'fa-hand-paper', 'A pilot with something out of date can’t be booked out. An admin can go ahead for them.']];
     var G_ICONS = ['fa-minus', 'fa-chalkboard-teacher', 'fa-star-half-alt', 'fa-star', 'fa-lightbulb', 'fa-redo', 'fa-thumbs-up', 'fa-check'];
     var G_COLS = ['#94a3b8', '#900C3F', '#FF5733', '#4CBB17', '#6366f1', '#d97706', '#0284c7', '#16a34a'];
     var LV_COLS = ['#16a34a', '#84cc16', '#eab308', '#f97316', '#dc2626', '#0ea5e9', '#6366f1', '#64748b'];
@@ -724,8 +738,8 @@ function McCrsListController($scope, $state, $window, McCrsData, McCrsKit, McClu
 
 /* ═════════════ ADD A COURSE — the ToAviate library, or a blank course (courses.html vAdd + libDlg) ═════════════ */
 app.controller('McCrsAddController', McCrsAddController);
-McCrsAddController.$inject = ['$scope', '$state', '$document', 'McCrsData', 'McCrsKit', 'McClub', 'ToastService'];
-function McCrsAddController($scope, $state, $document, McCrsData, McCrsKit, McClub, ToastService) {
+McCrsAddController.$inject = ['$scope', '$state', '$document', 'McCrsData', 'McCrsKit', 'McCrsPs', 'McClub', 'ToastService'];
+function McCrsAddController($scope, $state, $document, McCrsData, McCrsKit, McCrsPs, McClub, ToastService) {
     var vm = this, K = McCrsKit;
     vm.K = K;
     vm.club = McClub.id('admin');
@@ -736,7 +750,15 @@ function McCrsAddController($scope, $state, $document, McCrsData, McCrsKit, McCl
         vm.loading = false;
         if (!d || d.success === false) { vm.libErr = K.err(d, 'The course library could not be read.'); return; }
         vm.lib = d.library || [];
+        vm.staff = !!(d.can && d.can.staff) || McClub.staff();
     });
+    /* "Before the first solo, it brings" (28 Nov 2026, package solo): a template's rows, in the mockup's words */
+    vm.psIc = function (k) { return (McCrsPs.KIND[k] || McCrsPs.KIND.signoff)[1]; };
+    vm.psBrings = function (x) {
+        if (x.kind === 'medical' && x.classes && x.classes.length) { var c = x.classes; return c.length < 2 ? c[0] : c.slice(0, -1).join(', ') + ' or ' + c[c.length - 1]; }
+        if (x.kind === 'exam' && x.exam) { return 'with the ' + x.exam.title + ' exam itself' + (x.exam.pass_mark != null ? ' (pass mark ' + x.exam.pass_mark + '%)' : '') + ', so it can be met'; }
+        return x.detail || '';
+    };
     var M = K.memo();
     vm.counts = function (L) {
         return M('counts', [[L.lessons, 'lessons, in their phases, with the solo lessons marked'], [L.objectives, 'objectives to grade'], [L.tem, 'threats and errors, and every brief point'],

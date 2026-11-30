@@ -1,0 +1,43 @@
+<!-- ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+     "Before their next lesson" — mockups/manage-club/questionnaire-review.html (page "ready"; review-prep.js vReady).
+     QrvBeforeController (js/v2/qreview/qreview.js) · css/v2/questionnaire-review.css (qrv-rd* rows) on ta-base's .ta-ready (--page). Reached from the scheduler's
+     booking card and the student's record. Words: QrvWords (js/v2/qreview/qreview_prep.js).
+     ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ -->
+<main class="ta-page qrv" data-e2e="qrv-before">
+  <section class="ta-bar mc-bar">
+    <div class="ta-bar__row">
+      <div class="ta-bar__title"><span class="ta-bar__icon"><i class="fas fa-user-graduate" aria-hidden="true"></i></span><div><ins-tag text="Instructor Dashboard"></ins-tag><h2>Before their next lesson</h2><p ng-if="vm.d">{{ vm.sub() }}</p><p ng-if="!vm.d && vm.load === 'loading'">Reading what is set…</p></div></div>
+      <a class="ta-back" href="" ng-click="$event.preventDefault(); vm.back()" aria-label="Back to {{ vm.backLabel() }}"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="ta-back__txt">{{ vm.backLabel() }}</span></a>
+    </div>
+  </section>
+
+  <section class="ta-card" ng-if="vm.load === 'loading'" aria-busy="true"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.load === 'error'">
+    <mc-empty icon="fa-plug" title="It didn’t load" text="The connection dropped while what is set before the lesson was being read."><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo" aria-hidden="true"></i>Try again</button></mc-empty>
+  </section>
+  <section class="ta-card" ng-if="vm.load === 'forbidden'">
+    <mc-empty icon="fa-user-lock" title="You can’t open this one" text="What a student is set before a lesson is for the club’s instructors, admins and Head of Training."></mc-empty>
+  </section>
+
+  <section class="ta-card qrv-rd" ng-if="vm.load === 'ok' && !vm.n">
+    <mc-empty icon="fa-book-open" title="Nothing is set before {{ vm.lessonWord() }}" text="No reading, video or questionnaire is attached before {{ vm.lessonWord() }} or the {{ vm.courseWord() }}, and nothing is open from earlier lessons."></mc-empty>
+  </section>
+
+  <section class="ta-card ta-ready ta-ready--page qrv-rd" ng-if="vm.load === 'ok' && vm.n" ng-class="{'ta-ready--done': vm.one.label === 'Ready'}" aria-label="Before their next lesson">
+    <div class="ta-ready__hd">
+      <div class="ta-ring" ng-class="{'ta-ring--done': vm.nd === vm.n}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle class="ta-ring__bg" cx="29" cy="29" r="23"></circle><circle class="ta-ring__fg" cx="29" cy="29" r="23" stroke-dasharray="144.5" ng-attr-stroke-dashoffset="{{ vm.dash }}"></circle></svg><b>{{ vm.nd }}/{{ vm.n }}</b></div>
+      <div class="ta-ready__ttl"><h3><span class="ta-pill" ng-class="'ta-pill--' + vm.one.tone"><i class="fas {{ vm.one.icon }}" aria-hidden="true"></i>{{ vm.one.label }}</span></h3><p>{{ vm.hd[1] }}</p></div>
+      <button type="button" class="ta-btn" ng-if="vm.d.can.remind && vm.remindable.length" ng-click="vm.remind(vm.remindable)" no-busy-guard><i class="fas fa-bell" aria-hidden="true"></i>Remind {{ vm.d.student.first }} about {{ vm.remindable.length === 1 ? 'it' : 'these ' + vm.remindable.length }}</button>
+    </div>
+    <div class="ta-meter" ng-class="{'ta-meter--good': vm.nd === vm.n}" role="img" aria-label="{{ vm.nd }} of {{ vm.n }} done"><div class="ta-meter__bar" ng-attr-style="--v:{{ vm.pct }}%"></div></div>
+
+    <div class="qrv-rd__grp" ng-if="vm.lesson.length"><span class="ta-sec-k">For this lesson</span></div>
+    <div class="qrv-rd__r" ng-repeat="y in vm.lesson track by y.x.key" ng-include="'views/v2/qreview/_rd_row.html'" ng-class="['qrv-rd__r--' + y.f.st, {'ta-flash': y.x._remNow}]"></div>
+    <div class="qrv-rd__grp" ng-if="vm.before.length"><span class="ta-sec-k">From before</span><span class="qrv-rd__gs">Earlier lessons and the course</span></div>
+    <div class="qrv-rd__r" ng-repeat="y in vm.before track by y.x.key" ng-include="'views/v2/qreview/_rd_row.html'" ng-class="['qrv-rd__r--' + y.f.st, {'ta-flash': y.x._remNow}]"></div>
+
+    <div class="ta-note" ng-if="!vm.d.can.remind"><i class="fas fa-eye" aria-hidden="true"></i><div>You are looking as {{ vm.staff() ? 'ToAviate staff' : 'an admin' }}: reminding and reviewing are for the club’s instructors.</div></div>
+  </section>
+
+  <qrv-remind ng-if="vm.rem" club="vm.club" student="vm.d.student" items="vm.rem" booking="vm.d.booking" on-sent="vm.afterSent()" on-close="vm.closeRem()"></qrv-remind>
+</main>

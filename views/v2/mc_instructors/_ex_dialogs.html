@@ -1,0 +1,173 @@
+<!-- Manage Club v2 › Instructors › Examiners: the six dialogs (<mci-ex-dialogs>, js/v2/mc_instructors/mc_examiners.js). Design:
+     mockups/manage-club/instructors-examiners.js overlay() + invite(). Prefix mci-; staff only (the page never opens one otherwise). -->
+<div class="ta-dlg-scrim" ng-if="dl.k" ta-esc="dl.close()" ng-click="$event.target === $event.currentTarget && dl.close()">
+  <!-- ta-dlg-trap (js/v2/core/dlgtrap.js): the keyboard goes into the dialog when it opens, Tab stays inside it, and
+       the focus goes back to the button that opened it when it closes -->
+  <div class="ta-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="mci-exdlg-t">
+
+    <!-- ═══ Make Sophie Tran an examiner ═══ -->
+    <div class="mci-inc" ng-if="dl.k === 'new'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-tie"></i>Examiner</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">Make {{ dl.x.p.name }} an examiner</div>
+        <div class="ta-dlg__sub">At {{ clubTitle }}: {{ dl.x.p.first_name }} can then be chosen to examine these tests</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-field" ng-class="{'ta-field--error': dl.x.errN}"><label class="ta-label" for="mci-exn-no">Examiner number <em>(optional)</em></label>
+          <input class="ta-input" id="mci-exn-no" ng-model="dl.x.no" ng-change="dl.x.errN = null" autocomplete="off" maxlength="30">
+          <span class="ta-field__msg" ng-if="dl.x.errN">{{ dl.x.errN }}</span><span class="ta-hint" ng-if="!dl.x.errN">Fills in the examiner’s box on the CAA forms. Leave it blank if you don’t know it.</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': dl.x.err}"><span class="ta-label">What {{ dl.x.p.first_name }} may examine</span>
+          <div class="mci-co__kinds mci-co__kinds--flat mci-exchips" role="group" aria-label="What they may examine">
+            <button type="button" class="mci-kind" ng-repeat="k in kinds.list track by k.key" ng-class="{'mci-kind--on': dl.has(dl.x.tests, k.key)}" ng-click="dl.newT(k.key)" aria-pressed="{{ dl.has(dl.x.tests, k.key) ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="dl.has(dl.x.tests, k.key) ? 'fa-check' : 'fa-plus'"></i><span><b>{{ k.title }}</b><small>{{ k._formWords }}</small></span></button>
+          </div>
+          <span class="ta-field__msg" ng-if="dl.x.err">{{ dl.x.err }}</span><span class="ta-hint" ng-if="!dl.x.err">Choose every test {{ dl.x.p.first_name }} may examine. You can change it at any time.</span></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="dl.newSave()"><i class="fas fa-check"></i>Make {{ dl.x.p.first_name }} an examiner</button></div>
+    </div>
+
+    <!-- ═══ Change: an examiner's number and tests (a visiting examiner's e-mail, mobile, about) ═══ -->
+    <div class="mci-inc" ng-if="dl.k === 'edit'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-tie"></i>{{ dl.x.vis ? 'Visiting examiner' : 'Examiner' }}</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">{{ dl.x.e.name }}</div>
+        <div class="ta-dlg__sub">{{ dl.x.vis ? 'What ' + dl.first(dl.x.e) + ' may examine at ' + clubTitle + ', and how to reach them' : 'Instructor · what ' + dl.first(dl.x.e) + ' may examine at ' + clubTitle }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-grid-2" ng-if="dl.x.vis">
+          <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.email}"><label class="ta-label" for="mci-exe-email">E-mail</label>
+            <input class="ta-input" id="mci-exe-email" type="email" inputmode="email" ng-model="dl.x.email" ng-model-options="{allowInvalid: true}" ng-change="dl.editIn('email')" autocomplete="off">
+            <span class="ta-field__msg" ng-if="dl.x.err.email">{{ dl.x.err.email }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.phone}"><label class="ta-label" for="mci-exe-phone">Mobile <em>(optional)</em></label>
+            <input class="ta-input" id="mci-exe-phone" type="tel" inputmode="tel" ng-model="dl.x.phone" ng-change="dl.editIn('phone')" autocomplete="off">
+            <span class="ta-field__msg" ng-if="dl.x.err.phone">{{ dl.x.err.phone }}</span></div>
+          <div class="ta-field ta-span-2" ng-class="{'ta-field--error': dl.x.err.about}"><label class="ta-label" for="mci-exe-from">About them <em>(optional)</em></label>
+            <input class="ta-input" id="mci-exe-from" ng-model="dl.x.about" ng-change="dl.editIn('about')" placeholder="Independent examiner, based at Oxford" autocomplete="off" maxlength="200">
+            <span class="ta-field__msg" ng-if="dl.x.err.about">{{ dl.x.err.about }}</span></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.no}"><label class="ta-label" for="mci-exe-no">Examiner number <em>(optional)</em></label>
+          <input class="ta-input" id="mci-exe-no" ng-model="dl.x.no" ng-change="dl.editIn('no')" autocomplete="off" maxlength="30">
+          <span class="ta-field__msg" ng-if="dl.x.err.no">{{ dl.x.err.no }}</span>
+          <span class="ta-hint" ng-if="!dl.x.err.no">{{ dl.x.vis ? dl.first(dl.x.e) + ' can also type or correct it on a CAA form; it is remembered for the next one.' : 'Fills in the examiner’s box on the CAA forms ' + dl.first(dl.x.e) + ' signs.' }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.tests}"><span class="ta-label">May examine</span>
+          <div class="mci-co__kinds mci-co__kinds--flat mci-exchips" role="group" aria-label="What they may examine">
+            <button type="button" class="mci-kind" ng-repeat="k in kinds.list track by k.key" ng-class="{'mci-kind--on': dl.has(dl.x.tests, k.key)}" ng-click="dl.editT(k.key)" aria-pressed="{{ dl.has(dl.x.tests, k.key) ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="dl.has(dl.x.tests, k.key) ? 'fa-check' : 'fa-plus'"></i><span><b>{{ k.title }}</b><small>{{ k._formWords }}</small></span></button>
+          </div>
+          <span class="ta-field__msg" ng-if="dl.x.err.tests">{{ dl.x.err.tests }}</span></div>
+        <mc-delta rows="dl.x.rows" mod="stack" title="false" ng-if="dl.x.rows.length"></mc-delta>
+        <mc-effects items="dl.x.fx" ng-if="dl.x.fx.length"></mc-effects>
+      </div>
+      <div class="ta-dlg__ft"><span class="mci-line"><b ng-if="dl.x.rows.length">{{ dl.plural(dl.x.rows.length, 'change') }}</b><span ng-if="!dl.x.rows.length">Nothing changed yet</span></span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="dl.editSave()" ng-disabled="!dl.x.rows.length"><i class="fas fa-check"></i>{{ dl.x.lost.length ? 'Save, and cancel ' + dl.plural(dl.x.lost.length, 'skill test') : 'Save' }}</button></div>
+    </div>
+
+    <!-- ═══ Peter no longer examines PPL(A)? ═══ -->
+    <div class="mci-inc" ng-if="dl.k === 'drop'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-tie"></i>Examining</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">{{ dl.first(dl.x.e) }} no longer examines {{ dl.x.t.short }}?</div>
+        <div class="ta-dlg__sub">{{ dl.x.sub }}</div></div>
+      <div class="ta-dlg__body">
+        <mc-delta rows="dl.x.rows" mod="stack" title="false"></mc-delta>
+        <mc-effects items="dl.x.fx"></mc-effects>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Keep it</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="dl.dropSave()"><i class="fas fa-minus"></i>Take {{ dl.x.t.short }} away and cancel {{ dl.plural(dl.x.lost.length, 'skill test') }}</button></div>
+    </div>
+
+    <!-- ═══ Switch off Mark Giachi as an examiner? ═══ -->
+    <div class="mci-inc" ng-if="dl.k === 'off'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-tie"></i>Examiner</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">Switch off {{ dl.x.e.name }} as an examiner?</div>
+        <div class="ta-dlg__sub">{{ dl.first(dl.x.e) }} stays an instructor. Only the examining stops.</div></div>
+      <div class="ta-dlg__body">
+        <mc-delta rows="dl.x.rows" mod="stack" title="false"></mc-delta>
+        <mc-effects items="dl.x.fx"></mc-effects>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Keep {{ dl.first(dl.x.e) }} as an examiner</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="dl.offSave()"><i class="fas fa-power-off"></i>Switch off{{ dl.x.lost.length ? ' and cancel ' + dl.plural(dl.x.lost.length, 'skill test') : '' }}</button></div>
+    </div>
+
+    <!-- ═══ Take away Peter Hale’s access? ═══ -->
+    <div class="mci-inc" ng-if="dl.k === 'revoke'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-slash"></i>Visiting examiner</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">Take away {{ dl.x.e.name }}’s access?</div>
+        <div class="ta-dlg__sub">The simple sign-in stops working for {{ dl.first(dl.x.e) }} at once</div></div>
+      <div class="ta-dlg__body">
+        <mc-delta rows="dl.x.rows" mod="stack" title="false"></mc-delta>
+        <mc-effects items="dl.x.fx"></mc-effects>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Keep their access</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="dl.revokeSave()"><i class="fas fa-user-slash"></i>Take away their access{{ dl.x.lost.length ? ' and cancel ' + dl.plural(dl.x.lost.length, 'skill test') : '' }}</button></div>
+    </div>
+
+    <!-- ═══ Invite a visiting examiner: step 1 of 2 · step 2 of 2 · sending ═══ -->
+    <!-- a form: Enter in a field goes on to step 2, as Next does (nothing is sent before step 2) -->
+    <form class="mci-inc" ng-if="dl.k === 'invite' && dl.x.step === 'who'" ng-submit="dl.invNext()" novalidate no-busy-guard>
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-envelope"></i>Invite a visiting examiner</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">An examiner from outside the club</div>
+        <div class="ta-dlg__sub">Step 1 of 2: who they are and what they may examine</div></div>
+      <div class="ta-dlg__body">
+        <mc-steps steps="dl.isteps" now="0"></mc-steps>
+        <div class="ta-grid-2">
+          <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.name}"><label class="ta-label" for="mci-exi-name">Name</label>
+            <input class="ta-input" id="mci-exi-name" ng-model="dl.x.name" ng-change="dl.invIn('name')" placeholder="First and last name" autocomplete="off" maxlength="200">
+            <span class="ta-field__msg" ng-if="dl.x.err.name">{{ dl.x.err.name }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.no}"><label class="ta-label" for="mci-exi-no">Examiner number <em>(optional)</em></label>
+            <input class="ta-input" id="mci-exi-no" ng-model="dl.x.no" ng-change="dl.invIn('no')" autocomplete="off" maxlength="30">
+            <span class="ta-field__msg" ng-if="dl.x.err.no">{{ dl.x.err.no }}</span><span class="ta-hint" ng-if="!dl.x.err.no">Leave it blank: they can type it on the first form.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.email}"><label class="ta-label" for="mci-exi-email">E-mail</label>
+            <input class="ta-input" id="mci-exi-email" type="email" inputmode="email" ng-model="dl.x.email" ng-model-options="{allowInvalid: true}" ng-change="dl.invIn('email')" placeholder="name@example.org" autocomplete="off">
+            <span class="ta-field__msg" ng-if="dl.x.err.email">{{ dl.x.err.email }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.phone}"><label class="ta-label" for="mci-exi-phone">Mobile <em>(optional)</em></label>
+            <input class="ta-input" id="mci-exi-phone" type="tel" inputmode="tel" ng-model="dl.x.phone" ng-change="dl.invIn('phone')" autocomplete="off">
+            <span class="ta-field__msg" ng-if="dl.x.err.phone">{{ dl.x.err.phone }}</span><span class="ta-hint" ng-if="!dl.x.err.phone">For a text with the same link: UK mobiles only</span></div>
+          <div class="ta-field ta-span-2" ng-class="{'ta-field--error': dl.x.err.about}"><label class="ta-label" for="mci-exi-from">About them <em>(optional)</em></label>
+            <input class="ta-input" id="mci-exi-from" ng-model="dl.x.about" ng-change="dl.invIn('about')" placeholder="Independent examiner, based at Oxford" autocomplete="off" maxlength="200">
+            <span class="ta-field__msg" ng-if="dl.x.err.about">{{ dl.x.err.about }}</span></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': dl.x.err.tests}"><span class="ta-label">What they may examine</span>
+          <div class="mci-co__kinds mci-co__kinds--flat mci-exchips" role="group" aria-label="What they may examine">
+            <button type="button" class="mci-kind" ng-repeat="k in kinds.list track by k.key" ng-class="{'mci-kind--on': dl.has(dl.x.tests, k.key)}" ng-click="dl.invT(k.key)" aria-pressed="{{ dl.has(dl.x.tests, k.key) ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="dl.has(dl.x.tests, k.key) ? 'fa-check' : 'fa-plus'"></i><span><b>{{ k.title }}</b><small>{{ k._formWords }}</small></span></button>
+          </div>
+          <span class="ta-field__msg" ng-if="dl.x.err.tests">{{ dl.x.err.tests }}</span><span class="ta-hint" ng-if="!dl.x.err.tests">Choose every test they may examine here. You can change it later.</span></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="dl.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="submit" class="ta-btn ta-btn--primary" no-busy-guard>Next: what they can see <i class="fas fa-arrow-right"></i></button></div>
+    </form>
+
+    <div class="mci-inc" ng-if="dl.k === 'invite' && dl.x.step === 'see'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="dl.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-envelope"></i>Invite a visiting examiner</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">{{ dl.x.name }}</div>
+        <div class="ta-dlg__sub">Step 2 of 2: what {{ dl.invFirst() }} will be able to see and do</div></div>
+      <div class="ta-dlg__body">
+        <mc-steps steps="dl.isteps" now="1"></mc-steps>
+        <dl class="mc-kv">
+          <div><dt>E-mail</dt><dd>{{ dl.mail(dl.x.email)[0] }}<wbr>{{ dl.mail(dl.x.email)[1] }}</dd></div>
+          <div><dt>Mobile</dt><dd ng-class="{'mc-kv__v--quiet': !dl.x.phone}">{{ dl.x.phone || 'Not given' }}</dd></div>
+          <div><dt>May examine</dt><dd>{{ dl.words(dl.x.tests) }}</dd></div>
+          <div><dt>Examiner number</dt><dd ng-class="{'mc-kv__v--quiet': !dl.x.no}">{{ dl.x.no || 'Typed on the first form' }}</dd></div>
+        </dl>
+        <span class="ta-label">{{ dl.invFirst() }} will be able to</span>
+        <mc-effects items="dl.seeOk"></mc-effects>
+        <span class="ta-label">Never</span>
+        <mc-effects items="dl.seeNo"></mc-effects>
+        <div class="ta-note ta-note--info"><i class="fas fa-key"></i><div><b>One link, in an e-mail{{ dl.x.phone ? ' and a text' : '' }},</b> opens the simple examiner sign-in. {{ dl.invFirst() }} needs no membership and pays nothing.</div></div>
+        <div class="ta-note ta-note--info"><i class="fas fa-clock"></i><div><b>From today until 2 weeks after the last test arranged with {{ dl.invFirst() }} and its paperwork are done</b> (a retest arranged with {{ dl.invFirst() }} keeps it open). Until a test is arranged, {{ dl.invFirst() }} sees only the club’s documents; <b>the moment {{ dl.invFirst() }} is put on a test, that test, its aircraft and the student’s whole training record open,</b> until 2 weeks after its paperwork.</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="dl.invBack()" no-busy-guard><i class="fas fa-arrow-left"></i>Back</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="dl.invSend()"><i class="fas fa-paper-plane"></i>Send the invitation</button></div>
+    </div>
+
+    <div class="mci-inc" ng-if="dl.k === 'invite' && dl.x.step === 'send'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-envelope"></i>Invite a visiting examiner</div>
+        <div class="ta-dlg__title" id="mci-exdlg-t">{{ dl.x.name }}</div>
+        <div class="ta-dlg__sub">Sending the invitation</div></div>
+      <div class="ta-dlg__body"><ta-runway steps="dl.x.steps" step="dl.x.stepN"></ta-runway></div>
+    </div>
+  </div>
+</div>

@@ -173,6 +173,7 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // pilot-checks dialogs or toasts and scrolls to the pre-flight check card itself.
         airworthiness: 1, pilot_checks: 1, aircraft_check_required: 1, booking_invalid: 1, not_allowed: 1,
         already_booked_out: 1, save_failed: 1, booking_waiting_list: 1, booking_not_approved: 1,
+        SKILL_TEST_NOT_TODAY: 1,   // a skill test's booking on another day than the test's (29 Nov 2026, Fable 5.2 solo S1): the v2 book-out toasts the sentence
         // "Take another aircraft" (bookout_switch, 14 Nov 2026): the switch page says each of these in the page and
         // redraws its list; the book-out page scrolls to the "do not fly" report it still needs a tick for.
         NOT_SWITCHABLE: 1, ALREADY_FLOWN: 1, PLANE_NOT_AVAILABLE: 1, ACK_REQUIRED: 1, BOOKING_CHANGED: 1, SWITCH_FAILED: 1,
@@ -206,6 +207,17 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // account credit, round 2 (21 Nov 2026): the check right before a card is confirmed (CREDIT_CHANGED = the new amount, press
         // Pay again), and an earlier card payment for the same invoices still being confirmed — said in the payment dialogs
         CREDIT_CHANGED: 1, PAYMENT_OPEN: 1,
+        // 28 Nov 2026 build (mockups/v2-build/b28/CONTRACT.md §9): the potential solo. POST solo_requirements/authorise (the brief's
+        // box, the book-out's solo step) and the brief / book-out / Send solo refusals (bookings/set_briefed, POST plane_log_sheets,
+        // PUT plane_log_sheets/send_solo) — none is a v2 URL; the brief, the v2 book-out and the v2 book-in say each themselves
+        SOLO_UNMET: 1, NOT_A_LESSON: 1, SOLO_ALREADY_SENT: 1, SOLO_NOT_ANSWERED: 1, SOLO_NOT_AUTHORISED: 1,
+        // … and a skill test's booking moved or cancelled from the scheduler / booking card / panel (PUT / DELETE bookings/…,
+        // owner C12): the scheduler and the panel toast the server's sentence
+        SKILL_TEST_BOOKING: 1,
+        // time off the BookedScheduler sync brought in (an instructor's own "not available" block, final fix 9, 30 Nov 2026) is
+        // changed only there: PUT / DELETE instructor_holiday/{id} and Manage Club v2's time off answer it; the v2 pages draw it
+        // without Change / Remove and toast the server's sentence if one is pressed from an old page
+        FROM_BOOKED_SCHEDULER: 1,
         // Emoji / 4-byte characters: unsupportedCharactersInterceptor (below) toasts its own
         // warning — for a request it blocked before sending AND for the backend's refusal.
         UNSUPPORTED_CHARACTERS: 1
@@ -226,7 +238,9 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
     // Manage Club v2 (20 Nov 2026, mockups/v2-build/manage-club/FACTS.md): on the v2 dispatchers only (manage_club/v2/…, pub/v2/…), so
     // a v1 screen that relies on the generic toast for a NOT_FOUND keeps it. The foundation's gate answers NOT_FOUND / NOT_A_MEMBER,
     // and McPay (js/v2/mc_core/mc_pay.js, over the money package's take / machine endpoints) says each of these in its own dialog.
-    var V2_URL = /\/api\/v1\/(manage_club|pub|caa_forms)\/v2\//;   // caa_forms/v2/…: the v2 CAA form page (package caa)
+    // caa_forms/v2/…: the v2 CAA form page (package caa); questionnaires/v2/… and skill_tests/v2/…: the questionnaire review and
+    // the examiner's page (28 Nov 2026 build, CONTRACT §7.3-5)
+    var V2_URL = /\/api\/v1\/(manage_club|pub|caa_forms|questionnaires|skill_tests)\/v2\//;
     var HANDLED_V2_CODES = {
         NOT_A_MEMBER: 1, NOT_FOUND: 1,
         // the v2 CAA form page + its public signing page (caa-be.md §10): the page, its dialogs and the public page say each
@@ -314,7 +328,29 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         REMOVED: 1, TOO_OLD: 1, NOT_STARTED: 1, NOTHING_TAKEN: 1, NOTHING_CHANGED: 1, NOTHING_TO_UNDO: 1, SAVE_FAILED: 1,
         // Manage Club v2 › Instruction prices (23 Nov 2026, prices23-be.md): the form says the same name twice on its field and a
         // price someone changed meanwhile above its fields; "Put prices up" shows the list as it is now; "Put it back" says why not
-        DUPLICATE_NAME: 1, PRICE_CHANGED: 1, PRICES_CHANGED: 1, NOT_PUT_BACK: 1
+        DUPLICATE_NAME: 1, PRICE_CHANGED: 1, PRICES_CHANGED: 1, NOT_PUT_BACK: 1,
+        // ── 28 Nov 2026 build (mockups/v2-build/b28/CONTRACT.md §9); codes already above are not repeated ──
+        // the questionnaire review (questionnaires/v2/review/…): the review page says each
+        UNMARKED: 1, OUTCOME_REQUIRED: 1, DECIDED: 1, NOT_DECIDED: 1, ATTEMPT_CHANGED: 1, OWN_ATTEMPT: 1, CANT_UNDECIDE: 1, NOT_SUBMITTED: 1,
+        // "Remind them" (questionnaires/v2/prep/…/remind): <qrv-remind> says it (TOO_SOON / NOT_REMINDABLE: above)
+        NOTHING_SENT: 1,
+        // Instructors › Examiners (manage_club/v2/examiners/…): the examiners dialogs say each (TOO_MANY: above)
+        ALREADY_EXAMINER: 1, LAST_KIND: 1, NOT_AN_INSTRUCTOR: 1, NOT_INVITED: 1, NOT_REVOKED: 1, IS_INSTRUCTOR_HERE: 1,
+        // a course's skill test (manage_club/v2/skill_tests/…): <crs-st-arrange>, <crs-st-paper> and the card say each (NOTHING_CHANGED: above)
+        NOT_ENROLLED: 1, NOT_YOUR_STUDENT: 1, ALREADY_ARRANGED: 1, ALREADY_PASSED: 1, EXAMINER_CANNOT_EXAMINE: 1, EXAMINER_BUSY: 1,
+        AIRCRAFT_HELD_BY_TEST: 1, AIRCRAFT_NOT_AVAILABLE: 1, MOVE_ACK_REQUIRED: 1, SHARE_ACK_REQUIRED: 1, NOT_ARRANGED: 1,
+        FILE_REQUIRED: 1, FILE_TOO_LARGE: 1, FILE_TYPE: 1, IN_THE_PAST: 1, STUDENT_BUSY: 1,
+        // a visiting examiner's sign-in (pub/v2/examiner/…): the sign-in cards say each (TOO_MANY_REQUESTS, TOO_MANY_TRIES: above;
+        // WRONG_CODE, EXPIRED: the main list)
+        ACCESS_ENDED: 1, LINK_DEAD: 1,
+        // the examiner's page (skill_tests/v2/…; the engine codes of skilltests / caatpl pass through): the result, form, sign,
+        // print, mail and passkey parts say each (CANCELLED, INVALID_UPLOAD, UPLOAD_FAILED, NOT_PENDING, EMAIL_FAILED, PDF_FAILED,
+        // NO_ADDRESS: above)
+        RECORD_CLOSED: 1, TOO_EARLY: 1, TOO_LATE: 1, FORM_SIGNED: 1, PASS_WITH_AGAIN: 1, RETEST_SECTION_LOCKED: 1, NO_RESULT: 1,
+        NO_FORM: 1, NOT_DRAFT: 1, NOT_PREPARED: 1, NO_FILE: 1, STALE_SESSION: 1,
+        // examiner-be (28 Nov): "Attach the signed form" on a kind ToAviate prepares a form for; the passkey offer's WebAuthn
+        // refusals through skill_tests/v2/passkey/verify (the offer note says each)
+        NOT_NEEDED: 1, CHALLENGE_EXPIRED: 1, INVALID_CREDENTIAL: 1, VERIFICATION_FAILED: 1, ALREADY_REGISTERED: 1
     };
     // Manage Club v2 › Instruction prices: "Put prices up" asks the server for each price before and after as you type (apply 0;
     // saves nothing): a refused look must never say "Not saved"
@@ -340,6 +376,16 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
     // says every answer itself (RENEWAL_CHANGED, RENEWAL_IN_PROGRESS, NOT_RENEWABLE, NO_CARD, CARD_UNAVAILABLE, a lost answer …),
     // after its runway, so a "Not saved" toast on top would be a second, earlier voice
     SILENT_URL_PATTERNS.push(/\/my_account\/v2\/renewal\/\d+(\?|$)/);
+    // 28 Nov 2026 build (CONTRACT §7.3-5): background writes nobody pressed for — the reading beat of a course material, the
+    // review's notes autosave, and "Not now" on the examiner's passkey offer
+    SILENT_URL_PATTERNS.push(/\/course_materials\/\d+\/beat(\?|$)/, /\/questionnaires\/v2\/review\/\d+\/notes(\?|$)/,
+        /\/skill_tests\/v2\/passkey\/later(\?|$)/);
+    // package qreview (28 Nov 2026): the reading page RECORDS a download / a link pressed beside doing it (the copy is saved and the
+    // other website opens whatever the record says), so a failed record is no "Not saved"
+    SILENT_URL_PATTERNS.push(/\/course_materials\/\d+\/(download|go)(\?|$)/);
+    // package solo (28 Nov 2026): "What this changes" in the before-the-first-solo dialogs, as you choose (POSTs that save nothing:
+    // a course's, and a ToAviate template's in the Course library); the dialog says any refusal on its field
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/courses\/\d+\/courses\/\d+\/requirements_preview(\?|$)/, /\/default_courses\/\d+\/requirements_preview(\?|$)/);
 
     function settle(x) {
         var cfg = x && x.config;

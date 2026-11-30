@@ -253,7 +253,9 @@ app.directive('taDocView', ['$http', '$window', '$sce', 'TaDocFull', function ($
             '<div class="ta-docview" ng-class="{\'ta-docview--image\': dv.kind === \'image\', \'ta-docview--pdf\': dv.kind === \'pdf\'}">' +
             '  <div class="ta-docview__wait" ng-if="dv.state === \'loading\'"><i class="fas fa-spinner fa-spin"></i><span>Loading…</span></div>' +
             '  <img class="ta-docview__img" ng-if="dv.state === \'ready\' && dv.kind === \'image\'" ng-src="{{ dv.url }}" alt="{{ title || \'Document\' }}" ng-click="dv.full()" title="View full screen">' +
-            '  <iframe class="ta-docview__pdf" ng-if="dv.state === \'ready\' && dv.kind === \'pdf\'" ng-src="{{ dv.frameUrl }}" title="{{ title || \'Document\' }}"></iframe>' +
+            /* tabindex -1 (29 Nov 2026, examiner usability): Tab never walks into the PDF preview, whose reader keeps the keys (Esc
+               could not close the dialog any more); the keyboard reads it through Full screen, beside it */
+            '  <iframe class="ta-docview__pdf" ng-if="dv.state === \'ready\' && dv.kind === \'pdf\'" ng-src="{{ dv.frameUrl }}" title="{{ title || \'Document\' }}" tabindex="-1"></iframe>' +
             '  <div class="ta-docview__other" ng-if="dv.state === \'ready\' && dv.kind === \'other\'"><i class="fas fa-file-alt"></i><b>{{ dv.ext | uppercase }} file</b><span>This type can’t be shown here.</span></div>' +
             '  <div class="ta-docview__other" ng-if="dv.state === \'ready\' && dv.kind === \'pdf-tab\'"><i class="fas fa-file-pdf"></i><b>PDF document</b><span>Opens in a new tab on iPhone and iPad.</span><button type="button" class="ta-btn ta-btn--primary ta-btn--sm" ng-click="dv.open()" no-busy-guard><i class="fas fa-external-link-alt"></i>Open the PDF</button></div>' +
             '  <div class="ta-docview__other ta-docview__other--bad" ng-if="dv.state === \'error\'"><i class="fas fa-exclamation-circle"></i><b>Couldn’t load the document</b><span>Please try again, or ask the club for a copy.</span></div>' +

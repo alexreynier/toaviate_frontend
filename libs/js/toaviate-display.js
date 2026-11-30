@@ -25,7 +25,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';   // 1.0.1 (29 Nov 2026): a potential solo with its instructor reads "dual lesson · potential solo", the dual glyph
 
     // ───────────────────────────── the club's options (backend Models\ScheduleDisplaySettings) ─────────────────────────────
     var DEFAULTS = {
@@ -295,11 +295,17 @@
     function av(i, lg) {
         return i ? '<span class="tad-av' + (lg ? ' tad-av--lg' : '') + '" style="' + i.vars + '" title="' + esc(i.name) + ' (instructor)">' + esc(i.code) + '</span>' : '';
     }
-    function kindIc(k) { return '<span class="tad-kind tad-kind--' + k + '" title="' + KIND[k].label + '"><i class="fas ' + KIND[k].ic + '"></i></span>'; }
+    // a potential solo with its instructor on it is flown dual first (ToAviate's owner, 29 Nov 2026; final fix 3): as the scheduler,
+    // the solo colour stays as its marker, with the dual glyph and the words "dual lesson · potential solo". $b = the booking.
+    function potentialSolo(b) { return !!(b && b.kind === 'solo' && b.ins); }
+    function kindIc(k, b) {
+        var ps = potentialSolo(b);
+        return '<span class="tad-kind tad-kind--' + k + '" title="' + (ps ? kindLabel(b) : KIND[k].label) + '"><i class="fas ' + (ps ? KIND.dual.ic : KIND[k].ic) + '"></i></span>';
+    }
     function acchip(a, sm, until) {
         return '<span class="tad-acchip' + (sm ? ' tad-acchip--sm' : '') + '" style="' + a.vars + '">' + esc(a.reg) + '<small>' + esc(a.type) + '</small>' + (until ? '<em>' + until + '</em>' : '') + '</span>';
     }
-    function kindLabel(b) { return KIND[b.kind].label; }
+    function kindLabel(b) { return potentialSolo(b) ? KIND.dual.label + ' · potential solo' : KIND[b.kind].label; }
 
     /* A person's name is never cut (owner's standing rule for the TV). Every .tad-name — the instructor row labels, the
        names in the split panel and its sub-lines, the instructors card, the board's who / instructor columns — may wrap
@@ -594,7 +600,7 @@
         var stub = past && b.s < w.s;
         return '<div class="tad-chip tad-chip--' + b.kind + (tag ? ' tad-chip--tag' : '') + (st.reg === 'short' ? ' tad-chip--shortreg' : '') + (past ? ' tad-chip--past' : '') + (stub ? ' tad-chip--stub' : '')
             + '" style="--l:' + pct(s, w) + ';--w:' + ((e - s) / (w.e - w.s) * 100).toFixed(3) + '%;' + a.vars + lane + '" title="' + esc(b.who) + ' · ' + esc(a.reg) + ' · ' + b.start + '–' + b.end + '">'
-            + kindIc(b.kind) + '<span class="tad-chip__txt"><span class="tad-chip__who">' + esc(b.who) + '</span>' + sub + '</span>'
+            + kindIc(b.kind, b) + '<span class="tad-chip__txt"><span class="tad-chip__who">' + esc(b.who) + '</span>' + sub + '</span>'
             + (regEnd ? reg : '') + (!tag && b.ins ? av(b.ins) : '') + '</div>';
     };
     Display.prototype._row = function (r) {
@@ -789,7 +795,7 @@
         else if (it.st === 'fly') { pill = '<span class="tad-pill tad-pill--fly"><i class="fas fa-plane"></i>Flying · until ' + b.end + '</span>'; }
         else if (it.st === 'soon') { pill = '<span class="tad-pill tad-pill--soon">' + inTime(b.s - m.now).replace(/^in/, 'In') + '</span>'; }
         else { pill = '<span class="tad-pill">' + (m.now === null ? (m.mode === 'tomorrow' ? 'Tomorrow' : shortDate(m.date)) : inTime(b.s - m.now).replace(/^in/, 'In')) + '</span>'; }
-        return '<div class="tad-brow"><span class="tad-brow__t">' + b.start + ' – ' + b.end + '</span><span>' + acchip(b.ac) + '</span><span class="tad-brow__who">' + kindIc(b.kind) + '<b class="tad-name" data-box="row">' + esc(b.who) + '</b></span>'
+        return '<div class="tad-brow"><span class="tad-brow__t">' + b.start + ' – ' + b.end + '</span><span>' + acchip(b.ac) + '</span><span class="tad-brow__who">' + kindIc(b.kind, b) + '<b class="tad-name" data-box="row">' + esc(b.who) + '</b></span>'
             + '<span class="tad-brow__ins">' + (b.ins ? av(b.ins) + '<span class="tad-brow__iname tad-name" data-box="row">' + esc(b.ins.short) + '</span>' : '<span class="tad-faint">—</span>') + '</span><span class="tad-brow__st">' + pill + '</span></div>';
     };
     Display.prototype._board = function () {

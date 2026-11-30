@@ -92,6 +92,18 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     // ═══════════════════════════════════════════════════════════════════
     // Data
     // ═══════════════════════════════════════════════════════════════════
+    /* 29 Nov 2026 (the owner: a potential solo "is assessed first by a DUAL flight … booked out DUAL for the first flight"): a
+       'solo' booking with its instructor on it is a dual lesson. Its chip keeps the solo colour as the potential solo's marker,
+       with the dual glyph and the words "Dual lesson · potential solo" (toaviate-scheduler.js 1.3.6 `what`); a booking the
+       server already names (a skill test) keeps its own words */
+    function markPotentialSolos(day) {
+        angular.forEach((day && day.bookings) || [], function (b) {
+            if (b && !b.what && SchedulerV2Service.potentialSolo(b.kind, +b.instructor_id > 0)) {
+                b.what = { text: SchedulerV2Service.kindWords(b.kind, true), icon: 'dual' };
+            }
+        });
+    }
+
     var fetchSeq = 0;
     function fetch() {
         var seq = ++fetchSeq;
@@ -112,6 +124,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                     vm.booting = false;      // the error card, not the runway
                     return data;
                 }
+                markPotentialSolos(data);
                 vm.day = data;
                 bootDone();
                 vm.settings = data.settings || {};

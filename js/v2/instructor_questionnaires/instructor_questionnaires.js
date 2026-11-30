@@ -132,6 +132,9 @@ function QuestionnairesV2Data(InsCore, CourseService, $window) {
     }
     /* where it sits, and before or after: "Before Ex 8: First solo" · "After the course · PPL(A)" */
     function target(type, title, ref, courseTitle, timing) {
+        /* set or taken with no lesson or course (a link that named none): it read "Before the course" while the review it opens
+           says "Taken on its own, not for a lesson" (29 Nov 2026, polish fix qreview round 2) */
+        if (type !== 'lesson' && type !== 'course') { return 'Not for a lesson'; }
         var w = timing === 'pre' ? 'Before ' : timing === 'post' ? 'After ' : '';
         if (type === 'lesson') {
             title = String(title || '').trim(); ref = String(ref || '').trim();
@@ -484,7 +487,9 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
             return {
                 key: 'r' + x.attempt_id, kind: 'review', attemptId: +x.attempt_id, stu: stu, title: (x.questionnaire && x.questionnaire.title) || 'Questionnaire', forW: forW,
                 whenB: 'Submitted ' + D.dayW(x.submitted_at), whenS: D.waitWord(x.waiting_days !== undefined && x.waiting_days !== null ? +x.waiting_days : C.ago(x.submitted_at)),
-                st: D.attemptState({ status: 'submitted' })
+                st: D.attemptState({ status: 'submitted' }),
+                // 28 Nov 2026 (qreview): a pre-solo questionnaire says how many of the student's first-solo requirements are met
+                ps: x.presolo && +x.presolo.of ? [+x.presolo.met === +x.presolo.of ? 'good' : 'info', 'Before solo · ' + x.presolo.met + ' of ' + x.presolo.of + ' met'] : null
             };
         }
         var by = x.assigned_by_name || '';
@@ -512,7 +517,7 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
             snap = { key: row.key, title: row.title, sub: row.sub, forW: row.forW, when: row.when, score: row.score, icon: row.icon };
         }
         if (snap) { D.rememberReview({ attempt_id: attemptId, page: vm.page, club: vm.club, student_id: vm.S ? vm.S.id : 0, row: snap, index: index }); }
-        $state.go('dashboard.manage_club.questionnaire_review', { attempt_id: attemptId });
+        $state.go('dashboard.v2.instructor_questionnaire_review', { attempt_id: attemptId, from: 'questionnaires' });   // 28 Nov 2026 (qreview): the v2 review
     };
     /* Enter / Space on a button drawn inside a row's link or button (the mockup's span role=button) */
     vm.keyAct = function (ev, act, x) {
@@ -610,7 +615,10 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
         regroup(S);
     }
     function att(a) {
-        var hasScore = a.max_score !== null && a.max_score !== undefined && +a.max_score > 0 && a.auto_score !== null && a.auto_score !== undefined;
+        // THE score (28 Nov 2026, qreview; Models\QuestionnaireScore): written answers count once marked; to_mark = written answers
+        // still to mark. The classic auto_score / max_score (multiple choice only) only when the API sends no `score`.
+        var sc = a.score !== undefined ? a.score : (a.max_score !== null && a.max_score !== undefined ? { got: a.auto_score, max: a.max_score } : null);
+        var hasScore = !!sc && +sc.max > 0 && sc.got !== null && sc.got !== undefined;
         return {
             id: +a.id, qid: +a.questionnaire_id, n: +a.attempt_number || 1, status: a.status, opened: a.opened_at || null, submitted: a.submitted_at, time: +a.time_spent_seconds || 0,
             started: a.started === false ? false : !!(a.opened_at || a.submitted_at || a.status === 'in_progress' || a.started === true),
@@ -618,7 +626,7 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
             outcome: a.review_outcome === 'passed' || a.review_outcome === 'not_passed' ? a.review_outcome : null,
             outcomeBy: a.outcome_by_name || '', outcomeByMe: me > 0 && +a.outcome_by === me, outcomeAt: a.outcome_at || null,
             title: a.questionnaire_title || 'Questionnaire', forW: D.target(a.attach_type, a.target_title, a.course_reference, a.course_title, a.timing),
-            score: hasScore ? [D.num(a.auto_score), D.num(a.max_score)] : null,
+            score: hasScore ? [D.num(sc.got), D.num(sc.max)] : null, toMark: a.to_mark !== null && a.to_mark !== undefined ? (+a.to_mark || 0) : 0,
             qn: +a.question_count || 0, mc: +a.mc_count || 0, w: +a.written_count || 0, instant: !!a.instant_mc_score, limit: +a.time_limit_minutes || 0,
             courseId: +a.course_id || 0, attachType: a.attach_type, attachId: +a.attach_id || 0, timing: a.timing
         };
@@ -677,7 +685,7 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
         else { l1 = ''; l2 = ''; }   // a take set but not opened, with no assignment: no "Opened" line (the pill says it)
         r.when = { b: l1, s: l2, bad: bad };
         // the score: whether the student can see it (released or not); written ones say "no score"
-        if (a && a.score) { r.score = { v: a.score[0], of: a.score[1], s: a.status === 'reviewed' ? (a.released ? 'released' : 'not released') : 'marked automatically' }; }
+        if (a && a.score) { r.score = { v: a.score[0], of: a.score[1], s: a.status === 'reviewed' ? (a.released ? 'released' : 'not released') : a.toMark ? P(a.toMark, 'answer') + ' to mark' : a.w ? 'to decide' : 'marked automatically' }; }
         else if (a && (a.status === 'submitted' || a.status === 'reviewed') && !a.mc) { r.score = { none: 'written' }; }
         else { r.score = { none: 'dash' }; }
         r.act = r.group === 'review' ? 'review' : a && a.status === 'reviewed' ? 'open' : 'details';
@@ -697,7 +705,7 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
             f.push({ k: 'Questions', v: String(a.qn || (a.mc + a.w) || '—'), sm: qw ? '· ' + qw : '' });
             f.push({ k: 'Time spent', v: a.time ? D.mins(a.time) : '—', sm: a.opened ? '· opened ' + C.fDay(a.opened) + ' ' + C.fTime(a.opened) : '' });
             if (a.submitted) { f.push({ k: 'Submitted', v: C.fDayLong(a.submitted), sm: C.fTime(a.submitted) }); }
-            if (a.score) { f.push({ k: 'Score', v: a.score[0] + ' / ' + a.score[1], sm: '· ' + (a.instant ? 'shown to ' + first + ' on submitting' : a.released ? 'released to ' + first : 'not released yet') }); }
+            if (a.score) { f.push({ k: 'Score', v: a.score[0] + ' / ' + a.score[1], sm: '· ' + (a.status !== 'reviewed' && a.toMark ? 'so far, ' + P(a.toMark, 'written answer') + ' to mark · ' : '') + (a.instant ? 'shown to ' + first + ' on submitting' : a.released ? 'released to ' + first : 'not released yet') }); }
             else { f.push({ k: 'Score', v: a.mc ? 'After review' : 'Written answers · no score' }); }
             if (a.status === 'reviewed') { f.push({ k: 'Reviewed', v: C.fDay(a.at || a.submitted), sm: a.byMe ? 'by you' : a.by ? 'by ' + a.by : '' }); }
             if (a.status === 'reviewed' && a.outcome) {

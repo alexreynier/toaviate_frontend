@@ -36,11 +36,34 @@
  * icon (`.tas-flag`, colour --tas-flag / --tas-flag-ink, tone class `tas-flag--<tone>`, default warn) before the chip's and
  * the phone card's name, adds `text` to the chip's tooltip and the card's aria-label, and `short` to the card's time line,
  * so it is never colour alone. The host decides who gets the field (ToAviate: "Booked outside currency", staff only).
+ *
+ * 1.3.4 (2026-11-29): what a booking is, when its kind word says less. `booking.what = {text, with?, icon?}` (optional; absent =
+ * as before): `text` takes the kind word's place in the chip's tooltip, its icon's tip and the phone card's aria-label; `with`
+ * (a string, may be empty) takes the place of "with {instructor}" / "no instructor" in the tooltip; `icon` picks a glyph the
+ * stylesheet knows (`tas-glyph--<icon>`; today 'test'), else the kind's. The chip keeps its kind's colours. ToAviate: a skill
+ * test's booking ("PPL(A) skill test", "examiner Peter Hale"), which has no instructor on purpose.
+ *
+ * 1.3.5 (2026-11-29): the 'solo' kind's word is "Potential solo" (its tip: a lesson that may become a student solo, if the
+ * instructor judges it right on the day): a booking can only say a solo MIGHT happen (ToAviate's rule of 27 Nov 2026).
+ *
+ * 1.3.6 (2026-11-29): a potential solo is flown DUAL first (ToAviate's owner: "assessed first by a DUAL flight … booked out
+ * DUAL for the first flight"). The 'solo' kind's tip says so, and `booking.what.icon` also takes 'dual' (the two-person glyph):
+ * the host marks a potential solo that has its instructor as {text: 'Dual lesson · potential solo', icon: 'dual'}, so the chip
+ * keeps the solo colour as the potential solo's marker and shows what is flown.
+ *
+ * 1.3.7 (2026-11-29): the legend's 'solo' swatch ("Potential solo") draws the two-person glyph, as its chips do (1.3.6).
+ *
+ * 1.3.8 (2026-11-30): an instructor's time off. `resources.instructors[].off = [{from, to, title?}]` (optional; absent or empty =
+ * nothing drawn; times 'YYYY-MM-DD HH:MM:SS' local, `to` exclusive) puts a hatched `.tas__off` segment on that instructor's row on
+ * the TIMELINE (under the chips, no pointer events: drag-select and drops are unaffected; `title`, else "Time off", inside when it
+ * fits), adds it to the row label's tooltip, a "Time off" swatch to the legend when any row has some, and a `.tas-ph__off` line
+ * under the instructor's group on the phone list for the viewed day. Purely informative: the host's booking rules decide.
+ * ToAviate: an instructor's own BookedScheduler "not available" block is their time off, no longer a booking on an aircraft.
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.3.3';
+    var VERSION = '1.3.8';
     var ROOT = 'tas';
     var STORAGE_KEY = 'tas.groups';
     var LIST_BREAKPOINT = 700;
@@ -107,15 +130,18 @@
         waitingNotAllowed: 'Waiting list not allowed',
         moveTo: '→ {name}',
         outsideHours: 'Outside opening hours',
+        timeOff: 'Time off',
+        timeOffTip: 'Hatched on an instructor\'s row: their time off. They can\'t be booked then.',
+        timeOffAllDay: 'all day',
         outsideHoursTip: 'Shaded: the club is closed at these times. You can still book — just check with the club.',
         closedOn: 'Closed on {days}',
         closedDaysJoin: ' and ',
         clubClosed: 'Club closed',
         clubClosedNamed: '{name} closed',
-        kinds: { dual: 'Dual lesson', solo: 'Solo', hire: 'Self-fly hire', trial: 'Trial flight', maint: 'Maintenance' },
+        kinds: { dual: 'Dual lesson', solo: 'Potential solo', hire: 'Self-fly hire', trial: 'Trial flight', maint: 'Maintenance' },
         kindTips: {
             dual: 'A lesson with an instructor',
-            solo: 'Student flying alone, authorised by an instructor',
+            solo: 'A dual lesson first; the student may then be sent solo, if the instructor judges it right on the day',
             hire: 'A licensed pilot hiring the aircraft',
             trial: 'A trial flight or experience voucher',
             maint: 'Aircraft out of service'
@@ -491,6 +517,12 @@
         var key = String(((date.getDay() + 6) % 7) + 1);
         return h.hasOwnProperty(key) ? h[key] : undefined;
     };
+    // does any instructor row in the current data carry time off? (1.3.8: legend only when it means something)
+    Scheduler.prototype._anyOff = function () {
+        var d = this.data, ins = (d && d.resources && d.resources.instructors) || [], i;
+        for (i = 0; i < ins.length; i++) { if (this._offOf(ins[i]).length) { return true; } }
+        return false;
+    };
     // does any row in the current data belong to a club with hours? (legend only when it means something)
     Scheduler.prototype._anyHours = function () {
         var d = this.data, res = d && d.resources || {}, lists = [res.instructors || [], res.aircraft || []], i, j;
@@ -630,12 +662,15 @@
         var L = this.L, html = '', i, k;
         for (i = 0; i < KINDS.length; i++) {
             k = KINDS[i];
-            html += '<span data-tip="' + esc(L.kindTips[k]) + '"><span class="tas-ico tas-ico--' + k + '">' + ICONS[k] + '</span>' + esc(L.kinds[k]) + '</span>';
+            // 1.3.7: a potential solo is flown dual first, so its swatch keeps the solo colour with the two-person glyph, as its chips
+            html += '<span data-tip="' + esc(L.kindTips[k]) + '"><span class="tas-ico tas-ico--' + k + '">' + ICONS[k === 'solo' ? 'dual' : k] + '</span>' + esc(L.kinds[k]) + '</span>';
         }
         html += '<span data-tip="' + esc(L.pendingTip) + '"><i class="tas-lg tas-lg--pending"></i>' + esc(L.pending) + '</span>';
         if (cls !== 'phone') { html += '<span data-tip="' + esc(L.rowColoursTip) + '"><i class="tas-lg tas-lg--rowcolour"></i>' + esc(L.rowColours) + '</span>'; }
         // "Outside opening hours" only on the timeline (the list shades nothing) and only when a row's club has hours
         if (cls !== 'phone' && this._anyHours()) { html += '<span data-tip="' + esc(L.outsideHoursTip) + '"><i class="tas-lg tas-lg--closed"></i>' + esc(L.outsideHours) + '</span>'; }
+        // 1.3.8: "Time off" only on the timeline (the list says it in words) and only when an instructor row has some
+        if (cls !== 'phone' && this._anyOff()) { html += '<span data-tip="' + esc(L.timeOffTip) + '"><i class="tas-lg tas-lg--off"></i>' + esc(L.timeOff) + '</span>'; }
         return html;
     };
     Scheduler.prototype._renderSubbar = function () {
@@ -735,15 +770,52 @@
             '<span class="tas__gact">' + esc(open ? L.collapse : L.expand) + '</span></span>' +
             (hint ? '<span class="tas__ghint">' + esc(hint) + '</span>' : '') + '</div>';
     };
+    // 1.3.8: an instructor's time off in the range, as [{s, e, title}] (Dates; empty when none)
+    Scheduler.prototype._offOf = function (ins) {
+        var off = ins && ins.off, out = [], i, s, e;
+        if (!off || !off.length) { return out; }
+        for (i = 0; i < off.length; i++) {
+            if (!off[i]) { continue; }
+            s = parseDateTime(off[i].from); e = parseDateTime(off[i].to);
+            if (s instanceof Date && e instanceof Date && !isNaN(s) && !isNaN(e) && e > s) { out.push({ s: s, e: e, title: off[i].title ? String(off[i].title) : '' }); }
+        }
+        return out;
+    };
+    // "08:30–20:00" / "all day" / "Sat 16 08:30 – Mon 18 12:00" for one piece of time off
+    Scheduler.prototype._offWhen = function (o) {
+        var L = this.L, e1 = new Date(o.e.getTime() - 1);
+        if (sameDay(o.s, e1)) { return minutesOfDay(o.s) === 0 && minutesOfDay(o.e) === 0 ? L.timeOffAllDay : hm(o.s) + '–' + (minutesOfDay(o.e) === 0 ? '24:00' : hm(o.e)); }
+        var day = function (d) { return L.weekdaysShort[d.getDay()] + ' ' + d.getDate(); };
+        if (minutesOfDay(o.s) === 0 && minutesOfDay(o.e) === 0) { return day(o.s) + ' – ' + day(e1) + ' · ' + L.timeOffAllDay; }
+        return day(o.s) + ' ' + hm(o.s) + ' – ' + day(o.e) + ' ' + hm(o.e);
+    };
+    // the hatched segments of one instructor row ('' when no time off in the range)
+    Scheduler.prototype._offHtml = function (offs) {
+        var L = this.L, html = '', i, l, r;
+        for (i = 0; i < offs.length; i++) {
+            l = this._xMin(offs[i].s); r = this._xMin(offs[i].e);
+            if (!(r > l)) { continue; }
+            html += '<div class="tas__off" style="left:' + this._pct(l) + '%;width:' + this._pct(r - l) + '%"><span class="tas__off-t">' + esc(offs[i].title || L.timeOff) + '</span></div>';
+        }
+        return html;
+    };
+    Scheduler.prototype._offTip = function (offs) {
+        var L = this.L, self = this, parts = [];
+        offs.forEach(function (o) {
+            if (self._xMin(o.e) > self._xMin(o.s)) { parts.push(L.timeOff + ' ' + self._offWhen(o) + (o.title ? ': ' + o.title : '')); }
+        });
+        return parts.join(' · ');
+    };
     Scheduler.prototype._insRow = function (ins, bookings) {
         var L = this.L, col = safeColour(ins.colour, ''), working = ins.working !== false && ins.working !== 0;
         var code = ins.code || initialsOf(ins.name);
-        var closedTip = this._closedTip(ins.club_id);
+        var offs = this._offOf(ins), offTip = this._offTip(offs);
+        var closedTip = [this._closedTip(ins.club_id), offTip].filter(function (x) { return !!x; }).join(' · ');
         var label = '<div class="tas__label tas__row-ins' + (working ? '' : ' is-off') + '"' + (col ? ' style="--tas-ic:' + col + '"' : '') + ' data-res="i:' + esc(ins.id) + '"' + (closedTip ? ' data-tip="' + esc(closedTip) + '"' : '') + '>' +
             '<span class="tas-av' + (col ? '' : ' tas-av--plain') + '" data-tip="' + esc(fmt(col ? L.theirColour : L.noColour, { name: ins.name })) + '">' + esc(code) + '</span>' +
             '<span class="tas__nm">' + esc(ins.name) + '<span class="tas__sub">' + esc(working ? L.instructor : L.notWorking) + '</span></span></div>';
         // drag-select is allowed on every instructor row (not-working ones too — the host decides what to do with the draft)
-        return label + '<div class="tas-row tas-row--ins tas__row-ins' + (this.o.canCreate ? ' can-create' : '') + '" data-res="i:' + esc(ins.id) + '" data-kind="i" data-id-res="' + esc(ins.id) + '"' + (this.o.canCreate ? ' data-tip="' + esc(L.createHintIns) + '"' : '') + '>' + this._nowHtml + this._closedHtml(ins.club_id) + this._chips(bookings, 'ins', false) + '</div>';
+        return label + '<div class="tas-row tas-row--ins tas__row-ins' + (this.o.canCreate ? ' can-create' : '') + '" data-res="i:' + esc(ins.id) + '" data-kind="i" data-id-res="' + esc(ins.id) + '"' + (this.o.canCreate ? ' data-tip="' + esc(L.createHintIns) + '"' : '') + '>' + this._nowHtml + this._closedHtml(ins.club_id) + this._offHtml(offs) + this._chips(bookings, 'ins', false) + '</div>';
     };
     Scheduler.prototype._acRow = function (ac, bookings, waitN) {
         var L = this.L, col = safeColour(ac.colour, '');
@@ -797,13 +869,18 @@
         if (kind === 'maint') { return b.notes || b.lesson || this.L.kinds.maint; }
         return b.pilot && b.pilot.name ? b.pilot.name : '';
     };
+    // 1.3.4: what the booking is (booking.what.text, else the kind's word) and its glyph class ('' = the kind's)
+    Scheduler.prototype._whatText = function (b, kind) { return b.what && b.what.text ? String(b.what.text) : this.L.kinds[kind]; };
+    Scheduler.prototype._glyphCls = function (b) { return b.what && /^[a-z]{1,20}$/.test(String(b.what.icon || '')) ? ' tas-glyph--' + b.what.icon : ''; };
     Scheduler.prototype._chipTip = function (b, kind) {
-        var L = this.L, parts = [L.kinds[kind]], ac = this.index.planes[b.plane_id], ins = this.index.ins[b.instructor_id];
+        var L = this.L, parts = [this._whatText(b, kind)], ac = this.index.planes[b.plane_id], ins = this.index.ins[b.instructor_id];
         var name = this._chipName(b, kind);
         if (name && kind !== 'maint') { parts.push(name); }
         parts.push(hm(b._s) + ' – ' + hm(b._e) + ' · ' + durationLabel((b._e - b._s) / 60000, L));
         if (ac) { parts.push(ac.reg + (ac.type ? ' ' + ac.type : '')); }
-        if (ins) { parts.push(fmt(L.withInstructor, { name: ins.name })); } else if (kind !== 'maint') { parts.push(L.noInstructor); }
+        if (ins) { parts.push(fmt(L.withInstructor, { name: ins.name })); }
+        else if (b.what && typeof b.what['with'] === 'string') { if (b.what['with']) { parts.push(b.what['with']); } }
+        else if (kind !== 'maint') { parts.push(L.noInstructor); }
         if (b.lesson) { parts.push(b.lesson); }
         if (kind === 'maint' && b.notes) { parts.push(b.notes); }
         if (b.status === 'pending') { parts.push(L.pending); }
@@ -841,7 +918,7 @@
         var style = 'left:' + this._pct(l) + '%;width:calc(' + this._pct(r - l) + '% - 3px);' + laneStyle + (acCol ? '--tas-ac:' + acCol + ';' : '');
         // glyphs are CSS masks (see .tas-chip__ico in the stylesheet) so 800 chips don't carry 800 inline SVGs
         return '<button type="button" class="' + cls + '" style="' + style + '" data-id="' + esc(b.id) + '" data-tip="' + esc(this._chipTip(b, kind)) + '">' +
-            '<span class="tas-chip__ico" data-tip="' + esc(L.kinds[kind] + (pending ? ' · ' + L.pending : '')) + '"></span>' +
+            '<span class="tas-chip__ico' + this._glyphCls(b) + '" data-tip="' + esc(this._whatText(b, kind) + (pending ? ' · ' + L.pending : '')) + '"></span>' +
             '<span class="tas-chip__nm">' + flag + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
             '<span class="tas-chip__tm">' + hm(b._s) + ' – ' + hm(b._e) + '</span>' + badge +
             '</button>';
@@ -936,12 +1013,13 @@
             for (i = 0; i < ins.length; i++) {
                 var n = ins[i], items2 = list.filter(function (b) { return +b.instructor_id === +n.id; });
                 var working = n.working !== false && n.working !== 0;
+                var offLines = this._phoneOff(n, d0, d1);   // 1.3.8: their time off that day
                 if (this.list.mine && !items2.length) { continue; }
                 if (!working && !items2.length) {
-                    html += '<div class="tas-ph__group"><div class="tas-ph__ghead is-off"><h3>' + esc(n.name) + '</h3><span class="tas-ph__count">' + esc(L.notWorking) + '</span></div></div>';
+                    html += '<div class="tas-ph__group"><div class="tas-ph__ghead is-off"><h3>' + esc(n.name) + '</h3><span class="tas-ph__count">' + esc(L.notWorking) + '</span></div>' + offLines + '</div>';
                     continue;
                 }
-                html += this._phoneGroup('i:' + n.id, n.name, '', safeColour(n.colour, ''), items2, null, false, 'instructor');
+                html += this._phoneGroup('i:' + n.id, n.name, '', safeColour(n.colour, ''), items2, null, false, 'instructor', offLines);
             }
             var loose = list.filter(function (b) { return !(+b.instructor_id > 0) && b.kind !== 'maint'; });
             if (loose.length) { html += this._phoneGroup('solo', L.soloHire, '', '', loose, null, false, 'instructor'); }
@@ -951,7 +1029,17 @@
         } else if (!html) { html = '<div class="tas-ph__empty">' + esc(L.nothingBooked) + '</div>'; }
         el.innerHTML = html;
     };
-    Scheduler.prototype._phoneGroup = function (key, title, tag, colour, items, plane, showGaps, groupBy) {
+    // 1.3.8: an instructor's time off on the viewed day [d0, d1), one line each ('' when none)
+    Scheduler.prototype._phoneOff = function (ins, d0, d1) {
+        var L = this.L, self = this, html = '';
+        this._offOf(ins).forEach(function (o) {
+            if (!(o.e > d0 && o.s < d1)) { return; }
+            var piece = { s: o.s < d0 ? d0 : o.s, e: o.e > d1 ? d1 : o.e };
+            html += '<div class="tas-ph__off"><b>' + esc(L.timeOff) + '</b><span>' + esc(self._offWhen(piece)) + (o.title ? ' · ' + esc(o.title) : '') + '</span></div>';
+        });
+        return html;
+    };
+    Scheduler.prototype._phoneGroup = function (key, title, tag, colour, items, plane, showGaps, groupBy, extra) {
         var L = this.L, g = this.geo, collapsed = !!this.list.collapsed[key], html, i;
         items = items.slice().sort(function (a, b) { return a._s - b._s; });
         var count = items.length === 1 ? L.bookingCountOne : fmt(L.bookingCount, { n: items.length });
@@ -960,6 +1048,7 @@
         if (!collapsed) {
             var d0 = parseDate(this.state.date), dayStart = new Date(d0.getTime() + g.dayStart * 60000), dayEnd = new Date(d0.getTime() + g.dayEnd * 60000);
             var cursor = dayStart;
+            if (extra) { html += extra; }   // 1.3.8: the instructor's time off that day
             if (!items.length) { html += showGaps ? this._gap(plane, dayStart, dayEnd) : '<div class="tas-ph__none">' + esc(L.nothingBooked) + '</div>'; }
             for (i = 0; i < items.length; i++) {
                 var b = items[i], onWait = +b.waiting_list > 0;
@@ -989,9 +1078,10 @@
         }
         var name = this._chipName(b, kind), acCol = ac ? safeColour(ac.colour, '') : '';
         var flag = this._flagHtml(b), flagText = flag ? String(b.flag.text) : '', flagShort = (flag && b.flag.short) ? String(b.flag.short) : '';
-        return '<button type="button" class="' + cls + (flag ? ' has-flag' : '') + '"' + (acCol ? ' style="--tas-ac:' + acCol + '"' : '') + ' data-id="' + esc(b.id) + '" aria-label="' + esc(L.kinds[kind] + (name ? ' ' + name : '') + ' ' + hm(b._s) + ' – ' + hm(b._e) + (flagText ? ' · ' + flagText : '')) + '">' +
-            '<span class="tas-card__ico"></span><span class="tas-card__nm">' + flag + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
-            '<span class="tas-card__tm">' + hm(b._s) + ' – ' + hm(b._e) + (+b.waiting_list > 0 ? ' · ' + esc(L.waitingList) : '') + (b.lesson && kind !== 'maint' ? ' · ' + esc(b.lesson) : '') + (flagShort ? ' · <span class="tas-card__flagtx">' + esc(flagShort) + '</span>' : '') + '</span>' + side + '</button>';
+        var whatLine = (!b.lesson && b.what && b.what.text) ? ' · ' + esc(String(b.what.text)) : '';   // 1.3.4: said where a lesson's title goes
+        return '<button type="button" class="' + cls + (flag ? ' has-flag' : '') + '"' + (acCol ? ' style="--tas-ac:' + acCol + '"' : '') + ' data-id="' + esc(b.id) + '" aria-label="' + esc(this._whatText(b, kind) + (name ? ' ' + name : '') + ' ' + hm(b._s) + ' – ' + hm(b._e) + (flagText ? ' · ' + flagText : '')) + '">' +
+            '<span class="tas-card__ico' + this._glyphCls(b) + '"></span><span class="tas-card__nm">' + flag + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
+            '<span class="tas-card__tm">' + hm(b._s) + ' – ' + hm(b._e) + (+b.waiting_list > 0 ? ' · ' + esc(L.waitingList) : '') + (b.lesson && kind !== 'maint' ? ' · ' + esc(b.lesson) : '') + whatLine + (flagShort ? ' · <span class="tas-card__flagtx">' + esc(flagShort) + '</span>' : '') + '</span>' + side + '</button>';
     };
 
     // ───────────────────────────── highlight ─────────────────────────────

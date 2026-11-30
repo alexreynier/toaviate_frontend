@@ -76,15 +76,24 @@ function CffV2Data($http, $q, InsCore, CaaFormsService, CfmV2Data, LogbookEndors
     var LABELS = {
         total_hours_validity: 'Total hours in the validity period', total_hours_12m: 'Total hours in the last 12 months',
         pic_hours_12m: 'Hours as pilot in command, last 12 months', ato_dto_name: 'Training organisation', ato_dto_ref: 'Organisation reference',
-        purpose: 'What the copy is for', document_notes: 'Notes about the documents'
+        purpose: 'What the copy is for', document_notes: 'Notes about the documents',
+        /* 28 Nov 2026 (caatpl): SRG2129 in examiner.html's words */
+        failure_rows: 'Sections to fly again', retest_details: 'Further training'
     };
     var REVAL_LABELS = { previous_expiry_date: 'Rating runs out on' };
-    var GROUPS = { 'Test details': 'The test', 'Aircraft / FSTD': 'Aircraft' };
+    var GROUPS = { 'Test details': 'The test', 'Aircraft / FSTD': 'Aircraft', 'Failure details': 'Not passed',
+        'Training organisation': 'Section 3 of the form: the training organisation' };
     var OPTION_WORDS = { reval_proficiency_check: 'Revalidation or proficiency check' };
-    /* where a box came from → [words, icon]; {first} = the member's first name */
+    /* where a box came from → [words, icon]; {first} = the member's first name.
+       28 Nov 2026 (caatpl, examiner.html's words): a form prepared from a skill test says `booking` (the test as arranged),
+       `bookin` (the times from the book-in), `result` (the examiner's result: typed, so not "records") and `earlier` (a
+       retest's first attempt; the detail is its date). The detail of `bookin` and `club` belongs with the value ("13:36 ·
+       brakes off", "UK.DTO.0123 · DTO"), not the chip. */
     var ORIGIN = { profile: ['{first}’s profile', 'fa-id-badge'], licence: ['Licence on file', 'fa-id-card'], rating: ['Rating on file', 'fa-id-card'],
         logbook: ['{first}’s logbook', 'fa-book'], records: ['Training records', 'fa-graduation-cap'], tags: ['Flight tags', 'fa-tags'],
-        course: ['The course', 'fa-graduation-cap'], club: ['Club details', 'fa-building'] };
+        course: ['The course', 'fa-graduation-cap'], club: ['Club details', 'fa-building'],
+        booking: ['The booking', 'fa-calendar-check'], bookin: ['{first}’s book-in', 'fa-plane-arrival'], earlier: ['The first attempt', 'fa-history'] };
+    var VALUE_DETAIL = { bookin: true, club: true };
     var RES = { pass: { tone: 'good', t: 'Pass', ic: 'fa-check' }, fail: { tone: 'bad', t: 'Fail', ic: 'fa-times' }, na: { tone: 'muted', t: 'Not taken', ic: '' }, '': { tone: 'muted', t: 'Not marked', ic: '' } };
     var schemaCache = {};
 
@@ -93,7 +102,8 @@ function CffV2Data($http, $q, InsCore, CaaFormsService, CfmV2Data, LogbookEndors
         // words
         roleThe: roleThe, list: list, plural: plural, hm: C.hm, first: C.firstName, fDate: C.fDate, fDay: C.fDay, fDayLong: C.fDayLong, fTime: C.fTime,
         when: when, size: size, initials: C.initials, me: C.me, myId: C.myId, empty: empty, parseHours: CaaFormsService.parseHours, why: why,
-        typeWords: typeWords, schema: schema, readSections: readSections, srcChip: srcChip, fmtValue: fmtValue, matrix: matrix, elig: elig, ext: ext,
+        typeWords: typeWords, schema: schema, readSections: readSections, srcChip: srcChip, fmtValue: fmtValue, matrix: matrix, allPassed: allPassed, elig: elig, ext: ext,
+        hotSection: hotSection, hidden: hidden,
         // the page
         page: page, pages: pages, save: save, submit: submit, sign: sign, decline: decline, revert: revert, cancel: cancel, remind: remind,
         sendExternal: sendExternal, resendExternal: resendExternal, caaSent: caaSent, caaUndo: caaUndo,
@@ -105,7 +115,9 @@ function CffV2Data($http, $q, InsCore, CaaFormsService, CfmV2Data, LogbookEndors
     return S;
 
     // ── words ──
-    function empty(v) { return v === '' || v === null || v === undefined; }
+    function empty(v) { return v === '' || v === null || v === undefined || (angular.isArray(v) && !v.some(rowFilled)); }
+    /* a row of a table box (SRG2129's reasons) with anything typed in it */
+    function rowFilled(r) { return !!r && Object.keys(r).some(function (k) { return k.charAt(0) !== '$' && String(r[k] === null || r[k] === undefined ? '' : r[k]).trim() !== ''; }); }
     function roleThe(r) { return r === 'hot' ? 'the Head of Training' : 'the ' + String(ROLE[r] || r || '').toLowerCase(); }
     function list(a) { a = (a || []).filter(Boolean); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : (a[0] || ''); }
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
@@ -127,10 +139,11 @@ function CffV2Data($http, $q, InsCore, CaaFormsService, CfmV2Data, LogbookEndors
     function schema(formType) {
         if (schemaCache[formType]) { return schemaCache[formType]; }
         var reval = CaaFormsService.isRevalType(formType);
-        var groups = angular.copy(CaaFormsService.schema(formType)).map(function (g) {
+        var groups = angular.copy(CaaFormsService.schema(formType, true)).map(function (g) {
             g.title = GROUPS[g.title] || g.title;
             g.fields.forEach(function (d) {
-                d.label = (reval && REVAL_LABELS[d.key]) || LABELS[d.key] || d.label;
+                /* section 3 of a skill test report (group 'org') keeps the schema's words: "Organisation", "Approval reference" */
+                d.label = (reval && REVAL_LABELS[d.key]) || (g.key !== 'org' && LABELS[d.key]) || d.label;
                 if (d.type === 'select') {
                     d.opts = (d.options || []).map(function (o) { return { v: o, t: OPTION_WORDS[o] || (d.optionLabels && d.optionLabels[o]) || o }; });
                 }
@@ -148,44 +161,103 @@ function CffV2Data($http, $q, InsCore, CaaFormsService, CfmV2Data, LogbookEndors
         if (d.type === 'select') { var o = (d.opts || []).filter(function (x) { return x.v === v; })[0]; return { v: o ? o.t : String(v) }; }
         return { v: String(v) };
     }
-    /* where a box came from: { rec, ic, l, d } or null (empty box · source not recorded) */
-    function srcChip(src, subjectFirst, meId) {
+    /* where a box came from: { rec, ic, l, d, vs } or null (empty box · source not recorded). d = a short count beside the
+       chip ("58 flights"); vs = words that go with the value instead ("brakes off"). */
+    /* you (29 Nov 2026, polish fix "shared"): the reader is the member the form is about: "Your profile", never "B28’s profile" */
+    function srcChip(src, subjectFirst, meId, you) {
         if (!src || src.origin === 'unknown') { return null; }
+        var by = src.by || {}, mine = meId && +by.user_id === +meId;
         if (src.origin === 'typed') {
-            var by = src.by || {}, mine = meId && +by.user_id === +meId;
             return { rec: false, ic: 'fa-keyboard', l: mine ? 'Typed by you' : 'Typed by ' + (C.firstName(by.name) || 'hand') };
         }
-        var L = ORIGIN[src.origin] || ['ToAviate’s records', 'fa-database'];
-        return { rec: true, ic: L[1], l: L[0].replace('{first}', subjectFirst || 'The member'), d: src.detail || null };
+        if (src.origin === 'result') {   // its detail goes with the value: "cut to fit the form: the first 2,000 characters …" (caatpl fix)
+            return { rec: false, ic: 'fa-poll', l: mine ? 'Your result' : (C.firstName(by.name) ? C.firstName(by.name) + '’s result' : 'The examiner’s result'), vs: src.detail || null };
+        }
+        var L = ORIGIN[src.origin] || ['ToAviate’s records', 'fa-database'], l = you ? L[0].replace('{first}’s', 'Your') : L[0].replace('{first}', subjectFirst || 'The member');
+        if (src.origin === 'earlier') {   // "The first attempt, 22 Oct" (the year only when it is not this year's)
+            var ed = src.detail ? C.fDate(src.detail) : '';
+            if (ed && ed.slice(-4) === String(new Date().getFullYear())) { ed = ed.slice(0, -5); }
+            return { rec: true, ic: L[1], l: l + (ed ? ', ' + ed : '') };
+        }
+        if (VALUE_DETAIL[src.origin]) { return { rec: true, ic: L[1], l: l, vs: src.detail || null }; }
+        return { rec: true, ic: L[1], l: l, d: src.detail || null };
+    }
+    /* a box the page leaves out (caatpl fix, 28 Nov 2026): SRG2129's old "Failed items" block once a reasons row is filled in
+       (the PDF then never prints it: hideWith), and a first attempt's empty retest rows (hideEmpty, when reading) */
+    function hidden(d, data, editing) {
+        if (d.hideWith && angular.isArray((data || {})[d.hideWith]) && data[d.hideWith].some(rowFilled)) { return true; }
+        return !editing && !!d.hideEmpty && empty((data || {})[d.key]);
+    }
+    /* What an EMPTY box's line says after its reason: only what can still happen, for THIS reader (29 Nov 2026, polish fix
+       caaform r1; Fable 5.2: "You are still filling the form in" to an examiner with no box to type in, "… by taking the form back
+       to a draft" to people who can't, and on completed forms). The facts come with the box (CaaFormsV2::boxes_out): done, and on
+       a skill-test form skill / from ('bookin' | 'profile') / fills (still fills in by itself) / booked_in / frozen (signed). */
+    function missTail(o, d, b) {
+        var first = o.subjectFirst || 'the member', isSub = !!o.isSubject;
+        if (b && b.done) { return 'It is blank on the finished form.'; }
+        if (b && b.skill) {
+            if (b.fills && b.from === 'bookin') { return isSub ? 'It fills in from your book-in once you have booked in.' : 'It fills in from ' + first + '’s book-in once ' + first + ' has booked in.'; }
+            if (b.fills && b.from === 'profile') { return isSub ? 'Add it under My Account → Profile and it fills in here.' : 'It fills in from ' + first + '’s profile once it is added there.'; }
+            var why = !b.frozen && b.from === 'bookin' && b.booked_in ? (isSub ? 'It is not on your book-in.' : 'It is not on ' + first + '’s book-in.') + ' ' : '';
+            if (b.frozen) {
+                return o.manage ? 'To add it, take the form back to a draft (signatures so far are cancelled)' + (b.from ? ': it then fills in again from the ' + (b.from === 'bookin' ? 'book-in' : 'profile') + '.' : '.')
+                    : o.outsider ? 'If it matters, decline and say so.' : 'It prints blank: the form was signed without it. Only the Head of Training or an admin can take the form back to a draft to add it.';
+            }
+            if (!o.manage) { return why + 'It prints blank.'; }
+            return why + (o.locked ? 'To add it, take the form back to a draft.' : 'Type it in while the form is a draft.');
+        }
+        return o.locked
+            ? (o.manage ? 'To add it, take the form back to a draft (signatures so far are cancelled).' : o.outsider ? 'If it matters, decline and say so.' : o.mine ? 'You can add it by taking the form back to a draft.' : (o.initiator || 'Whoever started it') + ' can add it by taking the form back to a draft.')
+            : (isSub && d.key === 'caa_reference_number' ? 'Add it under My Account → Profile and it fills in here.' : o.mine ? 'You are still filling the form in.' : (o.initiator || 'Whoever started it') + ' is still filling the form in.');
     }
     /* The form read through, section by section (the page when it isn't being edited, and the public page).
-       o = { form_data, sources, boxes, form_type, locked, manage, outsider, isSubject, initiator, subjectFirst, meId } */
+       o = { form_data, sources, boxes, form_type, locked, manage, outsider, isSubject, initiator, mine, subjectFirst, meId }
+       mine = the reader started the form (29 Nov 2026, final review): the lines then say "You", never their own name */
     function readSections(o) {
         var data = o.form_data || {}, boxes = o.boxes || {};
         return schema(o.form_type).map(function (g, gi) {
             var miss = 0;
             var rows = g.fields.map(function (d) {
                 var v = data[d.key], b = boxes[d.key] || null, f;
+                if (hidden(d, data)) { return null; }
                 if (d.type === 'bool') { return { k: d.key, l: d.label, v: fmtValue(d, v).v }; }
                 if (empty(v)) {
                     if (d.type === 'textarea') { return null; }
                     if (!b || b.state === 'optional' || b.state === 'tick') { return { k: d.key, l: d.label, na: true, v: 'Left empty', sm: b && b.ok ? '· ' + b.ok : '' }; }
                     miss++;
-                    var tail = o.locked
-                        ? (o.manage ? 'To add it, take the form back to a draft (signatures so far are cancelled).' : o.outsider ? 'If it matters, decline and say so.' : (o.initiator || 'Whoever started it') + ' can add it by taking the form back to a draft.')
-                        : (o.isSubject && d.key === 'caa_reference_number' ? 'Add it under My Account → Profile and it fills in here.' : (o.initiator || 'Whoever started it') + ' is still filling the form in.');
-                    return { k: d.key, l: d.label, miss: true, v: 'Not filled in', why: ((b && b.why) || 'Not filled in.') + ' ' + tail };
+                    return { k: d.key, l: d.label, miss: true, v: 'Not filled in', why: ((b && b.why) || 'Not filled in.') + ' ' + missTail(o, d, b) };
+                }
+                var chip = srcChip((o.sources || {})[d.key], o.subjectFirst, o.meId, !!o.isSubject);
+                /* a table box (SRG2129's reasons for failure): one line per row, as the CAA's table prints them */
+                if (d.type === 'rows') {
+                    return v.filter(rowFilled).map(function (r, i) {
+                        return { k: d.key + '.' + i, l: 'Section ' + (r.section || '?') + (r.sub ? ' · ' + r.sub : ''), v: r.reason || 'No reason given', na: !r.reason, chip: i === 0 ? chip : null };
+                    });
                 }
                 f = fmtValue(d, v);
-                return { k: d.key, l: d.label, v: f.v, sm: f.sm, long: d.type === 'textarea', chip: srcChip((o.sources || {})[d.key], o.subjectFirst, o.meId) };
+                if (chip && chip.vs) { f.sm = (f.sm ? f.sm + ' ' : '') + '· ' + chip.vs; }
+                return { k: d.key, l: d.label, v: f.v, sm: f.sm, long: d.type === 'textarea', chip: chip };
             }).filter(Boolean);
-            return { gi: gi, id: 'cff-sec-' + gi, t: (gi + 1) + ' · ' + g.title, icon: g.icon || 'fa-list', rows: rows, miss: miss };
+            rows = [].concat.apply([], rows.map(function (r) { return angular.isArray(r) ? r : [r]; }));
+            return { gi: gi, id: 'cff-sec-' + gi, key: g.key || '', t: (gi + 1) + ' · ' + g.title, icon: g.icon || 'fa-list', rows: rows, miss: miss };
         });
     }
-    /* a skill test's sections and items: SRG2128 / SRG2130 = sections 1–6 × a–h; SRG1157 / SRG1176 = the printed item ids */
-    function matrix(formType) {
+    /* a skill test's sections and items: SRG2128 / SRG2130 = sections 1–6 × a–h; SRG1157 / SRG1176 = the printed item ids.
+       28 Nov 2026 (caatpl): the grid comes from the page read's type.matrix when there is one ({sections, letters, na}:
+       the NPPL(A) report is 5 × a–i; the cells the CAA pre-prints "N/A" are drawn as such and never tapped); else as before.
+       t = the page read's type (or a form type, as before). */
+    function matrix(t) {
+        var formType = angular.isObject(t) ? t.form_type : t, M = angular.isObject(t) ? t.matrix : null;
+        if (M && M.sections && M.letters) {
+            var letters = String(M.letters).split(''), na = {};
+            (M.na || []).forEach(function (c) { na[c] = true; });
+            return { kind: 'letters', n: M.sections.length, wide: letters.length > 8, rows: M.sections.map(function (n) {
+                n = String(n);
+                return { key: n, label: 'Section ' + n, cells: letters.map(function (l) { return { id: n + l, l: l, pre: !!na[n + l] }; }) };
+            }) };
+        }
         if (CaaFormsService.isMatrixType(formType)) {
-            return { kind: 'letters', rows: CaaFormsService.matrix.sections.map(function (n) {
+            return { kind: 'letters', n: CaaFormsService.matrix.sections.length, rows: CaaFormsService.matrix.sections.map(function (n) {
                 return { key: n, label: 'Section ' + n, cells: CaaFormsService.matrix.letters.map(function (l) { return { id: n + l, l: l }; }) };
             }) };
         }
@@ -193,6 +265,25 @@ function CffV2Data($http, $q, InsCore, CaaFormsService, CfmV2Data, LogbookEndors
         if (!g) { return null; }
         return { kind: 'grid', rows: g.map(function (s) { return { key: s.key, label: s.label.replace(/\s+—.*$/, ''), sub: s.label.replace(/^[^—]*—\s*/, ''), cells: s.items.map(function (i) { return { id: i, l: i }; }) }; }) };
     }
+    /* "All six sections passed" when every section taken is a pass (a section not taken, e.g. the multi-engine section on a
+       single-engine test, is left out of the count), else '' */
+    function allPassed(mx, cellOf) {
+        var NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];   // inside: code after `return S` never runs
+        if (!mx || mx.kind !== 'letters') { return ''; }
+        var taken = mx.rows.filter(function (r) { return cellOf(r.key) !== 'na'; });
+        if (!taken.length || !taken.every(function (r) { return cellOf(r.key) === 'pass'; })) { return ''; }
+        var n = taken.length;
+        return n === 1 ? 'The section passed' : 'All ' + (NUM[n] || n) + ' sections passed';
+    }
+    /* the part of the form the Head of Training completes, from type.hot_section ("section 3, the training organisation"):
+       { sec: 'section 3', what: 'the training organisation' } or null (the form only has them countersign) */
+    function hotSection(type) {
+        var h = type && type.hot_section ? String(type.hot_section) : '';
+        if (!h) { return null; }
+        var i = h.indexOf(',');
+        return { sec: i > -1 ? h.slice(0, i).trim() : h, what: i > -1 ? h.slice(i + 1).trim() : '' };
+    }
+
     /* the revalidation check, for the card (form.elig: frozen at sending, live on a draft) */
     function elig(e, o) {
         if (!e) { return null; }
@@ -399,7 +490,10 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         vm.subjectFirst = (f.subject && (f.subject.first_name || D.first(f.subject.name))) || 'the member';
         vm.initiator = (f.initiator && f.initiator.name) || 'Whoever started it';
         vm.isIns = V.zone === 'instructor';
-        vm.signedBy = D.list(((f.type && f.type.roles) || []).map(function (r) { return r === 'applicant' ? 'the applicant' : r === 'hot' ? 'the Head of Training' : 'an ' + String(D.ROLE[r] || r).toLowerCase(); }));
+        /* a skill-test form: in signing order, its examiner first (29 Nov 2026, polish) */
+        var SO0 = { examiner: 0, instructor: 0, applicant: 1, hot: 2 };
+        vm.signedBy = D.list(((f.type && f.type.roles) || []).slice().sort(function (a, b) { return f.skill_test ? SO0[a] - SO0[b] : 0; }).map(function (r) {
+            return r === 'applicant' ? 'the applicant' : r === 'hot' ? 'the Head of Training' : f.skill_test ? 'the test’s ' + String(D.ROLE[r] || r).toLowerCase() : 'an ' + String(D.ROLE[r] || r).toLowerCase(); }));
         if (f.status === 'cancelled') {
             vm.st = 'cancelled';
             var c = f.cancelled || {};
@@ -408,16 +502,31 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         }
         vm.edit = !!vm.actions.can_edit && f.status === 'draft';
         vm.locked = f.status !== 'draft';
+        /* 28 Nov 2026 (caatpl): the part the Head of Training completes (SRG2128 section 3) and the skill test the form was
+           prepared from (its examiner signs first, then the applicant, then the Head of Training) */
+        vm.hs = D.hotSection(f.type);
+        vm.linked = f.skill_test || null;
         vm.sigs = (f.signatures || []).map(boxView);
+        if (vm.linked) {   // in the order they sign: the examiner, the applicant, the Head of Training
+            var SO = { examiner: 0, instructor: 0, applicant: 1, hot: 2 };
+            vm.sigs.sort(function (a, b) { return (SO[a.b.role] || 0) - (SO[b.b.role] || 0); });
+        }
         vm.signedN = vm.sigs.filter(function (b) { return b.b.status === 'signed'; }).length;
         vm.schema = D.schema(f.type.form_type);
-        vm.mx = D.matrix(f.type.form_type);
+        vm.mx = D.matrix(f.type);
         if (vm.mx && !vm.edit && !(f.form_data && f.form_data.sections)) { vm.mx = null; }
+        /* 29 Nov 2026 (polish): the grid is part of the result, so it sits straight after the section that holds the result
+           (examiner.html page 6), not after section 3 (the training organisation); null = after every section, as before */
+        vm.mxAt = null;
+        if (vm.mx) { vm.schema.some(function (g, gi) { if (g.fields.some(function (d) { return d.key === 'result'; })) { vm.mxAt = gi; return true; } return false; }); }
+        /* where the item marks came from: their own source, else (a form prepared from a skill test) the result's */
+        vm.mxChip = D.srcChip((f.sources || {}).sections || (vm.linked ? (f.sources || {}).result : null), vm.subjectFirst, me);
         vm.el = D.elig(f.elig, { meId: me });
         vm.hours = f.hours ? hoursView(f.hours) : null;
         vm.files = (f.files || []).map(function (x) { return { x: x, sub: (x.original_name || '') + ' · ' + D.size(x.file_size) }; });
         vm.secs = D.readSections({ form_data: f.form_data, sources: f.sources, boxes: f.boxes, form_type: f.type.form_type, locked: vm.locked,
-            manage: !!(vm.actions.can_revert || vm.actions.can_cancel), isSubject: !!V.is_subject, initiator: vm.initiator, subjectFirst: vm.subjectFirst, meId: me });
+            manage: !!(vm.actions.can_revert || vm.actions.can_cancel), isSubject: !!V.is_subject, initiator: vm.initiator, mine: !!V.is_initiator, subjectFirst: vm.subjectFirst, meId: me });
+        hotRow(f, V);
         vm.notes = notes(f, V);
         vm.hist = history(P.history || [], f, V);
         vm.doc = docView(f);
@@ -425,7 +534,8 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         if (vm.edit) {
             if (!vm.draft || vm.draftFor !== f.id + ':' + f.updated_at) { seedDraft(f); }
             if (vm.who.mode === 'any' && !vm.whoTouched) { vm.who.mode = vm.actions.me_as_signer ? 'me' : 'any'; }
-            vm.signerRole = (f.type.roles || []).filter(function (r) { return r === 'instructor' || r === 'examiner'; })[0] || null;
+            /* a form prepared from a skill test: the server names the test's examiner, so there is nobody to choose */
+            vm.signerRole = vm.linked ? null : ((f.type.roles || []).filter(function (r) { return r === 'instructor' || r === 'examiner'; })[0] || null);
             if (vm.signerRole && !vm.instructors) { loadInstructors(f.club.id); }
             recheck();
         } else {
@@ -435,6 +545,50 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         vm.primary = primary(f, V);
         vm.track = track(f, V);
         vm.st = 'ready';
+    }
+
+    /* section 3 of a skill test report (group 'org'), read through: its last line is who completes and signs it, the Head
+       of Training (examiner.html: "Kate Ellis, Head of Training · after Hana" / "· signed", from the club's details) */
+    function hotRow(f) {
+        var g = vm.hs && hasRole('hot') ? (vm.secs || []).filter(function (s) { return s.key === 'org'; })[0] : null;
+        if (!g) { return; }
+        var box = vm.sigs.filter(function (x) { return x.b.role === 'hot'; })[0], b = box ? box.b : null;
+        var before = vm.sigs.filter(function (x) { return x.b.role !== 'hot' && x.b.status === 'pending'; }).map(function (x) { return x.you ? 'you' : x.first; });   // "after you", never the reader's own name (polish fix)
+        var sm = !b ? '· signs last' : b.status === 'signed' ? '· signed' : b.status === 'declined' ? '· declined' : before.length ? '· after ' + D.list(before) : '· now';
+        g.rows.push({ k: 'hot_box', l: 'Completed and signed by', v: hotName() + ', Head of Training', sm: sm, chip: { rec: true, ic: 'fa-building', l: 'Club details' } });
+        /* the card's pill (examiner.html): "Signed" once the Head of Training has signed, "After you" to a signer still to sign */
+        var mineFirst = vm.sigs.some(function (x) { return x.you && x.b.role !== 'hot' && x.b.status === 'pending'; });
+        g.pill = b && b.status === 'signed' ? { tone: 'good', ic: 'fa-check', t: 'Signed' } : mineFirst ? { tone: 'muted', t: 'After you' } : null;
+    }
+    /* caatpl fix (review 7): the roles the form is signed in = its own boxes once it is sent (an SRG2128 sent before 28 Nov
+       2026 has no Head of Training box and completes without one), the type's on a draft (sending makes the boxes) */
+    function hasRole(r) {
+        if (vm.f.status === 'draft' || !(vm.sigs || []).length) { return (vm.f.type.roles || []).indexOf(r) > -1; }
+        return vm.sigs.some(function (x) { return x.b.role === r; });
+    }
+    /* the Head of Training by name: who signed the box, else the club's */
+    function hotName() {
+        var box = (vm.sigs || []).filter(function (x) { return x.b.role === 'hot'; })[0];
+        return (box && box.b.status === 'signed' && box.b.signer && box.b.signer.name) || (vm.f.hot && vm.f.hot.name) || 'The Head of Training';
+    }
+    /* "Kate Ellis, the Head of Training," in a sentence, or "the Head of Training" when the club has none named */
+    function hotThe() { var n = hotName(); return n === 'The Head of Training' ? 'the Head of Training' : n + ', the Head of Training,'; }
+    /* a skill-test form's examiner: the test's examiner named on its box once it is sent, else whoever prepared it (only the
+       test's examiner can) — caatpl fix, review 20 */
+    function examinerName() {
+        var box = (vm.sigs || []).filter(function (x) { return x.b.role === 'examiner'; })[0], s = box && box.b.signer;
+        return (s && s.user_id && (s.account_name || s.name)) || vm.initiator;
+    }
+    /* who gets the finished PDF by e-mail: the member, whoever started it and everyone who signed with an account (28 Nov);
+       a completed form says who really got it (form.kept, kept with its "completed" step since the caatpl fix) */
+    function mailedTo() {
+        var k = vm.f.status === 'completed' && vm.f.kept;
+        if (k && (k.emailed_to || []).length) { return uniq(k.emailed_to.slice()); }
+        var a = [vm.f.subject && vm.f.subject.name, vm.initiator];
+        (vm.sigs || []).forEach(function (x) { if (!x.b.external && x.b.signer && x.b.signer.user_id) { a.push(x.b.role === 'applicant' ? vm.f.subject.name : x.w.n); } });
+        var hn = hotName();
+        if (hasRole('hot') && hn !== 'The Head of Training') { a.push(hn); }
+        return uniq(a);
     }
 
     /* the instructor zone (body[data-zone]) for an instructor or the Head of Training, nothing for the member (the mockup) */
@@ -469,10 +623,12 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         else { w = { n: 'Any instructor at the club', ic: 'fa-users', any: true }; }
         var you = (s.user_id && +s.user_id === me) || (b.role === 'applicant' && V.is_subject);
         var x = { b: b, w: w, you: !!you, first: D.first(w.n), role: D.ROLE[b.role] || b.role, the: D.roleThe(b.role), mine: !!b.can_sign };
-        x.roleSub = x.role + (b.role === 'applicant' ? ' · the member the form is about' : '');
+        x.roleSub = x.role + (b.role === 'applicant' ? ' · the member the form is about' : b.role === 'hot' && vm.hs ? ' · completes ' + vm.hs.sec : '');
         if (b.status === 'signed') {
             x.pill = { tone: 'good', t: 'Signed ' + D.when(b.signed_at), ic: 'fa-check' };
             x.line = (s.name || w.n) + (s.number ? ' · No. ' + s.number : '') + (b.external ? ' · from the e-mailed link' : '');
+            /* caatpl fix (review 8): signed on paper, the scan attached (opened in the document viewer) */
+            if (b.paper_file_id) { x.paper = (f.files || []).filter(function (y) { return +y.id === +b.paper_file_id; })[0] || { id: b.paper_file_id, document_label: 'Signed on paper' }; }
         } else if (b.status === 'declined') {
             x.pill = { tone: 'bad', t: 'Declined' + (b.signed_at ? ' ' + D.fDay(b.signed_at) : ''), ic: 'fa-times-circle' };
         } else if (b.external) {
@@ -480,13 +636,17 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
             x.pill = x.ext.dead ? { tone: 'bad', t: 'The link ran out ' + x.ext.runsDay, ic: 'fa-unlink' } : { tone: 'pend', t: 'E-mailed ' + x.ext.sentDay, ic: 'fa-envelope' };
             x.line = x.ext.line;
         } else {
-            x.pill = !b.live ? { tone: 'muted', t: f.status === 'declined' ? 'Not signed' : 'After the others' } : b.can_sign ? { tone: 'warn', t: 'Waiting for you', ic: 'fa-pen-nib' }
+            x.pill = !b.live ? { tone: 'muted', t: f.status === 'declined' ? 'Not signed' : b.waits_for_examiner ? 'After the examiner' : 'After the others' } : b.can_sign ? { tone: 'warn', t: 'Waiting for you', ic: 'fa-pen-nib' }
                 : w.any ? { tone: 'pend', t: 'Nobody named', ic: 'fa-users' } : { tone: 'info', t: 'Waiting', ic: 'fa-hourglass-half' };
             if (b.live && !b.can_sign) {
                 x.line = w.any ? 'It shows in every instructor’s “To sign” list; the first to sign it takes it.'
                     : b.role === 'hot' ? 'Asked by e-mail ' + D.fDay(b.asked_at) + ' · a deputy can countersign instead.'
                     : 'Asked by e-mail ' + D.fDay(b.asked_at) + (b.reminded_at ? ' · reminded ' + D.when(b.reminded_at) : '') + (b.role === 'applicant' && V.is_subject && V.read_only ? ' · you can’t sign: your membership has ended' : '') + '.';
+            } else if (b.waits_for_examiner) {   // caatpl fix (review 5): a skill-test form's applicant is asked once the examiner has signed
+                x.line = 'Asked by e-mail once the examiner has signed.';
             }
+            /* caatpl fix (review 11): the applicant's membership has ended, so they can't sign (the server says READ_ONLY) */
+            if (b.member_ended && !V.is_subject) { x.line = (x.line ? x.line + ' ' : '') + 'Their membership of ' + ((f.club && f.club.title) || 'the club') + ' has ended, so they can’t sign it until it is renewed.'; }
         }
         if (b.email_failed_at && b.status === 'pending') { x.failed = 'The last e-mail to ' + (w.ext ? 'them' : x.first) + ' could not be sent (' + D.when(b.email_failed_at) + '). Tell them yourself' + (b.can_remind ? ', or remind them again.' : '.'); }
         x.remindedWait = !b.can_remind && b.remind_after && b.live && !w.ext && b.role !== 'hot' && (vm.actions.can_revert || vm.actions.can_cancel) ? 'Reminded ' + D.when(b.reminded_at) + ': you can remind again ' + D.when(b.remind_after) : '';
@@ -501,11 +661,23 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
     /* what happens after this box is signed */
     function afterSign(b) {
         var rest = vm.sigs.filter(function (x) { return x.b !== b && x.b.status === 'pending'; }), others = rest.filter(function (x) { return x.b.role !== 'hot'; });
-        if (others.length) { return 'Then it waits for ' + D.list(others.map(function (x) { return x.w.any ? 'any instructor at the club' : x.w.n; })) + '.'; }
-        if (rest.length) { return 'Then it goes to ' + ((vm.f.hot && vm.f.hot.name) || 'the Head of Training') + ', the Head of Training, to countersign.'; }
-        return 'Yours is the last signature: the form is then complete, and ' + D.list(uniq([vm.f.subject && vm.f.subject.name, vm.initiator])) + ' get the PDF by e-mail.';
+        var hotLeft = rest.length > others.length, hs = vm.hs;
+        if (others.length) {
+            return 'Then it waits for ' + D.list(others.map(function (x) { return x.w.any ? 'any instructor at the club' : x.w.n; })) + '.'
+                + (hotLeft && hs ? ' After that ' + hotThe() + ' completes ' + hs.sec + '.' : '');
+        }
+        if (rest.length) { return 'Then ' + (hs ? hotThe() + ' completes ' + hs.sec + ' and countersigns.' : 'it goes to ' + ((vm.f.hot && vm.f.hot.name) || 'the Head of Training') + ', the Head of Training, to countersign.'); }
+        return 'Yours is the last signature: the form is then complete, and ' + D.list(youIn(mailedTo())) + ' get the PDF by e-mail.';
     }
     function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+    /* a list of full names the reader may be in: their own becomes "you", first (29 Nov 2026, polish fix "shared": the member read
+       "E-mailed to B28" about their own form) */
+    function youIn(a) {
+        var u = D.me() || {}, full = ((u.first_name || '') + ' ' + (u.last_name || '')).trim();
+        if (vm.viewer && vm.viewer.is_subject && vm.f && vm.f.subject && vm.f.subject.name) { full = vm.f.subject.name; }
+        var hit = false, out = (a || []).filter(function (n) { var me = !!full && n === full; if (me) { hit = true; } return !me; });
+        return hit ? ['you'].concat(out) : out;
+    }
     function myBox() { return vm.sigs.filter(function (x) { return x.b.can_sign; })[0] || null; }
 
     // ── ONE status, in the words of the two list pages, plus what happens next ──
@@ -513,7 +685,9 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         var mine = myBox(), pend = vm.sigs.filter(function (x) { return x.b.status === 'pending' && x.b.role !== 'hot'; }), dec = vm.sigs.filter(function (x) { return x.b.status === 'declined'; })[0];
         var signs = (f.type.roles || []).indexOf('applicant') > -1, manage = !!(vm.actions.can_revert || vm.actions.can_cancel || vm.actions.can_edit);
         if (f.status === 'draft') {
-            if (vm.edit) { return { tone: 'pend', word: 'Draft', ic: 'fa-pen', head: 'Not sent yet: nobody has been asked to sign', next: 'Check what ToAviate filled in, add what is missing, then send it for signatures. Until then only you' + (V.is_hot ? '' : ', the Head of Training') + ' and ' + vm.subjectFirst + ' can see it.' }; }
+            /* who can see a draft: you, whoever started it (29 Nov 2026, polish: the Head of Training editing someone else's draft
+               was told "only you and Hana"), the Head of Training and the member */
+            if (vm.edit) { return { tone: 'pend', word: 'Draft', ic: 'fa-pen', head: 'Not sent yet: nobody has been asked to sign', next: 'Check what ToAviate filled in, add what is missing, then send it for signatures. Until then only ' + D.list(['you', V.is_initiator ? '' : vm.initiator, V.is_hot ? '' : 'the Head of Training', vm.subjectFirst]) + ' can see it.' }; }
             return { tone: 'pend', word: 'Being prepared', ic: 'fa-pen', head: vm.initiator + ' is preparing this form' + (V.is_subject ? ' for you' : ''),
                 next: V.is_subject ? (signs ? 'There is nothing for you to do yet. You get an e-mail when it needs your signature.' : 'You don’t sign this form. You get the finished PDF by e-mail once it is complete.') : 'Nothing to do until it is sent for signatures.' };
         }
@@ -525,19 +699,30 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
             return { tone: 'good', word: 'Completed', ic: 'fa-check', head: 'Every signature is in',
                 next: 'Completed ' + D.when(f.completed_at) + '. The PDF is the official ' + (vm.t.code ? 'CAA form' : vm.t.fam === 'copy' ? 'certified copy' : 'certificate') + ' with ' + (vm.sigs.length > 1 ? 'every signature' : 'the signature') + ' on it' + (V.is_subject ? ': download it for your records or your CAA application.' : '.') };
         }
+        var hs = vm.hs;
         if (mine) {
+            /* 28 Nov 2026 (caatpl): the Head of Training completes section 3 of a skill test report (examiner.html's words) */
+            if (mine.b.role === 'hot' && hs) { return { tone: 'warn', word: 'Needs your signature', ic: 'fa-stamp', head: 'Complete ' + hs.sec + ' and countersign', next: 'As Head of Training, for ' + ((f.club && f.club.title) || 'the club') + '. Read it through first. ' + afterSign(mine.b) }; }
             if (mine.b.role === 'hot') { return { tone: 'warn', word: 'Needs your countersignature', ic: 'fa-stamp', head: 'Waiting for you to countersign', next: 'Read it through, then countersign as the Head of Training. ' + afterSign(mine.b) }; }
             return { tone: 'warn', word: 'Needs your signature', ic: 'fa-pen-nib', head: 'Your signature is needed as ' + mine.the, next: 'Read it through, then sign. ' + afterSign(mine.b) };
         }
-        if (f.status === 'awaiting_hot') { return { tone: 'info', word: 'With the Head of Training', ic: 'fa-user-tie', head: 'Waiting for ' + ((f.hot && f.hot.name) || 'the Head of Training') + ' to countersign', next: 'Everyone else has signed. Then the form is complete and the PDF goes out by e-mail.' }; }
-        var names = pend.map(function (x) { return x.w.any ? 'any instructor at the club' : x.w.n + (x.w.ext ? ' (outside the club, by e-mail)' : ''); });
-        return { tone: 'info', word: 'Waiting for signatures', ic: 'fa-hourglass-half', head: 'Waiting for ' + (D.list(names) || 'the signers'),
-            next: (V.read_only ? 'Your membership of this club has ended, so you can read and download this form but not sign it. ' : '') + ((f.type.roles || []).indexOf('hot') > -1 ? 'After that the Head of Training countersigns.' : 'After that the form is complete.') };
+        if (f.status === 'awaiting_hot') { return { tone: 'info', word: 'With the Head of Training', ic: 'fa-user-tie', head: 'Waiting for ' + ((f.hot && f.hot.name) || 'the Head of Training') + (hs ? ' to complete ' + hs.sec : ' to countersign'), next: 'Everyone else has signed. Then the form is complete and the PDF goes out by e-mail.' }; }
+        /* a skill-test form is signed in turn (the examiner, then the applicant): name who is asked now, then who follows */
+        var now = pend.filter(function (x) { return x.b.live; }), later = pend.filter(function (x) { return !x.b.live; });
+        if (!now.length) { now = pend; later = []; }
+        var nameOf = function (x) { return x.w.any ? 'any instructor at the club' : x.w.n + (x.w.ext ? ' (outside the club, by e-mail)' : ''); };
+        var hotWords = hasRole('hot') ? (hs ? hotThe() + ' completes ' + hs.sec + '.' : 'the Head of Training countersigns.') : 'the form is complete.';
+        /* caatpl fix (review 11): an applicant whose membership has ended can't sign; said instead of waiting for them for ever */
+        var ended = !V.is_subject && pend.some(function (x) { return x.b.member_ended; });
+        return { tone: 'info', word: 'Waiting for signatures', ic: 'fa-hourglass-half', head: 'Waiting for ' + (D.list(now.map(nameOf)) || 'the signers'),
+            next: (V.read_only ? 'Your membership of this club has ended, so you can read and download this form but not sign it. ' : '')
+                + (ended ? vm.subjectFirst.charAt(0).toUpperCase() + vm.subjectFirst.slice(1) + '’s membership of ' + ((f.club && f.club.title) || 'the club') + ' has ended, so they can’t sign it until it is renewed. ' : '')
+                + (later.length ? 'Then ' + D.list(later.map(nameOf)) + ' sign' + (later.length === 1 ? 's' : '') + '. After that ' + hotWords : 'After that ' + hotWords) };
     }
     function primary(f) {
         var mine = myBox();
         if (vm.edit) { return null; }
-        if (mine) { return { act: 'sign', box: mine, ic: mine.b.role === 'hot' ? 'fa-stamp' : 'fa-pen-nib', t: mine.b.role === 'hot' ? 'Countersign' : 'Sign as ' + mine.the }; }
+        if (mine) { return { act: 'sign', box: mine, ic: mine.b.role === 'hot' ? 'fa-stamp' : 'fa-pen-nib', t: mine.b.role === 'hot' ? (vm.hs ? 'Complete ' + vm.hs.sec + ' and countersign' : 'Countersign') : 'Sign as ' + mine.the }; }
         if (f.status === 'declined' && vm.actions.can_revert) { return { act: 'revert', ic: 'fa-undo', t: 'Take it back to a draft' }; }
         if (f.status === 'completed') { return { act: 'pdf', ic: 'fa-file-pdf', t: 'Open the PDF' }; }
         return null;
@@ -549,13 +734,19 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
     };
     /* the people the form travels through, in order */
     function track(f, V) {
-        var out = [{ av: avOf(vm.initiator, f.initiator && f.initiator.colour, true), n: vm.initiator + (V.is_initiator ? ' (you)' : ''), r: 'Prepared it', s: f.status === 'draft' ? 'now' : 'done',
+        /* 29 Nov 2026 (polish): a skill-test form is prepared by its examiner, who is the track's first signer: one node for
+           them, not two (examiner.html page 6: Examiner · Applicant · Head of Training · section 3 · Complete) */
+        var out = vm.linked ? [] : [{ av: avOf(vm.initiator, f.initiator && f.initiator.colour, true), n: vm.initiator + (V.is_initiator ? ' (you)' : ''), r: 'Prepared it', s: f.status === 'draft' ? 'now' : 'done',
             l: f.status === 'draft' ? 'Draft since ' + D.fDay(f.created_at) : 'Sent ' + D.fDay(f.locked_at) }];
+        var hotR = vm.hs ? D.ROLE.hot + ' · ' + vm.hs.sec : D.ROLE.hot;
         if (f.status === 'draft') {
-            (f.type.roles || []).forEach(function (r) {
+            /* a skill-test form is signed in turn: the examiner, then the applicant, then the Head of Training */
+            var ORDER = { examiner: 0, instructor: 0, applicant: 1, hot: 2 };
+            (f.type.roles || []).slice().sort(function (a, b) { return vm.linked ? ORDER[a] - ORDER[b] : 0; }).forEach(function (r) {
                 var pick = r !== 'applicant' && r !== 'hot', x = { r: D.ROLE[r], s: 'wait', l: 'After it is sent' };
-                if (r === 'applicant') { x.n = (f.subject && f.subject.name) + (V.is_subject ? ' (you)' : ''); x.ic = 'fa-user'; }
-                else if (r === 'hot') { x.n = ((f.hot && f.hot.name) || 'The Head of Training') + (V.is_hot ? ' (you)' : ''); x.av = f.hot ? avOf(f.hot.name, null, true) : null; x.ic = 'fa-user-tie'; }
+                if (r === 'applicant') { x.n = (f.subject && f.subject.name) + (V.is_subject ? ' (you)' : ''); x.ic = 'fa-user'; if (vm.linked) { x.l = 'After the examiner'; } }
+                else if (r === 'hot') { x.n = ((f.hot && f.hot.name) || 'The Head of Training') + (V.is_hot ? ' (you)' : ''); x.r = hotR; x.av = f.hot ? avOf(f.hot.name, null, true) : null; x.ic = 'fa-user-tie'; }
+                else if (pick && vm.linked) { x.n = examinerName() + (V.is_initiator ? ' (you)' : ''); x.av = avOf(examinerName(), f.initiator && f.initiator.colour, true); x.s = 'now'; x.l = (f.type.roles || []).length > 1 ? 'Signs first' : 'The only signature'; }
                 else if (pick && vm.edit) {
                     var W = vm.who, nm = namedSigner();
                     x.n = nm.charAt(0).toUpperCase() + nm.slice(1) + (W.mode === 'me' ? ' (you)' : '');
@@ -568,14 +759,14 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         } else {
             vm.sigs.forEach(function (x) {
                 var b = x.b;
-                out.push({ av: x.w.av, ic: x.w.av ? null : (x.w.ic || 'fa-user'), n: x.w.n + (x.you ? ' (you)' : ''), r: x.role,
+                out.push({ av: x.w.av, ic: x.w.av ? null : (x.w.ic || 'fa-user'), n: x.w.n + (x.you ? ' (you)' : ''), r: b.role === 'hot' ? hotR : x.role,
                     s: b.status === 'signed' ? 'done' : b.status === 'declined' ? 'bad' : b.live ? 'now' : 'wait',
-                    l: b.status === 'signed' ? 'Signed ' + D.when(b.signed_at) : b.status === 'declined' ? 'Declined ' + D.fDay(b.signed_at) : !b.live ? (f.status === 'declined' ? 'Not signed' : 'After the others')
+                    l: b.status === 'signed' ? 'Signed ' + D.when(b.signed_at) : b.status === 'declined' ? 'Declined ' + D.fDay(b.signed_at) : !b.live ? (f.status === 'declined' ? 'Not signed' : b.waits_for_examiner ? 'After the examiner' : 'After the others')
                         : x.w.ext ? 'E-mailed ' + D.fDay(b.link && b.link.sent_at) : b.can_sign ? 'Your turn' : 'Waiting' });
             });
         }
         out.push({ ic: 'fa-flag-checkered', n: 'Complete', r: 'The PDF', s: f.status === 'completed' ? 'done' : 'wait', end: true,
-            l: f.status === 'completed' ? D.when(f.completed_at) : 'E-mailed to ' + D.list(uniq([vm.subjectFirst, f.initiator && f.subject && f.initiator.user_id !== f.subject.user_id ? D.first(vm.initiator) : null])) });
+            l: f.status === 'completed' ? D.when(f.completed_at) : 'E-mailed to ' + D.list(uniq(youIn(mailedTo()).map(function (n) { return n === 'you' ? n : D.first(n); }))) });
         out.forEach(function (x) { x.tick = x.s === 'done' ? 'fa-check' : x.s === 'bad' ? 'fa-times' : x.s === 'now' ? 'fa-ellipsis-h' : 'fa-circle'; });
         return out;
     }
@@ -595,9 +786,12 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
     // ── "As it will print" / "The finished PDF" ──
     function docView(f) {
         var done = f.status === 'completed', k = f.kept || null, cs = f.caa_sent || null, t = vm.t;
-        var d = { done: done, sub: t.code ? 'The official ' + t.code + (t.issue ? ' (' + t.issue.toLowerCase() + ')' : '') : t.fam === 'copy' ? 'A cover sheet and every document page' : 'The club’s own certificate' };
+        /* "The official SRG2128 (issue 5), 2 pages" (caa-form.html; the page count arrives with the type since 28 Nov) */
+        var pg = f.type && +f.type.pages > 0 ? ', ' + D.plural(+f.type.pages, 'page') : '';
+        var d = { done: done, sub: t.code ? 'The official ' + t.code + (t.issue ? ' (' + t.issue.toLowerCase() + ')' : '') + pg : t.fam === 'copy' ? 'A cover sheet and every document page' : 'The club’s own certificate' };
         if (done && k) {
-            d.mailed = 'E-mailed to ' + D.list(k.emailed_to || []); d.mailedAt = D.when(k.emailed_at) + ', with a link to this page';
+            /* caatpl fix (review 12): from 28 Nov 2026 the finished PDF goes attached (pdf_attached; never a certified copy) */
+            d.mailed = 'E-mailed to ' + D.list(youIn(k.emailed_to || [])); d.mailedAt = D.when(k.emailed_at) + (k.pdf_attached ? ', the PDF attached' : ', with a link to this page');
             /* an outside signer's copy is stamped "external examiner (emailed link)": said as the history says it */
             d.down = k.downloaded ? 'Downloaded by ' + (k.downloaded.by && /link/.test(k.downloaded.by) ? 'the outside signer' : (k.downloaded.by || 'someone')) : 'Not downloaded yet'; d.downAt = k.downloaded ? D.when(k.downloaded.at) : '';
             d.downOn = !!k.downloaded;
@@ -612,8 +806,12 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         return list.map(function (e) {
             var d = e.details || {}, a = e.action, x = { id: e.id, at: D.when(e.at), ic: 'fa-circle', tone: '', who: '', verb: '', d: '', q: '' };
             x.who = e.actor && e.actor.name ? e.actor.name : (e.label && /link/.test(e.label) ? (d.signer_name || 'The outside signer') : (!e.label || e.label === 'system' ? '' : e.label));
+            if (e.actor && me && +e.actor.user_id === me) { x.who = 'You'; }   // the reader's own acts (29 Nov 2026, polish fix "shared")
             x.where = e.where && e.actor ? [e.where.ip, e.where.browser].filter(Boolean).join(' · ') : '';
-            var roles = (d.roles || []).map(function (r, i, all) { return r === 'applicant' ? (f.subject && f.subject.name) + ' (applicant)' : r === 'hot' ? 'the Head of Training' + (all.length > 1 ? ', last' : '') : D.roleThe(r); });
+            /* in the order they sign: a skill-test form's examiner first (caatpl fix, review 17) */
+            var SO = { examiner: 0, instructor: 0, applicant: 1, hot: 2 };
+            var roles = (d.roles || []).slice().sort(function (p, q) { return vm.linked ? (SO[p] || 0) - (SO[q] || 0) : 0; })
+                .map(function (r, i, all) { return r === 'applicant' ? (f.subject && f.subject.name) + ' (applicant)' : r === 'hot' ? 'the Head of Training' + (all.length > 1 ? ', last' : '') : D.roleThe(r); });
             switch (a) {
                 case 'created': x.ic = 'fa-plus'; x.verb = 'started the form'; break;
                 case 'updated': x.ic = 'fa-pen'; x.verb = 'changed the draft'; break;
@@ -621,7 +819,7 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
                 case 'signed':
                     x.ic = 'fa-pen-nib'; x.tone = 'good'; x.verb = (d.role === 'hot' ? 'countersigned as ' : 'signed as ') + D.roleThe(d.role);
                     if (!x.who) { x.who = d.signer_name || 'The outside signer'; }
-                    x.d = (d.signer_number ? 'No. ' + d.signer_number + ' · ' : '') + (d.external ? 'from the e-mailed link' : d.used_saved_signature ? 'with their saved signature' : 'signature drawn on the screen')
+                    x.d = (d.signer_number ? 'No. ' + d.signer_number + ' · ' : '') + (d.external ? 'from the e-mailed link' : d.on_paper ? 'signed on paper, the scan attached' : d.used_saved_signature ? 'with their saved signature' : 'signature drawn on the screen')
                         + (d.also_signed_as ? ' · they also signed as ' + D.roleThe(d.also_signed_as) : '');
                     break;
                 case 'eligibility_overridden': x.ic = 'fa-exclamation-triangle'; x.tone = 'warn'; x.verb = 'signed although the revalidation check was not met'; x.q = d.note || ''; break;
@@ -631,7 +829,11 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
                     if (d.reason) { x.q = d.reason; } else { x.d = 'No reason given.'; }
                     break;
                 case 'reverted': x.ic = 'fa-undo'; x.tone = 'warn'; x.verb = 'took it back to a draft'; x.d = d.voided_signatures ? D.plural(+d.voided_signatures, 'signature') + ' cancelled.' : ''; x.q = d.note || ''; break;
-                case 'completed': x.ic = 'fa-check-double'; x.tone = 'good'; x.who = ''; x.lead = 'Complete:'; x.verb = 'every signature is in'; x.d = 'The PDF was e-mailed to ' + D.list(uniq([f.subject && f.subject.name, vm.initiator])) + '.'; break;
+                /* a skill-test form nobody had signed yet, filled in as the book-in / the profile came (29 Nov 2026, polish fix) */
+                case 'filled_from_bookin': x.ic = d.from === 'profile' ? 'fa-id-badge' : 'fa-plane-arrival'; x.who = 'ToAviate';
+                    x.verb = d.from === 'profile' ? 'filled in ' + ((f.subject && D.first(f.subject.name)) || 'the applicant') + '’s details from their profile'
+                        : d.from === 'both' ? 'filled in the times from the book-in and details from the profile' : 'filled in the times from the book-in'; break;
+                case 'completed': x.ic = 'fa-check-double'; x.tone = 'good'; x.who = ''; x.lead = 'Complete:'; x.verb = 'every signature is in'; x.d = 'The PDF was e-mailed to ' + D.list(youIn(f.kept && (f.kept.emailed_to || []).length ? uniq(f.kept.emailed_to.slice()) : uniq([f.subject && f.subject.name, vm.initiator]))) + (f.kept && f.kept.pdf_attached ? ', attached' : '') + '.'; break;
                 case 'cancelled': x.ic = 'fa-ban'; x.tone = 'bad'; x.verb = 'cancelled the form'; x.q = d.reason || ''; break;
                 case 'external_sent':
                     x.ic = 'fa-envelope'; x.verb = 'e-mailed a signing link to ' + (d.name || 'someone outside the club');
@@ -667,6 +869,7 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
             if (x.type === 'hours' && !D.empty(v)) { d[x.key] = String(v); }
             if (x.type === 'bool') { d[x.key] = !!v && v !== '0'; }
             if (x.type === 'date' && D.empty(v)) { d[x.key] = ''; }
+            if (x.type === 'rows') { d[x.key] = angular.isArray(v) ? v.map(function (r) { return angular.extend({ section: '', sub: '', reason: '' }, r || {}); }) : []; }
         }); });
         if (vm.mx && !d.sections) { d.sections = {}; }
         vm.draft = d; vm.draftFor = f.id + ':' + f.updated_at; vm.touched = {}; vm.ferr = {};
@@ -678,11 +881,20 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
             if (x.type === 'hours') { var h = D.parseHours(v); out[x.key] = h === null ? '' : h; }
             if (x.type === 'bool') { out[x.key] = !!v; }
             if (x.type === 'date') { out[x.key] = v || ''; }
+            if (x.type === 'rows') {   // the rows with anything in them, each with exactly its columns
+                out[x.key] = (angular.isArray(v) ? v : []).map(function (r) { var o = {}; (x.cols || []).forEach(function (c) { o[c.key] = String((r && r[c.key]) || '').trim(); }); return o; })
+                    .filter(function (r) { return Object.keys(r).some(function (k) { return r[k] !== ''; }); });
+            }
         }); });
         if (out.sections) { var c = {}; Object.keys(out.sections).forEach(function (k) { if (out.sections[k]) { c[k] = out.sections[k]; } }); out.sections = c; }
         return out;
     }
     vm.changed = function (k) { vm.touched[k] = true; delete vm.ferr[k]; };
+    /* the editor leaves out what the page would not show (SRG2129's old "Failed items" once a reasons row is filled in) */
+    vm.showField = function (d) { return !D.hidden(d, vm.draft, true); };
+    /* a table box's rows (SRG2129's reasons for failure) */
+    vm.rowAdd = function (k) { (vm.draft[k] = vm.draft[k] || []).push({ section: '', sub: '', reason: '' }); vm.changed(k); };
+    vm.rowDel = function (k, i) { (vm.draft[k] || []).splice(i, 1); vm.changed(k); };
     vm.pick = function (k, v) { vm.draft[k] = vm.draft[k] === v ? '' : v; vm.changed(k); };
     vm.cell = function (cid) {
         if (!vm.edit) { return; }
@@ -692,7 +904,7 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
     vm.cellOf = function (cid) { var src = vm.edit ? vm.draft && vm.draft.sections : vm.f.form_data && vm.f.form_data.sections; return (src && src[cid]) || ''; };
     vm.cellWords = function (cid) { var v = vm.cellOf(cid); return v === 'pass' ? 'pass' : v === 'fail' ? 'fail' : v === 'na' ? 'not applicable' : 'not marked'; };
     vm.resOf = function (key) { return D.RES[vm.cellOf(key)] || D.RES['']; };
-    vm.allPassed = function () { return !!vm.mx && vm.mx.kind === 'letters' && vm.mx.rows.every(function (r) { return vm.cellOf(r.key) === 'pass'; }); };
+    vm.allPassed = function () { return D.allPassed(vm.mx, vm.cellOf); };
 
     /* recompute everything a draft shows from what is typed (deep watch on the draft and the "who signs it" choice) */
     function recheck() {
@@ -702,6 +914,7 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
             var n = 0;
             g.fields.forEach(function (d) {
                 var v = data[d.key], b = boxes[d.key] || null, isE = D.empty(v), e = {};
+                if (D.hidden(d, data, true)) { vm.ed.f[d.key] = e; return; }   // not shown (vm.showField), so never "to fill in"
                 e.miss = isE && d.type !== 'textarea' && d.type !== 'bool' && !!b && (b.state === 'expected' || b.state === 'choose');
                 e.must = e.miss && b.state === 'choose';
                 e.why = e.miss ? ((b.why || 'Not filled in.') + ' ' + (b.fix || '')).trim() : '';
@@ -712,6 +925,7 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
                     e.calcBad = h === null;
                     e.calc = h === null ? 'Not a time: type 61.5 or 61:30' : '= ' + D.hm(h) + ' · prints as ' + h + (e.chip && e.chip.d ? ' · from ' + e.chip.d : '');
                 } else if (e.chip && e.chip.d && !isE) { e.calc = 'From the ' + e.chip.d; }
+                else if (e.chip && e.chip.vs && !isE) { e.calc = e.chip.vs.charAt(0).toUpperCase() + e.chip.vs.slice(1); }   // "Brakes off"
                 vm.ed.f[d.key] = e;
                 if (e.miss) { n++; missing.push(d.label); }
                 if (e.must) { must.push(d.key); }
@@ -744,11 +958,16 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
             : W.mode === 'ext' ? (W.name || W.email || 'someone outside the club') : 'any instructor at the club';
     }
     function whoWords() {
-        var roles = vm.f.type.roles || [];
-        return D.list(roles.map(function (r) { return r === 'applicant' ? vm.subjectFirst : r === 'hot' ? D.first((vm.f.hot && vm.f.hot.name) || 'The Head of Training') + ' (Head of Training)' : namedSigner() + (vm.who.mode === 'me' ? ' (you)' : ''); }));
+        var ORDER = { examiner: 0, instructor: 0, applicant: 1, hot: 2 };
+        var roles = (vm.f.type.roles || []).slice().sort(function (a, b) { return vm.linked ? ORDER[a] - ORDER[b] : 0; });   // a skill-test form: the examiner first
+        return D.list(roles.map(function (r) { return r === 'applicant' ? vm.subjectFirst : r === 'hot' ? D.first((vm.f.hot && vm.f.hot.name) || 'The Head of Training') + ' (Head of Training)'
+            : vm.linked ? D.first(examinerName()) + ' (the test’s examiner)' : namedSigner() + (vm.who.mode === 'me' ? ' (you)' : ''); }));
     }
     function whoShort() {
         var roles = vm.f.type.roles || [], a = [], W = vm.who;
+        /* the test's examiner signs first and is the only one asked when it is sent (29 Nov 2026, polish: it said "asks you
+           and Hana", but the applicant is asked once the examiner has signed) */
+        if (vm.linked) { return (vm.viewer.is_initiator ? 'you' : D.first(examinerName())) + ' to sign' + (roles.length > 1 ? ' first' : ''); }
         if (roles.indexOf('applicant') > -1) { a.push(vm.subjectFirst); }
         if (vm.signerRole && W.mode !== 'me') { a.push(namedSigner()); }
         if (!a.length) { a.push(W.mode === 'me' && roles.length > 1 ? 'you' : D.first((vm.f.hot && vm.f.hot.name) || 'the Head of Training')); }
@@ -825,14 +1044,22 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
         if (vm._sendFx && vm._sendFxFor === vm.dlg + vm.who.mode + vm.ed.missing.join()) { return vm._sendFx; }
         var t = vm.f.type, roles = t.roles || [], W = vm.who, R = vm.signerRole, hasA = roles.indexOf('applicant') > -1, hot = (vm.f.hot && vm.f.hot.name) || 'The Head of Training';
         var fx = [{ ic: 'fa-lock', b: 'The form is locked.', t: 'To change anything afterwards you take it back to a draft, and everyone signs again.' },
-            hasA ? { ic: 'fa-envelope', b: vm.f.subject.name, t: 'is e-mailed to sign as the applicant, in My Account.' } : { ic: 'fa-user', b: vm.f.subject.name, t: 'does not sign this form. They can read it, and get the PDF when it is complete.' }];
+            hasA ? { ic: 'fa-envelope', b: vm.f.subject.name, t: vm.linked ? 'is e-mailed to sign as the applicant, in My Account, once the examiner has signed.' : 'is e-mailed to sign as the applicant, in My Account.' } : { ic: 'fa-user', b: vm.f.subject.name, t: 'does not sign this form. They can read it, and get the PDF when it is complete.' }];
+        /* a skill-test form: the server names the test's examiner, who signs first */
+        /* "first" only when someone signs after them: SRG2129's examiner is its only signer (caatpl fix, review 10) */
+        if (vm.linked) {
+            var first = roles.length > 1;
+            /* in signing order (29 Nov 2026, polish): the examiner's line goes before the applicant's */
+            fx.splice(1, 0, vm.viewer.is_initiator ? { ic: 'fa-pen-nib', b: 'You', t: (first ? 'sign first' : 'sign it') + ', as the test’s examiner: here, or on the skill test page.' + (first ? '' : ' Only the examiner signs it.') }
+                : { ic: 'fa-envelope', b: examinerName(), t: (first ? 'signs first' : 'signs it') + ', as the test’s examiner.' });
+        }
         if (R) {
             fx.push(W.mode === 'me' ? { ic: 'fa-pen-nib', b: 'You', t: 'sign as ' + D.roleThe(R) + ' straight away: no e-mail.' }
                 : W.mode === 'named' ? { ic: 'fa-envelope', b: vm.namedPerson ? vm.namedPerson.name : 'The instructor you chose', t: 'is e-mailed to sign as ' + D.roleThe(R) + '.' }
                 : W.mode === 'ext' ? { ic: 'fa-envelope', b: W.name || W.email, t: 'gets a signing link at ' + W.email + ' (it works once, for 30 days).' }
                 : { ic: 'fa-users', tone: 'warn', t: 'Nobody is e-mailed for ' + D.roleThe(R) + '’s box: it shows in every instructor’s “To sign” list.' });
         }
-        if (roles.indexOf('hot') > -1) { fx.push({ ic: 'fa-stamp', b: hot, glue: true, t: ', the Head of Training, ' + (roles.length > 1 ? 'is e-mailed once the others have signed.' : 'is e-mailed to sign it now.') }); }
+        if (roles.indexOf('hot') > -1) { fx.push({ ic: 'fa-stamp', b: hot, glue: true, t: ', the Head of Training, ' + (roles.length > 1 ? 'is e-mailed once the others have signed' + (vm.hs ? ', to complete ' + vm.hs.sec + '.' : '.') : 'is e-mailed to sign it now.') }); }
         if (vm.ed.missing.length) { fx.push({ ic: 'fa-exclamation-triangle', tone: 'warn', b: D.plural(vm.ed.missing.length, 'box is', 'boxes are') + ' empty and will print blank:', t: vm.ed.missing.join(', ') + '.' }); }
         vm._sendFx = fx; vm._sendFxFor = vm.dlg + W.mode + vm.ed.missing.join();
         return fx;
@@ -982,9 +1209,20 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
     vm.openSign = function (x) {
         var cert = x.b.role !== 'applicant', u = D.me(), saved = '';
         try { saved = localStorage.getItem('toaviate_instructor_number') || ''; } catch (e) { saved = ''; }
+        /* 29 Nov 2026 (polish): the examiner of a skill-test form gets the examiner number kept with their examiner details
+           (viewer.examiner_number), never the instructor number this browser remembers: it goes in the "Examiner number" box */
+        var exBox = x.b.role === 'examiner' && !!vm.linked;
+        if (exBox) { saved = (vm.viewer && vm.viewer.examiner_number) || ''; }
         vm.sg = { x: x, role: x.b.role, cert: cert, name: ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || x.w.n, num: x.b.signer.number || saved, decl: false, note: '',
             saved: false, stamp: null, stampLoad: cert, sig: '', err: {}, refused: null, after: afterSign(x.b),
             needNote: x.b.role === 'instructor' && !!vm.el && !vm.el.pass, auto: vm.el ? vm.el.autoNote : '' };
+        /* 28 Nov 2026 (caatpl): each box accepts its own declaration (the Head of Training's on SRG2128 is about the training),
+           and the words follow the part of the form the box signs (examiner.html) */
+        var G0 = vm.sg, hs = vm.hs;
+        G0.declText = x.b.declaration || vm.f.type.declaration || '';
+        G0.title = x.b.role === 'hot' ? (hs ? 'Complete ' + hs.sec + ' and countersign' : 'Countersign as the Head of Training') : 'Sign as ' + x.the;
+        G0.numLabel = x.b.role === 'hot' && hs ? 'Licence number' : x.b.role === 'examiner' && vm.linked ? 'Examiner number' : 'Licence or certificate number';
+        G0.numHint = exBox ? (G0.num ? 'From your examiner details. A new number you type is remembered.' : 'Remembered for your next form.') : '';
         vm.dlg = 'sign';
         if (cert) {
             D.mySignature().then(function (r) {
@@ -992,7 +1230,7 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
                 vm.sg.stampLoad = false;
                 if (r && r.exists && r.signature && r.signature.signature_image) {
                     vm.sg.stamp = r.signature; vm.sg.saved = true;
-                    if (r.signature.instructor_number && !vm.sg.num) { vm.sg.num = r.signature.instructor_number; }
+                    if (r.signature.instructor_number && !vm.sg.num && !exBox) { vm.sg.num = r.signature.instructor_number; }
                 }
             });
         }
@@ -1046,9 +1284,13 @@ function CffFormV2Controller($scope, $rootScope, $state, $stateParams, $timeout,
     };
     function signedWords(r) {
         var f = vm.f, done = f.status === 'completed', pend = vm.sigs.filter(function (y) { return y.b.status === 'pending' && y.b.role !== 'hot'; });
-        return { done: done, title: done ? 'Signed: the form is complete' : 'Signed', p: 'Your signature is on ' + vm.t.title + ' for ' + (vm.viewer.is_subject ? 'you' : f.subject.name) + '.',
-            next: done ? 'Every signature is in. ' + D.list(uniq([f.subject.name, vm.initiator])) + ' get the finished PDF by e-mail; it is also on this page.'
-                : f.status === 'awaiting_hot' ? ((f.hot && f.hot.name) || 'The Head of Training') + ', the Head of Training, has been e-mailed to countersign. You don’t need to do anything else.'
+        return { done: done, title: done ? 'Signed: the form is complete' : 'Signed', /* the member it is about reads "your …", never "… for you" (29 Nov 2026, polish fix "shared") */
+            p: vm.viewer.is_subject ? 'Your signature is on your ' + String(vm.t.title || 'form').replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }) + '.' : 'Your signature is on ' + vm.t.title + ' for ' + f.subject.name + '.',
+            next: done ? 'Every signature is in. ' + D.list(youIn(mailedTo())).replace(/^you\b/, 'You') + ' get the finished PDF by e-mail; it is also on this page.'
+                : f.status === 'awaiting_hot' ? ((f.hot && f.hot.name) || 'The Head of Training') + ', the Head of Training, has been e-mailed to ' + (vm.hs ? 'complete ' + vm.hs.sec : 'countersign') + '. You don’t need to do anything else.'
+                /* a skill-test form after its examiner signs (examiner.html page 6's words, 29 Nov 2026 polish) */
+                : vm.linked && pend.length === 1 && pend[0].b.role === 'applicant' ? pend[0].w.n + ' is e-mailed to sign the applicant’s declaration in My Account.'
+                    + (hasRole('hot') && vm.hs ? ' Then ' + (hotName() === 'The Head of Training' ? 'the Head of Training' : hotName()) + ' completes ' + vm.hs.sec + '.' : '') + ' You don’t need to do anything else.'
                 : 'It now waits for ' + (D.list(pend.map(function (y) { return y.w.any ? 'any instructor at the club' : y.w.n; })) || 'the other signers') + '. You don’t need to do anything else.',
             twice: r && r.signed_twice };
     }
@@ -1238,7 +1480,7 @@ function CffPublicV2Controller($scope, $stateParams, $timeout, $interval, $windo
     vm.cellOf = function (cid) { var s = vm.f && vm.f.form_data && vm.f.form_data.sections; return (s && s[cid]) || ''; };
     vm.cellWords = function (cid) { var v = vm.cellOf(cid); return v === 'pass' ? 'pass' : v === 'fail' ? 'fail' : v === 'na' ? 'not applicable' : 'not marked'; };
     vm.resOf = function (key) { return D.RES[vm.cellOf(key)] || D.RES['']; };
-    vm.allPassed = function () { return !!vm.mx && vm.mx.kind === 'letters' && vm.mx.rows.every(function (r) { return vm.cellOf(r.key) === 'pass'; }); };
+    vm.allPassed = function () { return D.allPassed(vm.mx, vm.cellOf); };
     load();
 
     function load() {
@@ -1264,8 +1506,9 @@ function CffPublicV2Controller($scope, $stateParams, $timeout, $interval, $windo
         vm.roleThe = D.roleThe(me.role);
         vm.secs = D.readSections({ form_data: f.form_data, sources: f.sources, boxes: f.boxes, form_type: f.type.form_type, locked: true, outsider: true,
             initiator: f.initiator_name, subjectFirst: D.first(f.subject_name), meId: 0 });
-        vm.mx = D.matrix(f.type.form_type);
+        vm.mx = D.matrix(f.type);
         if (vm.mx && !(f.form_data && f.form_data.sections)) { vm.mx = null; }
+        vm.mxChip = D.srcChip((f.sources || {}).sections, D.first(f.subject_name), 0);
         vm.el = D.elig(f.elig, { outsider: true, meId: 0 });
         vm.others = (f.others || []).map(function (o) {
             var n = o.name || (o.role === 'applicant' ? f.subject_name : o.role === 'hot' ? 'The Head of Training' : 'Any instructor at the club');

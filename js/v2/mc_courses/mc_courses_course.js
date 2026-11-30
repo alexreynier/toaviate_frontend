@@ -88,6 +88,7 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
                 return K.plural(n, 'question') + (q.time_limit ? ' · about ' + q.time_limit + ' min' : '') + ' · ' + (!n ? 'not written yet' : q.instant ? 'scored on submitting' : 'an instructor reviews it');
             }
             var m = sl.meta.m[r.id], vid = r.type === 'video', d = m && +m.duration_seconds;
+            if (r.type === 'link') { return 'On ' + (m && m.site_name ? 'the ' + m.site_name + ' website' : 'another website') + ' · only that the link was pressed'; }   // 28 Nov 2026 (qreview)
             return (vid ? 'Video' + (d ? ' · ' + Math.floor(d / 60) + ':' + McFmt.p2(d % 60) : '') : 'PDF') + (m && m.file_size ? ' · ' + K.sizeOf(m.file_size) : '');
         };
         /* who has done it: [words, bold part] */
@@ -168,7 +169,9 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
         };
 
         /* View a reading: a PDF in the document viewer; a video in the hosted player (<ta-video>), in a dialog */
+        vm.slIcon = function (r) { return r.type === 'link' ? 'fa-external-link-alt' : K.refIcon(r); };   // 28 Nov 2026 (qreview): a link to another website
         vm.slView = function (r, s) {
+            if (r.type === 'link') { var lm = sl.meta.m[r.id], u = lm && lm.url; if (u && /^https?:\/\//i.test(u)) { var w = $window.open(u, '_blank', 'noopener,noreferrer'); if (w) { try { w.opener = null; } catch (e) {} } } return; }
             if (r.type === 'video') { sl.ask = null; sl.dlg = { k: 'video', s: s || null, r: r }; sl.x = {}; return; }
             var view = { url: null, kind: 'pdf', title: r.title, sub: 'PDF' };
             var h = TaDocFull.open({ count: 1, at: function () { return view; } });
@@ -197,6 +200,10 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
                 var m2 = sl.meta.m[r.id] || {};
                 sl.dlg.k = 'mat';
                 sl.x = { edit: false, file: null, title: m2.title || r.title, desc: m2.description || '', pub: r.published ? 1 : 0, err: false, again: r.id };
+            } else if (k === 'kind') {
+                sl.x = {};   // 28 Nov 2026 (qreview): Add starts with the kind, because the kind decides what an instructor can be told
+            } else if (k === 'link') {
+                sl.x = { title: '', url: '', site: '', desc: '', pub: 1, err: null };
             } else if (k === 'share') {
                 sl.x = { ids: [], msg: '', due: 'none', email: 1, err: '' };
             } else if (k === 'subs') {
@@ -204,7 +211,7 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
                 McCrsData.attempts(r.id).then(function (d) {
                     sl.x.loading = false;
                     if (!d || d.success === false) { sl.x.err = K.err(d, 'The answers could not be read.'); return; }
-                    sl.x.rows = d.items || [];
+                    sl.x.rows = (d.items || []).map(function (a) { a._ps = vm.slPs(a); return a; });   // 28 Nov 2026 (qreview): the pre-solo chip, once
                 });
             } else if (k === 'acc') {
                 sl.x = { loading: true, rows: [], err: '' };
@@ -273,6 +280,22 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
             });
         };
         vm.slPickFile = function () { var el = $window.document.getElementById('crs-mat-file'); if (el) { el.value = ''; el.click(); } };
+        vm.slKind = function (k) { var s = sl.dlg && sl.dlg.s; if (k === 'q') { vm.slDlg('addq', s); } else if (k === 'link') { vm.slDlg('link', s); } else { vm.slDlg('mat', s); sl.x.kind = k; } };
+        /* a link to another website (POST course_materials/link): http / https only, the site's name optional */
+        vm.slSaveLink = function () {
+            var x = sl.x, s = sl.dlg.s, u = String(x.url || '').trim();
+            if (sl.busy) { return; }
+            if (!String(x.title || '').trim()) { x.err = 'title'; return; }
+            if (!/^https?:\/\/[^\s\/]+\.[^\s]+$/i.test(u)) { x.err = 'url'; return; }
+            sl.busy = true; x.err = null;
+            $http.post('/api/v1/course_materials/link', { attach_type: s.attach_type, attach_id: s.attach_id, timing: s.timing, title: x.title.trim(), url: u,
+                site_name: String(x.site || '').trim() || null, description: x.desc || '', is_published: x.pub ? 1 : 0 }).then(function (res) {
+                sl.busy = false;
+                var d = res && res.data;
+                if (!d || d.success === false) { x.err = d && d.field === 'url' ? 'url' : '_'; x.msg = K.err(d, 'The link was not added.'); ToastService.handledInline(); return; }
+                sl.dlg = null; ToastService.success('Link added' + (x.pub ? ' and published' : ' as a draft'), ''); o.reload();
+            }, function (res) { sl.busy = false; var d = res && res.data; x.err = '_'; x.msg = K.err(d, 'The link was not added.'); ToastService.handledInline(); });
+        };
         vm.slSaveMat = function () {
             var x = sl.x, s = sl.dlg.s;
             if (sl.busy) { return; }
@@ -333,7 +356,8 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
             });
         };
         vm.slWeek = function () { return McFmt.day(McFmt.addDays(McFmt.today(), 7)); };
-        vm.slReview = function (a) { $state.go('dashboard.manage_club.questionnaire_review', { attempt_id: a.id }); };
+        // 28 Nov 2026 (qreview): a row opens its review, wearing Manage Club's colours (from=courses)
+        vm.slReview = function (a) { $state.go('dashboard.v2.instructor_questionnaire_review', { attempt_id: a.id, from: 'courses' }); };
         vm.slQueue = function () { $state.go('dashboard.manage_user.student_questionnaires'); };
         vm.slStatus = function (a) {
             /* the instructor's pass decision is its own field (review_outcome): "reviewed" is not "passed" (owner, 10 Nov 2026) */
@@ -343,7 +367,14 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
             if (a.status === 'reviewed' || +a.score_released) { return ['good', 'Reviewed', 'fa-check']; }
             return ['', 'Not finished', 'fa-hourglass-half'];
         };
-        vm.slScore = function (a) { return a.max_score > 0 && a.auto_score != null ? Math.round(100 * a.auto_score / a.max_score) + '%' : '—'; };
+        // 28 Nov 2026 (qreview): THE marked score (written answers count once marked); '—' while anything is still to mark
+        vm.slScore = function (a) {
+            if (a.score && a.score.max > 0) { return a.status === 'reviewed' || !+a.to_mark ? a.score.pct + '%' : '—'; }
+            return a.max_score > 0 && a.auto_score != null ? Math.round(100 * a.auto_score / a.max_score) + '%' : '—';
+        };
+        vm.slSecs = function (sec) { sec = Math.max(0, Math.round(+sec || 0)); var m = Math.floor(sec / 60), r = sec % 60; return m ? m + ' min' + (r ? ' ' + r + ' s' : '') : r + ' s'; };
+        // a pre-solo attempt not yet reviewed: how many of the student's first-solo requirements are met (the office sees who is close)
+        vm.slPs = function (a) { var p = a.presolo; return p && a.status !== 'reviewed' && +p.of ? [+p.met === +p.of ? 'good' : 'info', 'Before solo · ' + p.met + ' of ' + p.of + ' met'] : null; };
         vm.slMinutes = function (sec) { return Math.max(1, Math.round((+sec || 0) / 60)) + ' min'; };
         vm.slWhen = function (s) { return s ? McFmt.day(String(s).slice(0, 10)) : ''; };
         vm.slHm = function (sec) { return K.hm(Math.round((+sec || 0) / 60)); };
@@ -353,11 +384,12 @@ function McCrsSlots($http, $q, $state, $timeout, $window, McCrsData, McCrsKit, M
 
 /* ═════════════ ONE COURSE ═════════════ */
 app.controller('McCrsCourseController', McCrsCourseController);
-McCrsCourseController.$inject = ['$scope', '$state', '$stateParams', '$document', '$window', '$q', 'McCrsData', 'McCrsKit', 'McCrsSlots', 'McClub', 'McRoles', 'McFmt', 'McFleet', 'McPickLists', 'ToastService'];
-function McCrsCourseController($scope, $state, $stateParams, $document, $window, $q, McCrsData, McCrsKit, McCrsSlots, McClub, McRoles, McFmt, McFleet, McPickLists, ToastService) {
+McCrsCourseController.$inject = ['$scope', '$state', '$stateParams', '$document', '$window', '$q', '$timeout', 'McCrsData', 'McCrsKit', 'McCrsSlots', 'McCrsPs', 'McClub', 'McRoles', 'McFmt', 'McFleet', 'McPickLists', 'ToastService'];
+function McCrsCourseController($scope, $state, $stateParams, $document, $window, $q, $timeout, McCrsData, McCrsKit, McCrsSlots, McCrsPs, McClub, McRoles, McFmt, McFleet, McPickLists, ToastService) {
     var vm = this, K = McCrsKit, TABS = ['overview', 'lessons', 'before', 'req', 'students', 'prices'], M = K.memo();
     vm.K = K;
-    vm.club = McClub.id('admin') || McClub.id('accounting');
+    // Ops staff read a course too (28 Nov 2026, CONTRACT §8: the Requirements tab, read only, for the Skill test card)
+    vm.club = McClub.id('admin') || McClub.id('accounting') || McClub.id('ops');
     vm.cid = +$stateParams.course_id || 0;
     vm.tab = TABS.indexOf($stateParams.tab) > -1 ? $stateParams.tab : 'overview';
     if ($state.current.data && $state.current.data.crsAddLesson) { vm.tab = 'lessons'; }
@@ -367,6 +399,10 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
     vm.sf = 'on'; vm.sq = ''; vm.stu = null;
     vm.reqs = null; vm.st = null; vm.types = [];
     McCrsSlots.mount(vm, $scope, { club: vm.club, courseId: function () { return vm.cid; }, reload: function () { load(true); } });
+    /* "Before the first solo" (28 Nov 2026, package solo): the card on the Requirements tab (js/v2/mc_courses/mc_courses_presolo.js);
+       it reads through this page's loadReqs, so the tab reads the requirements once */
+    McCrsPs.mount(vm, $scope, { scope: 'course', club: function () { return vm.club; }, cid: function () { return vm.cid; }, short: function () { return vm.c ? vm.c.short : ''; },
+        clubTitle: function () { return McClub.title(vm.club); }, reload: function () { return loadReqs(); }, changed: function () { load(true); } });
     load();
 
     function load(quiet) {
@@ -381,14 +417,14 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
             vm.phaseOpts = vm.phaseList();
             vm.slots = [vm.slot('course', vm.cid, 'pre', 'course', vm.c.short, d.pre), vm.slot('course', vm.cid, 'post', 'course', vm.c.short, d.post)];
             buildLists();
-            if (!vm.m && ['overview', 'students'].indexOf(vm.tab) < 0) { vm.setTab('students'); }
+            if (!vm.m && ['overview', 'students', 'req'].indexOf(vm.tab) < 0) { vm.setTab('students'); }
             tabLoad();
             if (!quiet) { firstOpen(); }
         });
     }
     vm.load = function () { load(); };
     function tabLoad() {
-        if (vm.tab === 'req' && vm.m) { loadReqs(); }
+        if (vm.tab === 'req') { loadReqs(); }
         if (vm.tab === 'students') { loadStudents(); }
         if (vm.tab === 'before' && vm.m) { vm.slMeta('course', vm.cid); }
     }
@@ -402,6 +438,13 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
             if (ref) { vm.slDlg(o[0], ref.s, ref.r); }
             $state.go('.', { open: null }, { notify: false, location: 'replace' });
         }
+        /* ?tab=req&open=presolo ("Set them in Courses" from the review, the brief): the card, scrolled into view once it is drawn */
+        if (o[0] === 'presolo') {
+            vm.ps.load().then(function () {
+                $timeout(function () { var el = $window.document.querySelector('[data-card="ps-solo"]'); if (el && el.scrollIntoView) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 120, false);
+            });
+            $state.go('.', { open: null }, { notify: false, location: 'replace' });
+        }
     }
     vm.setTab = function (t) {
         vm.tab = t; vm.reorder = false; vm.ask = null; vm.sl.it = null; vm.sl.ask = null;
@@ -412,7 +455,7 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
         var c = vm.c || {};
         var all = [['overview', 'fa-th-large', 'Overview'], ['lessons', 'fa-list-ol', 'Lessons', vm.lessons ? vm.lessons.length : ''], ['before', 'fa-layer-group', 'Before and after', vm.nAttached()],
             ['req', 'fa-user-shield', 'Requirements'], ['students', 'fa-users', 'Students', c.enrolled != null ? c.enrolled : ''], ['prices', 'fa-chalkboard-teacher', 'Teaching and prices']];
-        return M('tabs', vm.m ? all : all.filter(function (t) { return t[0] === 'overview' || t[0] === 'students'; }));
+        return M('tabs', vm.m ? all : all.filter(function (t) { return t[0] === 'overview' || t[0] === 'req' || t[0] === 'students'; }));
     };
     vm.nAttached = function () {
         if (!vm.d) { return ''; }
@@ -459,6 +502,20 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
         return (LF[vm.lf] || LF.all)(l) && (!q || ((l.code || '') + ' ' + l.title).toLowerCase().indexOf(q) > -1);
     };
     vm.lnone = function () { return !(vm.lessons || []).some(vm.lshown); };
+    /* before the first solo on the Lessons tab (28 Nov 2026, package solo): the strip's names, a solo row's pill */
+    vm.psNames = function () { var p = vm.d && vm.d.presolo; return p && p.names && p.names.length ? p.names.join(' · ') : ''; };
+    var PS_FIRST = ['First solo: the requirements start here', 'fa-flag'], psTags = {};
+    vm.psTag = function (l) {
+        var p = vm.d && vm.d.presolo;
+        if (!p || l.kind !== 'solo') { return null; }
+        if (vm.d.first_solo && l.id === vm.d.first_solo.id) { return PS_FIRST; }
+        var n = p.extra ? +p.extra[l.id] || 0 : 0;
+        if (!n) { return null; }
+        var t = K.plural(n, 'more requirement') + ' before it';
+        if (!psTags[l.id] || psTags[l.id][0] !== t) { psTags[l.id] = [t, 'fa-user-check']; }
+        return psTags[l.id];
+    };
+    vm.toPresolo = function () { vm.setTab('req'); };
     /* a phase heading goes over the first lesson of each run of the same phase (lessons with no phase: "No phase") */
     vm.phHead = function (l, i) { var L = vm.reorder ? vm.rl : vm.lessons; return !!(vm.phases.length > 1 || (L[0] && L[0].phase)) && (i === 0 || L[i - 1].phase !== l.phase); };
     /* the same, with a filter or a search on: over the first SHOWN lesson of each run */
@@ -526,9 +583,14 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
             });
         }
         return McCrsData.requirements(vm.club, vm.cid).then(function (d) {
-            if (!d || d.success === false) { vm.reqErr = K.err(d, 'The requirements could not be read.'); return; }
+            vm.ps.use(d);
+            if (!d || d.success === false) { vm.reqErr = K.err(d, 'The requirements could not be read.'); return d; }
             vm.reqs = d; vm.reqErr = null;
             vm.examOpts = vm.examList(); vm.qOpts = vm.qList();
+            /* 25 Nov drawing (both dialogs): "Of what" = the kinds of flying, then this course's flight tags */
+            vm.hrsList = McCrsPs.ofList((d.choices && d.choices.tags) || []);
+            vm.testList = McCrsPs.testRows((d.choices && d.choices.tests) || [], null);
+            return d;
         });
     }
     vm.loadReqs = loadReqs;
@@ -539,6 +601,7 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
     vm.lessonN = function (id) { for (var i = 0; i < (vm.lessons || []).length; i++) { if (vm.lessons[i].id === id) { return i + 1; } } return ''; };
     vm.reqDetail = function (x) {
         var L = x.links || {};
+        if (x.detail) { return x.detail; }   // the server's sentence (28 Nov 2026), the same as the solo card's
         if (x.kind === 'medical') { return 'Accepts ' + ((L.classes || []).map(function (c) { return c.title; }).join(', ') || 'any medical'); }
         if (x.kind === 'age') { return 'At least ' + L.min_age + ' years old on the day'; }
         if (x.kind === 'licence') { return 'Holds ' + L.licence + (L.rating ? ' with a valid ' + L.rating + ' rating' : '') + ', checked by the club'; }
@@ -550,12 +613,16 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
     };
     vm.reqAuto = function (x) {
         var h = K.HRS.filter(function (z) { return z[0] === x.hours_of; })[0];
+        if (x.kind === 'hours' && (String(x.hours_of).indexOf('tag:') === 0 || x.hours_since === 'course')) {
+            return parseFloat(x.min_hours) > 0 ? String(Math.round(parseFloat(x.min_hours) * 10) / 10) + ' h ' + McCrsPs.ofWords(x.hours_of, vm.reqs && vm.reqs.choices.tags) + McCrsPs.sinceWords(x.hours_since, 1) : '';
+        }
         var ex = (vm.reqs && vm.reqs.choices.exams || []).filter(function (e) { return String(e.id) === String(x.exam_id); })[0];
         var q = (vm.reqs && vm.reqs.choices.questionnaires || []).filter(function (e) { return String(e.id) === String(x.questionnaire_id); })[0];
         return x.kind === 'medical' ? 'Medical certificate' : x.kind === 'age' ? (parseInt(x.min_age, 10) || 16) + ' or older' : x.kind === 'licence' ? (x.rating ? 'Valid ' + x.licence + ' with a valid ' + x.rating + ' rating' : 'Holds a ' + x.licence)
             : x.kind === 'exam' ? (ex ? ex.title + ' exam' : '') : x.kind === 'questionnaire' ? (q ? q.title : '') : x.kind === 'hours' ? (x.min_hours || 0) + ' hours ' + (h ? h[1] : '') + (x.hours_since === 'licence' ? ' since the licence' : '')
-            : x.kind === 'lessons' ? 'Every lesson signed off' : '';
+            : x.kind === 'lessons' ? 'Every lesson signed off' : x.kind === 'skill_test' ? vm.testTitle(x.test) : '';
     };
+    vm.testTitle = function (k) { var t = ((vm.reqs && vm.reqs.choices.tests) || []).filter(function (z) { return z.key === k; })[0]; return t ? t.title : ''; };
     vm.reqOn = function (x) {
         McCrsData.reqPut(vm.club, x.id, { course_id: vm.cid, active: x.active ? 1 : 0 }).then(function (d) {
             if (!d || d.success === false) { x.active = !x.active; K.failed(d); return; }
@@ -596,7 +663,7 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
         vm.examRows = (d.exams || []).map(function (e) { return { id: e.id, t: e.title, d: e.description, pass: e.pass_mark, price: e.price }; });
         vm.tagRows = (d.tags || []).map(function (t) { return { id: t.id, t: t.title, k: t.counts_as || '' }; });
         vm.L = {
-            exams: { key: 'exams-' + vm.cid, noun: 'exam', add: 'Add an exam', blank: { t: '', d: '', pass: '75', price: null },
+            exams: { key: 'exams-' + vm.cid, noun: 'exam', add: 'Add an exam', blank: { t: '', d: '', pass: '75', price: null }, readonly: !vm.m,
                 cols: [{ k: 't', label: 'Exam', w: '1.5fr', req: 1, ph: 'Air Law' }, { k: 'pass', label: 'Pass mark', w: '110px', type: 'pct', ph: '75' }, { k: 'price', label: 'Price', w: '130px', type: 'money', none: 'Course price', ph: 'Course price' }],
                 gone: function () { return 'Results already entered for it stay on students’ records.'; }, empty: 'No written exams on this course.',
                 save: function (x, row) {
@@ -605,16 +672,28 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
                     return after(McCrsData.examAdd(body));
                 },
                 del: function (row) { return after(McCrsData.examDel(row.id)); } },
-            tags: { key: 'tags-' + vm.cid, noun: 'flight tag', add: 'Add a flight tag', blank: { t: '', k: '' },
+            tags: { key: 'tags-' + vm.cid, noun: 'flight tag', add: 'Add a flight tag', blank: { t: '', k: '' }, readonly: !vm.m,
                 cols: [{ k: 't', label: 'Tag', w: '1.3fr', req: 1, ph: 'Navigation' }].concat(d.tag_kinds ? [{ k: 'k', label: 'On the course certificate it counts as', w: '1.2fr', type: 'pick', noun: 'total', icon: 'fa-tags', list: K.pickList(K.TAGK) }] : []),
-                gone: function () { return 'Time already tagged with it stays on the flights but stops showing as a total.'; }, empty: 'No flight tags: every hour on this course is one total.',
+                /* 28 Nov 2026 (package solo, b16): deleting a tag a requirement counts hours by asks first, naming them */
+                gone: function (row) {
+                    var uses = tagUses(row);
+                    return 'Time already tagged with it stays on the flights but stops showing as a total.' + (uses.length ? ' ' + (uses.length === 1 ? 'The requirement “' + uses[0] + '” counts hours by it' : 'The requirements ' + uses.map(function (u) { return '“' + u + '”'; }).join(', ') + ' count hours by it') + ': once it is deleted, ' + (uses.length === 1 ? 'that requirement' : 'they') + ' can never be met.' : '');
+                }, empty: 'No flight tags: every hour on this course is one total.',
                 save: function (x, row) {
                     var body = { title: x.t }; if (d.tag_kinds) { body.counts_as = x.k || ''; }
                     return after(row ? McCrsData.tagPut(vm.club, row.id, body) : McCrsData.tagAdd(vm.club, vm.cid, body));
                 },
-                del: function (row) { return after(McCrsData.tagDel(vm.club, row.id)); } }
+                del: function (row) { return after(McCrsData.tagDel(vm.club, row.id, tagUses(row).length > 0)).then(function (r) { if (r.ok) { loadReqs(); } return r; }); } }
             /* instruction types and prices, one-off fees: <ipr-course-prices> (js/v2/mc_prices), the Prices page's own rows */
         };
+    }
+
+    /* the requirements (any moment) that count hours by a flight tag */
+    function tagUses(row) {
+        var out = [], g = (vm.reqs && vm.reqs.groups) || {};
+        ['start', 'solo', 'finish'].forEach(function (w) { (g[w] || []).forEach(function (x) { if (x.links && x.links.hours_tag && +x.links.hours_tag.id === +row.id) { out.push(x.name); } }); });
+        ((vm.reqs && vm.reqs.lessons) || []).forEach(function (L) { (L.rows || []).forEach(function (x) { if (x.links && x.links.hours_tag && +x.links.hours_tag.id === +row.id) { out.push(x.name); } }); });
+        return out;
     }
 
     /* ── Students ── */
@@ -628,9 +707,18 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
                 return { v: String(t.user_id), name: t.name, sub: t.teaches_course ? 'Teaches ' + (vm.c ? vm.c.short : 'it') : 'Instructor', instructor: { code: t.initials, colour: t.colour || undefined } };
             }));
             vm.stuIns = {};
-            vm.roster.forEach(function (r) { vm.stuIns[r.enrolment_id] = r.instructor ? String(r.instructor.user_id) : ''; });
+            vm.roster.forEach(function (r) { vm.stuIns[r.enrolment_id] = r.instructor ? String(r.instructor.user_id) : ''; r._ex = r.exams ? examLine(r) : null; });
             vm.stiles = vm.stuTiles();
         });
+    }
+    /* the opened row's "Written exams" line (courses.html examLine): "Written exams: 1 of 2 passed", the last two passes, a result that is
+       not a pass yet, or "None on file yet" (29 Nov 2026, Fable 5.2: the line never said a result). r.exams = the server's, admins only */
+    function examLine(r) {
+        var of = ((vm.d && vm.d.exams) || []).length, res = (r.exams || []).slice().sort(function (a, b) { return String(a.on || '') < String(b.on || '') ? -1 : 1; });
+        var got = res.filter(function (x) { return x.pass; }), no = res.filter(function (x) { return !x.pass; });
+        var said = function (x) { return x.title + (x.pct != null ? ' ' + x.pct + '%' : x.pass ? ' passed' : '') + (x.on ? ', ' + McFmt.date(x.on) : '') + (x.away ? ', sat elsewhere' : ''); };
+        var bits = (got.length > 2 ? [K.plural(got.length - 2, 'earlier one')] : []).concat(got.slice(-2).map(said), no.map(function (x) { return said(x) + ': not a pass'; }));
+        return { t: 'Written exams: ' + got.length + ' of ' + of + ' passed', s: bits.length ? bits.join(' · ') : 'None on file yet', all: of > 0 && got.length >= of };
     }
     vm.hasCharged = function (r) { return (r.fees || []).some(function (f) { return f.status === 'charged'; }); };
     vm.loadStudents = loadStudents;
@@ -643,6 +731,8 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
     };
     vm.stuToggle = function (r) { vm.stu = vm.stu === r.enrolment_id ? null : r.enrolment_id; vm.ask = null; };
     vm.stuSub = function (r) {
+        // 28 Nov 2026 (package skilltests, CONTRACT §2.3): a course finished by the skill test's Pass says so
+        if (r.status === 'finished' && +r.finished_skill_test_id) { return 'Completed ' + McFmt.date(r.finished_at) + ' · skill test passed'; }
         if (r.status === 'finished') { return 'Finished ' + McFmt.date(r.finished_at); }
         if (r.status === 'left') { return 'Left ' + McFmt.date(r.left_at) + (r.left_reason ? ' · ' + r.left_reason : ''); }
         var next = (vm.lessons || [])[r.signed];
@@ -804,9 +894,17 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
             vm.x = ex ? { id: ex.id, moment: ex.moment, kind: ex.kind, name: ex.name, description: ex.description, active: ex.active,
                 classes: (ex.links.classes || []).map(function (c2) { return c2.id; }), exam_id: ex.links.exam ? String(ex.links.exam.id) : '', questionnaire_id: ex.links.questionnaire ? String(ex.links.questionnaire.id) : '',
                 review: ex.links.review ? 1 : 0, min_score: ex.links.min_score != null ? String(ex.links.min_score) : '', min_age: ex.links.min_age != null ? String(ex.links.min_age) : '16',
-                licence: ex.links.licence || 'PPL(A)', rating: ex.links.rating || '', min_hours: ex.links.min_hours != null ? String(ex.links.min_hours) : '', hours_of: ex.links.hours_of || 'total', hours_since: ex.links.hours_since || 'any', err: null }
+                licence: ex.links.licence || 'PPL(A)', rating: ex.links.rating || '', min_hours: ex.links.min_hours != null ? String(ex.links.min_hours) : '',
+                hours_of: ex.links.hours_of === 'tag' && ex.links.hours_tag ? 'tag:' + ex.links.hours_tag.id : (ex.links.hours_of || 'total'), hours_since: ex.links.hours_since || 'any', test: ex.links.test || 'ppl', err: null }
                 : { moment: arg.moment, kind: 'signoff', name: '', description: '', classes: (vm.reqs.choices.classes || []).filter(function (m) { return !/declaration/i.test(m.title); }).map(function (m) { return m.id; }),
-                    exam_id: '', questionnaire_id: '', review: 1, min_score: '', min_age: '16', licence: 'PPL(A)', rating: '', min_hours: '', hours_of: 'total', hours_since: 'any', err: null };
+                    exam_id: '', questionnaire_id: '', review: 1, min_score: '', min_age: '16', licence: 'PPL(A)', rating: '', min_hours: '', hours_of: 'total', hours_since: 'any', test: 'ppl', err: null };
+            /* who examines each test at the club (examiners' read), for the "Which test" rows */
+            if (!vm.exCounts && vm.reqs) {
+                vm.exCounts = {};
+                $q.when(McCrsData.examinerCounts ? McCrsData.examinerCounts(vm.club) : null).then(function (d) {
+                    if (d && d.success !== false && d.counts) { vm.exCounts = d.counts; vm.testList = McCrsPs.testRows((vm.reqs.choices && vm.reqs.choices.tests) || [], d.counts); }
+                });
+            }
         } else if (k === 'enrol') {
             vm.x = { ids: arg && arg.ids ? arg.ids.slice() : [], from: 'today', ins: '', fee: 1, email: 1, err: '' };
             if (!vm.reqs) { loadReqs(); }
@@ -890,13 +988,16 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
             ['Its requirements', '', 'They go with it']];
     }
     /* a requirement (rulesDlg 'req') */
-    vm.reqKinds = function () { return K.CHK_ORDER.filter(function (k) { return k !== 'lessons' || vm.x.moment === 'finish'; }); };
+    vm.reqKinds = function () {
+        var allowed = (vm.reqs && vm.reqs.choices && vm.reqs.choices.kinds) || null;
+        return M('reqKinds:' + (vm.x && vm.x.moment), K.CHK_ORDER.filter(function (k) { return (k !== 'lessons' || vm.x.moment === 'finish') && (k !== 'skill_test' || !allowed || allowed.indexOf('skill_test') > -1); }));
+    };
     vm.reqKind = function (k) { if (vm.x.id) { return; } vm.x.kind = k; vm.x.err = null; };
     vm.reqClass = function (id) { var a = vm.x.classes, i = a.indexOf(id); if (i > -1) { a.splice(i, 1); } else { a.push(id); } };
     vm.licList = K.pickList(K.LICS.map(function (l) { return [l, l]; }));
     vm.ratList = K.pickList(K.RATS.map(function (r) { return [r[0], r[1]]; }));
-    vm.hrsList = K.pickList(K.HRS.map(function (h) { return [h[0], K.cap1(h[1])]; }));
-    vm.sinceList = K.pickList([['any', 'All their flying'], ['licence', 'Only since their licence was issued']]);
+    vm.hrsList = McCrsPs.ofList([]);
+    vm.sinceList = McCrsPs.SINCE_LIST;   // 25 Nov drawing: "Since they started this course" in both dialogs
     vm.examList = function () { return ((vm.reqs && vm.reqs.choices.exams) || []).map(function (e) { return { v: String(e.id), t: e.title, s: e.pass_mark ? 'Pass mark ' + e.pass_mark + '%' : '' }; }); };
     vm.qList = function () { return ((vm.reqs && vm.reqs.choices.questionnaires) || []).map(function (q) { return { v: String(q.id), t: q.title, s: q.published === false ? 'A draft' : '' }; }); };
     vm.saveReq = function () {
@@ -914,7 +1015,11 @@ function McCrsCourseController($scope, $state, $stateParams, $document, $window,
         if (x.kind === 'licence') { body.licence = x.licence; body.rating = x.rating || ''; }
         if (x.kind === 'exam') { body.exam_id = +x.exam_id; body.min_score = x.min_score; }
         if (x.kind === 'questionnaire') { body.questionnaire_id = +x.questionnaire_id; body.review = x.review ? 1 : 0; body.min_score = x.min_score; }
-        if (x.kind === 'hours') { body.min_hours = parseFloat(x.min_hours); body.hours_of = x.hours_of; body.hours_since = x.hours_since; }
+        if (x.kind === 'hours') {
+            body.min_hours = parseFloat(x.min_hours); body.hours_since = x.hours_since;
+            if (String(x.hours_of).indexOf('tag:') === 0) { body.hours_of = 'tag'; body.hours_tag_id = +String(x.hours_of).slice(4); } else { body.hours_of = x.hours_of; }
+        }
+        if (x.kind === 'skill_test') { if (!x.test) { x.err = 'test'; return; } body.test = x.test; }
         vm.busy = true;
         (x.id ? McCrsData.reqPut(vm.club, x.id, body) : McCrsData.reqAdd(vm.club, vm.cid, body)).then(function (d) {
             vm.busy = false;

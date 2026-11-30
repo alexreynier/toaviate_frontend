@@ -1,0 +1,115 @@
+<!-- The test pages' dialogs (sheets on phones): the runway while something is saved · a questionnaire's answers (read only) ·
+     sign · signed · print · e-mail. ExmTestController as vm. Esc and the scrim close them, never while the runway flies. -->
+
+<!-- the runway while it is saved -->
+<div class="ta-dlg-scrim" ng-if="vm.fly"><div class="ta-dlg" role="dialog" ta-dlg-trap aria-modal="true" aria-label="Working"><div class="cff-fly"><ta-runway steps="vm.fly.steps" step="vm.fly.step" compact="true"></ta-runway></div></div></div>
+
+<!-- a questionnaire attempt, read only -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'answers' && vm.ans" ng-click="vm.scrim($event)" ta-esc="vm.close()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="exm-ans-t">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-clipboard-check"></i>{{ vm.sn }} · read only</div>
+      <div class="ta-dlg__title" id="exm-ans-t">{{ vm.ans.title }}</div><div class="ta-dlg__sub" ng-if="vm.ans.sub">{{ vm.ans.sub }}</div></div>
+    <div class="ta-dlg__body">
+      <p class="ta-hint" ng-if="vm.ans.st === 'loading'"><span class="ta-spin ta-spin--dark"></span> Opening the answers…</p>
+      <div class="ta-note ta-note--bad" ng-if="vm.ans.st === 'error'"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.ans.msg }}</div></div>
+      <div class="ta-panel" ng-repeat="q in vm.ans.qs track by q.n">
+        <div class="ta-panel__hd">{{ q.n }}. {{ q.prompt }}<span class="ta-sp"></span><span class="ta-pill" ng-if="q.marked" ng-class="q.ok ? 'ta-pill--good' : 'ta-pill--warn'">{{ q.pts }}</span></div>
+        <ul class="cff-checks" ng-if="!q.written"><li class="cff-check" ng-repeat="o in q.opts track by $index"><i class="fas" ng-class="o.right ? 'fa-check' : o.mine ? 'fa-times' : 'fa-minus'"></i><span>{{ o.t }}</span><b>{{ o.mine ? 'Chosen' : '' }}</b></li></ul>
+        <p ng-if="q.written">{{ q.text || 'No answer written.' }}</p>
+        <p class="ta-hint" ng-if="q.written && q.model">What a good answer says: {{ q.model }}</p>
+        <p class="ta-hint" ng-if="q.comment">The instructor’s note: {{ q.comment }}</p>
+      </div>
+    </div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Close</button></div>
+  </div>
+</div>
+
+<!-- signing: what you sign, the declaration, name and number, the saved signature or the pad -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'sign' && vm.sg" ng-click="vm.scrim($event)" ta-esc="vm.close()">
+  <div class="ta-dlg ta-dlg--ft-stick cff-signdlg" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="exm-sg-t">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.sg.role === 'hot' ? 'fa-stamp' : 'fa-pen-nib'"></i>{{ vm.code }} · {{ vm.sn | uppercase }}</div>
+      <div class="ta-dlg__title" id="exm-sg-t">{{ vm.sg.title }}</div>
+      <div class="ta-dlg__sub">{{ vm.sg.after }}</div>
+    </div>
+    <div class="ta-dlg__body">
+      <span class="ta-label">What you are signing</span>
+      <dl class="cff-what">
+        <div><dt>Form</dt><dd>{{ vm.code }} <small>· {{ vm.t.result === 'pass' ? vm.t.short + ' skill test report' : 'failure of test' }}</small></dd></div>
+        <div><dt>For</dt><dd>{{ vm.sn }} <small ng-if="vm.f.form_data.date_of_birth">· born {{ vm.D.date(vm.f.form_data.date_of_birth) }}</small></dd></div>
+        <div><dt>The test</dt><dd>{{ vm.D.date(vm.t.date) }} · {{ vm.reg }} <small ng-if="vm.af">· {{ vm.af }}</small></dd></div>
+        <div><dt>Result</dt><dd><b>{{ vm.R0.t }}</b></dd></div>
+      </dl>
+      <button type="button" class="ta-link" ng-click="vm.close()" no-busy-guard><i class="fas fa-arrow-left"></i>Go back and read the whole form</button>
+      <div class="ta-note ta-note--warn" ng-if="vm.sg.role === 'examiner' && vm.sg.blank"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.sg.blank }}</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.sg.refused"><i class="fas fa-exclamation-triangle"></i><div><b>Not signed.</b> {{ vm.sg.refused }}</div></div>
+      <div class="ta-note ta-note--info" ng-if="vm.sg.role === 'applicant'"><i class="fas fa-info-circle"></i><div>By signing you say the details about you on this form are right. If something is wrong, don’t sign: tell {{ vm.insn }} what to correct.</div></div>
+      <div class="ta-field" ng-if="vm.sg.role !== 'applicant'" ng-class="{'ta-field--error': vm.sg.err.decl}">
+        <label class="ta-oath" ng-class="{'ta-oath--on': vm.sg.decl}"><input type="checkbox" ng-model="vm.sg.decl" ng-change="vm.sg.err.decl = null"><span><b>I confirm this declaration applies to me</b><span>{{ vm.sg.declText }}</span></span></label>
+        <span class="ta-field__msg" ng-if="vm.sg.err.decl">{{ vm.sg.err.decl }}</span>
+      </div>
+      <div class="ta-grid-2" ng-if="vm.sg.role !== 'applicant'">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.sg.err.name}"><label class="ta-label" for="exm-sg-name">Your full name</label><input class="ta-input" id="exm-sg-name" ng-model="vm.sg.name" ng-change="vm.sg.err.name = null" autocomplete="name"><span class="ta-field__msg" ng-if="vm.sg.err.name">{{ vm.sg.err.name }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.sg.err.num}"><label class="ta-label" for="exm-sg-num">{{ vm.sg.role === 'hot' ? 'Licence number' : 'Examiner number' }}</label><input class="ta-input" id="exm-sg-num" ng-class="{'ta-input--prefilled': vm.sg.numFrom}" ng-model="vm.sg.num" ng-change="vm.sg.err.num = null" autocomplete="off" placeholder="As on your certificate"><span class="ta-field__msg" ng-if="vm.sg.err.num">{{ vm.sg.err.num }}</span><span class="ta-hint" ng-if="!vm.sg.err.num">{{ vm.sg.numFrom || (vm.sg.role === 'hot' ? 'It goes in section 3 of the form.' : 'Remembered for your next form.') }}</span></div>
+      </div>
+      <p class="ta-hint" ng-if="vm.sg.stampLoad"><span class="ta-spin ta-spin--dark"></span> Looking for your saved signature…</p>
+      <label class="ta-toggle" ng-if="vm.sg.stamp"><input type="checkbox" class="ta-toggle__input" ng-model="vm.sg.saved" ng-change="vm.sg.err.sig = null"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-stamp"></i> Use my saved signature</span><span class="ta-toggle__s">{{ vm.sg.role === 'examiner' && vm.V.visiting ? 'Kept with your account' + (vm.sg.keptSince ? ' since ' + vm.sg.keptSince : '') + '. Off: draw on the pad below.' : 'The one you use for logbook entries. Turn it off to draw one for this form only.' }}</span></span><span class="ta-switch" aria-hidden="true"></span></label>
+      <div class="cff-saved" ng-if="vm.sg.stamp && vm.sg.saved"><div class="cff-ink"><img ng-src="{{ vm.sg.stamp.signature_image }}" alt="Your saved signature"></div><small>Goes on the form when you press the button.</small></div>
+      <div class="ta-field" ng-if="!vm.sg.stampLoad && !(vm.sg.stamp && vm.sg.saved)" ng-class="{'ta-field--error': vm.sg.err.sig}">
+        <cff-pad ng-model="vm.sg.sig" ng-change="vm.sg.err.sig = null" who="{{ vm.signWho() }}"></cff-pad>
+        <span class="ta-field__msg" ng-if="vm.sg.err.sig">{{ vm.sg.err.sig }}</span>
+      </div>
+      <label class="ta-toggle" ng-if="vm.sg.role === 'examiner' && vm.V.visiting && !(vm.sg.stamp && vm.sg.saved)"><input type="checkbox" class="ta-toggle__input" ng-model="vm.sg.keep"><span class="ta-toggle__txt"><span class="ta-toggle__t">Keep this signature for my next form</span><span class="ta-toggle__s">{{ vm.sg.stamp ? 'Kept with your account in place of the one from ' + vm.sg.keptSince + '. It is never used without you pressing Sign.' : 'Kept with your account, for your next form. Off: you draw it each time. It is never used without you pressing Sign.' }}</span></span><span class="ta-switch" aria-hidden="true"></span></label>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Not now</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.signGo()" ng-disabled="vm.sg.stampLoad" no-busy-guard data-e2e="exm-sign-go"><i class="fas" ng-class="vm.sg.role === 'hot' ? 'fa-stamp' : 'fa-pen-nib'"></i>{{ vm.sg.role === 'hot' ? 'Countersign the form' : 'Sign the form' }}</button></div>
+  </div>
+</div>
+
+<!-- signed: what happens now -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'signed' && vm.signedInfo" ng-click="vm.scrim($event)" ta-esc="vm.close()">
+  <div class="ta-dlg" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="exm-sd-t">
+    <div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3 id="exm-sd-t">{{ vm.signedInfo.title }}</h3><p>{{ vm.signedInfo.p }}</p>
+      <div class="cff-done__next"><b>What happens now</b>{{ vm.signedInfo.next }}</div></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-if="!vm.pinned" ng-click="vm.caaPage()" no-busy-guard><i class="fas fa-external-link-alt"></i>CAA form page</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.close()" no-busy-guard>Done</button></div>
+  </div>
+</div>
+
+<!-- print it and sign it in ink -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'print'" ng-click="vm.scrim($event)" ta-esc="vm.close()">
+  <div class="ta-dlg" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="exm-pr-t">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-print"></i>{{ vm.code }} · {{ vm.sn }}</div><div class="ta-dlg__title" id="exm-pr-t">Print it and sign it in ink</div><div class="ta-dlg__sub">For an examiner who signs on paper.</div></div>
+    <div class="ta-dlg__body">
+      <ul class="cff-fx">
+        <li><i class="fas fa-file-pdf"></i><span>The PDF opens with every line filled in except your signature. Print it from there.</span></li>
+        <li><i class="fas fa-pen-nib"></i><span>Sign it in ink, then attach a photo or a scan below, or give the paper to the club.</span></li>
+        <li ng-if="vm.t.result === 'pass'"><i class="fas fa-user"></i><span>{{ vm.sf }} and {{ vm.hotName }} still sign theirs in ToAviate afterwards.</span></li>
+      </ul>
+      <div><button type="button" class="ta-btn" ng-click="vm.readPdf()" ng-disabled="vm.pdfBusy" no-busy-guard><i class="fas" ng-class="vm.pdfBusy ? 'fa-spinner fa-spin' : 'fa-file-pdf'"></i>Open the PDF to print</button></div>
+      <label class="ta-drop ta-drop--sm stu-xdrop" ng-class="{'ta-drop--busy': vm.paperBusy}">
+        <input type="file" class="stu-xdrop__in" accept="application/pdf,image/jpeg,image/png" stu-file="vm.paper($files)" ng-disabled="vm.paperBusy" aria-label="Attach the signed copy">
+        <i class="fas ta-drop__ic" ng-class="vm.paperBusy ? 'fa-spinner fa-spin' : 'fa-camera'"></i><span class="ta-drop__txt"><span class="ta-drop__t">{{ vm.paperBusy ? 'Attaching…' : 'Attach the signed copy' }}</span><span class="ta-drop__s">A photo or a scan: PDF, JPG or PNG</span></span>
+      </label>
+    </div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Close</button></div>
+  </div>
+</div>
+
+<!-- e-mail it to me -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'mail'" ng-click="vm.scrim($event)" ta-esc="vm.close()">
+  <div class="ta-dlg" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="exm-ml-t">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-envelope"></i>{{ vm.code }} · {{ vm.sn }}</div><div class="ta-dlg__title" id="exm-ml-t">E-mail it to yourself</div><div class="ta-dlg__sub">The PDF, filled in, not signed.</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note ta-note--info"><i class="fas fa-envelope"></i><div><b>{{ vm.mailTo }}</b></div></div>
+      <ul class="cff-fx">
+        <li><i class="fas fa-file-pdf"></i><span>The PDF, every line filled in. “DRAFT” is printed across it until every signature is in.</span></li>
+        <li><i class="fas fa-lock"></i><span>Only to your own address, the one you sign in with.</span></li>
+        <li><i class="fas fa-check"></i><span>It stays here too: you can still sign it here.</span></li>
+      </ul>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mailGo()" no-busy-guard data-e2e="exm-mail-go"><i class="fas fa-paper-plane"></i>E-mail the PDF</button></div>
+  </div>
+</div>

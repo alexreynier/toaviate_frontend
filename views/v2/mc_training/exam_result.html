@@ -4,7 +4,7 @@
   <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mct-r-ttl" data-dlg="result">
     <div class="ta-dlg__hd mct-dlghd--exam"><div class="ta-dlg__grab"></div>
       <div class="ta-dlg__eyebrow"><i class="fas fa-graduation-cap"></i>{{ R.edit ? 'Change the result' : 'Exam result' }}<span ng-if="R.student"> · {{ nm(R.student) }}</span></div>
-      <div class="ta-dlg__title" id="mct-r-ttl">{{ R.exam ? R.exam.title : (R.sold ? 'The exam sold' : 'An exam sat elsewhere') }}</div>
+      <div class="ta-dlg__title" id="mct-r-ttl">{{ R.exam ? R.exam.title : (R.sold ? 'The exam sold' : R.where === 'away' ? 'An exam sat elsewhere' : 'An exam result') }}</div><!-- follows "Where it was sat" (29 Nov 2026, polish fix: it said "elsewhere" beside "At the club") -->
       <div class="ta-dlg__sub" ng-if="R.course || R.invoice"><span ng-if="R.course">{{ R.course.title }}</span><span ng-if="R.invoice"> · sold on {{ R.invoice.number }}</span></div>
       <button type="button" class="ta-dlg__x" ng-click="close()" aria-label="Close" ng-disabled="R.busy" no-busy-guard>×</button></div>
 
@@ -44,7 +44,7 @@
         <span class="ta-field__msg" ng-if="R.err.pass">Say whether it was a pass.</span></div>
       <div class="ta-note" data-slot="verdict" ng-if="!R.nopct && scoreN() === null"><i class="fas fa-info-circle"></i><div>Type the score and ToAviate says pass or not passed: the pass mark<span ng-if="R.exam"> for {{ R.exam.title }}</span> is {{ mark() }}%.</div></div>
       <div class="ta-note ta-note--good" data-slot="verdict" ng-if="!R.nopct && verdict() === true"><i class="fas fa-check-circle"></i><div><b>{{ scoreN() }}% is a pass.</b> It is ticked on {{ first() }}’s course requirements as soon as it is saved.</div></div>
-      <div class="ta-note ta-note--bad" data-slot="verdict" ng-if="!R.nopct && verdict() === false"><i class="fas fa-times-circle"></i><div><b>{{ scoreN() }}% is not a pass</b> (the pass mark is {{ mark() }}%). {{ first() }} can sit it again; the next sitting is sold on the Shop’s till.</div></div>
+      <div class="ta-note ta-note--bad" data-slot="verdict" ng-if="!R.nopct && verdict() === false"><i class="fas fa-times-circle"></i><div><b>{{ scoreN() }}% is not a pass</b> (the pass mark is {{ mark() }}%). {{ First() }} can sit it again; the next sitting is sold on the Shop’s till.</div></div>
 
       <div class="mct-r3">
         <div class="ta-field"><span class="ta-label">Sitting</span><span class="ta-stepper ta-stepper--joined">

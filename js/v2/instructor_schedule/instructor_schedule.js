@@ -51,7 +51,7 @@ InsScheduleV2Data.$inject = ['$q', 'InsCore', 'BookingService'];
 function InsScheduleV2Data($q, InsCore, BookingService) {
     var C = InsCore;
     var KINDS = {
-        dual: { ic: 'fa-user-friends', label: 'Dual lesson' }, solo: { ic: 'fa-user', label: 'Solo' }, hire: { ic: 'fa-key', label: 'Self-fly hire' },
+        dual: { ic: 'fa-user-friends', label: 'Dual lesson' }, solo: { ic: 'fa-user', label: 'Potential solo' }, hire: { ic: 'fa-key', label: 'Self-fly hire' },   // a booking only MIGHT be a solo (29 Nov 2026)
         trial: { ic: 'fa-star', label: 'Trial lesson' }, maint: { ic: 'fa-wrench', label: 'Maintenance' }
     };
     var DOW_KEY = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -427,6 +427,8 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
     function optWhen(t) { return C.fDay(t.day) + ' · ' + D.m2t(t.s) + '–' + D.m2t(t.e); }
     vm.fDay = C.fDay; vm.hhmm = D.hhmm; vm.len = C.len; vm.plural = C.plural; vm.who = who; vm.firstOf = first; vm.range = range; vm.asked = asked;
     vm.kindLabel = D.kindLabel; vm.kindIcon = D.kindIcon; vm.m2t = D.m2t;
+    // a booking's words in the decline / suggest dialogs, as its card says them (final fix 3, 29 Nov 2026): "Dual lesson · potential solo"
+    vm.kindWords = function (r) { return r ? D.kindLabel(flownKind(r)) + (r.kind === 'solo' ? ' · potential solo' : '') : ''; };
 
     /* the one status helper for this page: { tone, text, icon } */
     function status(r) {
@@ -470,7 +472,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         if (acScore(r.ac, q) > 0) { return true; }
         if (r.pilot && nameScore(r.pilot.name, q) > 0) { return true; }
         var list = M.toks(q);
-        return list.length > 0 && list.every(function (t) { return t.length >= 3 && wordHit((r.lesson ? r.lesson.title : '') + ' ' + D.kindLabel(r.kind) + ' ' + (r.voucher ? r.voucher.code || '' : ''), t); });
+        return list.length > 0 && list.every(function (t) { return t.length >= 3 && wordHit((r.lesson ? r.lesson.title : '') + ' ' + D.kindLabel(r.kind) + ' ' + D.kindLabel(flownKind(r)) + ' ' + (r.voucher ? r.voucher.code || '' : ''), t); });
     }
     function filtering() { var S = vm.S; return !!(S.pickT || (S.q || '').trim() || S.kind !== 'all'); }
 
@@ -490,7 +492,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         function stRow(x) {
             var nb = x.next;
             return { key: 'st:' + x.key, av: { member: true, title: 'Member' }, t: x.name, noHlSub: true,
-                s: nb ? 'Next ' + whenShort(nb.start) + ' · ' + (nb.lesson ? nb.lesson.title : D.kindLabel(nb.kind)) : 'No more bookings this month',
+                s: nb ? 'Next ' + whenShort(nb.start) + ' · ' + (nb.lesson ? nb.lesson.title : D.kindLabel(flownKind(nb))) : 'No more bookings this month',
                 r: C.plural(x.n, 'booking'), on: S.pickT === 'st' && S.pickK === x.key };
         }
         function acRow(x) {
@@ -575,7 +577,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         var asksAll = L.filter(isAsk);
         if (next) {
             var m = C.minutesBetween(now, next.start);
-            T.next = { v: whenShort(next.start) + (m < 24 * 60 ? ' · in ' + C.len(m) : ''), s: who(next) + ' · ' + next.ac.reg + ' · ' + (next.lesson ? next.lesson.title : D.kindLabel(next.kind)) };
+            T.next = { v: whenShort(next.start) + (m < 24 * 60 ? ' · in ' + C.len(m) : ''), s: who(next) + ' · ' + next.ac.reg + ' · ' + (next.lesson ? next.lesson.title : D.kindLabel(flownKind(next))) };
         }
         if (asksAll.length) {
             var oldest = asksAll.map(function (r) { return isBack(r) ? r.offer.replied_at : r.created_at; }).filter(Boolean).sort()[0];
@@ -590,15 +592,16 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
 
         /* chips */
         var base = L.filter(searchHit), n = { all: base.length, confirm: base.filter(isAsk).length };
-        ['dual', 'solo', 'trial'].forEach(function (k) { n[k] = base.filter(function (r) { return r.kind === k; }).length; });
+        // "Dual" counts the potential solos too: they are flown dual first (owner, 29 Nov 2026); "Potential solo" is their marker
+        ['dual', 'solo', 'trial'].forEach(function (k) { n[k] = base.filter(function (r) { return kindIs(r, k); }).length; });
         var chips = [{ k: 'all', t: 'All', n: n.all }];
         if (n.confirm) { chips.push({ k: 'confirm', t: 'To confirm', n: n.confirm, attn: true }); }
-        [['dual', 'Dual'], ['solo', 'Solo'], ['trial', 'Trial lessons']].forEach(function (k) { if (n[k[0]]) { chips.push({ k: k[0], t: k[1], n: n[k[0]], ic: D.kindIcon(k[0]) }); } });
+        [['dual', 'Dual'], ['solo', 'Potential solo'], ['trial', 'Trial lessons']].forEach(function (k) {   /* the kind's word (29 Nov 2026, round 2) */ if (n[k[0]]) { chips.push({ k: k[0], t: k[1], n: n[k[0]], ic: D.kindIcon(k[0]) }); } });
         V.chips = chips;
         V.found = (S.pickT || (S.q && S.q.trim())) ? { n: C.plural(base.length, 'booking'), how: S.pickT === 'st' ? 'with' : S.pickT === 'ac' ? 'in' : 'matching',
             what: S.pickT ? (S.pickT === 'st' ? (base[0] && base[0].pilot ? base[0].pilot.name : '') : S.pickK) : '“' + S.q.trim() + '”', typed: !S.pickT } : null;
 
-        var vis = L.filter(function (r) { return searchHit(r) && (S.kind === 'all' || (S.kind === 'confirm' ? isAsk(r) : r.kind === S.kind)); });
+        var vis = L.filter(function (r) { return searchHit(r) && (S.kind === 'all' || (S.kind === 'confirm' ? isAsk(r) : kindIs(r, S.kind))); });
         var asks = vis.filter(isAsk), waits = vis.filter(isOpenOffer), rest = vis.filter(function (r) { return !isAsk(r) && !isOpenOffer(r); });
         function card(r, o) { return cardVm(r, o || {}, S.club === 0 && V.multi && r.club_id !== home); }
 
@@ -679,6 +682,12 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         return { key: r.key, b: 'Declined', txt: who(r) + ' · ' + when + ' · ' + r.ac.reg + ' — the request is closed and ' + first(r) + ' has been emailed' + (o.closed_note ? ' your reason' : '') + '.' };
     }
 
+    /* what a booking is flown as (29 Nov 2026, the owner: a potential solo "is assessed first by a DUAL flight"): on My schedule the
+       viewer is always the booking's instructor, so a 'solo' booking (a potential solo) is a dual lesson; kindIs = the chips' rule
+       ("Dual" counts it, "Potential solo" is its marker) */
+    function flownKind(r) { return r.kind === 'solo' ? 'dual' : r.kind; }
+    function kindIs(r, k) { return k === 'dual' ? flownKind(r) === 'dual' : r.kind === k; }
+
     /* one booking card: everything the template shows, worked out once per build */
     function cardVm(r, o, clubTag) {
         var st = status(r), pend = r.status === 'pending' || r.waiting > 0, acts = [];
@@ -693,16 +702,18 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         } else if (o.next && r.can_book_out) {
             acts.push({ k: 'bookout', cls: 'ta-btn--good', ic: 'fa-plane-departure', t: 'Book out', reg: r.ac.reg });
         }
-        var tags = [];
-        if (r.solo && r.kind === 'solo') { tags.push({ ic: 'fa-user', t: r.solo_source === 'lesson' ? 'Solo lesson' : 'Potential solo', title: r.solo_source === 'lesson' ? 'The lesson is a solo lesson' : 'Flagged as a potential solo' }); }
+        var tags = [], fk = flownKind(r);
+        // a potential solo (29 Nov 2026, the owner: "booked out DUAL for the first flight"): the card says Dual lesson, and the
+        // Potential solo pill beside it is the lesson's marker (as My bookings and the scheduler card)
+        var soloMark = r.kind === 'solo' ? { title: r.solo_source === 'lesson' ? 'The lesson is a solo lesson' : 'Flagged as a potential solo' } : null;
         if (clubTag && r.club_name) { tags.push({ ic: 'fa-map-marker-alt', t: r.club_name }); }
         if (r.passengers.length) { tags.push({ ic: 'fa-users', t: C.plural(r.passengers.length, 'passenger') }); }
         return {
-            r: r, st: st, acts: acts, tags: tags, day: o.day ? C.fDay(r.start) : '',
-            kic: D.kindIcon(r.kind), klabel: D.kindLabel(r.kind), time: D.hhmm(r.start), endT: D.hhmm(r.end), len: C.len(r.mins), who: who(r), nm: first(r),
-            what: D.kindLabel(r.kind) + (r.lesson ? ' · ' + r.lesson.title : '') + (r.voucher ? ' · ' : ''), vch: r.voucher ? (r.voucher.code || '#' + r.voucher.id) : '',
+            r: r, st: st, acts: acts, tags: tags, solo: soloMark, kind: fk, day: o.day ? C.fDay(r.start) : '',
+            kic: D.kindIcon(fk), klabel: D.kindLabel(fk) + (soloMark ? ' · potential solo' : ''), time: D.hhmm(r.start), endT: D.hhmm(r.end), len: C.len(r.mins), who: who(r), nm: first(r),
+            what: D.kindLabel(fk) + (r.lesson ? ' · ' + r.lesson.title : '') + (r.voucher ? ' · ' : ''), vch: r.voucher ? (r.voucher.code || '#' + r.voucher.id) : '',
             acTitle: r.ac.reg + (r.ac.model ? ' · ' + r.ac.model : ''), askedAt: r.created_at ? asked(r.created_at) : '',
-            cls: 'msc-bk--' + r.kind + (pend ? ' msc-bk--pend' : '') + (released(r) ? ' msc-bk--moved' : '') + (r.complete ? ' msc-bk--done' : '') + (r.justNow ? ' msc-bk--hi' : ''),
+            cls: 'msc-bk--' + fk + (pend ? ' msc-bk--pend' : '') + (released(r) ? ' msc-bk--moved' : '') + (r.complete ? ' msc-bk--done' : '') + (r.justNow ? ' msc-bk--hi' : ''),
             acts3: acts.length === 3, ask: isReq(r), offer: released(r) ? offerVm(r) : null, det: detailVm(r)
         };
     }

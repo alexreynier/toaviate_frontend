@@ -24,6 +24,7 @@
      all          multi: "Choose them all" / "Clear them all" under the list
      placeholder, label (screen-reader name when there is no visible label), pick-id (the input's id: McPick.open(id)),
      type-names="{ PA28: 'PA28' }", wide, bar (250px for a toolbar), tight (a table row: no icon, no ×, 40px high),
+     sub-wrap (the rows' second line wraps instead of being cut: when its end is the point, "Booked 10:00–12:00 by Sam"),
      error="vm.err", disabled / disabled="!vm.canEdit", on-change="vm.changed(value)"
    ── <mc-pick ng-model="vm.who" list="vm.people"> — anything else ────────────────────────────────────────────────────
      list         [{ v, t, s?, r?, q?, grp?, off?, c?, av?, ic?, lead?, cs? }]
@@ -240,7 +241,7 @@ function mcPickDefinition(AC, C, McFleet, McClub, $document, $timeout, $sce, $wi
                   '<span class="ta-combo__lead" ng-if="r.kind === \'none\' || r.kind === \'type\'"><i class="fas fa-layer-group" aria-hidden="true"></i></span>' +
                   '<span class="ta-combo__lead" ng-if="r.kind === \'free\'"><i class="fas fa-keyboard" aria-hidden="true"></i></span>' +
                   LEAD +
-                  '<span class="ta-combo__txt"><span class="ta-combo__t" ng-bind-html="r._t"></span><span class="ta-combo__s" ng-if="r._s">{{ r._s }}</span></span>' +
+                  '<span class="ta-combo__txt"><span class="ta-combo__t" ng-bind-html="r._t"></span><span class="ta-combo__s" ng-class="{\'ta-combo__s--wrap\': subWrap}" ng-if="r._s">{{ r._s }}</span></span>' +
                   '<span class="ta-combo__r" ng-if="r.r && !r.off" ng-bind-html="r.r"></span>' +
                   '<span class="mc-acp__with" ng-if="r._lock">with every {{ r._lock }}</span>' +
                   '<i class="fas fa-check ta-combo__on" aria-hidden="true" ng-show="r._on || r._lock"></i>' +
@@ -281,6 +282,7 @@ function mcPickDefinition(AC, C, McFleet, McClub, $document, $timeout, $sce, $wi
             scope.multi = has('multi');
             scope.allBtns = has('all');
             scope.closedSub = has('closedSub');
+            scope.subWrap = has('subWrap');   // 29 Nov 2026: sub-wrap = the rows' second line wraps instead of being cut
             scope.s = { q: '' };
             scope.open = false;
             scope.view = { groups: [], flat: [], nomatch: false, pin: null };

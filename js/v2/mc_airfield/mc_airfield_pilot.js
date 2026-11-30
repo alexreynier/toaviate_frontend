@@ -164,6 +164,7 @@ function AprAirfieldsController($scope, $rootScope, $state, $timeout, $window, $
             var hit = ((res && res.bookouts) || []).filter(function (s) { return +s.booking_id === +b; }).sort(function (x, y) { return +y.id - +x.id; })[0];
             if (!hit) { ae.loading = false; ae.none = true; return; }
             ae.pls = +hit.id;
+            ae.lines = hit['switch'] && typeof hit['switch'].airfield_lines === 'number' ? hit['switch'].airfield_lines : undefined;   /* "Not flying" says whether the airfield is told (final fix, 29 Nov 2026) */
             read();
         });
     }

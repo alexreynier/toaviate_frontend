@@ -32,10 +32,14 @@
       <span ng-if="vm.ph === null || vm.ph !== (l.phase || '')">{{ l.phase || 'No phase' }}<button type="button" class="ta-link crs-ph__ren" ng-if="vm.m" ng-click="vm.phEdit(l.phase || '')"><i class="fas fa-pen"></i>Rename</button></span>
       <span class="crs-ph__edit" ng-if="vm.ph !== null && vm.ph === (l.phase || '')"><input class="ta-input" id="crs-ph" ng-model="vm.phv" aria-label="Phase name" maxlength="48"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.phSave()" ng-disabled="vm.busy">Save</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.phEdit(null)" no-busy-guard>Cancel</button></span>
       <span>{{ vm.phCount(l.phase) }}</span></div>
+    <!-- 28 Nov 2026 (package solo; course-presolo.js gate): the strip right above the first solo lesson -->
+    <div class="crs-ps__gate" role="note" ng-if="vm.d.first_solo && l.id === vm.d.first_solo.id" ng-show="vm.lshown(l)"><span class="ta-ic ta-ic--solo"><i class="fas fa-user-check" aria-hidden="true"></i></span>
+      <span class="crs-ps__gatet"><b>Before the first solo</b><span>{{ vm.psNames() ? vm.psNames() + ', then the instructor’s authorisation' : 'Nothing is required: only the instructor’s authorisation' }}</span></span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.toPresolo()" no-busy-guard>{{ vm.psNames() ? 'Change' : 'Set it' }}</button></div>
     <div class="ta-row" ng-show="vm.lshown(l)"><button type="button" class="ta-row__main" ng-click="vm.openLesson(l)" ng-disabled="!vm.m" aria-label="{{ l.name }}" no-busy-guard>
       <span class="ta-row__lead"><span class="crs-mark" ng-class="{'crs-mark--solo': l.kind === 'solo', 'crs-mark--ground': l.kind === 'ground'}">{{ $index + 1 }}</span></span>
       <span class="ta-row__txt crs-nm"><b><span class="crs-code" ng-if="l.code">{{ l.code }}</span>{{ l.title }}</b>
-        <span ng-if="vm.K.kindPill(l) || l.gaps.length"><span class="ta-pill ta-pill--{{ vm.K.kindPill(l)[0] }}" ng-if="vm.K.kindPill(l)"><i class="fas {{ vm.K.kindPill(l)[2] }}"></i>{{ vm.K.kindPill(l)[1] }}</span><span class="ta-pill ta-pill--warn" ng-repeat="g in l.gaps"><i class="fas fa-exclamation-circle"></i>{{ g }}</span></span></span>
+        <span ng-if="vm.K.kindPill(l) || l.gaps.length || vm.psTag(l)"><span class="ta-pill ta-pill--{{ vm.K.kindPill(l)[0] }}" ng-if="vm.K.kindPill(l)"><i class="fas {{ vm.K.kindPill(l)[2] }}"></i>{{ vm.K.kindPill(l)[1] }}</span><span class="ta-pill ta-pill--info ta-pill--wrap" ng-if="vm.psTag(l)"><i class="fas {{ vm.psTag(l)[1] }}"></i>{{ vm.psTag(l)[0] }}</span><span class="ta-pill ta-pill--warn" ng-repeat="g in l.gaps"><i class="fas fa-exclamation-circle"></i>{{ g }}</span></span></span>
       <span class="ta-row__meta">
         <span class="crs-cell"><b ng-if="vm.K.dur(l)">{{ vm.K.dur(l) }}</b><span class="crs-quiet" ng-if="!vm.K.dur(l)">—</span></span>
         <span class="crs-cell"><b>{{ vm.objWord(l) }}</b></span>

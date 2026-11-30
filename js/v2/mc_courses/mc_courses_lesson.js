@@ -31,14 +31,14 @@ function McCrsRecord($q, $state, McCrsData, McCrsKit) {
             page(0).then(function (row) { if (!vm.rec) { return; } vm.rec.loading = false; vm.rec.row = row; if (!row) { vm.rec.missing = true; } });
         };
         vm.recPct = function (a) { return a && a.of > 0 && a.score != null ? Math.round(100 * a.score / a.of) : null; };
-        vm.recReview = function (a) { $state.go('dashboard.manage_club.questionnaire_review', { attempt_id: a.attempt_id }); };
+        vm.recReview = function (a) { $state.go('dashboard.v2.instructor_questionnaire_review', { attempt_id: a.attempt_id, from: 'courses' }); };   // 28 Nov 2026 (qreview)
     }
 }
 
 /* ═════════════ ONE LESSON ═════════════ */
 app.controller('McCrsLessonController', McCrsLessonController);
-McCrsLessonController.$inject = ['$scope', '$state', '$stateParams', '$document', '$window', '$q', '$timeout', 'McCrsData', 'McCrsKit', 'McCrsSlots', 'McCrsRecord', 'McClub', 'McFmt', 'ToastService', 'TaDocFull'];
-function McCrsLessonController($scope, $state, $stateParams, $document, $window, $q, $timeout, McCrsData, McCrsKit, McCrsSlots, McCrsRecord, McClub, McFmt, ToastService, TaDocFull) {
+McCrsLessonController.$inject = ['$scope', '$state', '$stateParams', '$document', '$window', '$q', '$timeout', 'McCrsData', 'McCrsKit', 'McCrsSlots', 'McCrsRecord', 'McCrsPs', 'McClub', 'McFmt', 'ToastService', 'TaDocFull'];
+function McCrsLessonController($scope, $state, $stateParams, $document, $window, $q, $timeout, McCrsData, McCrsKit, McCrsSlots, McCrsRecord, McCrsPs, McClub, McFmt, ToastService, TaDocFull) {
     var vm = this, K = McCrsKit, TABS = ['details', 'items', 'brief', 'around', 'recs'], M = K.memo();
     var FIELDS = ['code', 'title', 'kind', 'dual', 'solo', 'phase', 'newph', 'aim', 'ref', 'desc', 'resets'];
     vm.K = K;
@@ -51,6 +51,9 @@ function McCrsLessonController($scope, $state, $stateParams, $document, $window,
     vm.grades = [];
     McCrsSlots.mount(vm, $scope, { club: vm.club, courseId: function () { return vm.cid; }, reload: function () { load(true); } });
     McCrsRecord.mount(vm, vm.club);
+    /* "Before this solo" on a later solo lesson (28 Nov 2026, package solo): the lesson's own extras, the course card's drawing */
+    McCrsPs.mount(vm, $scope, { scope: 'lesson', club: function () { return vm.club; }, cid: function () { return vm.cid; }, lid: function () { return vm.lid; },
+        short: function () { return vm.course ? vm.course.short : ''; }, clubTitle: function () { return McClub.title(vm.club); }, changed: function () { load(true); } });
     load();
     McCrsData.grades(vm.club).then(function (d) { if (d && d.success !== false) { vm.grades = (d.set === 'own' ? d.own : d.toaviate) || []; } });
 
@@ -68,6 +71,7 @@ function McCrsLessonController($scope, $state, $stateParams, $document, $window,
             if (!vm.ld || !quiet) { resetDraft(); }
             vm.phaseOpts = (vm.course.phases || []).filter(function (p) { return p; }).map(function (p) { return { v: p, t: p }; }).concat([{ v: '__new', t: 'A new phase…', ic: 'fa-plus' }]);
             if (vm.hire) { loadHire(); }
+            if (vm.psIsLater()) { vm.ps.load(); }
             if (vm.tab === 'recs' && !vm.hire) { vm.tab = 'details'; }
             tabLoad();
             if (!quiet) { firstOpen(); }
@@ -112,6 +116,41 @@ function McCrsLessonController($scope, $state, $stateParams, $document, $window,
         if (vm.hire) { $state.go('dashboard.v2.mc_courses', { tab: 'solo_hirers', view: 'checks' }); return; }
         $state.go('dashboard.v2.mc_course', { course_id: vm.cid, tab: 'lessons' });
     };
+    /* ── before the first solo (28 Nov 2026, package solo; course-presolo.js headTag / lessonCard / kindNote) ── */
+    vm.psIsFirst = function () { var p = vm.d && vm.d.presolo; return !!(p && !vm.hire && vm.l && vm.l.kind === 'solo' && p.is_first); };
+    vm.psIsLater = function () { var p = vm.d && vm.d.presolo; return !!(p && !vm.hire && vm.l && vm.l.kind === 'solo' && !p.is_first); };
+    vm.psIc = function (k) { return (McCrsPs.KIND[k] || McCrsPs.KIND.signoff)[1]; };
+    vm.psToCourse = function () { $state.go('dashboard.v2.mc_course', { course_id: vm.cid, tab: 'req', open: 'presolo' }); };
+    /* the note under "How it is flown" while the draft would move where the requirements start */
+    var psN = { k: null, v: null };
+    vm.psNote = function () {
+        var p = vm.d && vm.d.presolo;
+        if (!p || vm.hire || !vm.ld || !p.lessons) { return null; }
+        var key = vm.ld.kind + '|' + vm.l.kind;
+        if (psN.k === key) { return psN.v; }
+        var L = p.lessons, k = -1, fs = -1, nf = -1, i, all = (p.course_rows || []).length, own = (p.own || []).length, C = vm.course.short;
+        for (i = 0; i < L.length; i++) { if (+L[i].id === vm.lid) { k = i; } if (+L[i].id === +p.first_solo_id) { fs = i; } }
+        for (i = 0; i < L.length; i++) { if ((i === k ? vm.ld.kind : L[i].kind) === 'solo') { nf = i; break; } }
+        var ownT = own && vm.ld.kind !== 'solo' && k !== fs ? K.plural(own, 'requirement') + ' of its own stop being asked while it is not a solo lesson.' : '';
+        var code = function (j) { return L[j].code || 'Lesson ' + (j + 1); }, v = null;
+        if (nf === fs) { v = ownT ? { tone: 'warn', b: '', t: '', own: ownT } : null; }
+        else if (nf < 0) { v = { tone: 'warn', b: C + ' would have no solo lesson.', t: all ? 'The ' + K.plural(all, 'requirement') + ' before the first solo wait until a lesson is marked Solo.' : '', own: ownT }; }
+        else {
+            var reqs = all ? 'the ' + K.plural(all, 'requirement') + ' before the first solo and the instructor’s authorisation' : 'the instructor’s authorisation';
+            v = { tone: 'info', b: code(nf) + ' becomes the first solo on ' + C + '.', t: 'From then on ' + reqs + ' are looked at from ' + (L[nf].code || 'it') + (fs > -1 ? ', not ' + (L[fs].code || 'lesson ' + (fs + 1)) : '') + '.', own: ownT };
+        }
+        psN = { k: key, v: v };
+        return v;
+    };
+    /* where the first solo is after this lesson's kind becomes `kind` (the save toast when it moves) */
+    function firstSoloAfter(kind) {
+        var p = vm.d && vm.d.presolo;
+        if (!p || !p.lessons) { return { moved: false }; }
+        var fs = null, nf = null;
+        p.lessons.forEach(function (x) { if (+x.id === +p.first_solo_id) { fs = x; } });
+        for (var i = 0; i < p.lessons.length; i++) { var x = p.lessons[i]; if ((+x.id === vm.lid ? kind : x.kind) === 'solo') { nf = x; break; } }
+        return { moved: (fs ? fs.id : 0) !== (nf ? nf.id : 0), to: nf, n: nf ? p.lessons.indexOf(nf) + 1 : 0 };
+    }
     vm.headLine = function () {
         var l = vm.l, out = [];
         out.push(vm.hire ? (vm.isBreak ? 'After a break in flying' : 'On a level’s timer') : (l.phase || 'No phase'));
@@ -142,7 +181,7 @@ function McCrsLessonController($scope, $state, $stateParams, $document, $window,
         var body = { title: d.title.trim(), aim: d.aim || '', description: d.desc || '', planned_dual_minutes: +d.dual || null, planned_solo_minutes: d.kind === 'solo' ? (+d.solo || null) : null };
         if (!vm.hire) { body.code = String(d.code || '').trim(); body.kind = d.kind; body.phase = phase; body.ref = d.ref || ''; }
         vm.busy = true;
-        var wasKind = vm.orig.kind, calls = [McCrsData.lessonPut(vm.club, vm.lid, body)];
+        var wasKind = vm.orig.kind, calls = [McCrsData.lessonPut(vm.club, vm.lid, body)], fsMove = !vm.hire ? firstSoloAfter(d.kind) : { moved: false };
         if (vm.hire && d.resets !== vm.orig.resets) {
             calls.push(McCrsData.hirerSettings(vm.club, { break_lesson_id: d.resets === 'recent' ? vm.lid : (vm.isBreak ? null : +vm.hset.break_lesson_id || null) }));
         }
@@ -153,7 +192,11 @@ function McCrsLessonController($scope, $state, $stateParams, $document, $window,
                 if (bad.field) { vm.lerr = { field: bad.field === 'planned_dual_minutes' ? 'dual' : bad.field === 'planned_solo_minutes' ? 'solo' : bad.field, msg: K.err(bad) }; ToastService.handledInline(); return; }
                 K.failed(bad); return;
             }
-            ToastService.success(vm.hire ? 'Check saved' : wasKind !== 'solo' && d.kind === 'solo' ? 'Saved. ' + (d.code || d.title) + ' is now a solo lesson: its bookings turn to the solo colour.' : 'Lesson saved', '');
+            if (fsMove.moved && wasKind !== d.kind) {
+                ToastService.success(fsMove.to ? 'Saved. The requirements before the first solo now start at ' + (fsMove.to.code || 'lesson ' + fsMove.n) + '.' : 'Saved. ' + vm.course.short + ' has no solo lesson now: the requirements before the first solo wait for one.', '');
+            } else {
+                ToastService.success(vm.hire ? 'Check saved' : wasKind !== 'solo' && d.kind === 'solo' ? 'Saved. ' + (d.code || d.title) + ' is now a solo lesson: its bookings turn to the solo colour.' : 'Lesson saved', '');
+            }
             vm.ld = null;
             load(true).then(function () { resetDraft(); if (vm.hire) { loadHire(); } });
         });
@@ -432,11 +475,11 @@ function McCrsQuizController($scope, $rootScope, $state, $stateParams, $document
     };
 
     /* ── the questions ── */
-    vm.qNew = function (type) { vm.ask = null; vm.qe = { i: -1, d: type === 'mc' ? { type: 'mc', prompt: '', points: 1, required: 1, multi: 0, o: [['', 1], ['', 0]], help: '', link: '' } : { type: 'text', prompt: '', points: 1, required: 1, help: '', link: '' }, err: null }; };
+    vm.qNew = function (type) { vm.ask = null; vm.qe = { i: -1, d: type === 'mc' ? { type: 'mc', prompt: '', points: 1, required: 1, multi: 0, o: [['', 1], ['', 0]], help: '', link: '' } : { type: 'text', prompt: '', points: 1, required: 1, help: '', link: '', model: '' }, err: null }; };
     vm.qEdit = function (i) {
         var x = vm.qs[i];
         vm.ask = null;
-        vm.qe = { i: i, id: x.id, d: { type: x.type, prompt: x.prompt, points: +x.points || 0, required: x.required ? 1 : 0, multi: x.multi ? 1 : 0, help: x.help || '', link: x.link || '',
+        vm.qe = { i: i, id: x.id, d: { type: x.type, prompt: x.prompt, points: +x.points || 0, required: x.required ? 1 : 0, multi: x.multi ? 1 : 0, help: x.help || '', link: x.link || '', model: x.model_answer || '',
             o: (x.options || []).map(function (o) { return [o.label, o.correct ? 1 : 0]; }) }, err: null };
         if (x.type === 'mc' && vm.qe.d.o.length < 2) { while (vm.qe.d.o.length < 2) { vm.qe.d.o.push(['', 0]); } }
     };
@@ -452,6 +495,7 @@ function McCrsQuizController($scope, $rootScope, $state, $stateParams, $document
         var opts = d.type === 'mc' ? d.o.map(function (o) { return { label: String(o[0]).trim(), is_correct: o[1] ? 1 : 0 }; }) : null;
         var body = { prompt: d.prompt.trim(), help_text: d.help || '', external_url: d.link || '', points: +d.points || 0, required: d.required ? 1 : 0 };
         if (d.type === 'mc') { body.multi_select = d.multi ? 1 : 0; }
+        if (d.type !== 'mc') { body.model_answer = String(d.model || '').trim(); }   // 28 Nov 2026 (qreview): staff only, never sent to a student
         vm.busy = true;
         var p;
         if (e.i < 0) {

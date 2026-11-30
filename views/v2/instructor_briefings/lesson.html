@@ -33,20 +33,37 @@
       <!-- ── the lesson: aim, reference, description; the course / lesson pickers (open straight away when nothing is chosen) ── -->
       <section class="ta-card brf-sec ins-rise" id="brf-s-lesson" style="--i: 1" data-e2e="brf-lessoncard">
         <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book-open"></i></span><div class="ta-card__ttl"><h3>{{ vm.card.title }}</h3><p>{{ vm.card.sub }}</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--{{ vm.W.tone }}" data-e2e="brf-why"><i class="fas {{ vm.W.icon }}"></i>{{ vm.W.label }}</span></span></div>
-        <div class="brf-lesson" ng-if="vm.L"><div ng-if="vm.L.aim"><span class="ta-sec-k">Aim</span><div class="brf-lesson__aim">{{ vm.L.aim }}</div></div><dl class="ta-facts ta-facts--3"><div class="ta-fact" ng-if="vm.L.ref"><dt>Course reference</dt><dd>{{ vm.L.ref }}</dd></div><div class="ta-fact" ng-if="vm.L.desc"><dt>Description</dt><dd>{{ vm.L.desc }}</dd></div><div class="ta-fact"><dt>Objectives</dt><dd>{{ vm.L.loading ? '…' : vm.card.objs }} <small>· graded in the debrief</small></dd></div></dl><div class="ta-note ta-note--info" ng-if="vm.card.check"><i class="fas fa-flag"></i><div><b>Check point.</b> {{ vm.card.checkTxt }}</div></div></div>
+        <div class="brf-lesson" ng-if="vm.L"><div ng-if="vm.L.aim"><span class="ta-sec-k">Aim</span><div class="brf-lesson__aim">{{ vm.L.aim }}</div></div><dl class="ta-facts ta-facts--3"><div class="ta-fact" ng-if="vm.L.ref"><dt>Course reference</dt><dd>{{ vm.L.ref }}</dd></div><div class="ta-fact" ng-if="vm.L.desc"><dt>Description</dt><dd>{{ vm.L.desc }}</dd></div><div class="ta-fact"><dt>Objectives</dt><dd>{{ vm.L.loading ? '…' : vm.card.objs }} <small>· graded in the debrief</small></dd></div></dl>
+          <p class="bfl-exams" ng-if="vm.examsLine" data-e2e="bfl-exams"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span>Exams: <b>{{ vm.examsLine.passed }} of {{ vm.examsLine.of }} passed</b><span ng-if="vm.examsLine.last"> · last: {{ vm.examsLine.last }}</span></span><button type="button" class="ta-link" ng-click="vm.examResults()" no-busy-guard data-e2e="bfl-exam-results">Exam results</button></p>
+          <div class="ta-note ta-note--info" ng-if="vm.card.check"><i class="fas fa-flag"></i><div><b>Check point.</b> {{ vm.card.checkTxt }}</div></div>
+          <bfl-sum ng-if="vm.solo.on" m="vm.solo" on-dual="vm.dualOpen()"></bfl-sum></div>
         <div class="brf-pickers" ng-if="vm.pickOpen" data-e2e="brf-pickers"><dbf-pick f="course"></dbf-pick><dbf-pick f="lesson"></dbf-pick></div>
         <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet brf-change" ng-if="vm.pickOpen && vm.L" ng-click="vm.toggleChange()" no-busy-guard data-e2e="brf-keep"><i class="fas fa-times"></i>Keep this lesson</button>
         <button type="button" class="ta-btn ta-btn--sm brf-change" ng-if="!vm.pickOpen" ng-click="vm.toggleChange()" no-busy-guard data-e2e="brf-change"><i class="fas fa-exchange-alt"></i>Change course or lesson</button>
       </section>
 
-      <!-- ── the pre-lesson questionnaire ── -->
-      <section class="ta-card brf-sec ins-rise" id="brf-s-quiz" style="--i: 2" ng-if="vm.L && vm.quiz.length" data-e2e="brf-quiz">
-        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-question-circle"></i></span><div class="ta-card__ttl"><h3>Pre-lesson questionnaire</h3><p>The knowledge check {{ vm.who }} does before this lesson</p></div></div>
-        <div class="ta-stack"><div class="brf-q" ng-repeat="a in vm.quiz track by a.key"><span class="ta-pill ta-pill--good" ng-if="a.done"><i class="fas fa-check-circle"></i>Completed</span><span class="ta-pill ta-pill--warn" ng-if="!a.done" data-e2e="brf-quiz-pill"><i class="fas fa-hourglass-half"></i>{{ a.pill }}</span><span class="brf-q__t"><b>{{ a.title }}</b><small>{{ a.sub }}</small></span><button type="button" class="ta-btn ta-btn--sm" ng-if="a.done && a.attemptId" ng-click="vm.review(a)" no-busy-guard data-e2e="brf-review"><i class="fas fa-search"></i>Review answers</button></div></div>
+      <!-- ── the ONE box "Before this lesson (and a first solo)" (28 Nov 2026, brief-to-book-out.html; owner, 27 Nov: "just have the
+           one box"): on a solo lesson the potential solo first (the question, the course's requirements, the explicit
+           authorisation as the list's last row), then what was set before the lesson (qreview's <qrv-prep-list>) ── -->
+      <section class="ta-card brf-sec ins-rise" id="brf-s-before" style="--i: 2" ng-if="vm.L" aria-label="{{ vm.box.title }}" data-e2e="bfl-box">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book-reader"></i></span><div class="ta-card__ttl"><h3>{{ vm.box.title }}</h3><p>{{ vm.box.sub }}</p></div></div>
+        <div class="bfl-sologrp" id="brf-s-solo" ng-if="vm.solo.on" data-e2e="bfl-solo">
+          <span class="ta-sec-k">A potential solo</span>
+          <div class="bfl-q" id="bfl-q" tabindex="-1">
+            <div class="ta-sh"><div><h3 id="bfl-q-t">{{ vm.solo.question() }}</h3>
+              <p>{{ vm.L.solo ? vm.lshortL + ' is a solo lesson.' : 'This booking is marked as a potential solo.' }} Whether {{ vm.who }} flies solo is your call on the day: the weather, the conditions, how they are flying and feeling.</p></div></div>
+            <bfl-solo m="vm.solo" where="brief" part="ask" labelled-by="bfl-q-t"></bfl-solo>
+          </div>
+          <bfl-solo m="vm.solo" where="brief" part="list" list-always="true"></bfl-solo>
+        </div>
+        <!-- what was set before the lesson: qreview's drawing; until it lands, the brief's own questionnaire rows -->
+        <qrv-prep-list ng-if="vm.prepMode === 'qrv' && !vm.prepNone" items="vm.prep.items" first="vm.who" can="vm.prep.can" hide-ids="vm.prepHide" since="vm.prep.since" booking="vm.prep.booking" club="vm.B.clubId" student="vm.prep.student" on-review="vm.prepReview(item)" on-sent="vm.remindSent()"></qrv-prep-list>
+        <div class="ta-stack" ng-if="vm.prepMode === 'quiz' && vm.quizShown.length"><div class="brf-q" ng-repeat="a in vm.quizShown track by a.key"><span class="ta-pill ta-pill--good" ng-if="a.done"><i class="fas fa-check-circle"></i>Completed</span><span class="ta-pill ta-pill--warn" ng-if="!a.done" data-e2e="brf-quiz-pill"><i class="fas fa-hourglass-half"></i>{{ a.pill }}</span><span class="brf-q__t"><b>{{ a.title }}</b><small>{{ a.sub }}</small></span><button type="button" class="ta-btn ta-btn--sm" ng-if="a.done && a.attemptId" ng-click="vm.review(a)" no-busy-guard data-e2e="brf-review"><i class="fas fa-search"></i>Review answers</button></div></div>
+        <p class="bfl-say ta-muted" ng-if="vm.prepNone" data-e2e="bfl-nothing"><i class="fas fa-minus-circle" aria-hidden="true"></i>{{ vm.prepMoved ? 'Nothing else is set before this lesson.' : 'Nothing is set before this lesson.' }}</p>
       </section>
 
       <!-- ── phones: jump chips to each part ── -->
-      <div class="ta-chips brf-jump ta-phone-only ins-rise" style="--i: 2" role="navigation" aria-label="On this brief" ng-if="vm.parts.length > 1" data-e2e="brf-jump"><button type="button" class="ta-chip" ng-repeat="p in vm.parts track by p.id" ng-click="vm.jump(p.id)" no-busy-guard><i class="fas {{ p.ic }}"></i>{{ p.t }} <span class="ta-chip__n">{{ p.n }}</span></button></div>
+      <div class="ta-chips brf-jump ta-phone-only ins-rise" style="--i: 2" role="navigation" aria-label="On this brief" ng-if="vm.chips.length > 1" data-e2e="brf-jump"><button type="button" class="ta-chip" ng-repeat="p in vm.chips track by p.id" ng-click="vm.jump(p.id)" no-busy-guard><i class="fas {{ p.ic }}"></i>{{ p.t }} <span class="ta-chip__n" ng-if="p.n">{{ p.n }}</span></button></div>
 
       <!-- ── the lesson's content is on its way (a lesson chosen on the page) ── -->
       <section class="ta-card" ng-if="vm.L && vm.L.loading" aria-busy="true" data-e2e="brf-l-contentload"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
@@ -101,12 +118,22 @@
     <!-- ═════ the rail: what Go flying does, and the sections ═════ -->
     <aside class="ta-rail brf-rail ins-rise" style="--i: 1" data-e2e="brf-rail">
       <section class="ta-card ta-final brf-final" ng-class="{'ta-final--ready': vm.ready}">
-        <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready}"><i class="fas fa-plane-departure"></i></span><div class="ta-card__ttl"><h3>Ready to fly?</h3><p>Finish the brief, then book out from here</p></div></div>
-        <div class="ta-sum"><div class="ta-sum__row" ng-repeat="s in vm.sum track by s.k"><i class="fas {{ s.ic }}"></i><span class="ta-sum__k">{{ s.k }}</span><span class="ta-sum__v"><span ng-if="s.v">{{ s.v }}</span><em ng-if="s.em"> · {{ s.em }}</em><em ng-if="s.emOnly">{{ s.emOnly }}</em></span></div></div>
-        <div class="ta-final__acts">
-          <button type="button" class="ta-btn ta-btn--primary ta-cta ta-final__go" ng-if="vm.S.saving" disabled><span class="ta-cta__main"><span class="ta-spin"></span>Saving…</span></button>
-          <button type="button" class="ta-btn ta-btn--primary ta-cta ta-final__go" ng-if="!vm.S.saving && vm.ready" ng-click="vm.fly()" no-busy-guard data-e2e="brf-fly"><span class="ta-cta__main"><i class="fas fa-plane-departure"></i>Go flying</span><span class="ta-cta__sub">{{ vm.goSub }}</span></button>
-          <button type="button" class="ta-btn ta-cta ta-cta--wait ta-final__go" ng-if="!vm.S.saving && !vm.ready" ng-click="vm.fly()" no-busy-guard data-e2e="brf-fly"><span class="ta-cta__main"><i class="fas fa-book"></i>Choose the lesson first</span><span class="ta-cta__sub">{{ vm.goSub }}</span></button>
+        <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready}"><i class="fas fa-plane-departure"></i></span><div class="ta-card__ttl"><h3>Ready to fly?</h3><p>{{ vm.finalSub }}</p></div></div>
+        <div class="ta-sum ta-sum--narrow"><div class="ta-sum__row" ng-repeat="s in vm.sum track by s.k"><i class="fas {{ s.ic }}"></i><span class="ta-sum__k">{{ s.k }}</span><span class="ta-sum__v"><span ng-if="s.v">{{ s.v }}</span><em ng-if="s.em"> · {{ s.em }}</em><em ng-if="s.emOnly">{{ s.emOnly }}</em><span class="ta-pill ta-pill--wrap" ng-if="s.pill" ng-class="'ta-pill--' + s.pill[0]" data-e2e="brf-sum-pill"><i class="fas {{ s.pill[2] }}" ng-if="s.pill[2]" aria-hidden="true"></i>{{ s.pill[1] }}</span></span></div></div>
+        <!-- Go flying's runway while the brief is saved and the book-out opens (28 Nov 2026) -->
+        <div class="ta-final__acts" ng-if="vm.flyStep !== null" aria-live="polite" data-e2e="brf-runway"><ta-runway compact="true" text="{{ vm.flyText }}" steps="vm.flySteps.desk" step="vm.flyStep"></ta-runway></div>
+        <div class="ta-final__acts" ng-show="vm.flyStep === null">
+          <!-- ONE button whose words follow the state (two swapping ng-if buttons overlap under ngAnimate) -->
+          <button type="button" class="ta-btn ta-cta ta-final__go" ng-class="(vm.S.saving || (vm.ready && !vm.blk)) ? 'ta-btn--primary' : 'ta-cta--wait'" ng-disabled="vm.S.saving" ng-attr-aria-disabled="{{ (!vm.S.saving && (!vm.ready || vm.blk)) ? 'true' : undefined }}" ng-click="vm.fly()" no-busy-guard data-e2e="brf-fly">
+            <span class="ta-cta__main" ng-if="vm.S.saving"><span class="ta-spin"></span>Saving…</span>
+            <span class="ta-cta__main" ng-if="!vm.S.saving && !vm.ready"><i class="fas fa-book"></i>Choose the lesson first</span>
+            <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && vm.blk"><i class="fas fa-lock"></i>Go flying</span>
+            <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && !vm.blk && vm.canBookOut && !vm.outMode"><i class="fas fa-plane-departure"></i>Go flying</span>
+            <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && !vm.blk && vm.outMode === 'open'"><i class="fas fa-plane"></i>See the flight</span>
+            <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && !vm.blk && (!vm.canBookOut || vm.outMode === 'saved')"><i class="fas fa-save"></i>Save the brief</span>
+            <span class="ta-cta__sub" ng-if="!vm.S.saving">{{ vm.goSub }}</span></button>
+          <div class="ta-note ta-note--info" ng-if="vm.ready && vm.blk" data-e2e="brf-blocked"><i class="fas fa-user-lock" aria-hidden="true"></i><div>{{ vm.blk === 'answer' ? vm.solo.question() + ' Nothing is chosen yet.' : 'The potential solo is not authorised yet.' }} <button type="button" class="ta-link" ng-click="vm.hl(vm.blk === 'answer' ? 'q' : 'auth')" no-busy-guard>{{ vm.blk === 'answer' ? 'Go to the question' : 'Go to the authorisation' }}</button></div></div>
+          <div class="ta-note ta-note--warn" ng-if="vm.ready && vm.outstanding && vm.prepHead && vm.canBookOut && !vm.outMode" data-e2e="brf-still"><i class="fas fa-info-circle" aria-hidden="true"></i><div>{{ vm.prepHead }} You can still go flying. <button type="button" class="ta-link" ng-click="vm.jump('before')" no-busy-guard>See what</button></div></div>
           <button type="button" class="ta-btn" ng-click="vm.snap()" ng-if="vm.st" no-busy-guard><i class="fas fa-user-graduate"></i>Student snapshot</button>
         </div>
       </section>
@@ -116,9 +143,28 @@
 
   <!-- ═════ phones: Go flying in the bottom bar ═════ -->
   <div class="ta-actionbar ta-phone-only" ng-if="vm.state === 'ready'" data-e2e="brf-bar">
-    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.S.saving" disabled><span class="ta-spin"></span>Saving…</button>
-    <button type="button" class="ta-btn ta-btn--primary ta-cta" ng-if="!vm.S.saving && vm.ready" ng-click="vm.fly()" no-busy-guard data-e2e="brf-fly-ph"><span class="ta-cta__main"><i class="fas fa-plane-departure"></i>Go flying</span><span class="ta-cta__sub">{{ vm.goSubPhone }}</span></button>
-    <button type="button" class="ta-btn ta-cta ta-cta--wait" ng-if="!vm.S.saving && !vm.ready" ng-click="vm.fly()" no-busy-guard data-e2e="brf-fly-ph"><span class="ta-cta__main"><i class="fas fa-book"></i>Choose the lesson first</span></button>
+    <div class="bfl-run--bar" ng-if="vm.flyStep !== null"><ta-runway compact="true" steps="vm.flySteps.phone" step="vm.flyStep"></ta-runway></div>
+    <button type="button" class="ta-btn ta-cta" ng-show="vm.flyStep === null" ng-class="(vm.S.saving || (vm.ready && !vm.blk)) ? 'ta-btn--primary' : 'ta-cta--wait'" ng-disabled="vm.S.saving" ng-attr-aria-disabled="{{ (!vm.S.saving && (!vm.ready || vm.blk)) ? 'true' : undefined }}" ng-click="vm.fly()" no-busy-guard data-e2e="brf-fly-ph">
+      <span class="ta-cta__main" ng-if="vm.S.saving"><span class="ta-spin"></span>Saving…</span>
+      <span class="ta-cta__main" ng-if="!vm.S.saving && !vm.ready"><i class="fas fa-book"></i>Choose the lesson first</span>
+      <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && vm.blk"><i class="fas fa-lock"></i>Go flying</span>
+      <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && !vm.blk && vm.canBookOut && !vm.outMode"><i class="fas fa-plane-departure"></i>Go flying</span>
+      <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && !vm.blk && vm.outMode === 'open'"><i class="fas fa-plane"></i>See the flight</span>
+      <span class="ta-cta__main" ng-if="!vm.S.saving && vm.ready && !vm.blk && (!vm.canBookOut || vm.outMode === 'saved')"><i class="fas fa-save"></i>Save the brief</span>
+      <span class="ta-cta__sub" ng-if="!vm.S.saving && vm.ready && vm.goSubPhone">{{ vm.goSubPhone }}</span></button>
+  </div>
+
+  <!-- ── "Brief a dual lesson instead" (28 Nov 2026) ── -->
+  <div class="ta-dlg-scrim" ng-if="vm.dual" ng-click="$event.target === $event.currentTarget && vm.dualClose()" ta-esc="vm.dualClose()" data-e2e="bfl-dual-dlg">
+    <div class="ta-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="bfl-du-t">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.dualClose()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-exchange-alt" aria-hidden="true"></i>Brief a dual lesson instead</div>
+        <div class="ta-dlg__title" id="bfl-du-t">{{ vm.who }} can’t go solo {{ vm.dual.bad ? 'today' : 'yet' }}</div><div class="ta-dlg__sub">{{ vm.dual.sub }}</div></div>
+      <div class="ta-dlg__body"><div class="ta-stack" role="group" aria-label="What to brief">
+        <button type="button" class="ta-opt" ng-click="vm.dualPick('same')" data-e2e="bfl-dual-same"><span class="ta-opt__ic"><i class="fas fa-user-friends" aria-hidden="true"></i></span><span><span class="ta-opt__t">Fly {{ vm.lshortL }} dual today</span><span class="ta-opt__s">The same lesson with you on board: “{{ vm.solo.question() }}” is answered No, dual only.</span></span></button>
+        <button type="button" class="ta-opt" ng-click="vm.dualPick('other')" no-busy-guard data-e2e="bfl-dual-other"><span class="ta-opt__ic"><i class="fas fa-book-open" aria-hidden="true"></i></span><span><span class="ta-opt__t">Choose another lesson</span><span class="ta-opt__s">Opens the course and lesson pickers, as “Change course or lesson” does.</span></span></button></div></div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.dualClose()" no-busy-guard>Keep the solo lesson</button></div>
+    </div>
   </div>
 
   <!-- ── the student snapshot (moved to <body> by brf-portal inside the directive) ── -->

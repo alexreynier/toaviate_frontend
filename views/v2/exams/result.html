@@ -23,13 +23,13 @@
         <div><div class="ta-hero__title">{{ vm.title }}</div><div class="ta-hero__sub">{{ vm.sub }}</div></div>
       </div>
       <div class="ta-hero__facts">
-        <div class="ta-hero__fact" ng-if="vm.hasScore"><div class="ta-hero__fact-k">Score</div><div class="ta-hero__fact-v">{{ vm.attempt.auto_score }} / {{ vm.attempt.max_score }}</div></div>
+        <div class="ta-hero__fact" ng-if="vm.hasScore"><div class="ta-hero__fact-k">Score</div><div class="ta-hero__fact-v">{{ vm.score.got }} / {{ vm.score.max }}</div></div>
         <div class="ta-hero__fact" ng-if="vm.hasScore && vm.mcN"><div class="ta-hero__fact-k">Multiple choice</div><div class="ta-hero__fact-v">{{ vm.mcRight }} of {{ vm.mcN }} right</div></div>
-        <div class="ta-hero__fact" ng-if="vm.ftN"><div class="ta-hero__fact-k">Written</div><div class="ta-hero__fact-v">{{ vm.reviewed ? (vm.ftAnswered === 1 ? '1 answer reviewed' : vm.ftAnswered + ' answers reviewed') : 'Awaiting review' }}</div></div>
+        <div class="ta-hero__fact" ng-if="vm.ftN"><div class="ta-hero__fact-k">Written</div><div class="ta-hero__fact-v ta-hero__fact-v--wrap">{{ vm.reviewed ? (vm.ftAnswered === 1 ? '1 answer reviewed' : vm.ftAnswered + ' answers reviewed') : 'Awaiting review' }}</div></div>
         <div class="ta-hero__fact" ng-if="vm.attempt.time_spent_seconds"><div class="ta-hero__fact-k">Time spent</div><div class="ta-hero__fact-v">{{ vm.X.mins(vm.attempt.time_spent_seconds) }}</div></div>
-        <div class="ta-hero__fact" ng-if="vm.attempt.submitted_at"><div class="ta-hero__fact-k">Submitted</div><div class="ta-hero__fact-v">{{ vm.X.fDay(vm.attempt.submitted_at) }}, {{ vm.X.fTime(vm.attempt.submitted_at) }}</div></div>
+        <div class="ta-hero__fact" ng-if="vm.attempt.submitted_at"><div class="ta-hero__fact-k">Submitted</div><div class="ta-hero__fact-v ta-hero__fact-v--wrap">{{ vm.X.fDay(vm.attempt.submitted_at) }}, {{ vm.X.fTime(vm.attempt.submitted_at) }}</div></div>
       </div>
-      <p class="qx-hero__note" ng-if="vm.hasScore && vm.mcN">The score counts the {{ vm.mcN }} multiple-choice questions{{ vm.marksEach ? ', ' + vm.marksEach + (vm.marksEach === 1 ? ' mark' : ' marks') + ' each' : '' }}. Written answers get feedback, not marks.</p>
+      <p class="qx-hero__note" ng-if="vm.scoreNote">{{ vm.scoreNote }}</p>
       <span class="qx-v2 qx-v2--hero"><design-back></design-back></span>
     </section>
 
@@ -39,7 +39,7 @@
           <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-comment-dots"></i></span><div class="ta-card__ttl"><h3>Your instructor’s notes</h3><p>On the whole attempt</p></div></div>
           <div class="qx-quote qx-quote--tint"><span class="ta-av" title="Your instructor"><i class="fas fa-chalkboard-teacher"></i></span><div class="qx-quote__txt"><p>{{ vm.attempt.instructor_notes }}</p><span class="qx-quote__by"><b>Your instructor</b>{{ vm.attempt.reviewed_at ? ' · ' + vm.X.fDay(vm.attempt.reviewed_at) : '' }}</span></div></div>
         </section>
-        <div class="ta-note ta-note--info" ng-if="!vm.reviewed"><i class="fas fa-hourglass-half"></i><div>{{ vm.released ? 'Your multiple-choice score is in. Your instructor still has to review your written answers — feedback appears here when they have.' : 'Your instructor hasn’t reviewed this yet. These are your answers as you sent them; marks and feedback appear here once they have.' }}</div></div>
+        <div class="ta-note ta-note--info" ng-if="!vm.reviewed"><i class="fas fa-hourglass-half"></i><div>{{ vm.waitNote }}</div></div>
         <div class="ta-note ta-note--info" ng-if="vm.keyHidden"><i class="fas fa-info-circle" aria-hidden="true"></i><div>Your club doesn't show the right answers — ask your instructor about the ones marked wrong.</div></div>
         <div class="ta-chips" role="group" aria-label="Show" ng-if="vm.chips.length > 1">
           <button type="button" class="ta-chip" ng-repeat="c in vm.chips" ng-class="{'ta-chip--on': vm.rf === c.k, 'ta-chip--attn': c.attn}" ng-click="vm.setFilter(c.k)" no-busy-guard>{{ c.label }}<span class="ta-chip__n">{{ c.n }}</span></button>
@@ -47,7 +47,7 @@
         <section class="ta-card trn-empty-card" ng-if="!vm.rows.length"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-clipboard-list"></i></span><h4>No answers to show</h4><p>There are no answers on this attempt.</p></div></section>
         <section class="ta-card qx-rq" ng-repeat="r in vm.rows" ng-show="vm.show(r)" id="qx-rq-{{ r.i }}">
           <div class="qx-rq__hd">
-            <span class="qx-mark" ng-class="r.kind ? 'qx-mark--' + r.kind : ''"><i class="fas" ng-class="{'fa-check': r.kind === 'good', 'fa-times': r.kind === 'bad', 'fa-pen': r.kind === 'info', 'fa-hourglass-half': r.kind === 'pend', 'fa-circle': !r.kind}"></i></span>
+            <span class="qx-mark" ng-class="r.kind ? 'qx-mark--' + r.kind : ''"><i class="fas" ng-class="{'fa-check': r.kind === 'good', 'fa-times': r.kind === 'bad', 'fa-adjust': r.kind === 'warn', 'fa-pen': r.kind === 'info', 'fa-hourglass-half': r.kind === 'pend', 'fa-circle': !r.kind}"></i></span>
             <span class="qx-q__num">Question {{ r.i + 1 }}{{ r.required ? '' : ' · optional' }}</span>
             <span class="ta-sp"></span>
             <span class="ta-pill ta-pill--{{ r.pill.tone }}"><i class="fas {{ r.pill.ic }}" ng-show="r.pill.ic"></i>{{ r.pill.label }}</span>

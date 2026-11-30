@@ -1072,7 +1072,7 @@ describe WHAT each page is; this section is how the build is put together.
     exact line sum rounded half up once; the PDF and the export still round per line: open question N47);
     `Database::determine_type` binds true / false as 1 / 0 (before, a boolean lost the whole write silently).
 
-## Manage Club v2: the last classic pages (mockups of 23 Nov 2026; rental-items, instruction-prices and the two Settings tabs APPROVED and BUILT 23 Nov: see the section below; questionnaire-review APPROVED 25 Nov and instructor-dashboard/brief-to-book-out.html APPROVED 27 Nov, neither built yet)
+## Manage Club v2: the last classic pages (mockups of 23 Nov 2026; rental-items, instruction-prices and the two Settings tabs APPROVED and BUILT 23 Nov: see the section below; questionnaire-review APPROVED 25 Nov and instructor-dashboard/brief-to-book-out.html APPROVED 27 Nov, both BUILT 28 Nov: see "Built on 28–29 Nov 2026")
 
 The classic Manage Club pages that still had no v2 page (checked against the route list on 23 Nov): rental items, the
 questionnaire review (for EVERY questionnaire, not only pre-solo; both v2 pages that list attempts still send the instructor
@@ -1167,7 +1167,7 @@ the owner's words in `DAY_23NOV.md` sections 13–16. Rules a builder must know:
 - Lead scratch helpers were lost on 24 Nov and re-made (`mcbuild/mint.py q | mint | off`, `mcbuild/env.sh`,
   `mcbuild/lead/di_check.js`); a stopped builder is taken over with `build23b/CONTINUE.md` (recover its edits from its record).
 
-## Approved on 27 Nov 2026 (mockups only; nothing built; the owner's words in the board's `DAY_23NOV.md` sections 20–21)
+## Approved on 27 Nov 2026 (the owner's words in the board's `DAY_23NOV.md` sections 20–22; BUILT 28–29 Nov: see the next section)
 
 - `instructor-dashboard/brief-to-book-out.html`: ONE box "Before this lesson and a first solo" (the question "Might Laura go
   solo today?" · "Yes, a potential solo" / "No, dual only", the course's first-solo checks, the REQUIRED authorisation as the
@@ -1203,6 +1203,373 @@ the owner's words in `DAY_23NOV.md` sections 13–16. Rules a builder must know:
   All three re-APPROVED by the owner with these answers on 28 Nov (indexes "Approved · 28 Nov"); the small points left
   take what is drawn (a Pass completes the course even with another requirement open; admins + super admins set the
   aircraft length; a kept signature is offered switched off).
+
+## Built on 28–29 Nov 2026 (the approvals of 24–28 Nov; reviewed by Fable 5.2; not committed; 11 migrations `2026_11_28_*`)
+
+Board: `../mockups/v2-build/b28/` (`BUILD.md` plan + board, `CONTRACT.md` = one owner per table / file / endpoint / state,
+`<pkg>-map|be|fe|review|fix|ux.md`, the Fable 5.2 lenses `fable-*.md` with their fix / confirm rounds, `OWNER_REPORT.md` = the
+owner's summary, `QUESTIONS.md` = his open questions). Seven packages: **solo** (Courses › "Before the first solo" + the one
+readiness read and drawing), **qreview** (the questionnaire review v2, "Before their next lesson", the honest reading), **brief**
+(the brief into the book-out), **examiners** (Instructors › Examiners), **skilltests** (a course's Skill test card), **examiner**
+(the examiner's own page and sign-in), **caatpl** (CAA form templates). Index pills: courses / instructors "Built · 28 Nov";
+questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gaps in `OWNER_REPORT.md`). Rules a builder must know:
+
+- **Shared pieces this build added: use them, never a page copy.** ta-base: `.ta-flash` (+ `--brand`) is THE "glows once" (one
+  render; the per-prefix copies in older mc-*.css are left for a tidy); `.ta-oath` (+ `--ask / --on / --off`) is THE declaration
+  tick (CAA signing sheet, public signing page, examiner's sign dialog, solo authorisation; `.cff-oath` is gone);
+  `.ta-note--dashed` (a quiet dashed line), `--lead`, `--fine`; `.ta-empty--box` (an empty state inside an editor); `.ta-facts--5`;
+  `.ta-panel--tint`; the wrap modifiers `.ta-pill--wrap`, `.ta-tag--wrap`, `.ta-btn--wrap`, `.ta-chips--wrap`, `.ta-row__sub--wrap`,
+  `.ta-row__title--3`, `.ta-hero__fact-v--wrap`, `.ta-card__right--wrap` (two pills in a card head: `.ta-card__right` is `flex: none`
+  and sets the card's width at 320), `.ta-break` (a sentence holding an e-mail address; split the address before "@" with `<wbr>`);
+  choices that ARE the decision `.ta-seg--lg`, `.ta-opt--lg`, toned `.ta-opt--good / --bad`, `.ta-seg__opt--good / --warn / --bad`;
+  sizes `.ta-av--lg`, `.ta-meter--lg`, `.ta-btn--lg`; `.ta-ready--page`, `.ta-rail--fit`, `.ta-sum--plain`, `.ta-tag--brand`,
+  `.ta-ic--solo`. `.ta-opt[disabled]` is THE disabled option tile (dims to 0.6 after 0.2 s; the four older page copies in bookin /
+  mc-money / mc-flights / mc-vouchers were removed on 29 Nov). caa-form.css: `.cff-pub__big--sm / --warn`,
+  `.cff-hero--2facts`, `.cff-track--wrap`; instructor.css `.ins-fact-s--wrap`, `.ins-q-row--lead`, `.ins-q-when--today`.
+- **Dialogs:** `ta-dlg-trap` (js/v2/core/dlgtrap.js) on every `.ta-dlg`: focus in, Tab kept inside (an open `<ta-date-picker>`
+  keeps its own Tab), focus back to the opener; `mc-rental-dlg` is an alias; Esc stays `ta-esc` on the scrim. `.ta-dlg` keeps the
+  sticky footer's room (`scroll-padding-bottom` 84 / 92 / 140px; 0 when the footer does not stick). A multi-step dialog gives the
+  focus back to its `.ta-dlg` when the step changes; a step that only moves on can be a `<form ng-submit>`.
+- **core.css (28 Nov usability, re-walked on older pages 29 Nov):** `b, strong` weight 700 inside `.v2-host / .ta-dlg-scrim /
+  .ta-pickmenu`; zero-weight `scroll-margin-top / -bottom` on every focusable control of a v2 page; `scroll-padding-bottom` under
+  `.ta-page--has-bar` (≤ 768px) and the v2 book-out foot (≤ 991px): a NEW fixed bottom bar needs a line there; a `.ta-card` title
+  outside a `.ta-page` gets margin and colour reset once (no per-page `:where(h3, p)` neutralisers); 44px hit areas extended to
+  `.mch-findbtn` and `button.cff-mx__c`. mc-core: `.mc-hero .ta-hero__top` wraps; a lone `.mc-need` takes the row on phones;
+  `.mc-delta__row` breaks long words.
+- **Shared picker (mc-core.css):** a chosen value shrinks only after the shut field's empty typing box (and its gap); under 375px
+  a shut picker with a value drops its leading icon. Never give `.mc-acp__val` `flex: none` back. After ANY shared stylesheet
+  edit, measure every mapped v2 page with the new and the baseline CSS (scratch `b28/fable-uniformity/cssreg.js`).
+- **Night:** a page's own text colour is `--ta-accent` (swapped at night), never `--ta-brand-2` (the same blue in both themes:
+  2 : 1 on a night card). A line with `.ta-muted` keeps ta-base's colour: give a page colour zero weight (`:where(.x)`).
+- **Before the first solo (solo):** a `club_solo_requirements` row with `lesson_id` NULL is the course's own (from the first solo
+  lesson on), a value = that solo lesson's extra; every pre-solo read takes `lesson_id`. `Models\SoloRequirements::solo_gate()` is
+  THE student-solo check, on BOTH designs, whatever `pilot_checks_bookout_policy` says (that policy is about licensed pilots),
+  with no admin force. One read: `GET solo_requirements/status/{club}/{student}/{course}?lesson_id&booking_id` (facts per row +
+  the authorisation; the server's snapshot is never returned). Drawing: `js/v2/presolo/` (`prs-`: `<prs-view mode="flat|bare|auth">`,
+  `<prs-mini>`, `PrsData`, `PrsWords` incl. `TICK`, `PrsSheets`): never re-word a requirement state elsewhere. Course list:
+  `McCrsPs.mount` + `_c_presolo*.html`; every change asks first (`requirements_preview`, silent). A removed row is kept 24 h
+  (`club_solo_requirements_removed`). Hours rows count the TAGGED time (`hours_tag_id`) since the course started; a licence must be
+  checked by the club; an exam with no lowest score uses its pass mark; a questionnaire before the first solo always needs an
+  instructor's Passed; kind `skill_test` is met through `McSkillTests::met`. ToAviate's library = `dashboard.v2.mc_course_library`
+  (staff, `CoursesV2Rules::for_template`); the HCAP template (club 0) carries the medical and Air Law; a copy stamps
+  `copied_from_id`. Ops and Accounting staff read Courses (Requirements included) but change nothing there.
+- **A potential solo is flown DUAL first** (owner, 29 Nov 2026: the student MIGHT be good enough; a dual flight assesses it, then
+  the instructor MAY send them solo). A booking is a potential solo when `bookings.solo` = 1 OR its lesson's `lessons.solo` = 1,
+  EVERYWHERE (scheduler, My Account, Instructor Dashboard, Manage Club › Instructors, the Arrange dialog's slot read, the TV's day
+  read): never `bookings.solo` alone. Name a booking's kind through `SchedulerV2Service.flownAs(kind, hasInstructor)` /
+  `kindWords()` (My Account: `BookingsV2Data.flownKind / whatLabel / whatIcon / whatWords / potentialSolo`): a `solo` booking with
+  its instructor = the dual icon / colour / "Dual lesson", with the violet "Potential solo" pill or "· potential solo" beside it;
+  "Supervised solo" / "Student solo" only once sent (`instructor_dashboard/v2/summary` `today[].solo_sent`; My Account home from
+  the sheet's `solo_sent_at` / `authorised_solo`). The scheduler chip keeps the solo colour as the marker, with `what: {text:
+  'Dual lesson · potential solo', icon: 'dual'}`; the scheduler legend (toaviate-scheduler.js 1.3.7) and the TV renderer
+  (toaviate-display.js 1.0.1) draw it with the two-person glyph.
+- **The solo authorisation:** `Models\SoloAuthorisations` (table `solo_authorisations`): one live answer per booking to "Might X go
+  solo today?". Yes only by the booking's own instructor acting as themselves (ToAviate staff never), never with anything unmet
+  (`SOLO_UNMET` + `unmet`); club, student, instructor and start always read from the booking; judged on the lesson flown
+  (`valid_for_flight`). The v2 pages send their view as a KEY: `potential_solo` (Go flying, `PUT bookings/set_briefed`),
+  `solo_answer` (the book-out), `with_authorisation` (Send solo) → `SOLO_NOT_ANSWERED` / `SOLO_NOT_AUTHORISED`; without a key
+  (classic) nothing new is asked except the requirements. At book-out the SERVER decides a student solo
+  (`PlaneLogSheets::bookout_is_student_solo`, not the `authorised_solo` flag); a book-out's people are read once
+  (`bookout_people_in`; no pilot in command = `VALIDATION_ERROR` `pic_id`). Send solo: whoever presses it sends the student; with
+  an answer recorded only the booking's instructor.
+- **The brief (brief):** `js/v2/brief_flow/` (`bfl-`); ONE model `BriefFlowData.solo(o)` draws the question on the brief's box
+  and on the book-out's own step; `BriefFlowData.jump(v, root)` = the "missing" line's jump + `.ta-flash--brand`. `GET
+  bookings/for_bookout` carries `lesson`, `course`, `potential_solo`, `brief {briefed, at (UTC), by, can_open}`, `before_sum`,
+  `solo_authorisation`, `solo_can` and, while a test is arranged, `skill_test {id, title, examiner}`. The v2 book-out asks for the
+  departure airfield when the aircraft's base did not fill it (ready item `from`). `plane_log_sheets.created_at` is UTC
+  (`BriefFlowData.fromUtc`). `GET bookings/v2/brief` sends `booking.out_now`; the brief then offers "See the flight" (the
+  booked-out page, no write when already briefed) or "Save the brief", never the book-out form.
+- **Questionnaire score and review (qreview):** `Models\QuestionnaireScore` is THE score on every read (`score {got, max, pct}` +
+  `to_mark`: written answers count once marked); a v2 page reads it through `QxV2Data.scoreOf(attempt)`, never `auto_score /
+  max_score` (the classic multiple-choice-only figures, kept for v1). While `to_mark` > 0 the student sees the score so far, "…so
+  it can go up". The review `dashboard.v2.instructor_questionnaire_review` (`?from=questionnaires|courses|bookout|brief|ready|record`;
+  the classic `questionnaire_review` is mapped) = an instructor of the club as themselves (`isClubInstructorOwn`), never their own
+  attempt (`OWN_ATTEMPT`); marks save on the press, notes as you type (silent), a decision sends `expect` and claims its row with
+  `UPDATE … SET version = version + 1 WHERE id = ? AND version = ?` INSIDE the transaction (affected rows checked; the `\Database`
+  helpers return false, never throw). `model_answer` never reaches a student. "Before this lesson" words live once in `QrvWords`
+  (`qreview_prep.js`); `<qrv-prep-list>`, `<qrv-remind>`; page `dashboard.v2.instructor_before_lesson`. The review's `previous`
+  carries `status`, `decision`, `to_mark`, `attached`, `sent_before`: draw it with `vm.prevState()` / `vm.prevPill()` /
+  `vm.prevNo()`, never `previous.n` or `outcome` alone. The honest reading: `Models\ReadingTrack` (`POST course_materials/{id}/beat
+  | download | go`, server time, 2-minute sittings; links are `POST course_materials/link`); never send `add_seconds` from v2.
+- **Questionnaires (more):** the first-solo row's Start = the Questionnaires tab's row (`TrnV2Data.startReq(r, lessonId)`): never
+  open `questionnaire_take` with only the id; the server resumes an open attempt for a bare link (`Questionnaires::open_attempt`).
+  The review's `r.why.attach` may be null (`attachOf(r)`); an attempt's number is `vm.attNo()` (`attempt.sent_before`);
+  `Questionnaires::course_of_attempt` is THE course of an attempt; `CourseAssignments::share(…, $opts['retake_of'])` (PHP callers
+  only) makes the fresh attempt replace the attempt decided. `SoloRequirements::latest_attempt`: a recorded Passed stands until an
+  instructor acts after it; never `ORDER BY id DESC` for "the current attempt". Facts carry `outcome`, `reviewed`, and for a medical
+  `checked / checked_on`. `<prs-view>` / `<prs-mini>` rebuild only on a NEW rows reference (`psLive`). `QxV2Data.merge` = one row per
+  questionnaire AND context; `D.attached` reads the lesson's own attempts first. The take page saves 1.2 s after a change and on
+  `visibilitychange` / `pagehide`. A reading page PDF is a sheet ≤ 680px. `<mct-exam-result first="{{ name }}">`; the course
+  students read carries `exams` (admins).
+- **Examiners (examiners):** `Models\McExaminers` (static) at `manage_club/v2/examiners/{club}/…`; reads Ops, Accounting,
+  instructors, Head of Training; writes Ops, Accounting, Head of Training (and admins up). The kind is derived: a live instructor
+  of the club = in-house, anyone else = visiting (`IS_INSTRUCTOR_HERE` refuses inviting one). Taking an examiner away (a kind,
+  Examiner off, access, leaving) answers `CONFIRM_REQUIRED` + `tests` first, then cancels them and e-mails examiner, student and
+  instructor; `Members::edit / delete` call `after_member_edit / after_member_delete`; `settle($club)` switches off lapsed rows.
+  A new path that cancels an examiner's tests goes through `McExaminers::cancel_tests` (it sets `ExaminerMail::taking_away`, which
+  says why). Texts: UK mobiles only (`uk_mobile`, E.164), one a day per examiner or number, ten a day per club (`claim_text`;
+  `text_held`). `ExaminerMail` holds every examiner / skill-test e-mail but the sign-in code. Pages: the team page's third view
+  (`?view=exam`), `dashboard.v2.mc_examiner` (`/manage_club/examiners/:examiner_id`), the Examining card (`?at=exam`); ONE place
+  for the dialogs `<mci-ex-dialogs>`; "tests ahead" = `McxModel.ahead(list, today)`; an e-mail breaks before its "@":
+  `McxModel.mail(s)` → `{{ a[0] }}<wbr>{{ a[1] }}`. LAPL(A) keeps code SRG2127 in the data but every page says "No form yet"
+  (`kinds[].prepared`).
+- **Skill tests (skilltests):** `Models\McSkillTests` at `manage_club/v2/skill_tests/{club}/…`; ONE kinds class
+  `Models\SkillTestKinds` (kinds, the CAA forms' own section titles, forms, limits); ONE gate `Models\SkillTestAccess::viewer_of`
+  (+ `acts` = the examiner, row active, in the window; a visiting examiner's window = paperwork done + 14 days, or test day + 15
+  when it never is, `BACKSTOP_DAYS`; the result opens on the day at the booked start or the book-out, and the next day). The
+  test's booking: the student as pilot, `instructor_id` NULL, `bookings.skill_test_id`, written ONLY by
+  `Bookings::add_ / move_ / cancel_skill_test_booking`; every other `PUT / DELETE bookings` answers `SKILL_TEST_BOOKING`; a NEW
+  writer of a booking's aircraft / start / end calls `McSkillTests::follow_booking()` (re-allocate, take another aircraft, due-back
+  already do). `McSkillTests::booking_locked` = arranged OR result (no Edit / Cancel / Book out anywhere; home "Result saved · See
+  your skill test"). The booking is booked out on the test's own UK day only (`SKILL_TEST_NOT_TODAY`,
+  `bookout_skill_test_day_refusal`; dated that day, `bookout_skill_test_date_refusal` → `VALIDATION_ERROR` `flight_date`), never as a
+  solo (`skill_test_not_solo`), and is exempt from the pilot gate only then. At book-in the skill test is the BOOKING's
+  (`book_in_skill_test($booking)`). An arranged test's v2 book-out hides "Amend booking" and passes `<swa-not-flying
+  fixed="<sentence>">` (only "Take another aircraft"). `record_result()` is the ONE completion path: a pass finishes the enrolment
+  (`course_complete` + `course_finished` in `Bookings::next_lessons_for`) and tells nobody; the examiner never reopens a result the
+  club recorded on paper (`examiner_lock`, `FORM_SIGNED`; no new ToAviate form then, `CaaForms::paper_done_refusal`, examiner page
+  `vm.paper`). Files `Models\SkillTestFiles` (encrypted, key migration `191000`). One status `McCrsSkillTests.status(row, viewer)`;
+  section titles from the API; results ordered by day then id. Scheduler v2 and My bookings carry `skill_test {id, title, short,
+  state, examiner_name}`; `toaviate-scheduler.js` `booking.what = {text, with, icon}`; name a My Account booking with
+  `BookingsV2Data.whatLabel`. `dashboard.v2.mc_course`'s parameter is `course_id`, never `id`.
+- **The examiner's page and sign-in (examiner):** public `/examiner?t&s&e` (state `examiner_signin`, the `lg-` page; the
+  invitation token `?t` only fills in the address and NEVER signs in; `?e` only prefills). `Models\ExaminerSignIn`: codes only
+  for an examiner-only account (no live membership, not staff, an active row, no 2FA, window open), the same answer for anyone
+  else, no sooner than 1 s; HMAC codes keyed by the asking browser's request id (localStorage `toaviate_exm_request`, 10 minutes),
+  sha256 links bound to request id + User-Agent; a new code supersedes only the same browser's; limits 30 s, 10 a day per address
+  from one internet address, 30 a day per address from everywhere, 30 a day per internet address. Proving an UNVERIFIED account
+  (or linking a club row to one) runs `secure_unproven`: random password, every session, half-done login (`login_stages`),
+  passkey, two-factor ended, the club's names. A visiting examiner = a `users` row with no membership, `access.examiner_only`
+  (flat in `users/{id}/access` beside `show_examiner`), pinned by app.js to `/dashboard/v2/skill_tests*`, menu "Skill tests ·
+  Help · Sign out"; "Stay signed in" = `remember_me` + `PersistGlobals({days: 30})` (the only non-session `globals` cookie). Pages
+  `dashboard.v2.skill_tests | skill_test | skill_test_result | skill_test_form` are v2-only (no classic). `Models\SkillTestsExaminer`
+  (`skill_tests/v2/*`): flights cut to `FLIGHT_KEYS` (add a key when the page draws one), `viewer.own` (the student's own
+  instructor reads result, sections, report, what to work on), forms carry `pdf` (anyone but the test's examiner needs
+  `CaaForms::can_view`), `record.qxc` = the flight on the course's "Qualifying Cross-Country" lesson, the doc route serves only
+  PDF / images inline. A passkey without a password for an examiner-only account on a code session under 15 minutes
+  (`WebauthnService.RegisterVia`, one `registerCeremony`). The browser: `localStorage toaviate_exm_device` → app.js
+  `exmSendToSignIn(url)` sends Sign out, a signed-out skill-test page / CAA form link and the logged-out overlay to `/examiner`;
+  `toaviate_exm_return {p, m, exp}` (the examiner sign-in's members' links hand `m` to `toaviate_return_url`); an examiner-only
+  account opening a CAA form lands on its test's form page; a CLOSED record reads `vm.myForm` through the test's doc route
+  (`caa-{id}`), never `caa_forms/v2/{id}`.
+- **CAA forms (caatpl):** SRG2128 has three boxes: applicant, examiner, and the Head of Training (section 3, the training
+  organisation, signed last with its own declaration: `declarations` in the registry, `box.declaration`). A form prepared from a
+  skill test (`caa_forms.skill_test_id`) signs examiner → applicant → Head of Training (`CaaForms::waits_for_examiner`); its
+  examiner box is never sent to an outside address. **Who reads AND acts on a skill test's form:** while it is the examiner's own
+  (`CaaForms::examiners_own_test`: a draft, or cancelled before it was ever sent, i.e. no `submitted` event), its examiner (inside
+  their window) and ToAviate staff only: `can_view` for every read, `can_manage` for every write (edit, files, submit classic and
+  v2, remind, outside signer, cancel); the Head of Training, super admins and admins are refused until it is sent. Any new write
+  on a CAA form asks `can_manage`; the skill test's internal path (`cancel_drafts_for_test`, "Change the result") stays ungated.
+  "Sent to the CAA" (`caa_forms/v2/{id}/caa_sent`) lets the form's subject through only while they may read it
+  (`CaaFormsV2::may_mark_caa_sent`); otherwise the same `FORBIDDEN` as anyone who can't.
+  `list_forms`, `mine`, the examiner pages' `flag_pdf`, Manage Club's `McSkillTests::forms_seen` and `McExaminers::drafts_seen`
+  never show it to anyone else (an ungated `McSkillTests(null)` read must filter the forms per viewer itself); once SENT
+  (owner, 29 Nov 2026), the student, any staff of its club
+  (super admins, admins, the Head of Training, Ops, Accounting, every live instructor; ToAviate staff) and the test's examiner,
+  nobody else, and having started / signed one is no key (`reads_skill_test_form`; `list_forms` checks each skill-test row with
+  `can_view`); a visiting examiner reads it only inside the window and never sees IPs. SRG2127 is WITHDRAWN by the CAA (a LAPL(A)
+  result attaches the signed form); the NPPL(A) report (CAP 3181 pp. 94–95, `nppl_skill_test`) is built and NOT offered (`offer`
+  false). Engine for the examiner page: `create_from_skill_test`, `examiner_sign`, `sign_on_paper`, `email_copy_to_me` (never a
+  certified copy), `forms_for_test`. The times follow the book-in until the first signature (`CaaForms::refresh_bookin_boxes`,
+  event `filled_from_bookin`, never a typed box); an empty box says only what this reader can do (`boxes_out` facts `done / skill /
+  from / fills / booked_in / frozen` → `missTail` in caa_form.js); an e-mail's button for the test's examiner opens
+  `dashboard/v2/skill_tests/{test}/form` (`form_link_for`); the "To sign" list waits for the examiner
+  (`not_waiting_for_examiner_sql`); `viewer.examiner_number`; SRG2129's `rating_tested` reads "Type of test or assessment".
+  Form-data caps count characters. `CaaFormsService.schema(t)` leaves out `v2: true` fields (classic), `schema(t, true)` /
+  `displayGroups()` include them; field type `rows` = a table (SRG2129's reasons). `CffV2Data.readSections({…, mine})` says "You"
+  to the form's starter. The page: one track node per signer + `cff-track--wrap`; the grid after the section holding the result
+  (`vm.mxAt`); `_read.html` / `_matrix.html` reused inside `.cff-in`; every dialog of `_dialogs.html` carries `ta-dlg-trap`.
+- **Book-out (server rules):** its club and aircraft are the BOOKING's (`PlaneLogSheets::bookout_where`; a booking with no aircraft
+  takes the page's choice only when it is one of the club's current aircraft). A student solo is checked against
+  `PlaneLogSheets::solo_check_scopes` (book-out and Send solo): an instructor of the club who pressed the book-out chooses the
+  course; otherwise also the booking's course, what the student moved the booking off since the club last set it
+  (`booking_course_history`, from `booking_audit_trail`) and every course the student is on unless the booking's instructor's live
+  Yes stands for that booking (`booking_has_live_yes`); each course under its own club's rules. **Any path that changes a booking's
+  course must write the booking audit trail.** `bookout_is_student_solo`: a pilot under training makes a flight a dual only when the
+  pilot in command is an instructor of the club. **A cancelled book-out withdraws only its OWN tower lines**
+  (`BookoutSwitch::sheet_lines`: all of the booking's when it is the booking's only flight, otherwise those made at or after it);
+  `plane_log_sheets/incomplete` carries `switch.airfield_lines`; `<swa-not-flying lines>` says "The airfield is not told: this
+  book-out sent it nothing." when it is 0. A `.sr-only` inside a horizontally scrolled strip needs the strip `position: relative`.
+  On phones the v2 book-out's scroller is the BODY.
+- **Book-in (server rules):** people and flags are read once (`book_in_values_in`: person keys whole numbers, `authorised_solo` /
+  `dual_flight` 0 or 1, else `VALIDATION_ERROR` + `field`). **The crew a book-in WRITES is judged** (`PlaneLogSheets::book_in_crew_refusal`,
+  both designs: the classic PUT and the v2 commit, so splits, "This was me" and "Looks like yours" too). The crews judged are
+  `book_in_judged_crews`: part 1 as `complete_book_in` will write it (`book_in_written_crew`: the instructor sent; else, a dual sent with its
+  own pilot in command and a different pilot under training, that pilot in command; else nobody (the key sent empty) or the sheet's own
+  (the key left out)), the booking a bookingless sheet is given, and part 2 of a split as `create_split_second_leg` will make it
+  (`split_part_two_written_crew`: same / solo / explicit). Change `complete_book_in`'s crew rules and these together. **Every crew names
+  its pilot in command** (final fix 7): `pic_id` 0, null or left out on a sheet with none is refused, whoever else is named, unless this
+  sheet's own Cancel claim record kept exactly that crew (The Pilot Centre's 125 imports with a student and nobody in command; its 179
+  crewless sheets cannot be released: Cancel claim answers "not currently claimed"). Part 2 "somebody else" (`other`) is still made open
+  with nobody on it and is judged when it is booked in. **The instructor is a real one:** a live instructor (their own `members.instructor`
+  row) of the sheet's, the booking's or the aircraft's club (ToAviate staff only where they really instruct), OR the flight's own instructor
+  whatever their membership or Instructor switch says today (`crew_known_instructors`: the booking's, and the one on the sheet from the
+  book-out; the booking's own PILOT named as its instructor passes only if they are or have been an instructor of the club,
+  `crew_has_instructed`: an instructor row with the switch on, membership live or ended, or another member's booking naming them), OR the
+  instructor a Cancel claim kept, only in the crew it kept (below). Never the pilot under training. **A pilot under training always has an
+  instructor** (final fixes 5 and 6): with someone else in command and no instructor written, the pilot in command is judged as its
+  instructor. Refused with `VALIDATION_ERROR` + `field` (`instructor_id` or `pic_id`; `split_two.instructor_id` / `split_two.pic_id` for part
+  2) + `fields`, `reason crew`, nothing written (the v2 quote does not check it; the commit does). The v2 page (`bki_crew_refused`, beside
+  `bki_solo_refused`): the toast "Check the instructor" + the server's sentence; the sentence on "Pilot in command" ("Authorising instructor"
+  for a supervised solo), or, for a split's part 2 (`split_two.*`), on the confirmed split's note in the Times card (`#bki-split-done`, the
+  rail's "Crew & lesson" jumps there), brought into view above the phone's bottom bar (`bk_show_field`); "Crew & lesson" not ticked until
+  the crew changes. A student in command with a real instructor named still books in as a dual, also with someone else under training (the
+  owner's open question, `QUESTIONS.md` G1). **Cancel claim → claim again** (`claim_cancellation_kept`): while the sheet is still the
+  placeholder Cancel claim made (`claim_cancelled` 1, `fox_claimed` 2, not booked in), its own LATEST `flight_claim_cancellations` row is read
+  (and the other leg's row when that cancellation recombined a split), never the request's `claimed_fox_plane_log_sheet_id`. The people it
+  kept pass the crew rule and the people check (`book_in_people_refusal`, the v2 quote's too) whatever their membership says, but ONLY in a
+  crew the record kept (`crew_key` = pilot in command, pilot under training, instructor; `claim_cancellation_crew_kept`; "X in command, no
+  instructor written" is the kept "X in command and named as instructor, nobody under training", never the other way), never with someone
+  who was not aboard, and ONLY for a caller who may use the record (`caller_may_use_kept`: the people who may book in any flight of the club
+ : instructors, admins, super admins, Ops staff, ToAviate staff, not Accounting staff; or a LIVE non-passenger member the record kept).
+  Anyone else in the club may still claim the released flight, with crews that pass on their own. **A former member the record kept cannot
+  list, open, claim or book in the released flight** (owner, 30 Nov 2026); the club claims it again naming them. The v2 book-in fills that
+  crew in (`sheet.kept_crew` on the context, after the hash, `claim_cancellation_crew_for_page`: for the same callers; `people[].member_now`
+  for the club's staff only; the people picker suggests them, the person who instructed it with `instructor: true`, `kept: true`) with the
+  quiet line "Filled in with the crew this flight had before its claim was cancelled." (+ "<name> taught it, so is named as its instructor,
+  though not one of the club’s instructors today." while they are named as its instructor); a record with nobody in command fills nothing
+  (the page always asks for a pilot in command); a record with the instructor in command and nobody under training fills the pilot in
+  command only, "Instructional flight" off (booked in as that pilot in command with no instructor). Classic is unchanged: its pickers offer
+  only instructors whose switch is on. Booking a released flight in writes `claim_cancelled = 0` (a live flight again: logbooks, Hours
+  Instructed, statistics, training records, and a second Cancel claim, whose newer record then wins; `claim_cancelled_at` / `_by` and the
+  records stay as history); a booking "Looks like yours" links back from `claim_cancelled` gets the status its record kept, else `confirmed`
+  (`restore_claim_cancelled_booking`). A direct claim makes a new booking and the released one stays `claim_cancelled`. A booking cancelled
+  by a member or an admin is deleted, so it cannot be linked; "Looks like yours" links only a live booking
+  (`PlaneLogSheets::LINKABLE_BOOKING_STATUSES`: `confirmed`, `pending_instructor`, `claim_cancelled`, or none; else `BOOKING_NOT_LINKABLE`),
+  and `Fox::booking_matches` offers no other. **The booking a bookingless lesson is given at book-in is the pilot under training's**
+  (`bookin_booking_user`; a hire's or a supervised solo's: the request's user, as before). **Who pays** (`book_in_payers_allowed`): the people
+  who may book in any flight of the club choose; the booking's instructor may also charge the booking's member, only while a CURRENT
+  instructor (a live instructor row, switch on, at the sheet's, the booking's or the aircraft's club: `caller_instructs_on_flight`); anyone
+  else, a former instructor or one whose switch is off included, books in at their own cost (`payer_not_allowed`, on "This was me" and on
+  "Looks like yours" alike); a former member is refused everything (the book-in gate). **A payer who has left the club** (owner, 30 Nov
+  2026: "maybe a note that this person has left the club, otherwise no"): nothing is refused; the v2 context's `payer_options[]` carries
+  `left_club: true` (added AFTER the context hash, `BookInCalculator::with_left_club`; absent otherwise, never `false`) on a real account
+  that had a membership of the club (live, ended or archived) and has none live today (`\MembershipLive`), never a placeholder or someone
+  who was never a member, and only for the people who may work any flight of the club (`book_in_payers_allowed` null); the page says
+  "<First name> has left the club. The invoice still goes to their account." under "Invoice to …" (`vm.bk_payer_left()`, `.ta-hint`) and
+  "Left the club" on that person's row of the payer picker. **A student solo stands only on what the SHEET shows,
+  never the request's flags** (`book_in_solo_refusal` / `book_in_solo_record_refusal`): kept = a book-out flagged as that student's solo (its
+  authoriser); a new solo (the flag turned on over an unflagged sheet) needs Send solo, the booking's live Yes, or the authorising
+  instructor's own press with every requirement met; on a flagged solo `authorised_by` and `instructor_id` must be the authoriser on record
+  (left out = the server writes the authoriser in); a flagged solo has one pilot (`solo_crew_refusal`). Refusals: `FORBIDDEN` + `reason
+  solo_not_authorised | pilot_checks` (+ `detail SOLO_UNMET`, `unmet`) | `skill_test_not_solo`, said by the v2 book-in's
+  `bki_solo_refused()`. **Splits:** part 2's crew follows ONE rule, `PlaneLogSheets::split_two_mode`, both when it is made
+  (`create_split_second_leg`) and when it is judged: `same` / `solo` / `other` / `hire` as named, anything else `explicit` when split_two
+  names its own `pic_id` / `instructor_id`, else `same`; `same` = part 1's crew as the book-in leaves it on the sheet (split_two's crew keys
+  are ignored); a part 2 that hands the aircraft to a student alone is that student's solo, judged when part 1 is booked in
+  (`split_part_student_solo`; a licence holder alone = a hire); a hire's part 2 offers only "Same crew"; part 2's date = split_two's
+  readable `flight_date`, else part 1's (`split_leg_day`).
+- **A booking's pilot is never its own instructor** (owner, 30 Nov 2026; `Bookings::self_instructor_refusal`, both designs): `POST bookings`
+  naming the pilot as instructor, or a `PUT` that makes them it, is refused `VALIDATION_ERROR` + `field instructor_id`, `reason
+  instructor_is_the_pilot`, `can_override false` (the pages toast the server's sentence); a booking that already has its pilot as its
+  instructor (BookedScheduler's "not available" blocks) keeps it when something else changes; an instructor booking their own flying names
+  no instructor (the v2 panel sends none when they pick themselves as "another member"). The BookedScheduler sync is NOT under this rule:
+  it writes bookings with its own INSERT / UPDATE (never `Bookings::add` / `booking_change`), so a reservation in the instructor's own
+  name that stays a booking (a student's name as its title, one with an aircraft) keeps arriving and moving (pinned by
+  `BsSyncLocalChangesTest::testAnInstructorsOwnBlockStillArrivesAndALaterRunMovesIt`); keep it that way if the sync is ever moved onto
+  the shared booking writers. An instructor's own "not available" block is no longer a booking at all (next bullet).
+- **An instructor's own BookedScheduler "not available" block is their TIME OFF** (owner, 30 Nov 2026; final fixes 9, 9b and 9c):
+  `Models\BsTimeOffBlock::classify` (end of booked_scheduler_sync.model.php) is the ONE rule: the reservation's owner is the instructor
+  whose resource it is on, EVERY resource on it is that instructor's own (no aircraft, no type slot, no other person, nothing unknown),
+  nobody else is on it (participants / invitees / guests / co-owners), and its words (title + description) are blank, say unavailable
+  (not available, unavailable, n/a, holiday, sick, airshow, in the tower …; alone: n, no, off, away, busy, display) or are a holding word (do not delete, keep free,
+  call for availability, available if necessary …; alone: tbc, hold, call me, on request). Anything else (a student's name, "Night
+  flying", "Car?") stays a booking with its aircraft as before. When unsure the rule says booking. A block is one `instructor_holidays`
+  row (club-local wall-clock, approved, `club_id` = the syncing club, midnight to midnight = whole days, title = BookedScheduler's, else
+  "Not available") linked by `bs_booking_sync.ta_holiday_id` (migration `2026_11_30_150000`; a row links a booking OR time off, never
+  both; without the column everything is a booking as before). The sync moves / retitles / removes it
+  (`reconcileTimeOffCancellations`), makes a booking again when it stops being a block, and never lets a block near the aircraft
+  allocation tracker. **A booking the sync already holds for a block converts only while the block has NOT ended** (both its
+  BookedScheduler end and the booking's end after `pushNowLocal()`), is still pilot = instructor and has nothing underway (not booked
+  out, no sheet): the time off is made FIRST, then the booking is archived to `cancelled_bookings` with `cancellation_reason` =
+  `BookedSchedulerSync::TIME_OFF_REASON` (the archive refusing = the time off taken back, the booking kept); no e-mail, nothing written
+  back. Past held blocks stay bookings. **That archived copy is never read as a cancellation:** a reader that lists or counts
+  cancellations adds `BookedSchedulerSync::not_time_off_sql($alias)` (bind `TIME_OFF_REASON`; done in the Cancellations panel list and
+  `McStatistics::cancellations`). **Changed only in BookedScheduler:** PUT / DELETE `instructor_holiday/{id}` and Manage Club v2's time
+  off answer `FROM_BOOKED_SCHEDULER` (HANDLED_CODES) after the may-manage check; reads carry `from_booked_scheduler`
+  (`InstructorHoliday::from_booked_scheduler_ids` / `with_bs_flags`; Manage Club's `shape_off` sets `can_change` false, one query per
+  list through `bs_off_known`); the v2 Time off page and Manage Club › Instructors › Time off draw it with "From BookedScheduler: change
+  or remove it there." and no Change / Remove. "Start again" (remove the bookings, remove everything) removes the sync's time off too
+  (`time_off_deleted` / `removed.time_off_removed`). Counts: `bs_sync_log.time_off_created|updated|removed` → the Syncs tiles' sub-lines.
+- **The v2 scheduler draws instructors' time off** (library `toaviate-scheduler.js` 1.3.8; any time off, not only the sync's):
+  `resources.instructors[].off = [{id, from, to, all_day, title, from_booked_scheduler}]` (`SchedulerV2::time_off_of`; `title` only for
+  the instructor and McAccess 'ops' of the row's club, never another club's reason, else null = "Time off") → a hatched `.tas__off`
+  segment on the instructor's row (under the chips, no pointer events; its words sticky, so the segment is `overflow: clip`), the row
+  label's tooltip, "Time off" in the legend, `.tas-ph__off` lines on the phone list; tokens `--tas-off*` (light + night).
+- **Off for the DAY = `InstructorAvailability::off_for_day($intervals, $day_ts, $day_end_ts, $hours)`** (owner, 30 Nov 2026, final fix
+  9c): time off (one row or several together, no gap) covering 00:00–24:00 (D29) OR the CLUB's opening hours that weekday from open to
+  close (`Clubs::opening_hours`; no hours set that weekday, or closed that day = only 00:00–24:00). It is THE day-off question:
+  `available_on` (the hide switch, the scheduler's "Not working today", the booking panel's reasons, the classic TV), the v2 TV's day
+  (`schedule_display_day`), Manage Club › Instructors `day_for` (`off.whole`, "Away") and the Instructor Dashboard's "What students
+  see" all ask it; never hand-write a 00:00–23:59 comparison. A booking that day still keeps the row; shorter time off never hides
+  anyone. Code that MEASURES time off (minute-precise booking checks, vouchers, waiting list, Statistics' offered minutes, the Time off
+  page's whole-day counts, the drawn segments) is not under it, so where an instructor's weekly hours reach past the club's opening
+  hours a lesson in that edge can still be booked on a day that reads "not working".
+- **A solo still to record** (`Models\SoloToRecord`, no table): Send solo pressed, then the dual part booked in on its own. Read by
+  `bookings/for_bookout` (`solo_to_record`, `can_record`), `bookings/v2/upcoming` (`solos_to_record`, after `declined`),
+  `scheduler/v2/booking/{id}`, `instructor_dashboard/v2/summary` (`today[].solo_to_record`). Its v2 book-out opens set up as that solo
+  (`vm.bo_srec*`), sends `solo_recorded` (no tower line, no AirfieldHub dispatch for exactly that flight) and goes straight to its
+  book-in. "It was all dual: finish" stands the solo down (`cancel_solo`) and re-quotes first: a book-in finish after anything that
+  changes the server's context needs a fresh quote, or the commit answers `QUOTE_CHANGED`.
+- **Access helpers (foundation):** `AccessControl::isClubInstructorOwn` / `isClubPrincipalHot` and the McAccess need `hot` are
+  strict personal checks (no ToAviate-staff widening). Write guard: `V2_URL` includes `questionnaires|skill_tests`; the codes are
+  in `HANDLED_CODES` / `HANDLED_V2_CODES` as CONTRACT §9; silent: reading beats, review notes, passkey "later".
+- **Words.** No page or e-mail names its reader in the third person: examiner.js `vm.who / Who / whose / Whose`, `vm.insMe`,
+  `vm.pdfTo()`; caa_form.js `youIn(names)`, `srcChip(…, you)`; backend `CaaFormsV2::boxes_out(…, $you)`, `ExaminerMail::facts(…,
+  $to_user)`; a new sentence about a person checks whether the reader IS that person. `SoloModel.doneDayWord()` = the day the
+  authorisation was given (`dayWord()` = the booking's); `auth.noTick` tells presolo's headline the viewer can't tick it. A
+  lesson's `code` from `TrnV2Data.parseLesson` is null unless the title is "A13 - …" (none of The Pilot Centre's are): never print
+  `code + ' · '` unguarded. A sheet's `created_at` / `solo_sent_at` are UTC (`BriefFlowData.fromUtc`).
+- **Links and touch areas.** A one-class link rule on an `<a href>` loses to styles.css `a:-webkit-any-link { text-decoration: none }`
+  (0,1,1): a v2 link that must stay underlined needs two classes (`.bfl-sum .bfl-sum__go`). Several links inline in ONE sentence never
+  go on core.css's centred 44px `::after` list (each box covers the next link's words): the brief's `<bfl-sum>` gives each line an
+  inner `span.bfl-sum__hit` with `padding-block`, the words a z-index 1 `span.bfl-sum__t` in an isolated note, sends a tap on the
+  padding to the nearest link (`bflSum` `go()`, `data-go`) and puts the keyboard ring on the words on phones; measure such links
+  through `.bfl-sum__t` (`a.getClientRects()` returns the hit area). core.css's phone hit-area list gained `.bo-back`,
+  `.bo-sec > .bo-linkbtn`, `.ta-time__btn`. **Toasts on v2 phone pages stand above the page's fixed bottom bar** (core.css, beside the
+  scroll-padding block): a new fixed bottom bar outside `.ta-page--has-bar` / `.bo-ready__foot` needs a line in both blocks.
+- **More shared pieces (29 Nov polish; use them):** ta-base `.ta-ib[disabled]` (THE disabled icon button, 0.4), `.ta-sum--narrow` (a
+  summary in a 320px rail), `.ta-combo__s--wrap` with `<mc-pick sub-wrap>` / `<mc-ac-pick sub-wrap>` (a picker's second line whose
+  END is the point), `.ta-dlg--ft-stick` (a dialog with a signature pad keeps its footer in view on a computer; phones still flow),
+  on phones `.ta-list__tools .ta-search` takes the whole row, `.ta-seg--lg` choices stay on one line; caa-form.css
+  `.cff-kept--read`, `.cff-file--wrap`; instructor.css `.ins-q-when--lg` (a list that leads with its time);
+  instructor-students.css `.stu-mf__log--days` (a dated log in a narrow column), `.stu-who__n` (ellipsis on a name). A tab row that
+  scrolls sideways on a phone takes `crs-tabs-in-view="<value>"` (js/v2/mc_courses). A step that replaces a button inside a fitting
+  rail (`.ta-rail--fit`) or a sheet brings itself into view (`scrollIntoView({block: 'nearest'})`). A course dialog's footer note
+  gives way first on a computer. `TaDocFull.open`: never pass `frameUrl` as a plain string (it must be a trusted resource URL);
+  leave it out and the lightbox trusts `url`.
+- **`<ta-date-picker sr-label="Day">`**: the field's name for a screen reader when the form draws its own label (ignored with
+  `label`). `<ta-doc-view>`'s PDF frame is `tabindex="-1"` (read through Full screen).
+- **Known, not fixed (classic is frozen):** the classic book-in shows "Card Machine Error" for ANY `VALIDATION_ERROR`, the new crew
+  refusal included (`bookinController.js` `BOOK_IN_REFUSALS` lacks it; a one-line fix if the owner wants it before v1 goes).
+- **Tests:** an exact key list of a read is asserted in more than one test file: change them all (`bookings/v2/upcoming`:
+  BookingsV2UpcomingTest, MyScheduleV2Test, SuggestATimeTest); a test that makes a second take in the same context links it
+  (`supersedes_attempt_id`); a test that texts uses numbers in Ofcom's drama range and removes `sms_log` rows by `intended_to`; a
+  test that writes a file removes it with its row (`clean()` finds files through their rows). ⚠️ Two older tests re-run repair
+  migrations on REAL rows every time either file is run (`TrackerBrakesAroundAirborneMigrationTest`: 82 sheets, 68 of them The
+  Pilot Centre's; `SplitLeg2LocalTimeRepairMigrationTest`: sheet 87690 and its import row): `down` puts them back, tear-down
+  repairs them again. A clean run leaves the same values (only `updated_at` and the log rows move); a run that dies in between
+  leaves them unrepaired with the log tables dropped. Never run them in a chunk that may be killed; compare values, not
+  timestamps (an owner question: make them use their own rows).
+- **Walks:** walk world `B/api_tests/fixtures/b28_fixture.php make | clean <marker>` (`B28Fixtures` on McRoleFixtures: every role, a
+  course with first-solo rows, aircraft on the fleet, no home airfield, a visiting examiner, tests); `clean` also removes sign-in
+  rows by address and what a walk leaves (booking audit, cancelled bookings, form events, home pins, reading sittings, log-only
+  e-mails, address rows; NOT `audit_log`: remove a walk's questionnaire rows by hand). Every local request is `::1`: walks and tests
+  share the examiner sign-in limits (ExaminerSignInTest parks its rows on TEST-NET-1; a walk removes its `examiner_sign_ins` rows). A
+  walk that books out needs a home airfield on the club and cancels the book-out through the app (`DELETE
+  plane_log_sheets/{id}?reason=`) before cleaning. The B28 fixture has no instruction price, no instructors' aircraft or hours and
+  no home airfield, and its student has NOT met lesson 13's first-solo list (meet it by clicking, about two minutes, or use a course
+  whose solo lesson requires nothing); a v2 book-in Finish paid by card opens Stripe (stop before Finish or choose Pay later); a
+  visiting examiner's browser keeps its storage and user agent between scripts. Night in a Playwright walk = add `body.night-mode`
+  after load; word checks include "[]" and "[object" beside "undefined / NaN / {{"; a phone signature needs CDP touch events; on
+  phones the BODY scrolls (a full-page shot is blank below the fold; use a tall viewport); a fixed element has `offsetParent ===
+  null` (use `getClientRects().length`); test `pagehide` with a reload 300 ms after typing; in zsh `for a in "390 0"` passes ONE
+  argument (`${=a}`). Lead tools (scratch `mcbuild/lead/`): `suite3/run.py`, `walk/map_walk.js`, `walk/boot.js`, `css_lint.py`,
+  `b28_greps.py`, `design_index.py`.
+- **⚠️ Clean-up scripts (incident of 29 Nov):** never let an empty id list become `0` in `DELETE … WHERE x IN (…)` (no `or '0'`
+  fallbacks): rows whose reference is 0 belong to other clubs (13 invoice items, a training record, tags and a voucher were deleted
+  that way and restored, identical, from the MySQL binlog). An empty list must match nothing (`IN (NULL)`) or skip the statement;
+  scope every delete to the fixture's own ids / club / marker, never an id range.
 
 ## Manage Club v2 mockups — stage 3 (12 Nov 2026; aircraft, maintenance, instructors, members, lubricant-receipts APPROVED 16 Nov, memberships 14 Nov; courses + invoices-payments awaiting review; nothing built)
 

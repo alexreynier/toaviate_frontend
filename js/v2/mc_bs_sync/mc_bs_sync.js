@@ -203,7 +203,11 @@ function McBsSyncController($scope, $state, $stateParams, $timeout, $interval, $
     vm.runWords = function () { var s = vm.runStep(); return s < 1 ? 'Asking BookedScheduler for its reservations…' : 'Filing each one as a ToAviate booking…'; };
     vm.counters = function (c) {
         c = c || {};
-        return [{ k: 'Read', v: vm.nf(c.read) }, { k: 'New bookings', v: vm.nf(c['new']), tone: 'good' }, { k: 'Changed', v: vm.nf(c.changed) }, { k: 'Already right', v: vm.nf(c.right) }, { k: 'Problems', v: vm.nf(c.problems), tone: +c.problems ? 'bad' : '' }];
+        /* final fix 9: an instructor's own "not available" block comes in as their time off: said under the tiles it belongs to */
+        var tNew = +c.time_off_new || 0, tCh = +c.time_off_changed || 0, tGone = +c.time_off_removed || 0;
+        return [{ k: 'Read', v: vm.nf(c.read) }, { k: 'New bookings', v: vm.nf(c['new']), tone: 'good', s: tNew ? '+ ' + tNew + ' as time off' : '' },
+            { k: 'Changed', v: vm.nf(c.changed), s: tCh || tGone ? [tCh ? '+ ' + tCh + ' time off' : '', tGone ? tGone + ' time off removed' : ''].filter(Boolean).join(' · ') : '' },
+            { k: 'Already right', v: vm.nf(c.right) }, { k: 'Problems', v: vm.nf(c.problems), tone: +c.problems ? 'bad' : '' }];
     };
 
     /* ── the two switches (save at once) ── */
@@ -382,7 +386,9 @@ function McBsSyncController($scope, $state, $stateParams, $timeout, $interval, $
         BsSyncService.DeleteBookings(vm.club).then(function (d) {
             vm.dzBusy = false; vm.confirm = null;
             if (!d || d.success === false) { ToastService.handledInline(); ToastService.error('Nothing was removed', (d && d.message && angular.isString(d.message)) ? d.message : ''); return; }
-            ToastService.warning('Bookings removed', vm.nf(d.bookings_deleted) + ' removed' + (+d.bookings_kept ? ', ' + vm.nf(d.bookings_kept) + ' kept (flown or invoiced)' : ''));
+            /* final fix 9b: the instructors' time off the sync brought in goes too (time_off_deleted) */
+            ToastService.warning('Bookings removed', vm.nf(d.bookings_deleted) + ' removed' + (+d.bookings_kept ? ', ' + vm.nf(d.bookings_kept) + ' kept (flown or invoiced)' : '')
+                + (+d.time_off_deleted > 0 ? ', ' + vm.nf(d.time_off_deleted) + ' time off removed' : ''));
             loadOverview(true); loadPurge();
         });
     };
@@ -397,7 +403,8 @@ function McBsSyncController($scope, $state, $stateParams, $timeout, $interval, $
             if (!d || !d.success) { P.busy = false; ToastService.handledInline(); P.err = d && d.error === 'ALREADY_RUNNING' ? 'A sync is running: wait until it has finished.' : (d && d.message) || 'Nothing was removed.'; return; }
             vm.purge = null;
             var r = d.removed || {};
-            ToastService.warning('Everything brought in is removed', vm.nf(r.bookings_removed) + ' bookings, ' + vm.nf(r.temp_removed) + ' temporary members');
+            ToastService.warning('Everything brought in is removed', vm.nf(r.bookings_removed) + ' bookings, '
+                + (+r.time_off_removed > 0 ? vm.nf(r.time_off_removed) + ' time off, ' : '') + vm.nf(r.temp_removed) + ' temporary members');
             loadOverview(true).then(function () { openTab(vm.tab); });
         });
     };

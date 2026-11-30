@@ -1,0 +1,56 @@
+<!-- ═══ Their skill tests (dashboard.v2.skill_tests, /dashboard/v2/skill_tests) — design mockups/instructor-dashboard/examiner.html
+     page 3. ExmTestsController as vm (js/v2/examiner/examiner.js). Every viewer (a visiting examiner, an instructor who examines,
+     the student, the Head of Training, admins): the server says who they are (viewer.kind) and sends each test's facts; the one
+     status is McCrsSkillTests.status. Groups Yesterday · Today · Next · the cancelled lines · Earlier. ═══ -->
+<main class="ta-page">
+
+  <div class="cff-in" ng-if="vm.st === 'loading'">
+    <section class="ta-bar" aria-busy="true"><div class="ta-skel"></div></section>
+    <section class="ta-card cff-skel"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
+    <div class="ta-runway-float"><ta-runway text="Opening your skill tests…" compact="true"></ta-runway></div>
+  </div>
+
+  <section class="ta-card" ng-if="vm.st === 'error'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-plug"></i></span><h4>Your skill tests could not be opened</h4><p>ToAviate did not answer. Nothing was lost.</p><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></section>
+
+  <div class="cff-in" ng-if="vm.st === 'ready'">
+    <!-- the page bar -->
+    <section class="ta-bar">
+      <div class="ta-bar__row">
+        <div class="ta-bar__title"><span class="ta-bar__icon"><i class="fas fa-clipboard-check"></i></span><div><ins-tag ng-if="vm.bar.ins"></ins-tag><h2>{{ vm.bar.t }}</h2><p>{{ vm.bar.s }}</p></div></div>
+        <a class="ta-back" href="" ng-if="vm.bar.back" ng-click="vm.back()" title="Back to {{ vm.bar.back }}"><i class="fas fa-arrow-left"></i><span class="ta-back__txt">{{ vm.bar.back }}</span></a>
+      </div>
+    </section>
+
+    <!-- a visiting examiner whose access has ended everywhere -->
+    <section class="ta-card" ng-if="vm.ended" data-e2e="exm-ended">
+      <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-hourglass-end"></i></span><h4>Your access has ended</h4>
+        <p>{{ vm.ended.until ? 'You could sign in until ' + vm.ended.until + ': 2' : '2' }} weeks after your last test{{ vm.ended.last ? ' (' + vm.ended.last.student_name + '’s, ' + vm.ended.lastDay + ')' : '' }} and its paperwork. No skill test is arranged with you now. If a club asks you to examine again, you get a new e-mail.</p>
+        <p>The forms you signed were e-mailed to you as PDFs when they were complete.</p></div>
+      <ul class="cff-fx" ng-if="vm.ended.clubs.length"><li ng-repeat="c in vm.ended.clubs track by $index"><i class="fas fa-phone"></i><span>{{ c.name }}{{ c.phone ? ': ' + c.phone : '' }}</span></li></ul>
+    </section>
+
+    <div class="cff-in" ng-if="!vm.ended">
+      <!-- the passkey, offered once after the first sign-in -->
+      <div class="ta-note ta-note--info" ng-if="vm.pkOffer" data-e2e="exm-pk"><i class="fas fa-fingerprint"></i><div><b>Sign in faster next time: add a passkey.</b> Your phone or computer signs you in with your face, your fingerprint or its screen lock. It is optional: the code always works.
+        <div class="stu-foot-acts"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.addPasskey()" ng-disabled="vm.pkBusy" no-busy-guard><i class="fas fa-fingerprint"></i>Add a passkey</button><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.pkLater()" no-busy-guard>Not now</button></div></div></div>
+
+      <div class="cff-in" ng-repeat="g in vm.groups track by g.k">
+        <div class="ta-sh"><div><h3>{{ g.h }}</h3><p ng-if="g.sub">{{ g.sub }}</p></div></div>
+        <div class="ta-list exm-list" ng-include="'views/v2/examiner/_rows.html'" ng-init="rows = g.rows"></div>
+      </div>
+
+      <section class="ta-card" ng-if="vm.empty" data-e2e="exm-empty"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-clipboard-check"></i></span><h4>{{ vm.empty.h }}</h4><p>{{ vm.empty.p }}</p></div></section>
+
+      <p class="acs-line exm-line" ng-repeat="c in vm.cx track by c.id"><i class="fas fa-ban"></i><span>{{ c.lead }}<b>{{ c.b }}</b>{{ c.tail }}</span></p>
+
+      <div class="cff-in" ng-if="vm.old">
+        <div class="ta-sh"><div><h3>{{ vm.old.h }}</h3><p ng-if="vm.old.sub">{{ vm.old.sub }}</p></div></div>
+        <div class="ta-list exm-list" ng-include="'views/v2/examiner/_rows.html'" ng-init="rows = vm.old.rows"></div>
+      </div>
+
+      <p class="acs-line exm-line" ng-if="vm.foot"><i class="fas" ng-class="vm.foot.ic"></i><span>{{ vm.foot.t }}</span></p>
+    </div>
+  </div>
+</main>
+
+<div ng-include="'views/v2/examiner/_doc.html'"></div>
