@@ -1,0 +1,113 @@
+<!-- More to look at (the mockup's STM.vMore): one angle at a time — Members (+ flying much less), Busiest times, Cancellations, Courses,
+     Membership types, Voucher flights. -->
+<div class="ta-chips" role="tablist" aria-label="What to look at">
+  <button type="button" class="ta-chip" ng-repeat="a in vm.W.ANGLES" ng-class="{'ta-chip--on': a[0] === vm.angle}" role="tab" aria-selected="{{ a[0] === vm.angle ? 'true' : 'false' }}" ng-click="vm.setAngle(a[0])" no-busy-guard><i class="fas {{ a[1] }}"></i>{{ a[2] }}</button>
+</div>
+
+<!-- ── Members ── -->
+<div class="stt-inc" ng-if="vm.angle === 'members'">
+  <section class="ta-list stt-list" style="--stt-cols: minmax(200px, 1.5fr) minmax(150px, 1fr) 80px 90px 100px 18px">
+    <div class="ta-list__tools">
+      <mc-view options="vm.V.memOpts" value="vm.V.memSort" on-change="vm.setMemSort(value)" cls="stt-view"></mc-view>
+      <span class="ta-muted" ng-if="vm.V.memAll">Showing 1 to {{ vm.V.memRows.length }} of {{ vm.V.memAll }}</span><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.exportOne('members')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('members') ? 'fa-spinner fa-spin' : 'fa-download'"></i><span>Export</span></button>
+    </div>
+    <div class="stt-cols" ng-if="vm.V.memAll"><span>Member</span><span>Hours flown</span><span class="ta-r">Flights</span><span class="ta-r">Landings</span><span class="ta-r">{{ vm.V.money ? 'Spent' : 'Aircraft' }}</span><span></span></div>
+    <div class="ta-row" ng-repeat="r in vm.V.memRows" ng-class="{'ta-row--open': vm.row === r.key}" id="{{ r.id }}">
+      <button type="button" class="stt-row" style="--sp: 2" ng-click="vm.toggleRow(r.key)" aria-expanded="{{ vm.row === r.key ? 'true' : 'false' }}" no-busy-guard>
+        <span class="stt-cell stt-cell--who"><span class="stt-rank">{{ r.rank }}</span><span>{{ r.name }}<small>{{ r.sub }}</small></span></span>
+        <span class="stt-cell stt-cell--hrs">{{ r.hrs }}<span class="stt-rb"><i style="--v: {{ r.w }}%"></i></span></span>
+        <span class="stt-cell stt-cell--n stt-cell--r" data-k="Flights">{{ r.n }}</span>
+        <span class="stt-cell stt-cell--n stt-cell--r" data-k="Landings">{{ r.ldg }}</span>
+        <span class="stt-cell stt-cell--n stt-cell--r" data-k="{{ vm.V.money ? 'Spent' : 'Aircraft' }}">{{ r.last }}</span>
+        <i class="fas fa-chevron-down stt-chev"></i>
+      </button>
+      <div class="ta-detail" ng-if="vm.row === r.key && vm.D" ng-include="'views/v2/mc_statistics/_mem_detail.html'"></div>
+    </div>
+    <div class="stt-inc" ng-if="!vm.V.memAll"><mc-empty icon="fa-user-friends" title="Nobody has flown in these days" text="Members appear here with their first flight as pilot or student."></mc-empty></div>
+    <div class="stt-foot" ng-if="vm.V.memMore"><span class="ta-muted">{{ vm.V.memMore }} more</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.showMoreMembers()" no-busy-guard><i class="fas fa-chevron-down"></i>Show {{ vm.V.memNext }} more</button></div>
+    <div class="stt-foot"><p class="stt-means"><b>A flight counts for the member who was pilot or student</b>, so a lesson counts for the student and not for the instructor. <span ng-if="vm.V.money"><b>Spent</b> = everything invoiced to them in these days except their membership, VAT left out.</span></p></div>
+  </section>
+  <section class="ta-card stt-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-clock"></i></span><div class="ta-card__ttl"><h3>Flying much less than they were</h3><p>Members who flew 6 hours or more in the three months before, and under a quarter of their usual in these {{ vm.V.P.days }} days.</p></div></div>
+    <div class="stt-behind" id="stt-less" ng-if="vm.V.less.length">
+      <div class="stt-bh" ng-repeat="x in vm.V.less"><span class="stt-bh__t">{{ x.t }}</span><span class="stt-bh__s">{{ x.s }}</span><span class="stt-bh__v">{{ x.v }}<small>{{ x.was }}</small></span></div>
+    </div>
+    <div class="stt-foot" ng-if="vm.V.less.length"><span class="stt-means">“Usually” = their hours in the 90 days before, scaled to {{ vm.V.P.days }} days.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.exportOne('less')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('less') ? 'fa-spinner fa-spin' : 'fa-download'"></i>Export the {{ vm.V.lessN }}</button></div>
+    <div class="stt-inc" id="stt-less" ng-if="!vm.V.less.length"><mc-empty icon="fa-check" title="Nobody has dropped away" text="Every member who was flying regularly still is."></mc-empty></div>
+  </section>
+</div>
+
+<!-- ── Busiest times ── -->
+<div class="stt-inc" ng-if="vm.angle === 'busy'">
+  <section class="ta-card stt-card" ng-if="!vm.V.heat.ok">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-week"></i></span><div class="ta-card__ttl"><h3>Busiest times</h3><p>Hours flown by day of the week and hour of the day</p></div></div>
+    <mc-empty icon="fa-seedling" title="Too little to draw yet" text="{{ vm.plural(vm.V.N.flights, 'flight') }} is not enough to show a pattern. It appears after two weeks of flying."></mc-empty>
+  </section>
+  <section class="ta-card stt-card" ng-if="vm.V.heat.ok">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-week"></i></span><div class="ta-card__ttl"><h3>Busiest times</h3><p>Hours flown in these {{ vm.V.P.days }} days, by the hour the aircraft was moving. The darker, the more. The three busiest are {{ vm.phone ? 'ringed' : 'written in' }}.</p></div>
+      <span class="ta-card__right stt-card__tools stt-card__tools--views">
+        <mc-view options="[['chart', 'Chart', 'fa-th'], ['table', 'Table', 'fa-table']]" value="vm.tbl.heat ? 'table' : 'chart'" on-change="vm.setTbl('heat', value)" cls="stt-view"></mc-view>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.exportOne('busy')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('busy') ? 'fa-spinner fa-spin' : 'fa-download'"></i><span>Export</span></button>
+      </span></div>
+    <div class="stt-inc" ng-if="!vm.tbl.heat">
+      <div class="stt-heat" role="group" aria-label="Hours flown by day and hour" style="--hn: {{ vm.V.heat.n }}"><span></span><span class="stt-heat__h" ng-repeat="h in vm.V.heat.hours track by $index">{{ h }}</span><div class="stt-heat__row" ng-repeat="row in vm.V.heat.rows"><span class="stt-heat__d">{{ row.d }}</span><button type="button" class="stt-heat__c" ng-repeat="c in row.cells" ng-class="{'stt-heat__c--top': c.top}" data-s="{{ c.s }}" ng-click="vm.behind(c.key)" aria-label="{{ c.aria }}" no-busy-guard>{{ c.top ? c.t : '' }}<span class="stt-tip {{ c.side }}"><b>{{ c.t }}</b>{{ c.tip }}</span></button></div></div>
+      <div class="stt-scale" aria-hidden="true">None<i></i><i></i><i></i><i></i><i></i><i></i>{{ vm.V.heat.max }}</div>
+    </div>
+    <div class="ta-table-wrap stt-table-wrap" ng-if="vm.tbl.heat">
+      <table class="ta-table"><thead><tr><th>Day</th><th class="ta-r" ng-repeat="h in vm.V.heat.hours track by $index">{{ h }}:00</th></tr></thead>
+        <tbody><tr ng-repeat="row in vm.V.heat.rows"><td>{{ row.d }}</td><td class="ta-r" ng-repeat="c in row.cells">{{ c.t }}</td></tr></tbody></table>
+    </div>
+    <stt-tiles items="vm.V.heat.tiles" cls="mc-tiles--3"></stt-tiles>
+    <p class="stt-means">Brakes off to brakes on, whatever “Hours counted as” says: this is about when the aircraft and the airfield are in use. Times are club local time.</p>
+  </section>
+</div>
+
+<!-- ── Cancellations ── -->
+<div class="stt-inc" ng-if="vm.angle === 'cancel'">
+  <section class="ta-card stt-card" ng-if="!vm.V.cx.n">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-times"></i></span><div class="ta-card__ttl"><h3>Cancelled bookings</h3><p>Bookings cancelled in these days, and why</p></div></div>
+    <mc-empty icon="fa-check" title="Nothing was cancelled" text="Every booking in these days was flown."></mc-empty>
+  </section>
+  <div class="stt-inc" ng-if="vm.V.cx.n">
+    <stt-tiles items="vm.V.cx.tiles" cls="mc-tiles--4" on-fig="vm.behind(key)"></stt-tiles>
+    <section class="ta-card stt-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list-ol"></i></span><div class="ta-card__ttl"><h3>Why they were cancelled</h3><p>The reason given when each booking was cancelled, the most common first.</p></div>
+        <span class="ta-card__right stt-card__tools"><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.exportOne('cancellations')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('cancellations') ? 'fa-spinner fa-spin' : 'fa-download'"></i><span>Export</span></button></span></div>
+      <stt-ranks rows="vm.V.cx.rows" lg="true"></stt-ranks>
+      <div class="stt-foot"><p class="stt-means">A booking counts as cancelled on the day it was <b>due to fly</b>. A booking moved to another time is not a cancellation. Bookings cancelled with no reason given show as “Other”.</p><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.behind('cx')" no-busy-guard><i class="fas fa-list"></i>See the {{ vm.V.cx.n }}</button></div>
+    </section>
+  </div>
+</div>
+
+<!-- ── Courses ── -->
+<div class="stt-inc" ng-if="vm.angle === 'courses'">
+  <section class="ta-card stt-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span><div class="ta-card__ttl"><h3>Courses</h3><p>{{ vm.V.courses.length ? 'Lessons and supervised solos flown by the students on each course, in these ' + vm.V.P.days + ' days.' : 'Hours flown on each course' }}</p></div>
+      <span class="ta-card__right stt-card__tools" ng-if="vm.V.courses.length"><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.exportOne('courses')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('courses') ? 'fa-spinner fa-spin' : 'fa-download'"></i><span>Export</span></button></span></div>
+    <div class="stt-in stt-in--2" ng-if="vm.V.courses.length">
+      <div class="ta-panel" ng-repeat="c in vm.V.courses"><div class="ta-panel__hd"><i class="fas fa-graduation-cap"></i>{{ c.t }}</div><stt-split static="true" parts="c.parts" sm="true" label="Hours on {{ c.t }}"></stt-split><stt-kv rows="c.kv"></stt-kv></div>
+    </div>
+    <div class="stt-inc" ng-if="!vm.V.courses.length"><mc-empty icon="fa-graduation-cap" title="No lessons in these days" text="A course appears here when one of its students flies a lesson or a supervised solo."></mc-empty></div>
+    <p class="stt-means" ng-if="vm.V.courses.length">A flight counts for the course its student is on. Progress through each course, lesson by lesson, is in Manage Club → Training.</p>
+  </section>
+</div>
+
+<!-- ── Membership types ── -->
+<div class="stt-inc" ng-if="vm.angle === 'tiers'">
+  <section class="ta-card stt-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-id-card"></i></span><div class="ta-card__ttl"><h3>Membership types</h3><p>{{ vm.V.tiers.length ? 'For each type: its members who flew in these days, their hours' + (vm.V.money ? ', and what its renewals brought in.' : '.') : 'Who flies, by membership type' }}</p></div>
+      <span class="ta-card__right stt-card__tools" ng-if="vm.V.tiers.length"><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.exportOne('tiers')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('tiers') ? 'fa-spinner fa-spin' : 'fa-download'"></i><span>Export</span></button></span></div>
+    <div class="stt-in stt-in--3" ng-if="vm.V.tiers.length">
+      <div class="ta-panel" ng-repeat="t in vm.V.tiers"><div class="ta-panel__hd"><i class="fas fa-id-card"></i>{{ t.t }}</div><stt-kv rows="t.kv"></stt-kv></div>
+    </div>
+    <div class="stt-inc" ng-if="!vm.V.tiers.length"><mc-empty icon="fa-id-card" title="Nothing to show yet" text="Membership types appear here when their members fly or renew."></mc-empty></div>
+    <p class="stt-means" ng-if="vm.V.tiers.length">Prices, who can join and renewals are in Manage Club → Memberships.</p>
+  </section>
+</div>
+
+<!-- ── Voucher flights ── -->
+<div class="stt-inc" ng-if="vm.angle === 'vouchers'">
+  <stt-tiles items="vm.V.vch" cls="mc-tiles--3" on-fig="vm.behind(key)"></stt-tiles>
+  <section class="ta-card"><div class="stt-foot stt-foot--plain"><span class="stt-means"><b>Each voucher, where it stands, and the sales by seller</b> are in Vouchers. A voucher’s money counts on the day it is sold; its flight counts for the aircraft and the instructor on the day it flies.</span><button type="button" class="ta-link" ng-if="vm.canGo('dashboard.v2.mc_vouchers')" ng-click="vm.openVouchers()" no-busy-guard>Open Vouchers <i class="fas fa-arrow-right"></i></button></div></section>
+</div>

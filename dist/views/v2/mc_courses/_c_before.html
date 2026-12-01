@@ -1,0 +1,14 @@
+<!-- One course › Before and after (course-content.js tBefore): the course's two slots, then every lesson that has something attached. -->
+<div class="crs-two"><div class="crs-contents" ng-repeat="s in vm.slots" ng-include="'views/v2/mc_courses/_slot.html'"></div></div>
+<section class="ta-card" data-card="across">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-stream"></i></span><div class="ta-card__ttl"><h3>On the lessons</h3><p>Everything attached to a lesson of this course, in lesson order</p></div><span class="ta-card__right"><span class="ta-tag">{{ vm.nWithIt() }}</span></span></div>
+  <div class="crs-across" ng-if="vm.withIt().length">
+    <button type="button" class="crs-across__r" ng-repeat="l in vm.withIt()" ng-click="vm.openAround(l)" no-busy-guard>
+      <span class="crs-mark" ng-class="{'crs-mark--solo': l.kind === 'solo', 'crs-mark--ground': l.kind === 'ground'}">{{ vm.lessons.indexOf(l) + 1 }}</span>
+      <span class="crs-across__t"><b><span class="crs-code" ng-if="l.code">{{ l.code }}</span>{{ l.title }}</b>
+        <span class="crs-across__chips"><span class="crs-chip {{ vm.chipCls(r) }}" ng-repeat="r in l.before"><i class="fas {{ vm.K.refIcon(r) }}"></i><em>Before</em>{{ r.title }}</span><span class="crs-chip {{ vm.chipCls(r) }}" ng-repeat="r in l.after"><i class="fas {{ vm.K.refIcon(r) }}"></i><em>After</em>{{ r.title }}</span></span></span>
+      <i class="fas fa-chevron-right ta-muted"></i></button>
+  </div>
+  <div class="crs-el__empty" ng-if="!vm.withIt().length">Nothing is attached to a lesson yet. Open a lesson → Before and after to add a quiz before it or a reflection after it.</div>
+</section>
+<div class="ta-note"><i class="fas fa-info-circle"></i><div><b>Nothing is held back.</b> A student can open anything published at any time; “before” and “after” say where they find it. <b>For anything under Before, the instructor’s brief shows whether that student has done it</b>, so the instructor decides what to do about it. A draft is hidden from students. To put something in front of one student with a message and a date, share it with them.</div></div>

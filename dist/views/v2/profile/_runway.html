@@ -1,0 +1,58 @@
+<!-- v2 · My details → Profile → "Your runway" (owner, 23 Nov 2026): the numbers on the loading runway, one choice per person.
+     <pro-runway> (js/v2/profile/profile.js, ProRunwayController as rw) · TaRunwayPref (js/v2/core/runway.js) · styles .pro-rwy*
+     (css/v2/profile.css). Saves at once (PUT my_account/v2/preferences); hidden while the server says the setting is not there. -->
+<section class="ta-card pro-rwy" ng-if="rw.state !== 'off'" aria-labelledby="pro-rwy-t" data-e2e="pro-rwy">
+    <div class="ta-card__hd">
+        <span class="ta-card__icon"><i class="fas fa-plane-departure"></i></span>
+        <div class="ta-card__ttl"><h3 id="pro-rwy-t">Your runway</h3><p>The numbers on the runway you see while ToAviate is working</p></div>
+    </div>
+
+    <div class="pro-rwy__grid">
+        <!-- the real runway, with the numbers as chosen; it takes off again once a new choice has settled -->
+        <div class="pro-rwy__show">
+            <ta-runway preview="true" replay="rw.tick"></ta-runway>
+            <p class="pro-rwy__cap">Taking off from <b class="ta-num" data-e2e="pro-rwy-near">{{ rw.near }}</b><span class="pro-rwy__cap-far">, with <b class="ta-num" data-e2e="pro-rwy-far">{{ rw.far }}</b> at the far end</span></p>
+        </div>
+
+        <div class="pro-rwy__set">
+            <div class="pro-rwy__row">
+                <div class="ta-field pro-rwy__field" ng-class="{'ta-field--error': rw.fieldErr}">
+                    <label class="ta-label" for="pro-rwy-n">Taking off from</label>
+                    <div class="ta-stepper ta-stepper--joined pro-rwy__stepper">
+                        <button type="button" class="ta-stepper__b" pro-rwy-hold="rw.step(-1)" ng-disabled="rw.state !== 'ready'" aria-label="One runway lower" data-e2e="pro-rwy-minus" no-busy-guard><i class="fas fa-minus"></i></button>
+                        <input class="pro-rwy__n" id="pro-rwy-n" type="text" inputmode="numeric" maxlength="2" autocomplete="off" autocorrect="off" spellcheck="false"
+                               aria-label="Runway you take off from, 01 to 36" aria-describedby="pro-rwy-msg" ng-attr-aria-invalid="{{ rw.fieldErr ? 'true' : undefined }}"
+                               ng-model="rw.text" ng-change="rw.typed()" ng-blur="rw.commit()" ng-keydown="rw.key($event)" ng-focus="rw.focus($event)"
+                               ng-disabled="rw.state !== 'ready'" data-e2e="pro-rwy-n" no-busy-guard>
+                        <button type="button" class="ta-stepper__b" pro-rwy-hold="rw.step(1)" ng-disabled="rw.state !== 'ready'" aria-label="One runway higher" data-e2e="pro-rwy-plus" no-busy-guard><i class="fas fa-plus"></i></button>
+                    </div>
+                </div>
+
+                <button type="button" class="ta-btn pro-rwy__turn" ng-class="{'pro-rwy__turn--go': rw.turning}" ng-click="rw.turn()" ng-disabled="rw.state !== 'ready'"
+                        aria-label="Turn it round: take off from {{ rw.far }} instead" data-e2e="pro-rwy-turn" no-busy-guard><i class="fas fa-sync-alt"></i>Turn it round</button>
+
+                <div class="pro-rwy__other">
+                    <span class="ta-label" id="pro-rwy-far-l">The other end</span>
+                    <output class="pro-rwy__far ta-num" for="pro-rwy-n" aria-labelledby="pro-rwy-far-l" data-e2e="pro-rwy-other">{{ rw.far }}</output>
+                </div>
+            </div>
+
+            <!-- one line: what went wrong, else saving / saved, else what the two numbers are (its height is kept, so nothing moves) -->
+            <p class="pro-rwy__msg" id="pro-rwy-msg" aria-live="polite" data-e2e="pro-rwy-msg">
+                <span class="pro-rwy__msg-bad" ng-show="rw.fieldErr"><i class="fas fa-exclamation-circle"></i>{{ rw.fieldErr }}</span>
+                <span class="pro-rwy__msg-bad" ng-show="!rw.fieldErr && rw.status === 'error'"><i class="fas fa-exclamation-circle"></i>{{ rw.err }}</span>
+                <span class="pro-rwy__msg-bad" ng-show="!rw.fieldErr && rw.state === 'failed'"><i class="fas fa-plug"></i>We couldn't check this setting. <button type="button" class="ta-link" ng-click="rw.reload()" no-busy-guard>Try again</button></span>
+                <span class="pro-rwy__msg-quiet" ng-show="!rw.fieldErr && rw.status === 'saving'"><span class="ta-spin ta-spin--dark"></span>Saving…</span>
+                <span class="pro-rwy__msg-good" ng-show="!rw.fieldErr && rw.status === 'saved'" data-e2e="pro-rwy-saved"><i class="fas fa-check-circle"></i>Saved</span>
+                <span class="pro-rwy__msg-quiet" ng-show="!rw.fieldErr && !rw.status && rw.state !== 'failed'">The two ends of a runway are always 180° apart, so the other end follows.</span>
+            </p>
+
+            <div class="pro-rwy__foot">
+                <button type="button" class="ta-link" ng-show="!rw.isDefault" ng-click="rw.reset()" ng-disabled="rw.state !== 'ready'" data-e2e="pro-rwy-reset" no-busy-guard><i class="fas fa-undo"></i>Back to {{ rw.std.near }} / {{ rw.std.far }}</button>
+                <span class="pro-rwy__std" ng-show="rw.isDefault"><i class="fas fa-check"></i>This is the standard runway, {{ rw.std.near }} / {{ rw.std.far }}</span>
+            </div>
+        </div>
+    </div>
+
+    <p class="pro-lockhint pro-rwy__note"><i class="fas fa-info-circle"></i><span>This only changes how the loading runway looks for you, on any device you sign in on.</span></p>
+</section>

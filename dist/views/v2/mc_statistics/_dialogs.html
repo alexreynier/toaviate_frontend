@@ -1,0 +1,75 @@
+<!-- The page's dialogs (the mockup's STM.overlay): what is behind a figure · what counts · export · a maintenance bill. ta-base
+     .ta-dlg-scrim > .ta-dlg (a sheet on phones); a click on the scrim itself closes, Esc too (the controller). -->
+
+<!-- ═══ Behind this figure ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'behind'" ng-click="$event.target === $event.currentTarget && vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="stt-dlg-t">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-search"></i>Behind this figure</div><div class="ta-dlg__title" id="stt-dlg-t">{{ vm.dlg.R ? vm.dlg.R.title : 'Looking it up…' }}</div><div class="ta-dlg__sub">{{ vm.dlg.sub || vm.V.P.span }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="stt-rule" ng-if="vm.dlg.R"><span><i class="fas fa-check"></i><b>Counts:</b> {{ vm.dlg.R.counts }}</span><span><i class="fas fa-times"></i><b>Leaves out:</b> {{ vm.dlg.R.not }}</span></div>
+      <!-- Q77: claimed and not claimed yet, over every flight behind the figure (the rows below are tagged) -->
+      <div class="stt-bhsplit" ng-if="vm.dlg.split" data-e2e="stt-bh-split"><stt-split static="true" sm="true" parts="vm.dlg.split.parts" label="Claimed and not claimed yet"></stt-split>
+        <span class="stt-kpi__sp"><span ng-repeat="p in vm.dlg.split.parts track by p.k"><i class="stt-sw stt-k--{{ p.k }}" aria-hidden="true"></i>{{ p.words }}</span></span></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.dlg.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.dlg.err }}</div></div>
+      <div class="ta-list" ng-if="vm.dlg.loading && !vm.dlg.rows.length" aria-busy="true"><mc-skel n="5"></mc-skel></div>
+      <div class="stt-behind" ng-if="vm.dlg.rows.length">
+        <div class="stt-bh" ng-repeat="r in vm.dlg.rows"><span class="stt-bh__t">{{ r.t }}<span class="ta-ac" ng-if="r.ac" style="--ac: {{ r.ac.c }}" title="{{ r.ac.reg }}{{ r.ac.model ? ' · ' + r.ac.model : '' }}">{{ r.ac.reg }}<span>{{ r.ac.type }}</span></span></span><span class="stt-bh__s"><span class="ta-pill ta-pill--muted stt-bh__un" ng-if="r.un"><i class="fas fa-satellite-dish" aria-hidden="true"></i>Not claimed yet</span>{{ r.s }}</span><span class="stt-bh__v">{{ r.v }}<small ng-if="r.v2">{{ r.v2 }}</small></span></div>
+      </div>
+      <div class="stt-inc" ng-if="vm.dlg.R && !vm.dlg.rows.length && !vm.dlg.loading"><mc-empty icon="fa-inbox" title="Nothing behind it" text="No flight or invoice line matches in these days."></mc-empty></div>
+      <p class="stt-means" ng-if="vm.dlg.R && vm.dlg.R.n > vm.dlg.rows.length">The latest {{ vm.dlg.rows.length }} of {{ vm.dlg.R.n }}. Export gives every one<span ng-if="vm.dlg.open">; “Open” shows them in {{ vm.dlg.where }}, filtered to the same days</span>. <button type="button" class="ta-link" ng-if="vm.dlg.more" ng-click="vm.behindMore()" ng-disabled="vm.dlg.loading" no-busy-guard>Show the next {{ vm.dlg.R.n - vm.dlg.rows.length > 10 ? 10 : vm.dlg.R.n - vm.dlg.rows.length }}</button></p>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-click="vm.exportOne('behind', vm.dlg.key)" ng-disabled="!vm.dlg.R || !vm.dlg.R.n || vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('behind', vm.dlg.key) ? 'fa-spinner fa-spin' : 'fa-download'"></i>Export all {{ vm.dlg.R ? vm.dlg.R.n : '' }}</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.dlg.open" ng-click="vm.behindOpen()" no-busy-guard>Open in {{ vm.dlg.whereShort }}<i class="fas fa-arrow-right"></i></button></div>
+  </div>
+</div>
+
+<!-- ═══ What counts ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'means'" ng-click="$event.target === $event.currentTarget && vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="stt-dlg-t">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-question-circle"></i>What counts</div><div class="ta-dlg__title" id="stt-dlg-t">What each figure counts</div><div class="ta-dlg__sub">The same rules on every page, every chart and every export.</div></div>
+    <div class="ta-dlg__body"><div class="stt-defs">
+      <div class="stt-def" id="stt-def-{{ x.id }}" ng-repeat="x in vm.dlg.defs"><h4><i class="fas {{ x.ic }}"></i>{{ x.t }}</h4><p><b>Counts:</b> <span ng-bind-html="x.counts"></span></p><p class="stt-def__not"><b>Leaves out:</b> {{ x.not }}</p></div>
+    </div></div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Done</button></div>
+  </div>
+</div>
+
+<!-- ═══ Export ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'export'" ng-click="$event.target === $event.currentTarget && vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="stt-dlg-t">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-file-export"></i>Export</div><div class="ta-dlg__title" id="stt-dlg-t">Export {{ vm.V.P.span }}</div>
+      <div class="ta-dlg__sub">Spreadsheet files (CSV) of exactly what the pages show, for these days.{{ vm.V.money ? (vm.V.costs ? '' : ' Cost columns are left out of yours.') : ' Money columns are left out of yours.' }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="stt-exp" ng-repeat="x in vm.V.exports"><span class="ta-ic"><i class="fas {{ x.ic }}"></i></span><b>{{ x.t }}</b><span class="s">{{ x.s }} · {{ vm.plural(x.n, 'line') }}</span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.exportOne(x.what)" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting(x.what) ? 'fa-spinner fa-spin' : 'fa-download'"></i>Download</button></div>
+      <p class="stt-means">Every table and chart also has its own Export. For the accountant’s file (VAT, codes, Xero, QuickBooks) use Accounting → Accounts.<span ng-if="vm.V.money && vm.canGo('dashboard.v2.mc_accounting')"> <button type="button" class="ta-link" ng-click="vm.closeDlg(); vm.openAccounts()" no-busy-guard>Open Accounts</button></span></p>
+    </div>
+    <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Done</button></div>
+  </div>
+</div>
+
+<!-- ═══ A maintenance bill (accounting staff: Accounting staff, admins, super admins) ═══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg.k === 'bill'" ng-click="$event.target === $event.currentTarget && vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="stt-dlg-t">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-file-invoice"></i>Maintenance bill</div><div class="ta-dlg__title" id="stt-dlg-t">{{ vm.dlg.title }}</div><div class="ta-dlg__sub">{{ vm.dlg.sub }}</div></div>
+    <form class="stt-inc" novalidate ng-submit="vm.billSave()">
+      <div class="ta-dlg__body">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err}"><label class="ta-label" for="stt-bill">What the engineers charged, including VAT</label>
+          <input class="ta-input" id="stt-bill" inputmode="decimal" placeholder="e.g. 3,420.00" autocomplete="off" ng-model="vm.dlg.amt" ng-change="vm.billTyped()">
+          <span class="ta-field__msg" ng-if="vm.dlg.err">{{ vm.dlg.err }}</span><span class="ta-hint" ng-if="!vm.dlg.err">From the bill itself. It is kept on this maintenance visit.</span></div>
+        <p class="stt-means" ng-if="vm.dlg.byLine">{{ vm.dlg.byLine }}</p>
+        <div class="stt-inc" ng-if="vm.dlg.delta"><mc-delta rows="vm.dlg.delta" title="{{ vm.dlg.deltaTitle }}"></mc-delta></div>
+        <mc-effects items="vm.dlg.effects"></mc-effects>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" ng-disabled="vm.dlg.saving" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--danger-line" ng-if="vm.dlg.v.bill" ng-click="vm.billRemove()" ng-disabled="vm.dlg.saving">{{ vm.dlg.sure ? 'Take it off: are you sure?' : 'Take the bill off' }}</button>
+        <span class="ta-sp"></span>
+        <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="vm.dlg.saving"><i class="fas fa-spinner fa-spin" ng-if="vm.dlg.saving"></i>{{ vm.dlg.ok ? 'Save the bill of ' + vm.m2(vm.dlg.amount) : 'Save the bill' }}</button></div>
+    </form>
+  </div>
+</div>

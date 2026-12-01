@@ -1,0 +1,174 @@
+/* ═══ Manage Club v2 — Schedule display (clubhouse TV) settings, re-framed (package `trackers_tv_docs`, built 20 Nov 2026) ═══
+   mockups/manage-club/css/club-display.css with EVERY rule scoped under the v2 page root (.sdx--v2): the classic page
+   (views/manageclub/schedule_display.html) keeps its global css/schedule-display-settings.css untouched, and the classic rules
+   that also reach these class names are outweighed here. The TV and its small drawings are a PICTURE: their few fixed colours
+   are named once (--sdx-case / --sdx-case-2 / --sdx-on). Tokens only otherwise, on ta-base.css + mc-core.css; night = ta-night.
+   Phone fix (found while mapping): the 1920px preview frame is never capped to the card (max-width: none). ═══ */
+/* the picture's own colours (a TV is dark whatever the theme; ink on a booking-type or aircraft colour is white) */
+.sdx--v2 .sdx-tv, .sdx--v2 .sdx-tv__stand, .sdx--v2 .sdx-bk, .sdx--v2 .sdx-choice__tick, .sdx--v2 .sdx-logo-thumb {
+  --sdx-case: #0b1020;
+  --sdx-case-2: #1e293b;
+  --sdx-on: #fff;
+}
+
+/* the two columns: what you choose on the left, what the TV shows on the right (it stays in view as you scroll) */
+.sdx--v2 .sdx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.sdx--v2 .sdx-side, .sdx--v2 .sdx-main { display: grid; gap: 14px; min-width: 0; }
+@media (min-width: 1000px) {
+  .sdx--v2 .sdx-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
+  .sdx--v2 .sdx-side { position: sticky; top: calc(var(--ta-top-offset, 54px) + 14px); order: 2; }
+}
+/* "On this page": quiet links in the bar's second row that scroll to a section (one long page, owner 17 Nov).
+   Each link is the shared chip (.ta-chip); own = the row, its label, and the finger-sized height on a phone */
+.sdx--v2 .sdx-jump { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.sdx--v2 .sdx-jump__k { margin-right: 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); white-space: nowrap; }
+.sdx--v2 .sdx-jump__a { cursor: pointer; }
+@media (max-width: 768px) { .sdx--v2 .sdx-jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 2px 4px; } .sdx--v2 .sdx-jump::-webkit-scrollbar { display: none; } .sdx--v2 .sdx-jump__k { display: none; } .sdx--v2 .sdx-jump__a { flex: none; min-height: 36px; } }
+/* a section scrolled to stops under the app header, not behind it */
+.sdx--v2 .sdx-main > .ta-card, .sdx--v2 .sdx-arrive, .sdx--v2 .sdx-field { scroll-margin-top: calc(var(--ta-top-offset, 54px) + 14px); }
+.sdx--v2 .sdx-grid .ta-card__ttl p { margin-top: 2px; font-size: 12.5px; color: var(--ta-muted); }
+
+/* ── the TV preview ── */
+.sdx--v2 .sdx-tv { padding: 9px; border-radius: var(--ta-r-card); background: var(--sdx-case); box-shadow: var(--ta-shadow-2); }
+.sdx--v2 .sdx-tv__screen { position: relative; overflow: hidden; border-radius: 4px; background: var(--sdx-case); aspect-ratio: 16 / 9; }
+.sdx--v2 .sdx-tv__screen iframe { position: absolute; top: 0; left: 0; width: 1920px; max-width: none; height: 1080px; border: 0; transform-origin: 0 0; opacity: 0; transition: opacity 0.18s ease; }
+.sdx--v2 .sdx-tv__screen iframe.is-loaded { opacity: 1; }
+.sdx--v2 .sdx-tv__stand { width: 24%; height: 9px; margin: 0 auto; border-radius: 0 0 var(--ta-r-control) var(--ta-r-control); background: linear-gradient(var(--sdx-case-2), var(--sdx-case)); }
+.sdx--v2 .sdx-prev__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; color: var(--ta-muted); }
+.sdx--v2 .sdx-prev__meta .ta-pill { flex: none; }
+/* own: a dashed link-chip that jumps to the option which differs (not a filter chip: it never has an "on" state) */
+.sdx--v2 .sdx-diff { display: flex; flex-wrap: wrap; gap: 6px; }
+.sdx--v2 .sdx-diff button { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 3px 9px; border-radius: var(--ta-r-pill); border: 1px dashed var(--ta-brand-line); background: var(--ta-tint-2); color: var(--ta-accent); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sdx--v2 .sdx-diff button:hover { border-style: solid; }
+/* not saved yet: every change as before → after (the shared .mc-delta), then Discard / Save */
+.sdx--v2 .sdx-save__btns { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.sdx--v2 .sdx-save .mc-delta__row b { white-space: normal; text-align: right; }
+
+/* ── on the TV now: the day it shows, changed at once ── */
+.sdx--v2 .sdx-now__day { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.sdx--v2 .sdx-now__d { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: var(--ta-ink); }
+.sdx--v2 .sdx-now__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sdx--v2 .sdx-now__n { min-width: 96px; }
+.sdx--v2 .sdx-now__rule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding-top: 10px; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; color: var(--ta-muted); }
+.sdx--v2 .sdx-now__rule b { color: var(--ta-ink-2); }
+@media (max-width: 600px) { .sdx--v2 .sdx-now__acts .ta-btn { flex: 1 1 auto; min-height: 44px; } }
+
+/* ── option groups ── */
+.sdx--v2 .sdx-k { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sdx--v2 .sdx-k .ta-label { margin: 0; }
+.sdx--v2 .sdx-changed { font-size: 11px; font-weight: 800; color: var(--ta-accent); white-space: nowrap; }
+.sdx--v2 .sdx-field { display: grid; gap: 7px; min-width: 0; }
+.sdx--v2 .sdx-field + .sdx-field, .sdx--v2 .sdx-choices + .sdx-field { padding-top: 12px; border-top: 1px solid var(--ta-paper-3); }
+.sdx--v2 .sdx-field--off { opacity: 0.55; }
+.sdx--v2 .sdx-field--off .ta-seg__opt { cursor: not-allowed; }
+.sdx--v2 .sdx-def { margin-left: 4px; font-size: 10.5px; padding: 1px 6px; background: var(--ta-good-bg); color: var(--ta-good-ink); }
+.sdx--v2 .sdx-turn { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.sdx--v2 .sdx-turn__n { min-width: 64px; }
+.sdx--v2 .sdx-turn__def { font-size: 12.5px; font-weight: 700; }
+/* phones: the "Default" tag goes under its option, and four options make a 2 × 2 grid */
+@media (max-width: 600px) {
+  .sdx--v2 .sdx-seg .ta-seg__opt { flex-direction: column; gap: 3px; }
+  .sdx--v2 .sdx-seg .ta-seg__opt .sdx-def { margin-left: 0; }
+  .sdx--v2 .sdx-seg--many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* a choice that needs a sentence each: one row per option (the shared .ta-opt) */
+.sdx--v2 .sdx-opts { display: grid; gap: 8px; }
+.sdx--v2 .sdx-opts .ta-opt { cursor: pointer; font: inherit; }
+.sdx--v2 .sdx-opts .ta-opt__t { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+/* the five ways to show an aircraft: the same booking drawn five times, one under the other, so they compare */
+.sdx--v2 .sdx-regopt { grid-template-columns: 168px minmax(0, 1fr) auto; }
+@media (max-width: 480px) { .sdx--v2 .sdx-regopt { grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 9px; padding-inline: 9px; } .sdx--v2 .sdx-regopt .ta-opt__s { display: none; } .sdx--v2 .sdx-regopt .sdx-bk { gap: 5px; padding-inline: 5px 6px; } .sdx--v2 .sdx-regopt .sdx-bk__nm { font-size: 12px; } }
+
+/* ── visual choices (layout, rows): own, an option row (.ta-opt) cannot hold a drawing above its words ── */
+.sdx--v2 .sdx-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sdx--v2 .sdx-choice { position: relative; display: grid; gap: 8px; align-content: start; padding: 9px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); text-align: left; color: inherit; font: inherit; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease; }
+.sdx--v2 .sdx-choice:hover { border-color: var(--ta-line-2); }
+.sdx--v2 .sdx-choice--on { border-color: var(--ta-brand-2); background: var(--ta-tint-2); box-shadow: var(--ta-focus); }
+.sdx--v2 .sdx-choice__body { display: grid; gap: 3px; }
+.sdx--v2 .sdx-choice__t { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 13.5px; font-weight: 800; color: var(--ta-ink); line-height: 1.25; }
+.sdx--v2 .sdx-choice__s { font-size: 12px; color: var(--ta-muted); line-height: 1.4; }
+.sdx--v2 .sdx-choice__tick { position: absolute; z-index: 2; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%; display: none; align-items: center; justify-content: center; background: var(--ta-brand-2); color: var(--sdx-on); font-size: 10px; outline: 2px solid var(--ta-paper); }
+.sdx--v2 .sdx-choice--on .sdx-choice__tick { display: inline-flex; }
+@media (max-width: 768px) { .sdx--v2 .sdx-choices { grid-template-columns: minmax(0, 1fr); } .sdx--v2 .sdx-choice { grid-template-columns: 112px minmax(0, 1fr); align-items: center; } }
+
+/* mini diagrams of the TV (drawn, not screenshots) */
+.sdx--v2 .sdx-mini { position: relative; height: 66px; border-radius: 7px; background: var(--ta-paper-3); border: 1px solid var(--ta-line); padding: 5px; display: grid; gap: 3px; align-content: start; overflow: hidden; }
+.sdx--v2 .sdx-mini__hd { height: 5px; border-radius: 2px; background: var(--ta-line-2); width: 55%; }
+.sdx--v2 .sdx-mini__cols { display: grid; grid-template-columns: minmax(0, 1fr) 34%; gap: 4px; }
+.sdx--v2 .sdx-mini__stack { display: grid; gap: 3px; align-content: start; }
+.sdx--v2 .sdx-mini__row { position: relative; height: 7px; border-radius: 2px; background: var(--ta-paper); }
+.sdx--v2 .sdx-mini__row--grp { height: 3px; background: var(--ta-group); }
+.sdx--v2 .sdx-mini__row--edge { border-left: 3px solid var(--c, var(--ta-line-2)); }
+.sdx--v2 .sdx-mini__row > b { position: absolute; top: 1px; bottom: 1px; left: var(--x); width: var(--w); border-radius: 2px; background: var(--c, var(--ta-t-dual)); opacity: 0.85; }
+.sdx--v2 .sdx-mini__row > i { position: absolute; top: 1px; left: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--c, var(--ta-t-dual)); }
+.sdx--v2 .sdx-mini__panel { display: grid; gap: 3px; align-content: start; }
+.sdx--v2 .sdx-mini__panel > i { display: block; height: 6px; border-radius: 2px; background: var(--ta-paper); }
+.sdx--v2 .sdx-mini__panel > i:first-child { width: 60%; background: var(--ta-line-2); height: 4px; }
+.sdx--v2 .sdx-mini__line { display: grid; grid-template-columns: 22% 18% minmax(0, 1fr) 16%; gap: 3px; height: 7px; }
+.sdx--v2 .sdx-mini__line > i { border-radius: 2px; background: var(--ta-paper); }
+.sdx--v2 .sdx-mini__line > i:nth-child(2) { border-left: 2px solid var(--c, var(--ta-t-dual)); }
+.sdx--v2 .sdx-mini__line > i:last-child { background: var(--ta-info-bg); }
+.sdx--v2 .sdx-mini__free { height: 6px; border-radius: 2px; background: var(--ta-good-bg); width: 70%; }
+
+/* a booking as the TV draws it, for the aircraft-label choices */
+.sdx--v2 .sdx-bk { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 5px 7px 5px 6px; border-radius: 7px; background: var(--ta-paper); border: 1px solid var(--ta-line-2); border-left: 4px solid var(--ac); box-shadow: var(--ta-shadow-1); overflow: hidden; }
+.sdx--v2 .sdx-bk__k { flex: none; width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; background: var(--ta-t-dual); color: var(--sdx-on); font-size: 10px; }
+.sdx--v2 .sdx-bk__txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.sdx--v2 .sdx-bk__nm { font-size: 13px; font-weight: 800; white-space: nowrap; color: var(--ta-ink); }
+.sdx--v2 .sdx-bk__reg { display: inline-flex; align-self: flex-start; padding: 0 4px 0 3px; border-radius: 4px; border: 1px solid var(--ta-line-2); border-left: 2px solid var(--ac); font-size: 10px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; }
+.sdx--v2 .sdx-bk__badge { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: var(--ta-r-pill); background: var(--ac); color: var(--sdx-on); font-size: 10px; font-weight: 800; }
+.sdx--v2 .sdx-bk__badge--tile { border-radius: 5px; }
+.sdx--v2 .sdx-bk--right .sdx-bk__reg, .sdx--v2 .sdx-bk--right .sdx-bk__badge { margin-left: auto; align-self: center; }
+.sdx--v2 .sdx-bk__sub { display: flex; align-items: center; gap: 4px; }
+.sdx--v2 .sdx-bk__badge--sm { min-width: 17px; height: 17px; font-size: 8.5px; }
+
+/* the club badge hint: the uploaded logo beside the words */
+.sdx--v2 .sdx-logo-hint { display: flex; align-items: center; gap: 8px; }
+.sdx--v2 .sdx-logo-thumb { height: 24px; width: auto; border-radius: 4px; border: 1px solid var(--ta-line); background: var(--sdx-on); }
+
+/* ── TVs: pairing and the link ── */
+.sdx--v2 .sdx-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.sdx--v2 .sdx-pair__steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: s; }
+.sdx--v2 .sdx-pair__steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 9px; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); counter-increment: s; }
+.sdx--v2 .sdx-pair__steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; background: var(--ta-zone-wash, var(--ta-tint)); color: var(--ta-zone-ink, var(--ta-accent)); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.sdx--v2 .sdx-pair__steps b { color: var(--ta-ink); }
+.sdx--v2 .sdx-code { display: grid; gap: 8px; justify-items: stretch; width: 230px; }
+.sdx--v2 .sdx-code .ta-input { text-align: center; font-family: var(--ta-mono); font-size: 22px; font-weight: 800; letter-spacing: 0.35em; padding-left: 0.35em; }
+.sdx--v2 .sdx-url { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.sdx--v2 .sdx-url__v { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 42px; border-radius: var(--ta-r-control); background: var(--ta-paper-2); border: 1px solid var(--ta-line); font-family: var(--ta-mono); font-size: 13px; color: var(--ta-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sdx--v2 .sdx-url__v i { color: var(--ta-good); font-size: 9px; }
+.sdx--v2 .sdx-off { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; color: var(--ta-muted); }
+/* arrived from the square on the TV: the code is already here, one button to press */
+.sdx--v2 .sdx-arrive { border-color: var(--ta-brand-line); background: var(--ta-tint-2); }
+.sdx--v2 .sdx-arrive__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+.sdx--v2 .sdx-arrive__code { font-family: var(--ta-mono); font-size: 34px; font-weight: 800; letter-spacing: 0.12em; color: var(--ta-ink); line-height: 1.1; }
+.sdx--v2 .sdx-arrive__btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.sdx--v2 .sdx-paired { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.sdx--v2 .sdx-paired__ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--ta-good-bg); color: var(--ta-good); font-size: 19px; }
+.sdx--v2 .sdx-paired b { display: block; font-size: 15px; color: var(--ta-ink); }
+.sdx--v2 .sdx-paired span { font-size: 13px; color: var(--ta-muted); }
+@media (max-width: 768px) {
+  .sdx--v2 .sdx-url { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sdx--v2 .sdx-url__v { grid-column: 1 / -1; }
+  .sdx--v2 .sdx-pair { grid-template-columns: minmax(0, 1fr); }
+  .sdx--v2 .sdx-code { width: 100%; }
+  .sdx--v2 .sdx-arrive__btns { width: 100%; } .sdx--v2 .sdx-arrive__btns .ta-btn { flex: 1 1 auto; min-height: 46px; }
+}
+/* the phone's bar while something is unsaved: a way back up to the preview beside Discard / Save */
+.sdx--v2 .sdx-seeit { min-width: 44px; padding-inline: 12px; }
+/* the page bar's two actions keep their words on a phone (an arrow alone does not say "return to default") */
+@media (max-width: 768px) { .sdx--v2 .mc-baracts .ta-btn.sdx-act { flex: 1 1 0; padding-inline: 10px; } .sdx--v2 .mc-baracts .ta-btn.sdx-act > span { display: inline; } }
+
+/* ── app-side ── */
+.sdx--v2 .sdx-page { display: grid; gap: 14px; min-width: 0; }
+/* the not-saved box is the shared .mc-delta (classic .sdx-save is a different box: this one has its own name) */
+.sdx--v2 .sdx-unsaved { margin: 0; }
+.sdx--v2 .sdx-unsaved .mc-delta__row b { white-space: normal; text-align: right; }
+.sdx--v2 .sdx-nowcard { display: grid; gap: 12px; }
+.sdx--v2 .sdx-now__n { text-align: center; }
+.sdx--v2 .sdx-code .ta-field__msg { text-align: center; }
+.sdx--v2 .sdx-seg .ta-seg__opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sdx--v2 .sdx-regopt > [sdx-sample] { display: block; min-width: 0; }
+.sdx--v2 .sdx-arrive .ta-note { margin: 0; }
+/* the preview frame (mc_display_preview): the TV's own page in the bezel; nothing in it is clicked */
+.sdx--v2 .sdx-tv__screen iframe { pointer-events: none; }

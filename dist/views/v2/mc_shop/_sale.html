@@ -1,0 +1,91 @@
+<!-- THE SALE: who it is for, each line, the total, Take payment · recording it · "Not paid yet" · "Sold".
+     The same body is the rail on a computer and the sheet on a phone (inSheet). -->
+<section class="ta-card shp-sale" data-card="sale" data-stage="{{ vm.s.stage }}" ng-class="{'ta-final': vm.s.stage === 'edit' || vm.s.stage === 'sold', 'ta-final--ready shp-sale--sold': vm.s.stage === 'sold', 'ta-card--attn': vm.s.stage === 'unpaid', 'shp-sale--sheet': inSheet}">
+  <div class="shp-sale__hd" ng-if="!inSheet">
+    <h3><i class="fas fa-shopping-basket"></i>{{ vm.s.stage === 'sold' ? 'Sold' : vm.s.stage === 'unpaid' ? 'Not paid yet' : vm.s.stage === 'working' ? 'Recording the sale' : vm.s.rec ? 'Changing ' + vm.s.rec.number : 'This sale' }}</h3>
+    <button type="button" class="ta-link" ng-if="vm.s.stage === 'edit' && (vm.s.lines.length || vm.s.m || vm.s.guest) && !vm.s.clear" ng-click="vm.clearAsk()" no-busy-guard>{{ vm.s.rec ? 'Stop changing it' : 'Start again' }}</button>
+  </div>
+
+  <!-- recording it -->
+  <div class="shp-work" data-slot="working" ng-if="vm.s.stage === 'working'"><ta-runway text="Recording the sale" steps="['Recording the sale', 'Checking how ' + vm.buyerFirst() + ' can pay']" step="vm.s.step"></ta-runway></div>
+
+  <!-- sold -->
+  <div ng-if="vm.s.stage === 'sold'" class="ta-stack">
+    <div class="ta-dlg__done shp-done" ng-class="{'shp-done--still': !vm.fx.sold}" data-slot="sold"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>{{ vm.s.rec.total | mcMoney }} {{ vm.s.rec.status === 'dd' ? 'requested' : 'paid' }}</h3><p>{{ vm.custName(vm.s.rec) }}<span ng-if="vm.howOf(vm.s.rec)"> · {{ vm.howOf(vm.s.rec) }}</span></p></div>
+    <div class="shp-rcptbox"><div class="shp-rcptbox__hd"><span class="ta-ref">{{ vm.s.rec.number }}</span><button type="button" class="ta-link" ng-if="vm.canAccounts()" ng-click="vm.openInvoice(vm.s.rec)" no-busy-guard>Open the invoice</button></div>
+      <div class="shp-lines shp-lines--fixed"><div class="shp-fline" ng-repeat="l in vm.s.rec.lines track by l.id"><span class="shp-fline__q">{{ l.quantity }} ×</span><span class="shp-fline__t">{{ l.title }}</span><span class="ta-num">{{ l.total | mcMoney }}</span></div></div>
+    </div>
+    <div class="shp-exres" data-slot="examtodo" ng-if="vm.s.rec.exams.length">
+      <div class="shp-exres__row" ng-repeat="x in vm.s.rec.exams track by x.purchase_id" ng-class="{'shp-exres__row--done': !x.result_needed}"><span class="ta-ic ta-ic--sm" ng-class="x.result_needed ? 'ta-ic--warn' : 'ta-ic--good'"><i class="fas" ng-class="x.result_needed ? 'fa-graduation-cap' : 'fa-check'"></i></span><span class="shp-exres__t"><b>{{ x.title }}</b><small>{{ x.result_needed ? 'No result entered yet' : 'Result entered' }}</small></span><mct-exam-result ng-if="x.result_needed" purchase-id="{{ x.purchase_id }}" club-id="{{ vm.club }}" user-id="{{ x.user_id }}" label="Enter the result" on-saved="vm.reload()"></mct-exam-result></div>
+    </div>
+    <ul class="mc-effects" data-slot="effects" ng-if="vm.s.rec.happened.length || vm.s.rec.vouchers.length">
+      <li ng-repeat="h in vm.s.rec.happened track by $index"><i class="fas fa-check mc-ok" aria-hidden="true"></i><span>{{ h }}</span></li>
+      <li ng-repeat="v in vm.s.rec.vouchers track by $index"><i class="fas fa-ticket-alt mc-quiet" aria-hidden="true"></i><span><b>Voucher {{ v.code }}</b> · {{ v.title }}</span></li>
+    </ul>
+    <mc-effects items="vm.s.notes" ng-if="vm.s.notes.length"></mc-effects>
+    <div class="ta-field" ng-if="vm.s.rec._ask"><label class="ta-label" for="shp-rc-mail">Their email, for the receipt</label><div class="shp-mailrow"><input class="ta-input" id="shp-rc-mail" type="email" ng-model="vm.s.rec._email" placeholder="name@example.com" autocomplete="off"><button type="button" class="ta-btn" ng-click="vm.receiptTo(vm.s.rec)"><i class="fas fa-envelope"></i>Send</button></div><span class="ta-field__msg" ng-if="vm.s.rec._mailErr">{{ vm.s.rec._mailErr }}</span></div>
+    <button type="button" class="ta-link" ng-if="!vm.s.rec._ask" ng-click="vm.receipt(vm.s.rec)"><i class="fas fa-envelope"></i>{{ vm.s.rec.receipt_sent_at ? 'Email the receipt again' : 'Email the receipt' }}</button>
+  </div>
+
+  <!-- not paid yet -->
+  <div ng-if="vm.s.stage === 'unpaid'" class="ta-stack">
+    <div class="ta-note ta-note--warn" data-slot="unpaid"><i class="fas fa-hourglass-half"></i><div><b>{{ vm.s.rec.number }} is recorded, and nothing has been taken.</b> {{ vm.s.why }} It waits here and under Sales until it is paid or cancelled.</div></div>
+    <div class="shp-rcptbox"><div class="shp-rcptbox__hd"><span><b>{{ vm.custName(vm.s.rec) }}</b></span><span class="ta-ref">{{ vm.s.rec.number }}</span></div>
+      <div class="shp-lines shp-lines--fixed"><div class="shp-fline" ng-repeat="l in vm.s.rec.lines track by l.id"><span class="shp-fline__q">{{ l.quantity }} ×</span><span class="shp-fline__t">{{ l.title }}</span><span class="ta-num">{{ l.total | mcMoney }}</span></div></div>
+      <div class="shp-tot"><div class="shp-tot__r shp-tot__r--sum"><span>To pay</span><b class="ta-money">{{ vm.s.rec.total | mcMoney }}</b></div></div>
+    </div>
+    <div class="ta-confirm" data-slot="cancelsure" ng-if="vm.s.cancel"><span>Cancel this sale? {{ vm.s.rec.number }} is voided: {{ vm.custName(vm.s.rec) }} owes nothing for it, and the number is not used again.</span><span class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.voidGo()"><i class="fas fa-ban"></i>Cancel the sale</button><button type="button" class="ta-btn" ng-click="vm.voidNo()" no-busy-guard>Keep it</button></span></div>
+    <div class="shp-twobtn" ng-if="!vm.s.cancel"><button type="button" class="ta-btn" ng-click="vm.change()" no-busy-guard><i class="fas fa-pen"></i>Change the sale</button><button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.voidAsk()" no-busy-guard><i class="fas fa-ban"></i>Cancel the sale</button></div>
+  </div>
+
+  <!-- the sale being made -->
+  <div ng-if="vm.s.stage === 'edit'" class="ta-stack">
+    <div class="ta-confirm ta-confirm--inline" data-slot="clearsure" ng-if="vm.s.clear"><span>{{ vm.s.rec ? 'Stop changing it? ' + vm.s.rec.number + ' stays as it was, not paid.' : 'Empty the sale and start again?' }}</span><button type="button" class="ta-btn ta-btn--danger-solid ta-btn--sm" ng-click="vm.clearGo()" no-busy-guard>{{ vm.s.rec ? 'Stop' : 'Start again' }}</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.clearNo()" no-busy-guard>Keep it</button></div>
+    <div class="ta-field" data-slot="who" ng-class="{'ta-field--error': vm.s.tried && !vm.s.m && !vm.s.guest}">
+      <span class="ta-label">Who is it for?</span>
+      <mc-pick ng-model="vm.s.whoV" list="vm.whoList" on-search="vm.findWho(q)" pin="vm.pin" noun="member" icon="fa-user" placeholder="A member’s name, or someone new" clear wide pick-id="shp-who" on-change="vm.whoPicked(value)"></mc-pick>
+      <span class="shp-payhint" data-slot="payhint" ng-if="vm.s.m && vm.s.payHint"><i class="fas fa-wallet"></i>{{ vm.s.payHint }}</span>
+    </div>
+    <div class="shp-guest" data-slot="guest" ng-if="vm.s.guest">
+      <div class="ta-field"><label class="ta-label" for="shp-g-first">First name <em>optional</em></label><input class="ta-input" id="shp-g-first" ng-model="vm.s.guest.first" autocomplete="off"></div>
+      <div class="ta-field"><label class="ta-label" for="shp-g-last">Last name <em>optional</em></label><input class="ta-input" id="shp-g-last" ng-model="vm.s.guest.last" autocomplete="off"></div>
+      <div class="ta-field shp-guest__wide" ng-class="{'ta-field--error': vm.badMail()}"><label class="ta-label" for="shp-g-email">Email <em>only for an invoice by email</em></label><input class="ta-input" id="shp-g-email" type="email" ng-model="vm.s.guest.email" ng-model-options="{allowInvalid: true}" autocomplete="off" placeholder="name@example.com"><span class="ta-field__msg" ng-if="vm.badMail()">That doesn’t look like an email address.</span></div>
+      <span class="mc-rule shp-guest__wide" data-slot="guestrule"><i class="fas fa-info-circle"></i><span>{{ vm.guestEmpty() ? 'Nothing here is needed. Left empty, it is a sale to a walk-in customer: no account is made and nothing is emailed.' : vm.s.guest.email.trim() ? 'The email only carries the receipt. Hours from a package need an account: with a name and an email, one is found or made for them.' : 'With no email the receipt can’t be sent.' }}</span></span>
+    </div>
+
+    <div class="shp-lines" data-slot="lines" ng-if="vm.s.lines.length">
+      <div class="shp-line" ng-repeat="l in vm.s.lines track by l.key" ng-class="{'shp-line--new': vm.fx.line === l.key}" data-line="{{ l.key }}">
+        <span class="shp-pic shp-pic--sm shp-pic--{{ l.tone }}" aria-hidden="true"><img ng-if="l.kind === 'item' && vm.pics[l.id]" ng-src="{{ vm.pics[l.id] }}" alt=""><i class="fas {{ l.ic }}" ng-if="!(l.kind === 'item' && vm.pics[l.id])"></i></span>
+        <span class="shp-line__t">{{ l.t }}<small><s ng-if="vm.codeOf(l)">{{ l.price | mcMoney }}</s> {{ vm.unit(l) | mcMoney }}{{ l.q !== 1 || l.kind === 'item' ? ' each' : '' }}{{ vm.vatOn && l.vat > 0 ? ' · VAT ' + l.vat + '%' : '' }}</small></span>
+        <b class="ta-money shp-line__a">{{ l.q * vm.unit(l) | mcMoney }}</b>
+        <button type="button" class="shp-line__x" ng-click="vm.rm(l)" aria-label="Take {{ l.t }} off the sale" no-busy-guard><i class="fas fa-times"></i></button>
+        <span class="shp-line__ctl">
+          <span class="shp-line__one" ng-if="l.kind === 'exam'">One sitting</span>
+          <span class="ta-stepper shp-step" ng-if="l.kind !== 'exam'"><button type="button" class="ta-stepper__b" ng-click="vm.qty(l, -1)" ng-disabled="l.q <= 1" aria-label="One fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ l.q }}</span><button type="button" class="ta-stepper__b" ng-click="vm.qty(l, 1)" aria-label="One more" no-busy-guard><i class="fas fa-plus"></i></button></span>
+          <span class="shp-code" ng-if="l.kind === 'voucher' && vm.codeOf(l)"><i class="fas fa-tag"></i>{{ vm.codeOf(l).code }} · {{ vm.codeOf(l).worth }}<button type="button" class="shp-code__x" ng-click="vm.codePick(l, null)" aria-label="Take the code off" no-busy-guard><i class="fas fa-times"></i></button></span>
+          <span class="ta-chips shp-codes" ng-if="l.kind === 'voucher' && !vm.codeOf(l) && vm.s.codeFor === l.key"><button type="button" class="ta-chip" ng-repeat="c in vm.codesFor(l) track by c.id" ng-click="vm.codePick(l, c)" no-busy-guard>{{ c.code }}<span class="ta-chip__n">{{ c.worth }}</span></button><button type="button" class="ta-chip" ng-click="vm.codeAsk(null)" no-busy-guard>No code</button></span>
+          <button type="button" class="ta-link shp-codeadd" ng-if="l.kind === 'voucher' && !vm.codeOf(l) && vm.s.codeFor !== l.key && vm.codesFor(l).length && !vm.codeUsed()" ng-click="vm.codeAsk(l)" no-busy-guard><i class="fas fa-tag"></i>Add a discount code</button>
+        </span>
+        <span class="shp-line__warn" ng-if="l.kind === 'item' && vm.byKey[l.key].stock != null && l.q > vm.byKey[l.key].stock"><i class="fas fa-exclamation-triangle"></i>ToAviate counts {{ vm.byKey[l.key].stock }} in stock. You can still sell it.</span>
+        <span class="shp-line__warn" ng-if="vm.s.errLine === $index && vm.s.err"><i class="fas fa-exclamation-triangle"></i>{{ vm.s.err }}</span>
+      </div>
+    </div>
+    <div class="shp-tot" data-slot="totals" ng-if="vm.s.lines.length">
+      <div class="shp-tot__r"><span>{{ vm.count(vm.s.lines) }}</span><span class="ta-num">{{ vm.sums().total + vm.sums().saved | mcMoney }}</span></div>
+      <div class="shp-tot__r shp-tot__r--save" ng-if="vm.sums().saved > 0"><span>Discount codes</span><span class="ta-num">{{ -vm.sums().saved | mcMoney }}</span></div>
+      <div class="shp-tot__r" ng-if="vm.vatOn"><span>Of which VAT</span><span class="ta-num">{{ vm.sums().vat | mcMoney }}</span></div>
+      <div class="shp-tot__r shp-tot__r--sum"><span>To pay</span><b class="ta-money" ng-class="{'shp-tick': vm.fx.tot}" data-slot="total">{{ vm.sums().total | mcMoney }}</b></div>
+    </div>
+    <div class="shp-nolines" data-slot="nolines" ng-if="!vm.s.lines.length"><span class="ta-ic ta-ic--lg"><i class="fas fa-shopping-basket"></i></span><b>Nothing in the sale yet</b><span>{{ vm.phone ? 'Close this and tap what they are buying.' : 'Tap what they are buying, or type its name and press Enter.' }}</span></div>
+    <div class="ta-note ta-note--bad" ng-if="vm.s.err && vm.s.errLine == null"><i class="fas fa-exclamation-circle"></i><div>{{ vm.s.err }}</div></div>
+    <ul class="ta-left" data-slot="missing" ng-if="vm.missing().length && (vm.s.lines.length || vm.s.tried)"><li ng-repeat="x in vm.missing() track by x[0]"><button type="button" ng-click="vm.miss(x[0])" no-busy-guard><i class="fas {{ x[2] }}"></i>{{ x[1] }}<i class="fas fa-arrow-right"></i></button></li></ul>
+  </div>
+
+  <!-- the button under it -->
+  <div class="shp-sale__ft" ng-class="{'shp-sheet__ft': inSheet}">
+    <button type="button" class="ta-btn ta-btn--primary ta-cta shp-go" ng-if="vm.s.stage === 'edit'" ng-class="{'ta-cta--wait': vm.missing().length, 'shp-shake': vm.fx.shake}" ng-click="vm.pay()" aria-disabled="{{ !!vm.missing().length }}" id="shp-pay"><span class="ta-cta__main"><i class="fas fa-hand-holding-usd"></i>Take payment{{ vm.s.lines.length ? ' · ' + vm.fmt.money(vm.sums().total) : '' }}</span><span class="ta-cta__sub">{{ !vm.missing().length ? vm.buyerName() + ' · ' + vm.count(vm.s.lines) : vm.missing().length === 1 ? vm.missing()[0][1] : vm.missing().length + ' things to do first' }}</span></button>
+    <span class="mc-rule shp-after" ng-if="vm.s.stage === 'edit' && !vm.missing().length"><i class="fas fa-file-invoice"></i><span>{{ vm.s.rec ? 'Updates ' + vm.s.rec.number + ' rather than making another invoice.' : 'Makes one invoice for ' + vm.buyerFirst() + ', then asks how they are paying.' }}</span></span>
+    <button type="button" class="ta-btn ta-btn--primary ta-cta shp-go" ng-if="vm.s.stage === 'unpaid' && !vm.s.cancel" ng-click="vm.take(vm.s.rec)" no-busy-guard><span class="ta-cta__main"><i class="fas fa-hand-holding-usd"></i>Take payment · {{ vm.s.rec.total | mcMoney }}</span><span class="ta-cta__sub">{{ vm.custName(vm.s.rec) }} · {{ vm.count(vm.s.rec.lines) }}</span></button>
+    <button type="button" class="ta-btn ta-btn--primary ta-cta shp-go" ng-if="vm.s.stage === 'sold'" ng-click="vm.newSale()" no-busy-guard><span class="ta-cta__main"><i class="fas fa-plus"></i>New sale</span></button>
+  </div>
+</section>

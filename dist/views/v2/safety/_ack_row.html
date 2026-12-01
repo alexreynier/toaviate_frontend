@@ -21,7 +21,15 @@
     <span class="ta-hint" ng-if="!a._docType">The safety team can tell you which document this is and where to read it.</span>
     <span class="ta-hint" ng-if="a._docType && a._versionId && !a._hasFile">There’s no file attached to this version — ask the safety team where to read it.</span>
   </div>
-  <div class="ta-panel ta-panel--white" ng-if="!a._doc && a._b" ng-init="b = a._b"><div class="saf-contents" ng-include="'views/v2/safety/_bulletin_article.html'"></div></div>
-  <div class="ta-panel ta-panel--white" ng-if="!a._doc && !a._b"><span class="ta-hint">This bulletin is no longer published — ask the safety team for a copy.</span></div>
+  <div class="ta-panel ta-panel--white" ng-if="a._cdoc" data-e2e="saf-ack-cdoc">
+    <dl class="ta-facts ta-facts--3">
+      <div class="ta-fact"><dt>Document</dt><dd>One of the club’s documents</dd></div>
+      <div class="ta-fact" ng-if="a._cdocVersion"><dt>Version</dt><dd>{{ a._cdocVersion }}<small ng-if="!a._cdocCurrent"> · replaced since</small></dd></div>
+      <div class="ta-fact"><dt>Asked on</dt><dd>{{ vm.fDate(a.created_at) }}</dd></div>
+    </dl>
+    <div class="ta-detail__foot" ng-if="a._cdocId"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openClubDoc(a)" no-busy-guard><i class="fas fa-folder-open"></i>Open the document</button><span class="ta-hint">On My Account → Club documents</span></div>
+  </div>
+  <div class="ta-panel ta-panel--white" ng-if="!a._doc && !a._cdoc && a._b" ng-init="b = a._b"><div class="saf-contents" ng-include="'views/v2/safety/_bulletin_article.html'"></div></div>
+  <div class="ta-panel ta-panel--white" ng-if="!a._doc && !a._cdoc && !a._b"><span class="ta-hint">This bulletin is no longer published — ask the safety team for a copy.</span></div>
   <div class="saf-contents" ng-include="'views/v2/safety/_ack_block.html'"></div>
 </div>

@@ -1,0 +1,72 @@
+<!-- SELL: what is for sale (left) and the sale (the rail on a computer; a sheet behind one button on a phone) -->
+<div class="shp-cols">
+  <div class="ta-stack">
+    <div class="ta-note ta-note--warn" ng-if="!vm.ready"><i class="fas fa-tools"></i><div><b>The till is not ready on this server yet.</b> Sales can’t be recorded until ToAviate finishes setting up the shop.</div></div>
+
+    <!-- nothing in the shop yet -->
+    <section class="ta-card" data-card="empty" ng-if="!vm.anything">
+      <mc-empty icon="fa-store" title="Nothing in the shop yet" text="Add what the club sells and it appears here as something to tap. Until then, anything can be sold as a one-off item.">
+        <div class="shp-emptybtns"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.canItems" ng-click="vm.iNew()" no-busy-guard><i class="fas fa-plus"></i>Add the first item</button><button type="button" class="ta-btn" ng-click="vm.oneOff()" no-busy-guard><i class="fas fa-pen"></i>Sell a one-off item</button></div>
+      </mc-empty>
+      <div class="shp-starters" data-slot="starters" ng-if="vm.canItems"><span class="ta-sec-k">Things a flying club usually sells: tap one to start from it</span><div class="shp-starters__list"><button type="button" class="ta-chip" ng-repeat="s in vm.T.STARTERS track by $index" ng-click="vm.starter($index)" no-busy-guard><i class="fas {{ s[2] }}"></i>{{ s[0] }}</button></div></div>
+    </section>
+
+    <!-- the things for sale -->
+    <section class="ta-card shp-cat" data-card="catalogue" ng-if="vm.anything">
+      <div class="shp-find">
+        <label class="ta-search"><i class="fas fa-search"></i><input id="shp-q" placeholder="Find something to sell" ng-model="vm.q" ng-change="vm.search()" ng-keydown="vm.qKey($event)" autocomplete="off" aria-label="Find something to sell" no-busy-guard></label>
+        <div class="shp-view" role="group" aria-label="Show as"><button type="button" class="shp-view__b" ng-class="{'shp-view__b--on': vm.view !== 'list'}" ng-click="vm.setView('tiles')" aria-pressed="{{ vm.view !== 'list' }}" aria-label="Tiles" no-busy-guard><i class="fas fa-th-large"></i></button><button type="button" class="shp-view__b" ng-class="{'shp-view__b--on': vm.view === 'list'}" ng-click="vm.setView('list')" aria-pressed="{{ vm.view === 'list' }}" aria-label="A list" no-busy-guard><i class="fas fa-list"></i></button></div>
+      </div>
+      <div class="ta-chips" role="group" aria-label="Show"><button type="button" class="ta-chip" ng-repeat="k in vm.kinds track by k[0]" ng-class="{'ta-chip--on': vm.kind === k[0]}" aria-pressed="{{ vm.kind === k[0] }}" ng-click="vm.setKind(k[0])" no-busy-guard>{{ k[1] }}<span class="ta-chip__n">{{ k[2] }}</span></button></div>
+      <div class="shp-catbody">
+        <div ng-repeat="sec in vm.secs track by sec.t" class="shp-catsec">
+          <div class="shp-sec"><span class="shp-sec__t"><i class="fas {{ sec.ic }}"></i>{{ sec.t }}</span><span class="shp-sec__key ta-desk-only" ng-if="sec.key"><kbd>Enter</kbd> adds the first</span><span class="shp-sec__n">{{ sec.n }}</span></div>
+          <div class="shp-grid" ng-if="vm.view !== 'list' && sec.list.length">
+            <button type="button" class="shp-tile" ng-repeat="e in sec.list track by e.key" ng-class="{'shp-tile--in': vm.inQ(e.key), 'shp-tile--bump': vm.fx.bump === e.key}" ng-click="vm.add(e)" aria-label="Add {{ e.t }}, {{ e.price | mcMoney }}" data-key="{{ e.key }}" no-busy-guard>
+              <span class="shp-pic shp-pic--{{ e.tone }}" aria-hidden="true"><img ng-if="vm.picOf(e)" ng-src="{{ vm.picOf(e) }}" alt=""><i class="fas {{ e.ic }}" ng-if="!vm.picOf(e)"></i></span>
+              <span class="shp-tile__n" aria-hidden="true" ng-if="vm.inQ(e.key)">{{ vm.inQ(e.key) }}</span><span class="shp-tile__plus" aria-hidden="true" ng-if="!vm.inQ(e.key)"><i class="fas fa-plus"></i></span>
+              <span class="shp-tile__t">{{ e.t }}</span><span class="shp-tile__s" ng-if="e.kind !== 'item' && e.s">{{ e.s }}</span>
+              <span class="shp-tile__f"><b class="ta-money">{{ e.price | mcMoney }}</b><small class="shp-left" ng-if="vm.leftOf(e)" ng-class="vm.leftOut(e) ? 'shp-left--out' : 'shp-left--low'">{{ vm.leftOf(e) }}</small></span>
+            </button>
+          </div>
+          <div class="shp-lis" ng-if="vm.view === 'list' && sec.list.length">
+            <button type="button" class="shp-li" ng-repeat="e in sec.list track by e.key" ng-class="{'shp-li--in': vm.inQ(e.key), 'shp-tile--bump': vm.fx.bump === e.key}" ng-click="vm.add(e)" aria-label="Add {{ e.t }}, {{ e.price | mcMoney }}" data-key="{{ e.key }}" no-busy-guard>
+              <span class="shp-pic shp-pic--sm shp-pic--{{ e.tone }}" aria-hidden="true"><img ng-if="vm.picOf(e)" ng-src="{{ vm.picOf(e) }}" alt=""><i class="fas {{ e.ic }}" ng-if="!vm.picOf(e)"></i></span>
+              <span class="shp-li__t">{{ e.t }}<small ng-if="e.s">{{ e.s }}</small></span><small class="shp-left" ng-if="vm.leftOf(e)" ng-class="vm.leftOut(e) ? 'shp-left--out' : 'shp-left--low'">{{ vm.leftOf(e) }}</small><b class="ta-money">{{ e.price | mcMoney }}</b><span class="shp-li__add" aria-hidden="true"><span ng-if="vm.inQ(e.key)">{{ vm.inQ(e.key) }}</span><i class="fas fa-plus" ng-if="!vm.inQ(e.key)"></i></span>
+            </button>
+          </div>
+          <div class="shp-exams" ng-if="sec.exams.length">
+            <button type="button" class="shp-exam" ng-repeat="e in sec.exams track by e.key" ng-class="{'shp-exam--on': vm.inQ(e.key), 'shp-exam--no': e.price == null}" ng-click="vm.add(e)" aria-pressed="{{ !!vm.inQ(e.key) }}" no-busy-guard><span class="shp-exam__ck"><i class="fas fa-check"></i></span><span class="shp-exam__t">{{ e.t }}</span><span class="ta-tag" ng-if="e.own">Its own price</span><span class="shp-exam__no" ng-if="e.price == null">Not priced</span><b class="ta-money" ng-if="e.price != null">{{ e.price | mcMoney }}</b></button>
+          </div>
+          <p class="shp-hint" ng-if="sec.hint === 'voucher'"><i class="fas fa-info-circle"></i>Sold here, the voucher is emailed to whoever buys it. A gift for someone else, or one to send on a date? <button type="button" class="ta-link" ui-sref="dashboard.manage_club.vouchers" no-busy-guard>Vouchers → Sell one</button> does that.</p>
+          <p class="shp-hint" ng-if="sec.hint === 'package'"><i class="fas fa-info-circle"></i>The hours go on the member’s account once the sale is paid. Put on a direct debit, they wait until the bank has collected it.</p>
+        </div>
+        <mc-empty ng-if="vm.found && !vm.found.length" cls="shp-none" icon="fa-search" title="Nothing called “{{ vm.q }}”" text="Sell it once without adding it to the shop, or look under another word."><button type="button" class="ta-btn" ng-click="vm.oneOff(true)" no-busy-guard><i class="fas fa-pen"></i>Sell “{{ vm.q }}” as a one-off item</button></mc-empty>
+        <!-- exams -->
+        <div ng-if="!vm.found && vm.showExams">
+          <div class="shp-sec"><span class="shp-sec__t"><i class="fas fa-graduation-cap"></i>Exams</span><span class="ta-chips shp-sec__chips" ng-if="vm.courses.length > 1"><button type="button" class="ta-chip" ng-repeat="c in vm.courses track by c.course_id" ng-class="{'ta-chip--on': c.course_id === vm.course}" ng-click="vm.setCourse(c.course_id)" no-busy-guard>{{ c.course_title }}</button></span><span class="shp-sec__n">{{ vm.examsOf().length }}</span></div>
+          <div class="shp-exams">
+            <button type="button" class="shp-exam" ng-repeat="e in vm.examsOf() track by e.key" ng-class="{'shp-exam--on': vm.inQ(e.key), 'shp-exam--no': e.price == null}" ng-click="vm.add(e)" aria-pressed="{{ !!vm.inQ(e.key) }}" no-busy-guard><span class="shp-exam__ck"><i class="fas fa-check"></i></span><span class="shp-exam__t">{{ e.t }}</span><span class="ta-tag" ng-if="e.own">Its own price</span><span class="shp-exam__no" ng-if="e.price == null">Not priced</span><b class="ta-money" ng-if="e.price != null">{{ e.price | mcMoney }}</b></button>
+          </div>
+          <p class="shp-hint"><i class="fas fa-info-circle"></i>An exam is sold to a member, so the result has somewhere to go. <span ng-if="vm.examsNoPrice()">An exam with no price can’t be sold: <button type="button" class="ta-link" ui-sref="dashboard.manage_club.exam_results" no-busy-guard>set a price first</button>.</span><span ng-if="!vm.examsNoPrice()">Enter each result under Exam results once it has been sat.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- exam results still to enter -->
+    <section class="ta-list shp-wait" data-card="examswaiting" ng-if="vm.kind === 'exam' && vm.t.pending_results.length">
+      <div class="ta-group"><span><i class="fas fa-hourglass-half"></i>Exam results still to enter</span><span>{{ vm.t.pending_results.length }}</span></div>
+      <div class="shp-wait__row" ng-repeat="x in vm.t.pending_results track by x.purchase_id"><span class="shp-wait__t"><b>{{ x.who }}</b><small>{{ x.exam }} · {{ x.course }}</small></span><span class="ta-pill ta-pill--warn" ng-if="!x.paid"><i class="fas fa-exclamation-circle"></i>Not paid</span><span class="shp-wait__d" ng-class="{'shp-wait__d--late': x.days > 7}">{{ x.days ? x.days + ' day' + (x.days === 1 ? '' : 's') : 'Today' }}</span><mct-exam-result purchase-id="{{ x.purchase_id }}" club-id="{{ vm.club }}" user-id="{{ x.user_id }}" label="Enter the result" on-saved="vm.reload()"></mct-exam-result></div>
+    </section>
+  </div>
+  <aside class="shp-rail" aria-label="The sale" ng-if="!vm.phone"><div ng-include="'views/v2/mc_shop/_sale.html'" ng-init="inSheet = false"></div></aside>
+</div>
+<!-- phones: the sale waits behind one button at the bottom of the screen -->
+<div class="ta-actionbar ta-phone-only shp-bar" data-slot="phonebar" ng-if="vm.phone">
+  <button type="button" class="ta-btn ta-cta" ng-class="{'ta-cta--wait': vm.s.stage === 'edit' && !vm.s.lines.length, 'ta-btn--good': vm.s.stage === 'sold', 'ta-btn--primary': !(vm.s.stage === 'edit' && !vm.s.lines.length) && vm.s.stage !== 'sold', 'shp-barbump': vm.fx.tot}" ng-click="vm.openSheet()" no-busy-guard>
+    <span class="ta-cta__main"><i class="fas" ng-class="vm.s.stage === 'sold' ? 'fa-check' : 'fa-shopping-basket'"></i>{{ vm.s.stage === 'edit' ? (vm.s.lines.length ? 'See the sale · ' + vm.fmt.money(vm.sums().total) : 'The sale is empty') : vm.s.stage === 'sold' ? 'Sold · ' + vm.fmt.money(vm.s.rec.total) : vm.s.stage === 'unpaid' ? 'Not paid yet · ' + vm.fmt.money(vm.s.rec.total) : 'Recording the sale…' }}</span>
+    <span class="ta-cta__sub" ng-if="vm.s.stage === 'edit'">{{ vm.s.lines.length ? vm.count(vm.s.lines) + (vm.s.m || vm.s.guest ? ' · ' + vm.buyerName() : ' · say who it is for') : 'Tap what they are buying' }}</span>
+    <span class="ta-cta__sub" ng-if="vm.s.stage === 'sold'">Tap for the receipt, or start a new sale</span>
+    <span class="ta-cta__sub" ng-if="vm.s.stage === 'unpaid'">{{ vm.custName(vm.s.rec) }} · tap to take payment</span>
+  </button>
+</div>

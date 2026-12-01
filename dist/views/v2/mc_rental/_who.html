@@ -1,0 +1,67 @@
+<!-- WHO HAS WHAT: today and the next six days; each item, a lane for each thing the club has, the bookings that hold it under the lanes
+     (mockup: rental-ui.js whoPage). Everything drawn is the server's (manage_club/v2/rental/{club}/who). -->
+<section class="ta-card" ng-if="!vm.nItems" data-card="noitems">
+  <mc-empty icon="fa-calendar-alt" title="Nothing to show yet" text="Once the club has rental items, this shows which bookings hold them, today and the next six days."><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('items')" no-busy-guard><i class="fas fa-headset"></i>Go to the items</button></mc-empty>
+</section>
+
+<div ng-if="vm.nItems" class="ta-stack">
+  <section class="ta-card rnt-days-card">
+    <div class="rnt-days" role="tablist" aria-label="Which day">
+      <button type="button" class="rnt-day" ng-repeat="d in vm.days track by d.day" ng-class="{'rnt-day--on': vm.day === d.day}" role="tab" aria-selected="{{ vm.day === d.day }}" ng-click="vm.setDay(d.day)" data-day="{{ d.day }}" no-busy-guard>
+        <span class="rnt-day__w">{{ d.word }}</span><span class="rnt-day__d">{{ d.date }}</span><span class="rnt-day__n">{{ d.n ? vm.fmt.plural(d.n, 'booking') : 'Nothing' }}</span>
+        <i class="rnt-day__dot rnt-day__dot--bad" title="Double-booked" ng-if="d.dot === 'bad'"></i><i class="rnt-day__dot rnt-day__dot--warn" title="Not back yet" ng-if="d.dot === 'warn'"></i>
+      </button>
+    </div>
+  </section>
+
+  <div class="rnt-whohd">
+    <h3>{{ vm.whoHd() }}</h3>
+    <span ng-if="vm.farWeek()"><button type="button" class="ta-link rnt-linkbtn" id="rnt-today" ng-click="vm.setDay(vm.today)" no-busy-guard><i class="fas fa-arrow-left"></i> Back to today</button></span>
+    <span>One line for each thing the club has; an item is taken from its booking’s start to its end, or until it is counted back.<span ng-if="vm.dayRow.today"> Now is {{ vm.now.slice(11, 16) }}.</span></span>
+    <span class="rnt-whohd__opt"><i class="fas fa-info-circle"></i>Counting items back is optional: they are back by themselves once the flight is booked in. “Not back yet” only shows when a booking ended and its flight was never booked in.</span>
+  </div>
+
+  <section class="ta-card" ng-if="!vm.cards.length" data-card="noday">
+    <mc-empty icon="fa-check-circle" title="{{ vm.dayRow.today ? 'Nothing is booked today' : 'Nothing is booked on ' + (vm.day | mcDay) }}" text="Every item is on the shelf all day."></mc-empty>
+  </section>
+
+  <section class="ta-card rnt-ic" ng-repeat="c in vm.cards track by c.item_id" id="rnt-ic-{{ c.item_id }}" data-item="{{ c.item_id }}" ng-class="{'rnt-ic--bad': c.clash, 'rnt-ic--warn': !c.clash && c.late, 'rnt-ic--focus': vm.fx.focus === c.item_id}">
+    <div class="rnt-ic__hd">
+      <span class="rnt-pic rnt-pic--photo" ng-if="vm.pics[c.item_id]"><img ng-src="{{ vm.pics[c.item_id] }}" alt=""></span><span class="ta-ic rnt-pic" aria-hidden="true" ng-if="!vm.pics[c.item_id]"><i class="fas {{ c.item.icon }}"></i></span>
+      <span class="rnt-ic__t"><b>{{ c.item.title }}</b><small>You have {{ c.item.have }}<span ng-if="c.here_now !== null"> · <b data-tick="here-{{ c.item_id }}">{{ c.here_now }}</b> here now</span> · {{ c.item.price_words }}<span ng-if="!c.item.offered"> · not offered</span></small></span>
+      <span class="rnt-ic__pill"><span class="ta-pill ta-pill--{{ c.pill.tone }}"><i class="fas {{ c.pill.ic }}"></i>{{ c.pill.word }}</span></span>
+    </div>
+    <div class="ta-note ta-note--bad rnt-clash" ng-if="c.clash"><i class="fas fa-exclamation-circle"></i><div><b>{{ vm.fmt.plural(c.clash.n, 'booking') }} hold {{ c.clash.held }} from {{ c.clash.from }} to {{ c.clash.to }}. You have {{ c.clash.have }}.</b><span ng-if="c.item.was"> It went down from {{ c.item.was.n }}<span ng-if="c.item.was.at"> on {{ c.item.was.at | mcDay }}</span><span ng-if="c.item.was.by"> ({{ c.item.was.by }})</span>, after these were booked.</span> {{ vm.can.edit ? 'Take it off one booking, or change how many you have.' : 'Ring the members; an admin can take it off one booking.' }}
+      <div class="rnt-clash__acts" ng-if="vm.can.edit"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.fixCount(c.item_id)" no-busy-guard><i class="fas fa-layer-group"></i>Change how many you have</button></div></div></div>
+
+    <div class="rnt-tl" aria-hidden="true">
+      <div class="rnt-tl__hours"><span class="rnt-tl__n"></span><div class="rnt-tl__track rnt-tl__track--hours"><span class="rnt-tl__h" ng-repeat="h in vm.hours track by h.h" ng-class="{'rnt-tl__h--odd': h.odd}" style="--l: {{ h.l }}%">{{ h.h }}</span></div></div>
+      <div class="rnt-tl__lane" ng-repeat="l in c.lanes track by $index" ng-class="{'rnt-tl__lane--over': l.over}">
+        <span class="rnt-tl__n">{{ l.n }}</span>
+        <div class="rnt-tl__track">
+          <span ng-repeat-start="x in l.blocks track by $index" class="rnt-tl__b rnt-tl__b--{{ x.st }}" ng-class="{'rnt-tl__b--closing': x.closing}" style="--l: {{ x.l }}%; --w: {{ x.w }}%; --w0: {{ x.w0 || x.w }}%" title="{{ x.title }}">{{ x.name }}</span>
+          <span ng-repeat-end class="rnt-tl__tail" ng-show="x.tail" style="--l: {{ x.tail.l || 0 }}%; --w: {{ x.tail.w || 0 }}%"></span>
+          <span class="rnt-tl__now" ng-if="vm.nowPos !== null" style="--l: {{ vm.nowPos }}%" title="Now, {{ vm.now.slice(11, 16) }}"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="rnt-bks">
+      <div class="rnt-bk" ng-repeat="b in c.bookings track by b.booking_id" ng-class="{'rnt-bk--clash': b.clash}" data-bk="{{ b.booking_id }}">
+        <span class="rnt-bk__time">{{ b.from }}–{{ b.to }}</span>
+        <span class="rnt-bk__ac"><span class="ta-ac" style="--ac: {{ b.colour || 'var(--ta-faint)' }}" ng-if="b.reg">{{ b.reg }}<span ng-if="b.type">{{ b.type }}</span></span></span>
+        <span class="rnt-bk__who"><span class="ta-av ta-av--sm" ng-if="b.who.inst">{{ b.who.initials }}</span><span class="ta-av ta-av--member ta-av--sm" ng-if="!b.who.inst"><i class="fas fa-user"></i></span><span><b>{{ b.who.name }} <small>{{ b.qty }}</small></b><small ng-if="b.note">{{ b.note }}</small><small class="rnt-bk__extra" ng-class="{'rnt-bk__extra--late': b.extra_late}" ng-if="b.extra">{{ b.extra }}</small></span></span>
+        <span class="rnt-bk__st"><span class="ta-pill ta-pill--{{ b.tone }}"><i class="fas {{ b.ic }}"></i>{{ b.word }}</span></span>
+        <span class="rnt-bk__acts">
+          <a class="ta-btn ta-btn--sm ta-btn--quiet rnt-ring" ng-if="b.who.tel" ng-href="{{ vm.tel(b.who.tel) }}" aria-label="Ring {{ b.who.name }}"><i class="fas fa-phone"></i><span>{{ b.who.tel }}</span></a>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-line" ng-if="b.can_take_off" ng-click="vm.takeOff(c, b)" data-act="takeOff" no-busy-guard><i class="fas fa-minus-circle"></i>Take it off</button>
+          <span class="rnt-wrap" ng-include="'views/v2/mc_rental/_count.html'"></span>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="b.late && vm.can.desk" ng-click="vm.toToday(b)" no-busy-guard><i class="fas fa-plane-arrival"></i>Open Today</button>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <p class="rnt-free" ng-if="vm.cards.length && (vm.freeOn.length || vm.freeOff.length)"><i class="fas fa-check-circle"></i><span><span ng-if="vm.freeOn.length"><b>On the shelf all day:</b> {{ vm.freeOn.join(', ') }}. </span><span ng-if="vm.freeOff.length">Not offered: {{ vm.freeOff.join(', ') }}.</span></span></p>
+  <div class="rnt-legend" aria-label="What the colours mean"><span><i class="rnt-sw rnt-sw--booked"></i>Booked</span><span><i class="rnt-sw rnt-sw--out"></i>Out now</span><span><i class="rnt-sw rnt-sw--late"></i>Not back yet</span><span><i class="rnt-sw rnt-sw--done"></i>Back</span><span><i class="rnt-sw rnt-sw--over"></i>More than you have</span></div>
+</div>

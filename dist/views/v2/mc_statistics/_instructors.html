@@ -1,0 +1,32 @@
+<!-- Instructors (the mockup's STV.vInstructors): hours taught split into lessons, supervised solos and voucher flights; how much of the
+     time they offered was booked; students; cancelled bookings; income from instruction (money only). A row opens in place. -->
+<section class="ta-list stt-list" style="--stt-cols: {{ vm.V.insCols }}">
+  <div class="ta-list__tools"><span class="ta-muted">{{ vm.V.insCount }}, the most hours taught first</span><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.exportOne('instructors')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('instructors') ? 'fa-spinner fa-spin' : 'fa-download'"></i><span>Export</span></button></div>
+  <div class="stt-cols" ng-if="vm.V.insRows.length">
+    <span>Instructor</span><span>Taught</span><span>Of which<small>lessons · supervised solos · voucher flights</small></span><span>Diary<small>booked, of the time they offered</small></span>
+    <span class="ta-r">Students</span><span class="ta-r" ng-if="!vm.V.money">Flights</span><span class="ta-r">Cancelled</span><span class="ta-r" ng-if="vm.V.money">Instruction</span><span></span>
+  </div>
+  <div class="ta-row" ng-repeat="r in vm.V.insRows" ng-class="{'ta-row--open': vm.row === r.key}" id="{{ r.id }}">
+    <button type="button" class="stt-row" style="--sp: 2" ng-click="vm.toggleRow(r.key)" aria-expanded="{{ vm.row === r.key ? 'true' : 'false' }}" no-busy-guard>
+      <span class="stt-cell stt-cell--who"><span class="ta-av" style="--av: {{ r.av.colour }}" title="{{ r.name }} (instructor)">{{ r.av.code }}</span><span>{{ r.name }}</span></span>
+      <span class="stt-cell stt-cell--hrs">{{ r.taught }}</span>
+      <span class="stt-cell stt-cell--wide"><stt-split static="true" parts="r.parts" sm="true" label="Hours taught"></stt-split><span class="stt-cell__line"><span><span class="ta-phone-only">lessons </span>{{ r.dual }} · <span class="ta-phone-only">solos </span>{{ r.solo }} · <span class="ta-phone-only">vouchers </span>{{ r.trial }}</span></span></span>
+      <span class="stt-cell stt-cell--wide"><span class="stt-cell--quiet" ng-if="r.diary === null">No availability given</span><span class="stt-rb" ng-if="r.diary !== null"><i style="--v: {{ r.diaryW }}%"></i></span><span class="stt-cell__line" ng-if="r.diary !== null"><b>{{ r.diaryPct }}</b><span>of {{ r.offered }}</span></span></span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Students">{{ r.students }}</span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Flights" ng-if="!vm.V.money">{{ r.n }}</span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Cancelled">{{ r.cx }}</span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Instruction" ng-if="vm.V.money">{{ r.inc }}</span>
+      <i class="fas fa-chevron-down stt-chev"></i>
+    </button>
+    <div class="ta-detail" ng-if="vm.row === r.key && vm.D" ng-include="'views/v2/mc_statistics/_ins_detail.html'"></div>
+  </div>
+  <div class="stt-total" style="--sp: 2" ng-if="vm.V.insRows.length">
+    <span class="stt-cell stt-cell--who">All instructors</span><span class="stt-cell stt-cell--hrs">{{ vm.V.insTotal.t }}</span><span class="stt-cell stt-cell--wide"></span><span class="stt-cell stt-cell--wide"></span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Students"></span><span class="stt-cell stt-cell--n stt-cell--r" data-k="Flights" ng-if="!vm.V.money">{{ vm.V.insTotal.n }}</span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Cancelled">{{ vm.V.insTotal.cx }}</span><span class="stt-cell stt-cell--n stt-cell--r" data-k="Instruction" ng-if="vm.V.money">{{ vm.V.insTotal.inc }}</span><span></span>
+  </div>
+  <div class="stt-inc" ng-if="!vm.V.insRows.length"><mc-empty icon="fa-chalkboard-teacher" title="No instructors yet" text="Instructors appear here once they have taught a lesson in ToAviate."></mc-empty></div>
+  <div class="stt-foot"><p class="stt-means"><b>Taught</b> = the flights they instructed on, the solos they sent a student on, and voucher flights, {{ vm.V.basis[2] }}. <span class="stt-legend"><span><i class="stt-sw stt-k--dual"></i>Lessons</span><span><i class="stt-sw stt-k--solo"></i>Supervised solos</span><span><i class="stt-sw stt-k--trial"></i>Voucher flights</span></span>
+    <b>Diary</b> = the bookings they had (flown or cancelled) ÷ the time they said they were available. <span ng-if="vm.V.money"><b>Instruction</b> = the instructor lines of their lessons’ invoices; a voucher flight has none. </span><button type="button" class="ta-link" ng-click="vm.means('diary')" no-busy-guard>More on what counts</button></p></div>
+</section>

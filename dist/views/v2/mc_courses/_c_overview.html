@@ -1,0 +1,75 @@
+<!-- One course › Overview (courses.html tOverview): is it ready, the course from start to finish; about, students, stop / offer, delete. -->
+<div class="ta-cols ta-cols--rail">
+  <div class="crs-stack">
+    <!-- Is it ready for students? -->
+    <section class="ta-card" data-card="ready" ng-if="vm.c.offered">
+      <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': !vm.issueNow()}"><i class="fas" ng-class="vm.issueNow() ? 'fa-tasks' : 'fa-check'"></i></span>
+        <div class="ta-card__ttl"><h3>Is it ready for students?</h3><p>{{ vm.c.issues.length ? 'What is missing, most important first' : 'Nothing is missing' }}</p></div></div>
+      <div class="crs-todo" ng-if="vm.c.issues.length">
+        <div class="crs-todo__r crs-todo__r--{{ x.tone }}" ng-repeat="x in vm.c.issues"><i class="fas {{ vm.issueIcon(x) }}"></i><span><b>{{ x.text }}</b><span>{{ x.sub }}</span></span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.m" ng-click="vm.setTab(x.tab)" no-busy-guard>{{ x.tone === 'info' ? 'Set it' : 'Sort it out' }}</button></div>
+      </div>
+      <div class="ta-note ta-note--good" ng-if="!vm.c.issues.length"><i class="fas fa-check-circle"></i><div><b>Every lesson has something to grade</b>, the solo lessons are marked, the pre-solo checks are set and everything attached is published.</div></div>
+    </section>
+    <section class="ta-card" data-card="ready" ng-if="!vm.c.offered">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pause"></i></span><div class="ta-card__ttl"><h3>No longer offered</h3><p>Since {{ vm.c.off_since | mcDate }}</p></div></div>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>Everything in the course is kept as it was. It is not checked for readiness while it is not offered.</div></div>
+    </section>
+
+    <!-- From start to finish -->
+    <section class="ta-card" data-card="journey">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-route"></i></span><div class="ta-card__ttl"><h3>From start to finish</h3><p>The course as a student goes through it.<span ng-if="vm.m"> Click a lesson to open it.</span></p></div></div>
+      <div class="crs-way">
+        <button type="button" class="crs-way__end" ng-click="vm.m && vm.setTab('before')" ng-disabled="!vm.m" no-busy-guard><span class="crs-way__k"><i class="fas fa-sign-in-alt"></i>Before the course</span>
+          <span class="crs-way__chips"><span class="crs-chip {{ vm.chipCls(r) }}" ng-repeat="r in vm.d.pre"><i class="fas {{ vm.K.refIcon(r) }}"></i>{{ r.title }}</span><span class="crs-quiet" ng-if="!vm.d.pre.length">Nothing</span></span></button>
+        <div class="crs-way__ph" ng-repeat="P in vm.phases">
+          <div class="crs-way__phd"><b>{{ P.name || 'Lessons' }}</b><span>{{ vm.phaseLine(P) }}</span></div>
+          <div class="crs-strip"><button type="button" class="crs-seg {{ vm.segCls(x[0]) }}" ng-repeat="x in P.ls" ng-click="vm.openLesson(x[0])" ng-disabled="!vm.m" title="{{ vm.segTitle(x[0]) }}" aria-label="Lesson {{ x[1] + 1 }}, {{ x[0].name }}" no-busy-guard><span>{{ x[0].code || (x[1] + 1) }}</span></button></div>
+        </div>
+        <div class="crs-el__empty" ng-if="!vm.lessons.length">No lessons yet. <button type="button" class="ta-link" ng-if="vm.m" ng-click="vm.setTab('lessons')">Add the first one <i class="fas fa-arrow-right"></i></button></div>
+        <button type="button" class="crs-way__end" ng-click="vm.m && vm.setTab('before')" ng-disabled="!vm.m" no-busy-guard><span class="crs-way__k"><i class="fas fa-flag-checkered"></i>After the course</span>
+          <span class="crs-way__chips"><span class="crs-chip {{ vm.chipCls(r) }}" ng-repeat="r in vm.d.post"><i class="fas {{ vm.K.refIcon(r) }}"></i>{{ r.title }}</span><span class="crs-quiet" ng-if="!vm.d.post.length">Nothing</span></span></button>
+      </div>
+      <div class="crs-legend" ng-if="vm.lessons.length"><span><i class="crs-seg crs-seg--dual"></i>Dual</span><span><i class="crs-seg crs-seg--solo"></i>Solo</span><span><i class="crs-seg crs-seg--ground"></i>Ground school</span><span><i class="crs-seg crs-seg--dual crs-seg--x"></i>Something to read or answer</span><span><i class="crs-seg crs-seg--dual crs-seg--gap"></i>Something missing</span></div>
+    </section>
+  </div>
+
+  <aside class="ta-rail"><div class="crs-stack">
+    <!-- About -->
+    <section class="ta-card" data-card="about">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-info-circle"></i></span><div class="ta-card__ttl"><h3>About</h3><p>What members read</p></div>
+        <span class="ta-card__right" ng-if="vm.m"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openDlg('about')" no-busy-guard>Change</button></span></div>
+      <dl class="mc-kv crs-kv1">
+        <div><dt>Full title</dt><dd>{{ vm.c.title }}</dd></div>
+        <div><dt>Short title</dt><dd>{{ vm.c.short }}</dd></div>
+        <div><dt>About this course</dt><dd ng-class="{'mc-kv__v--quiet': !vm.c.description}"><span class="crs-pre">{{ vm.c.description || 'No description yet' }}</span></dd></div>
+        <div ng-if="vm.c.copied_from"><dt>Copied from</dt><dd>ToAviate’s course library</dd></div>
+        <div ng-if="vm.c.checkout_type"><dt>Finishing it</dt><dd>{{ vm.checkoutWord() }}</dd></div>
+      </dl>
+    </section>
+    <!-- Students -->
+    <section class="ta-card" data-card="people">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-users"></i></span><div class="ta-card__ttl"><h3>Students</h3><p>{{ vm.K.plural(vm.c.enrolled, 'student') }} enrolled</p></div>
+        <span class="ta-card__right"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setTab('students')" no-busy-guard>Students <i class="fas fa-arrow-right"></i></button></span></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.c.loose"><i class="fas fa-user-clock"></i><div><b>{{ vm.K.plural(vm.c.loose, 'student') }} {{ vm.c.loose === 1 ? 'has' : 'have' }} a record on it and {{ vm.c.loose === 1 ? 'is' : 'are' }} not enrolled.</b></div></div>
+      <span class="crs-line"><span ng-if="vm.c.bookings_ahead"><b>{{ vm.K.plural(vm.c.bookings_ahead, 'booking') }}</b> ahead are on this course. </span>It is course {{ vm.c.position }} of {{ vm.c.of }} wherever a course is chosen. <button type="button" class="ta-link" ng-if="vm.m" ng-click="vm.goReorder()">Change the order</button></span>
+    </section>
+    <!-- Stop offering / Offer it again -->
+    <section class="ta-card" data-card="gone" ng-if="vm.m && vm.c.offered">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pause"></i></span><div class="ta-card__ttl"><h3>Stop offering this course</h3><p>For a course the club no longer teaches</p></div></div>
+      <span class="crs-line">It leaves the course lists for anyone new. Students already on it keep it and their records, and it can be offered again.</span>
+      <div><button type="button" class="ta-btn" ng-click="vm.openDlg('stop')" no-busy-guard><i class="fas fa-pause"></i>Stop offering it…</button></div>
+    </section>
+    <section class="ta-card" data-card="gone" ng-if="vm.m && !vm.c.offered">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-play"></i></span><div class="ta-card__ttl"><h3>Offer it again</h3><p>Not offered since {{ vm.c.off_since | mcDate }}</p></div></div>
+      <span class="crs-line">It comes back wherever a course is chosen, exactly as it was.</span>
+      <div><button type="button" class="ta-btn" ng-click="vm.offerIt()"><i class="fas fa-play"></i>Offer it again</button></div>
+    </section>
+    <!-- Delete (only a course nobody has a booking or record on) -->
+    <section class="ta-card" data-card="delete" ng-if="vm.m && vm.d.can_delete">
+      <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--bad"><i class="fas fa-trash"></i></span><div class="ta-card__ttl"><h3>Delete this course</h3><p>Nobody has a booking or a record on it</p></div></div>
+      <span class="crs-line">A course made by mistake can be deleted. It can’t be put back.</span>
+      <div><button type="button" class="ta-btn ta-btn--danger" ng-click="vm.openDlg('delc')" no-busy-guard><i class="fas fa-trash"></i>Delete the course…</button></div>
+    </section>
+  </div></aside>
+</div>

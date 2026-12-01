@@ -1,0 +1,68 @@
+<!-- Settings › How the club is paid (settings-pages.js vPay): cards, direct debit, the card machine, live or test, ToAviate's fees;
+     the two Stripe return pages draw their banner here -->
+<section class="ta-list" ng-if="vm.loading" aria-busy="true"><mc-skel n="5"></mc-skel></section>
+
+<div class="cst-inc" ng-if="!vm.loading">
+  <div class="ta-note ta-note--{{ vm.payBanner.tone }} cst-back" ng-if="vm.payBanner" role="status"><i class="fas" ng-class="vm.payBanner.tone === 'good' ? 'fa-check-circle' : vm.payBanner.tone === 'bad' ? 'fa-exclamation-circle' : 'fa-exclamation-triangle'"></i><div><b>{{ vm.payBanner.t }}</b> {{ vm.payBanner.s }}
+    <div class="mc-rowline mc-gap-t" ng-if="vm.payBanner.cont && vm.pay.can_connect"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.stripeGo()" no-busy-guard><i class="fas fa-arrow-right"></i>Continue the set-up</button></div></div></div>
+  <div class="ta-note ta-note--bad" ng-if="vm.payErr" role="alert"><i class="fas fa-exclamation-circle"></i><div><b>What is connected couldn’t be read.</b> {{ vm.payErr }}
+    <div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></div></div>
+
+  <div class="cst-inc" ng-if="vm.pay">
+    <div class="ta-note" ng-if="!vm.pay.can_connect"><i class="fas fa-lock"></i><div><b>You can see what is connected.</b> Only club super admins connect, reconnect or change how the club is paid.</div></div>
+    <div class="ta-note ta-note--warn" ng-if="vm.pay.gocardless.paused"><i class="fas fa-pause-circle"></i><div><b>ToAviate has paused the club’s direct debit collection.</b> Nothing is collected until ToAviate starts it again.</div></div>
+
+    <!-- the route the money takes -->
+    <div class="cst-flow" aria-hidden="true"><span class="cst-flow__n"><i class="fas fa-user"></i>A member pays</span><span class="cst-flow__ways"><span class="cst-flow__way" ng-repeat="x in vm.pay.flow" ng-class="{'cst-flow__way--ok': x[3]}"><i class="fas {{ x[1] }}"></i>{{ x[2] }}<i class="fas cst-flow__st" ng-class="x[3] ? 'fa-check' : 'fa-times'"></i></span></span><span class="cst-flow__n cst-flow__n--end"><i class="fas fa-piggy-bank"></i>The club’s bank</span></div>
+
+    <div class="cst-two cst-two--wide">
+      <!-- card payments (Stripe) -->
+      <section class="ta-card cst-conn cst-conn--{{ vm.pay.sTone }}" id="conn-stripe">
+        <div class="cst-conn__hd"><span class="ta-ic ta-ic--lg" ng-class="{'ta-ic--good': vm.pay.sTone === 'good', 'ta-ic--bad': vm.pay.sTone === 'bad', 'ta-ic--warn': vm.pay.sTone === 'warn'}"><i class="fas fa-credit-card"></i></span><div class="cst-conn__ttl"><h3>Card payments</h3><p>Through Stripe. The money goes straight to the club’s own Stripe account.</p></div><span class="ta-pill ta-pill--{{ vm.pay.sTone }}"><i class="fas" ng-if="vm.pay.sTone !== 'muted'" ng-class="vm.pay.sTone === 'good' ? 'fa-check-circle' : 'fa-exclamation-circle'"></i>{{ vm.pay.stripe.word }}</span></div>
+        <dl class="mc-kv" ng-if="vm.pay.sKv"><div ng-repeat="x in vm.pay.sKv"><dt>{{ x[0] }}</dt><dd ng-bind-html="x[1]"></dd></div></dl>
+        <div class="ta-note ta-note--warn" ng-if="vm.pay.stripe.state === 'unfinished'"><i class="fas fa-hourglass-half"></i><div>Stripe has an account for the club but still needs its bank details or proof of who runs it.</div></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.pay.stripe.state === 'failing'"><i class="fas fa-unlink"></i><div><b>Stripe did not answer when ToAviate last asked{{ vm.pay.stripe.failing_since ? ' (since ' + vm.whenUtc(vm.pay.stripe.failing_since) + ')' : '' }}.</b> Card payments may still work: ToAviate asks again every ten minutes.
+          <div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.payFresh()"><i class="fas fa-sync-alt"></i>Ask again now</button></div></div></div>
+        <ol class="cst-steps" ng-if="vm.pay.stripe.state === 'none' || !vm.pay.stripe.state"><li><b>You go to Stripe.</b> It opens in this window.</li><li><b>Stripe asks about the club:</b> its bank account, and who runs it. About ten minutes.</li><li><b>You come back here,</b> and cards work at once.</li></ol>
+        <div class="cst-conn__uses"><span class="ta-sec-k">{{ vm.pay.sOk ? 'It pays for' : 'Until it is connected' }}</span><mc-effects items="vm.pay.sUses"></mc-effects></div>
+        <div class="ta-detail__foot cst-foot" ng-if="vm.pay.can_connect">
+          <button type="button" class="ta-btn" ng-if="vm.pay.sOk" ng-click="vm.stripeOpen()"><i class="fas fa-external-link-alt"></i>Open Stripe</button>
+          <button type="button" class="ta-btn ta-btn--danger" ng-if="vm.pay.sOk" ng-click="vm.stripeChange()" no-busy-guard><i class="fas fa-exchange-alt"></i>Change the Stripe account</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.pay.sOk" ng-click="vm.stripeGo()" no-busy-guard><i class="fas fa-plug"></i>{{ vm.pay.stripe.state === 'unfinished' ? 'Continue the set-up' : vm.pay.stripe.state === 'failing' ? 'Continue with Stripe' : 'Connect card payments' }}</button>
+        </div>
+      </section>
+
+      <!-- direct debit (GoCardless) -->
+      <section class="ta-card cst-conn cst-conn--{{ vm.pay.gTone }}" id="conn-gocardless">
+        <div class="cst-conn__hd"><span class="ta-ic ta-ic--lg" ng-class="{'ta-ic--good': vm.pay.gTone === 'good', 'ta-ic--bad': vm.pay.gTone === 'bad', 'ta-ic--warn': vm.pay.gTone === 'warn'}"><i class="fas fa-university"></i></span><div class="cst-conn__ttl"><h3>Direct debit</h3><p>Through GoCardless. One payment per member on each collection day.</p></div><span class="ta-pill ta-pill--{{ vm.pay.gTone }}"><i class="fas" ng-if="vm.pay.gTone !== 'muted'" ng-class="vm.pay.gTone === 'good' ? 'fa-check-circle' : 'fa-exclamation-circle'"></i>{{ vm.pay.gocardless.word }}</span></div>
+        <dl class="mc-kv" ng-if="vm.pay.gKv"><div ng-repeat="x in vm.pay.gKv"><dt>{{ x[0] }}</dt><dd>{{ x[1] }}<span class="mc-kv__s" ng-if="x[2]">{{ x[2] }}</span></dd></div></dl>
+        <div class="ta-note ta-note--bad" ng-if="vm.pay.gocardless.state === 'failing'"><i class="fas fa-unlink"></i><div><b>GoCardless stopped answering{{ vm.pay.gocardless.failing_since ? ' on ' + vm.dayOf(vm.pay.gocardless.failing_since) : '' }}.</b> It happens when the club’s GoCardless password or owner changes. Reconnecting takes two minutes and nothing has to be set up again.</div></div>
+        <p class="cst-conn__p" ng-if="vm.pay.gocardless.state === 'none' || !vm.pay.gocardless.state">Optional. With it, members sign a direct debit once and their invoices are collected for them: no card needed at the desk.</p>
+        <div class="cst-conn__uses"><span class="ta-sec-k">{{ vm.pay.gOk ? 'It pays for' : 'Until it is connected' }}</span><mc-effects items="vm.pay.gUses"></mc-effects></div>
+        <div class="ta-detail__foot cst-foot" ng-if="vm.pay.can_connect">
+          <a class="ta-btn" ng-if="vm.pay.gOk && vm.pay.gocardless.dashboard_url" ng-href="{{ vm.pay.gocardless.dashboard_url }}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i>Open GoCardless</a>
+          <button type="button" class="ta-btn" ng-if="vm.pay.gOk" ng-click="vm.gcGo()" no-busy-guard><i class="fas fa-sync-alt"></i>Reconnect</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.pay.gOk" ng-click="vm.gcGo()" no-busy-guard><i class="fas fa-plug"></i>{{ vm.pay.gocardless.state === 'failing' ? 'Reconnect direct debit' : 'Connect direct debit' }}</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="cst-two cst-two--wide">
+      <!-- the card machine -->
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-cash-register"></i></span><div class="ta-card__ttl"><h3>The card machine</h3><p>One reader at the desk, set up by ToAviate. It takes payments through the club’s Stripe account.</p></div></div>
+        <div class="cst-mach"><span class="ta-pill ta-pill--{{ vm.pay.mPill[0] }}">{{ vm.pay.mPill[1] }}</span><span>{{ vm.pay.machine.state === 'none' || !vm.pay.machine.state ? 'Ask ToAviate for a reader: it arrives set up for the club.' : (vm.pay.machine.label || 'The reader') + ' · it shows in Take payment only while it is online.' }}</span><button type="button" class="ta-btn ta-btn--sm" ng-if="(vm.pay.machine.state === 'none' || !vm.pay.machine.state) && vm.pay.can_connect" ng-click="vm.askToaviate('A card machine', 'We would like a card machine for the desk.')" no-busy-guard><i class="fas fa-comment"></i>Ask ToAviate</button></div>
+        <section class="ta-list cst-list cst-list--in" ng-if="vm.view.machineRow.length"><div class="ta-row cst-set" ng-repeat="R in vm.view.machineRow track by R.id" ng-class="vm.rowCls(R)" id="set-{{ R.id }}" ng-include="'views/v2/mc_settings/_row.html'"></div></section>
+      </section>
+      <!-- live or test -->
+      <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-flask"></i></span><div class="ta-card__ttl"><h3>{{ vm.pay.live ? 'The club is live' : 'The club is in test mode' }}</h3><p>{{ vm.pay.modeSub }}</p></div><span class="ta-card__right"><span class="ta-pill" ng-class="vm.pay.live ? 'ta-pill--good' : 'ta-pill--warn'">{{ vm.pay.live ? 'Live' : 'Test' }}</span></span></div>
+        <div class="ta-note ta-note--warn" ng-if="!vm.pay.live"><i class="fas fa-flask"></i><div><b>No money moves in test mode.</b> Use it to try a booking, a book-in and a payment from end to end. Going live is one switch, by ToAviate, when the club is ready.</div></div>
+        <div class="cst-fx"><span class="ta-sec-k">What switching does</span><mc-effects items="vm.pay.modeFx"></mc-effects></div>
+        <div class="ta-detail__foot cst-foot" ng-if="vm.pay.can_connect"><button type="button" class="ta-btn" ng-click="vm.askToaviate('Live or test mode', vm.pay.live ? 'Please switch the club back to test mode.' : 'The club is ready to go live.')" no-busy-guard><i class="fas fa-comment"></i>{{ vm.pay.live ? 'Ask ToAviate about test mode' : 'Tell ToAviate the club is ready to go live' }}</button></div>
+      </section>
+    </div>
+
+    <!-- what ToAviate charges (Accounting staff and super admins) -->
+    <section class="ta-card" ng-if="vm.pay.feeTiles"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-handshake"></i></span><div class="ta-card__ttl"><h3>What ToAviate charges the club</h3><p>Agreed with ToAviate. Stripe and GoCardless take their own fees on top: Accounting → Payments shows every one.</p></div></div>
+      <mc-tiles items="vm.pay.feeTiles" cls="cst-tiles3"></mc-tiles></section>
+  </div>
+</div>

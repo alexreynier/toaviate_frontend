@@ -1,0 +1,21 @@
+<!-- An instructor opened in place (the mockup's insDetail): on which aircraft (+ by type), their students, the diary sum. Inside .ta-detail. -->
+<div class="stt-in stt-in--3">
+  <div class="ta-panel"><div class="ta-panel__hd"><i class="fas fa-plane"></i>On which aircraft</div>
+    <div class="stt-inc" ng-if="vm.D.acs.length"><stt-ranks rows="vm.D.acs"></stt-ranks><div class="ta-sec-k">By type</div><stt-ranks rows="vm.D.types"></stt-ranks></div>
+    <span class="ta-muted" ng-if="!vm.D.acs.length">No flights in these days.</span>
+  </div>
+  <div class="ta-panel"><div class="ta-panel__hd"><i class="fas fa-user-graduate"></i>Their students<span class="ta-muted"> · {{ vm.D.studsN }}</span></div>
+    <div class="stt-inc" ng-if="vm.D.studs.length"><stt-ranks rows="vm.D.studs"></stt-ranks></div>
+    <span class="ta-muted" ng-if="vm.D.studsMore">and {{ vm.D.studsMore }} more</span>
+    <span class="ta-muted" ng-if="!vm.D.studs.length">Nobody yet.</span>
+  </div>
+  <div class="ta-panel"><div class="ta-panel__hd"><i class="fas fa-calendar-check"></i>The diary</div>
+    <div class="stt-inc" ng-if="vm.D.diary"><stt-kv rows="vm.D.diary"></stt-kv></div>
+    <div class="ta-note ta-note--info" ng-if="!vm.D.diary"><i class="fas fa-calendar-alt"></i><div>{{ vm.D.first }} has not given any availability, so there is nothing to measure the diary against. <button type="button" class="ta-link" ng-if="vm.canGo('dashboard.v2.mc_instructor')" ng-click="vm.openInstructor(vm.D.i.user_id, 'avail')" no-busy-guard>Open {{ vm.D.first }}’s availability</button></div></div>
+  </div>
+</div>
+<div class="ta-detail__foot">
+  <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.behind(vm.D.key)" no-busy-guard><i class="fas fa-list"></i>See the {{ vm.plural(vm.D.n, 'flight') }}</button>
+  <button type="button" class="ta-btn" ng-click="vm.exportOne('behind', vm.D.key)" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('behind', vm.D.key) ? 'fa-spinner fa-spin' : 'fa-download'"></i>Export this instructor</button>
+  <button type="button" class="ta-btn ta-btn--quiet" ng-if="vm.canGo('dashboard.v2.mc_instructor')" ng-click="vm.openInstructor(vm.D.i.user_id)" no-busy-guard>Open {{ vm.D.first }}<i class="fas fa-arrow-right"></i></button>
+</div>

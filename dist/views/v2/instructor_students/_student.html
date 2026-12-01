@@ -10,11 +10,20 @@
     <button type="button" class="ta-hero__btn" ng-click="vm.openCourses()" no-busy-guard data-e2e="stu-course"><i class="fas fa-exchange-alt"></i><span class="ta-desk-only">Change course</span><span class="ta-phone-only">Course</span></button>
     <button type="button" class="ta-hero__btn" ng-if="vm.X.p && vm.X.p.flights.length" ng-click="vm.openExport()" no-busy-guard data-e2e="stu-export"><i class="fas fa-file-pdf"></i><span class="ta-desk-only">Export PDF</span><span class="ta-phone-only">PDF</span></button>
     <a class="ta-hero__btn" href="" ng-click="vm.allQuestionnaires()"><i class="fas fa-clipboard-check"></i>Questionnaires</a>
+    <button type="button" class="ta-hero__btn" ng-if="vm.canEnrol()" ng-click="vm.openEnrol({ id: vm.X.id, name: vm.X.name })" no-busy-guard data-e2e="stu-hero-enrol"><i class="fas fa-user-plus"></i><span class="ta-desk-only">Enrol on a course</span><span class="ta-phone-only">Enrol</span></button>
   </div>
 </section>
 
 <div class="stu-tabsrow" ng-if="vm.X.tabs && vm.X.st !== 'loading'"><div class="ta-tabs" role="tablist" aria-label="{{ vm.X.name }}"><button type="button" class="ta-tab" ng-repeat="t in vm.X.tabs track by t.k" ng-class="{'ta-tab--on': vm.tab === t.k}" role="tab" aria-selected="{{ vm.tab === t.k }}" ng-click="vm.setTab(t.k)" no-busy-guard data-e2e="stu-tab-{{ t.k }}"><i class="fas {{ t.ic }}" aria-hidden="true"></i>{{ t.label }}<span class="ta-tab__n" ng-if="t.n">{{ t.n }}</span></button></div></div>
 <div class="stu-v2row ta-phone-only"><design-back></design-back></div>
+
+<!-- 28 Nov 2026 (qreview): before their next lesson, in short (js/v2/qreview; the full list is dashboard.v2.instructor_before_lesson) -->
+<section class="ta-card qrv-sum ins-rise" ng-if="vm.X.prep && vm.X.st !== 'loading' && vm.X.st !== 'error'" data-e2e="stu-prep">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book-reader" aria-hidden="true"></i></span>
+    <div class="ta-card__ttl"><h3>Before their next lesson · {{ vm.X.prep.at }}</h3><p>{{ vm.X.prep.head }}</p></div></div>
+  <span class="crs-line" ng-repeat="l in vm.X.prep.lines track by $index"><i class="fas {{ l.ic }}" aria-hidden="true"></i> {{ l.t }}</span>
+  <div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openPrep()" no-busy-guard><i class="fas fa-arrow-right" aria-hidden="true"></i>See everything set</button></div>
+</section>
 
 <!-- loading: the page's shape (tabs, a card, rows), then the content rises in -->
 <div class="stu-part" ng-if="vm.X.st === 'loading'">

@@ -1,0 +1,19 @@
+<!-- <pkg-offer offer fleet cur instr pill under anim i off> — an offer as a member sees it (package-world.js PW.offer); the
+     content is the footer's action (Sell / Edit, "Ask at the desk"). -->
+<article class="pkg-offer" ng-if="v" ng-class="{'pkg-offer--in': anim, 'pkg-offer--off': off}" ng-attr-style="--i:{{ i || 0 }}" aria-label="{{ v.name || 'New package' }}" data-e2e="pkg-offer">
+  <div class="pkg-offer__hd"><span class="ta-ic ta-ic--brand pkg-offer__ic"><i class="fas {{ v.icon }}"></i></span>
+    <div class="pkg-offer__ttl"><h3><span ng-if="v.name">{{ v.name }}</span><em ng-if="!v.name">Give it a name</em></h3><p ng-if="v.desc">{{ v.desc }}</p></div>
+    <span class="ta-pill ta-pill--{{ pill.tone }}" ng-if="pill"><i class="fas {{ pill.ic }}" ng-if="pill.ic"></i>{{ pill.t }}</span></div>
+  <div class="pkg-offer__in"><span class="pkg-in" ng-repeat="x in v.ins track by $index"><i class="fas {{ x.ic }}"></i><b>{{ x.b }}</b> {{ x.t }}</span><span class="pkg-in pkg-in--none" ng-if="!v.ins.length">No hours in it yet</span></div>
+  <div class="pkg-offer__ac">
+    <span ng-repeat="c in v.chips track by $index" class="pkg-acwrap">
+      <span class="pkg-type" ng-if="c.type" title="{{ c.title }}"><i class="fas fa-plane"></i>{{ c.t }}<span>{{ c.n }}</span></span>
+      <span class="ta-ac" ng-if="!c.type" ng-attr-style="{{ c.c ? '--ac:' + c.c : '' }}" title="{{ c.reg }}">{{ c.reg }}<span ng-if="c.sub">{{ c.sub }}</span></span>
+    </span>
+    <span class="ta-hint" ng-if="!v.chips.length">No aircraft chosen yet</span>
+  </div>
+  <div class="pkg-offer__when"><i class="fas fa-hourglass-half"></i><span ng-if="v.when">Use within <b>{{ v.when }}</b> of buying it</span><b ng-if="!v.when">No use-by date</b></div>
+  <div class="pkg-offer__m" ng-if="under"><b>{{ under.n }}</b> {{ under.n === 1 ? 'member holds one' : 'members hold one' }}<span ng-if="under.still"> · <b>{{ under.still | pkgHm }}</b> still to fly</span></div>
+  <div class="pkg-offer__ft"><div class="pkg-offer__price"><b>{{ v.price }}</b><span class="pkg-save" ng-if="v.save"><i class="fas fa-tag"></i>{{ v.save }}</span><span class="pkg-offer__vat" ng-if="!v.save">inc. VAT</span></div>
+    <ng-transclude class="pkg-offer__act"></ng-transclude></div>
+</article>

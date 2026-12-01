@@ -1,0 +1,307 @@
+<!-- The v2 UK CAA form page (dashboard.v2.caa_form, /dashboard/v2/caa_form/:id) — design mockups/instructor-dashboard/caa-form.html.
+     CffFormV2Controller as vm (js/v2/caa_form/caa_form.js). ONE page for everyone who touches the form: where it is + one button +
+     the people track; the form's sections (sources, amber empty boxes); the evidence; the rail (signatures · as it will print ·
+     something wrong); the history. A draft (actions.can_edit) swaps the sections for fields and the rail for "Before you send it". -->
+<main class="ta-page cff-page" ng-class="{'ta-page--has-bar': vm.st === 'ready' && (vm.edit || vm.primary)}">
+
+  <!-- loading: a grey skeleton and the floating runway -->
+  <div class="cff-in" ng-if="vm.st === 'loading'">
+    <div class="cff-skel cff-skel--hero"><div class="ta-skel"></div></div>
+    <section class="ta-card cff-skel" aria-busy="true"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
+    <section class="ta-card cff-skel"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
+    <div class="ta-runway-float"><ta-runway text="Opening the form…" compact="true"></ta-runway></div>
+  </div>
+
+  <!-- couldn't open it: not reachable · not yours · no such form · cancelled — the shell hero and one card -->
+  <div class="cff-in" ng-if="vm.st === 'error' || vm.st === 'forbidden' || vm.st === 'notfound' || vm.st === 'cancelled'">
+    <section class="ta-hero ins-hero cff-hero">
+      <div class="ta-hero__top"><ins-tag ng-if="vm.shellIns()"></ins-tag><span class="ta-hero__eyebrow" ng-if="!vm.shellIns()"><i class="fas fa-graduation-cap"></i>Training · CAA forms</span><a class="ta-hero__back" href="" ng-click="vm.back()"><i class="fas fa-arrow-left"></i>{{ vm.backLabel() }}</a></div>
+      <div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas fa-file-contract"></i></span><div><div class="ta-hero__title cff-hero__t">{{ vm.t ? vm.t.Title : 'CAA form' }}</div><div class="ta-hero__sub">Form number {{ vm.id }}</div></div></div>
+    </section>
+    <section class="ta-card" ng-if="vm.st === 'error'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-plug"></i></span><h4>This form could not be opened</h4><p>ToAviate did not answer. Nothing was lost: the form and its signatures are safe.</p><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></section>
+    <p class="ta-hint" ng-if="vm.st === 'error'"><a href="" class="ta-link" ng-click="vm.back()"><i class="fas fa-arrow-left"></i>Back to {{ vm.backLabel() }}</a></p>
+    <section class="ta-card" ng-if="vm.st === 'forbidden'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-lock"></i></span><h4>This form is not yours to open</h4><p>A CAA form can be opened by the member it is about, the people asked to sign it, whoever started it and the Head of Training. A skill test’s form, once sent, by the student, any staff of the club (its instructors too) and the test’s examiner. It is not waiting for you{{ vm.D.me().first_name ? ', ' + vm.D.me().first_name : '' }}.</p><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back to {{ vm.backLabel() }}</button></div></section>
+    <section class="ta-card" ng-if="vm.st === 'notfound'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-search"></i></span><h4>There is no form with that number</h4><p>Check the link it came from. If it was a form that has since been removed, the club can tell you more.</p><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back to {{ vm.backLabel() }}</button></div></section>
+    <section class="ta-card" ng-if="vm.st === 'cancelled'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-ban"></i></span><h4>This form was cancelled</h4><p>{{ vm.cancelled.by }} cancelled it{{ vm.cancelled.at ? ' ' + vm.cancelled.at : '' }}. It is off everyone’s lists and nobody is asked to sign it any more. To do it again, start a new form.</p><blockquote class="cff-now__quote" ng-if="vm.cancelled.reason">“{{ vm.cancelled.reason }}”</blockquote><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back to {{ vm.backLabel() }}</button></div></section>
+  </div>
+
+  <!-- ═══════════════ the form ═══════════════ -->
+  <div class="cff-in" ng-if="vm.st === 'ready'">
+
+    <!-- hero -->
+    <section class="ta-hero ins-hero cff-hero">
+      <div class="ta-hero__top"><ins-tag ng-if="vm.isIns"></ins-tag><span class="ta-hero__eyebrow" ng-if="!vm.isIns"><i class="fas fa-graduation-cap"></i>Training · CAA forms</span><a class="ta-hero__back" href="" ng-click="vm.back()"><i class="fas fa-arrow-left"></i>{{ vm.backLabel() }}</a></div>
+      <div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas" ng-class="vm.t.icon"></i></span><div><div class="ta-hero__title cff-hero__t">{{ vm.t.Title }}</div><div class="ta-hero__sub"><span ng-if="vm.t.code">{{ vm.t.code }} · </span>for <b>{{ vm.f.subject.name }}{{ vm.viewer.is_subject ? ' (you)' : '' }}</b> · {{ vm.f.club.title }}</div></div></div>
+      <div class="ta-hero__facts">
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Started by</div><div class="ta-hero__fact-v">{{ vm.initiator }}</div><div class="ins-fact-s">{{ vm.D.fDayLong(vm.f.created_at) }}</div></div>
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Sent for signatures</div><div class="ta-hero__fact-v">{{ vm.f.locked_at ? vm.D.fDay(vm.f.locked_at) + ', ' + vm.D.fTime(vm.f.locked_at) : 'Not yet' }}</div><div class="ins-fact-s">{{ vm.f.locked_at ? 'locked since then' : 'still a draft' }}</div></div>
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Printed on</div><div class="ta-hero__fact-v">{{ vm.t.code ? vm.t.code + (vm.t.issue ? ', ' + vm.t.issue.toLowerCase() : '') : vm.t.fam === 'copy' ? 'The club’s cover sheet' : 'The club’s certificate' }}</div><div class="ins-fact-s">{{ vm.t.code ? 'the official CAA form' : vm.t.fam === 'copy' ? 'plus each document' : 'with the club’s name' }}</div></div>
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Form number</div><div class="ta-hero__fact-v">{{ vm.f.id }}</div><div class="ins-fact-s">quote it to the club</div></div>
+      </div>
+    </section>
+
+    <!-- notes: changed after locking · read only · taken back -->
+    <div class="ta-note ta-note--{{ n.tone }}" ng-repeat="n in vm.notes track by $index"><i class="fas" ng-class="n.ic"></i><div><b>{{ n.b }}</b> {{ n.t }}</div></div>
+
+    <!-- where it is: ONE status, what happens next, the one button, the people -->
+    <section class="ta-card cff-now cff-now--{{ vm.now.tone }}" id="cff-now">
+      <div class="cff-now__top">
+        <div class="cff-now__txt">
+          <span><span class="ta-pill ta-pill--{{ vm.now.tone }}"><i class="fas" ng-class="vm.now.ic"></i>{{ vm.now.word }}</span></span>
+          <h3>{{ vm.now.head }}</h3>
+          <blockquote class="cff-now__quote" ng-if="vm.now.quote">“{{ vm.now.quote }}”</blockquote>
+          <p>{{ vm.now.next }}</p>
+        </div>
+        <div class="cff-now__cta ta-desk-only" ng-if="vm.primary">
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.doPrimary()" ng-disabled="vm.pdfBusy" no-busy-guard><i class="fas" ng-class="vm.primary.ic"></i>{{ vm.primary.t }}</button>
+          <button type="button" class="ta-btn ta-btn--quiet ta-btn--sm" ng-if="vm.primary.act === 'sign'" ng-click="vm.jump('cff-sec-0')" no-busy-guard>Read it through first <i class="fas fa-arrow-down"></i></button>
+        </div>
+      </div>
+      <ol class="cff-track cff-track--wrap" aria-label="Who the form goes to">
+        <li class="cff-node cff-node--{{ x.s }}" ng-repeat="x in vm.track track by $index" ng-class="{'cff-node--end': x.end}">
+          <span class="cff-node__av">
+            <span class="ta-av" ng-if="x.av" ng-attr-style="{{ x.av.colour ? '--av:' + x.av.colour : undefined }}" title="{{ x.av.title }}">{{ x.av.code }}</span>
+            <span class="ta-av ta-av--member" ng-if="!x.av" aria-hidden="true"><i class="fas" ng-class="x.ic || 'fa-user'"></i></span>
+            <span class="cff-node__tick"><i class="fas" ng-class="x.tick"></i></span>
+          </span>
+          <b>{{ x.n }}</b><small>{{ x.r }} · {{ x.l }}</small>
+        </li>
+      </ol>
+    </section>
+
+    <div class="ta-cols ta-cols--rail">
+      <div class="ta-stack">
+        <div class="cff-legend"><b>{{ vm.edit ? 'Check each line.' : 'Read it through.' }}</b><span><span class="cff-src cff-src--rec"><i class="fas fa-database"></i>From ToAviate’s records</span></span><span><span class="cff-src"><i class="fas fa-keyboard"></i>{{ vm.linked ? (vm.viewer.is_initiator ? 'From your result, or typed by you' : 'From the examiner’s result, or typed by hand') : 'Typed in by hand' }}</span></span><span><span class="cff-src cff-src--miss"><i class="fas fa-exclamation-triangle"></i>Empty: prints blank</span></span></div>
+
+        <!-- reading it -->
+        <div class="cff-in" ng-if="!vm.edit" ng-include="'views/v2/caa_form/_read.html'"></div>
+
+        <!-- writing it (a draft): the same sections as fields -->
+        <div class="cff-in" ng-if="vm.edit">
+        <section class="ta-card cff-sec" ng-repeat-start="g in vm.schema track by $index" id="cff-sec-{{ $index }}" ng-class="{'cff-sec--flash': vm.flash === $index}">
+          <div class="ta-card__hd">
+            <span class="ta-card__icon"><i class="fas" ng-class="g.icon || 'fa-list'"></i></span>
+            <div class="ta-card__ttl"><h3>{{ $index + 1 }} · {{ g.title }}</h3></div>
+            <span class="ta-card__right">
+              <span class="ta-pill ta-pill--warn" ng-if="vm.ed.secMiss[$index]"><i class="fas fa-exclamation-triangle"></i>{{ vm.ed.secMiss[$index] }} {{ vm.ed.secMiss[$index] === 1 ? 'box' : 'boxes' }} to fill in</span>
+              <span class="ta-pill ta-pill--good" ng-if="!vm.ed.secMiss[$index]"><i class="fas fa-check"></i>Filled in</span>
+            </span>
+          </div>
+          <div class="cff-fields">
+            <div ng-repeat="d in g.fields | filter:vm.showField track by d.key" class="cff-fwrap" ng-class="{'cff-f--wide': d.wide}">
+              <!-- a tick -->
+              <label class="ta-toggle cff-f--wide" ng-if="d.type === 'bool'"><input type="checkbox" class="ta-toggle__input" ng-model="vm.draft[d.key]" ng-change="vm.changed(d.key)"><span class="ta-toggle__txt"><span class="ta-toggle__t">{{ d.label }}</span><span class="ta-toggle__s">Ticks the box on the printed form.</span></span><span class="ta-switch" aria-hidden="true"></span></label>
+              <div class="ta-field cff-f" id="cff-f-{{ d.key }}" ng-if="d.type !== 'bool'" ng-class="{'cff-f--wide': d.wide, 'cff-f--miss': vm.ed.f[d.key].miss, 'ta-field--error': vm.ferr[d.key]}">
+                <label class="ta-label" for="cff-in-{{ d.key }}">{{ d.label }}<span class="cff-src" ng-if="vm.ed.f[d.key].chip" ng-class="{'cff-src--rec': vm.ed.f[d.key].chip.rec}"><i class="fas" ng-class="vm.ed.f[d.key].chip.ic"></i>{{ vm.ed.f[d.key].chip.l }}</span></label>
+                <div class="ta-seg ta-seg--row" ng-if="d.type === 'select'" style="--seg-n: {{ d.opts.length }}" role="radiogroup" aria-label="{{ d.label }}" id="cff-in-{{ d.key }}">
+                  <button type="button" class="ta-seg__opt" ng-repeat="o in d.opts track by o.v" ng-class="{'ta-seg__opt--on': vm.draft[d.key] === o.v}" role="radio" aria-checked="{{ vm.draft[d.key] === o.v }}" ng-click="vm.pick(d.key, o.v)" no-busy-guard>{{ o.t }}</button>
+                </div>
+                <div class="cfm-dpw" ng-if="d.type === 'date'" ng-class="{'cfm-dpw--pre': vm.ed.f[d.key].chip.rec}" id="cff-in-{{ d.key }}"><ta-date-picker ng-model="vm.draft[d.key]" ng-change="vm.changed(d.key)" block="true" format="short" placeholder="Choose a date"></ta-date-picker></div>
+                <textarea class="ta-textarea" ng-if="d.type === 'textarea'" id="cff-in-{{ d.key }}" ng-model="vm.draft[d.key]" ng-change="vm.changed(d.key)" rows="2"></textarea>
+                <!-- a table box (SRG2129's reasons for failure, 28 Nov 2026): one panel per printed row, up to d.max -->
+                <div class="ta-stack" ng-if="d.type === 'rows'" id="cff-in-{{ d.key }}">
+                  <div class="ta-panel ta-panel--white" ng-repeat="r in vm.draft[d.key] track by $index">
+                    <div class="ta-panel__hd"><span>Row {{ $index + 1 }}</span><span class="ta-sp"></span><button type="button" class="ta-link" ng-click="vm.rowDel(d.key, $index)" aria-label="Remove row {{ $index + 1 }}" no-busy-guard><i class="fas fa-times"></i>Remove</button></div>
+                    <div class="ta-grid-2">
+                      <div class="ta-field"><label class="ta-label" for="cff-in-{{ d.key }}-{{ $index }}-section">Section</label><input class="ta-input" id="cff-in-{{ d.key }}-{{ $index }}-section" ng-model="r.section" ng-change="vm.changed(d.key)" maxlength="10" placeholder="e.g. 3" autocomplete="off"></div>
+                      <div class="ta-field"><label class="ta-label" for="cff-in-{{ d.key }}-{{ $index }}-sub">Sub section <em>optional</em></label><input class="ta-input" id="cff-in-{{ d.key }}-{{ $index }}-sub" ng-model="r.sub" ng-change="vm.changed(d.key)" maxlength="20" placeholder="e.g. c" autocomplete="off"></div>
+                    </div>
+                    <div class="ta-field"><label class="ta-label" for="cff-in-{{ d.key }}-{{ $index }}-reason">Reasons</label><input class="ta-input" id="cff-in-{{ d.key }}-{{ $index }}-reason" ng-model="r.reason" ng-change="vm.changed(d.key)" maxlength="200" autocomplete="off"></div>
+                  </div>
+                  <span><button type="button" class="ta-btn ta-btn--sm" ng-if="(vm.draft[d.key] || []).length < (d.max || 6)" ng-click="vm.rowAdd(d.key)" no-busy-guard><i class="fas fa-plus"></i>{{ (vm.draft[d.key] || []).length ? 'Add a row' : 'Add the first row' }}</button></span>
+                </div>
+                <input class="ta-input" ng-if="d.type === 'hours'" id="cff-in-{{ d.key }}" ng-model="vm.draft[d.key]" ng-change="vm.changed(d.key)" ng-class="{'ta-input--prefilled': vm.ed.f[d.key].chip.rec}" inputmode="decimal" placeholder="e.g. 61.5 or 61:30" autocomplete="off">
+                <input class="ta-input" ng-if="d.type !== 'hours' && d.type !== 'select' && d.type !== 'date' && d.type !== 'textarea' && d.type !== 'rows'" id="cff-in-{{ d.key }}" ng-model="vm.draft[d.key]" ng-change="vm.changed(d.key)" ng-class="{'ta-input--prefilled': vm.ed.f[d.key].chip.rec}" placeholder="{{ d.ph || '' }}" autocomplete="off">
+                <span class="cff-f__calc" ng-if="vm.ed.f[d.key].calc" ng-class="{'cff-f__calc--bad': vm.ed.f[d.key].calcBad}">{{ vm.ed.f[d.key].calc }}</span>
+                <span class="ta-field__msg" ng-if="vm.ferr[d.key]">{{ vm.ferr[d.key] }}</span>
+                <span class="cff-f__why" ng-if="!vm.ferr[d.key] && vm.ed.f[d.key].miss"><i class="fas fa-exclamation-triangle"></i><span>{{ vm.ed.f[d.key].why }}</span></span>
+                <span class="ta-hint" ng-if="!vm.ferr[d.key] && vm.ed.f[d.key].ok">{{ vm.ed.f[d.key].ok }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <div class="cff-in" ng-repeat-end><div class="cff-in" ng-if="vm.mxAt === $index" ng-include="'views/v2/caa_form/_matrix.html'"></div></div>
+        </div>
+
+        <!-- the grid: straight after the result's section when the form has one (vm.mxAt; _read.html and the editor above draw
+             it there), else after every section -->
+        <div class="cff-in" ng-if="vm.mxAt === null" ng-include="'views/v2/caa_form/_matrix.html'"></div>
+        <div class="cff-in" ng-include="'views/v2/caa_form/_elig.html'"></div>
+
+        <!-- a course certificate's hours -->
+        <section class="ta-card cff-sec" ng-if="vm.hours">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calculator"></i></span><div class="ta-card__ttl"><h3>Where the hours come from</h3><p>{{ vm.hours.course }}: {{ vm.hours.flights }} with a training record, {{ vm.hours.first }} to {{ vm.hours.last }}</p></div></div>
+          <dl class="ta-facts ta-facts--3"><div class="ta-fact"><dt>All flights</dt><dd>{{ vm.hours.total }}</dd></div><div class="ta-fact"><dt>With an instructor</dt><dd>{{ vm.hours.dual }}</dd></div><div class="ta-fact"><dt>Without one (solo)</dt><dd>{{ vm.hours.solo }}</dd></div><div class="ta-fact"><dt>Landings</dt><dd>{{ vm.hours.ldg }} <small>· {{ vm.hours.soloLdg }} solo</small></dd></div></dl>
+          <div class="ta-table-wrap" ng-if="vm.hours.tags.length"><table class="ta-table"><thead><tr><th>Flight tag</th><th class="ta-r">Hours</th><th class="ta-r">With an instructor</th><th class="ta-r">Solo</th></tr></thead><tbody><tr ng-repeat="t in vm.hours.tags track by $index"><td>{{ t.name }}</td><td class="ta-r"><b>{{ t.total }}</b></td><td class="ta-r">{{ t.dual }}</td><td class="ta-r">{{ t.solo }}</td></tr></tbody></table></div>
+          <p class="ta-hint"><i class="fas fa-info-circle"></i> A flight counts as “with an instructor” when one was on board. Tagged hours are only as good as the tags on the training records: a figure that looks low usually means a flight was not tagged. Whoever signs checks them against the logbook.</p>
+        </section>
+
+        <!-- a certified copy's documents -->
+        <section class="ta-card cff-sec" ng-if="vm.t.fam === 'copy'" id="cff-sec-files" ng-class="{'ta-card--bad': vm.ferr.files}">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-paperclip"></i></span><div class="ta-card__ttl"><h3>{{ vm.actions.can_attach ? 'Documents to certify' : 'The documents being certified' }}</h3><p>Kept encrypted. Each page goes into the PDF with the certification and the Head of Training’s signature on it.</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--warn" ng-if="!vm.files.length"><i class="fas fa-exclamation-triangle"></i>None attached</span></span></div>
+          <div ng-if="vm.files.length">
+            <div class="cff-file" ng-repeat="x in vm.files track by x.x.id">
+              <span class="ta-ic"><i class="fas" ng-class="x.x.mime_type === 'application/pdf' ? 'fa-file-pdf' : 'fa-file-image'"></i></span>
+              <div><b>{{ x.x.document_label }}</b><small>{{ x.sub }}</small></div>
+              <span class="cff-file__acts">
+                <span class="ta-confirm ta-confirm--inline" ng-if="vm.rmFile === x.x.id"><span>Remove this document?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.rmFile = null" no-busy-guard>Keep</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.removeFile(x.x)" ng-disabled="vm.busy">Remove</button></span>
+                <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.rmFile !== x.x.id" ng-click="vm.viewFile(x.x)" ng-disabled="x.x._busy" no-busy-guard><i class="fas" ng-class="x.x._busy ? 'fa-spinner fa-spin' : 'fa-eye'"></i>View</button>
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.rmFile !== x.x.id && vm.actions.can_attach" ng-click="vm.rmFile = x.x.id" no-busy-guard><i class="fas fa-trash-alt"></i>Remove</button>
+              </span>
+            </div>
+          </div>
+          <div class="ta-note ta-note--warn" ng-if="!vm.files.length"><i class="fas fa-paperclip"></i><div>{{ vm.ferr.files || 'Nothing is attached yet.' }}</div></div>
+          <div class="cff-attach" ng-if="vm.actions.can_attach">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.ferr.fileLabel}">
+              <label class="ta-label" for="cff-flabel">What is the document?</label>
+              <input class="ta-input" id="cff-flabel" ng-model="vm.att.label" ng-change="vm.ferr.fileLabel = null" placeholder="Passport, medical certificate…" autocomplete="off">
+              <div class="cff-chips"><button type="button" class="ta-chip" ng-repeat="c in vm.LABEL_CHIPS track by c" ng-class="{'ta-chip--on': vm.att.label === c}" ng-click="vm.labelPick(c)" no-busy-guard>{{ c }}</button></div>
+              <span class="ta-field__msg" ng-if="vm.ferr.fileLabel">{{ vm.ferr.fileLabel }}</span>
+              <span class="ta-hint" ng-if="!vm.ferr.fileLabel">It prints inside the certification on every page: “…a complete and accurate copy of the original <b>{{ (vm.att.label || 'passport').toLowerCase() }}</b> for {{ vm.f.subject.name }}”.</span>
+            </div>
+            <button type="button" class="ta-drop" ng-class="{'ta-drop--busy': vm.att.busy}" ng-click="vm.attach()" no-busy-guard><i class="fas" ng-class="vm.att.busy ? 'fa-spinner fa-spin' : 'fa-paperclip'"></i><span>{{ vm.att.busy ? 'Attaching…' : 'Attach a scan or a photo: PNG, JPG or PDF, up to 20 MB' }}</span></button>
+            <input type="file" id="cff-file-in" class="cff-file__in" accept="image/png,image/jpeg,application/pdf" cff-file="vm.picked($files)" tabindex="-1" aria-hidden="true">
+          </div>
+        </section>
+
+        <!-- a draft: who signs it -->
+        <section class="ta-card cff-sec" ng-if="vm.edit" id="cff-sec-who">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-edit"></i></span><div class="ta-card__ttl"><h3>Who signs it</h3><p>{{ vm.t.code ? vm.t.code + ' is' : vm.t.fam === 'copy' ? 'A certified copy is' : 'This certificate is' }} signed by {{ vm.signedBy }}.</p></div></div>
+          <!-- a form prepared from a skill test (28 Nov 2026): the test's examiner signs first; nobody to choose. In signing order
+               (29 Nov 2026, polish): the examiner, then the applicant, then the Head of Training -->
+          <div class="cff-fixed" ng-if="vm.linked"><span class="ta-av" title="{{ vm.initiator }}">{{ vm.D.initials(vm.initiator) }}</span><div><b>{{ vm.initiator }}{{ vm.viewer.is_initiator ? ' (you)' : '' }}</b><small>Examiner: the examiner of the skill test, who prepared it. {{ vm.f.type.roles.length > 1 ? 'Signs first.' : 'Only the examiner signs it.' }}</small></div><span class="ta-pill ta-pill--muted">{{ vm.f.type.roles.length > 1 ? 'First' : 'Always' }}</span></div>
+          <div class="cff-fixed" ng-if="vm.f.type.roles.indexOf('applicant') > -1"><span class="ta-av ta-av--member" aria-hidden="true"><i class="fas fa-user"></i></span><div><b>{{ vm.f.subject.name }}</b><small>Applicant: the member the form is about. {{ vm.linked ? 'E-mailed once the examiner has signed' : 'E-mailed when you send it' }}; signs in My Account.</small></div><span class="ta-pill ta-pill--muted">{{ vm.linked ? 'Then' : 'Always' }}</span></div>
+          <div class="cff-who" ng-if="vm.signerRole" role="radiogroup" aria-label="Who signs as the {{ vm.D.ROLE[vm.signerRole].toLowerCase() }}">
+            <button type="button" class="ta-opt" ng-repeat="o in vm.whoOpts() track by o.v" ng-class="{'ta-opt--on': vm.who.mode === o.v}" role="radio" aria-checked="{{ vm.who.mode === o.v }}" ng-click="vm.setWho(o.v)" no-busy-guard><span class="ta-opt__ic"><i class="fas" ng-class="o.ic"></i></span><span><span class="ta-opt__t">{{ o.t }}</span><span class="ta-opt__s">{{ o.s }}</span></span><span class="ta-opt__dot"></span></button>
+            <div class="cff-who__ext" ng-if="vm.who.mode === 'named'">
+              <div class="ta-field" ng-class="{'ta-field--error': vm.ferr.wNamed}">
+                <label class="ta-label" for="cff-named">Which instructor?</label>
+                <mc-pick ng-model="vm.who.named" list="vm.instructors" pick-id="cff-named" noun="instructor" icon="fa-chalkboard-teacher" placeholder="Search the club’s instructors" on-change="vm.namedChanged(value)" error="vm.ferr.wNamed"></mc-pick>
+                <span class="ta-field__msg" ng-if="vm.ferr.wNamed">{{ vm.ferr.wNamed }}</span>
+              </div>
+            </div>
+            <div class="cff-who__ext" ng-if="vm.who.mode === 'ext'">
+              <div class="ta-field" ng-class="{'ta-field--error': vm.ferr.wEmail}" id="cff-f-wEmail"><label class="ta-label" for="cff-in-wEmail">Their e-mail address</label><input class="ta-input" id="cff-in-wEmail" type="email" inputmode="email" ng-model="vm.who.email" ng-model-options="{allowInvalid: true}" ng-change="vm.whoField('email')" placeholder="examiner@example.com" autocomplete="off"><span class="ta-field__msg" ng-if="vm.ferr.wEmail">{{ vm.ferr.wEmail }}</span></div>
+              <div class="ta-grid-2"><div class="ta-field"><label class="ta-label" for="cff-in-wName">Name <em>optional</em></label><input class="ta-input" id="cff-in-wName" ng-model="vm.who.name" autocomplete="off"></div><div class="ta-field"><label class="ta-label" for="cff-in-wNum">Licence or certificate number <em>optional</em></label><input class="ta-input" id="cff-in-wNum" ng-model="vm.who.num" autocomplete="off"></div></div>
+            </div>
+          </div>
+          <div class="cff-fixed" ng-if="vm.f.type.roles.indexOf('hot') > -1">
+            <span class="ta-av" ng-if="vm.f.hot" title="{{ vm.f.hot.name }} (instructor)">{{ vm.D.initials(vm.f.hot.name) }}</span><span class="ta-av ta-av--member" ng-if="!vm.f.hot" aria-hidden="true"><i class="fas fa-user-tie"></i></span>
+            <div><b>{{ vm.f.hot ? vm.f.hot.name : 'The Head of Training' }}{{ vm.viewer.is_hot ? ' (you)' : '' }}</b><small>Head of Training: {{ vm.f.type.roles.length > 1 ? (vm.hs ? 'completes ' + vm.hs.sec + ' and countersigns last, once the others have signed. A deputy can do it instead.' : 'countersigns last, once the others have signed. A deputy can do it instead.') : 'the only signature this form needs. A deputy can sign instead.' }}</small></div>
+            <span class="ta-pill ta-pill--muted">{{ vm.f.type.roles.length > 1 ? 'Last' : 'Always' }}</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- ═══════════════ the rail ═══════════════ -->
+      <aside class="ta-rail" ng-class="{'ta-ready-rail': vm.edit}">
+        <div class="ta-stack">
+
+          <!-- a draft: before you send it -->
+          <div class="ta-card ta-ready" ng-if="vm.edit && vm.ready" ng-class="{'ta-ready--done': vm.ready.all}">
+            <div class="ta-ready__hd">
+              <div class="ta-ring" ng-class="{'ta-ring--done': vm.ready.all}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle class="ta-ring__bg" cx="29" cy="29" r="24"></circle><circle class="ta-ring__fg" cx="29" cy="29" r="24" stroke-dasharray="150.8" stroke-dashoffset="{{ vm.ready.off }}"></circle></svg><b>{{ vm.ready.k }}/{{ vm.ready.n }}</b></div>
+              <div class="ta-ready__ttl"><h3>Before you send it</h3><p>{{ vm.ready.blocked ? 'One thing has to be chosen first.' : vm.ready.all ? 'Everything is filled in.' : 'You can send it with empty boxes: they print blank.' }}</p></div>
+              <span class="ta-ready__count">{{ vm.ready.k }} of {{ vm.ready.n }}</span>
+            </div>
+            <div class="ta-meter ta-ready__meter" ng-class="{'ta-meter--good': vm.ready.all}"><div class="ta-meter__bar" style="--v: {{ vm.ready.pct }}%"></div></div>
+            <ul class="ta-cks">
+              <li ng-repeat="c in vm.ready.cks track by $index"><button type="button" class="ta-ck ta-ck--{{ c.st }}" ng-click="vm.jump(c.go)" no-busy-guard><span class="ta-ck__ic"><i class="fas" ng-class="c.st === 'done' ? 'fa-check' : c.st === 'bad' ? 'fa-times' : 'fa-minus'"></i></span><span class="ta-ck__t">{{ c.t }}<small>{{ c.s }}</small></span><i class="fas fa-chevron-right ta-ck__go"></i></button></li>
+            </ul>
+            <div class="ta-actionbar ta-ready__foot cff-foot">
+              <button type="button" class="ta-btn" ng-click="vm.saveDraft()" ng-disabled="vm.busy"><i class="fas fa-save"></i>Save the draft</button>
+              <button type="button" class="ta-btn ta-btn--primary ta-cta" ng-click="vm.askSend()" no-busy-guard><span class="ta-cta__main"><i class="fas fa-paper-plane"></i>Send for signatures</span><span class="ta-cta__sub ta-desk-only">Locks the form and asks {{ vm.whoShort }}</span></button>
+            </div>
+            <div class="ta-ready__remind"><i class="fas fa-info-circle"></i><span>Nobody is asked to sign until you send it. A draft can wait: it stays in “Club forms”.</span></div>
+          </div>
+
+          <!-- the signatures -->
+          <section class="ta-card" id="cff-sigs" ng-if="!vm.edit && vm.sigs.length">
+            <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-signature"></i></span><div class="ta-card__ttl"><h3>Signatures</h3><p>{{ vm.signedN }} of {{ vm.sigs.length }} signed</p></div></div>
+            <div>
+              <div class="cff-box" ng-repeat="x in vm.sigs track by x.b.id" id="cff-box-{{ x.b.role }}" ng-class="{'cff-box--me': x.mine, 'cff-box--in': vm.anim === x.b.role}">
+                <div class="cff-box__hd">
+                  <span class="ta-av" ng-if="x.w.av" ng-attr-style="{{ x.w.av.colour ? '--av:' + x.w.av.colour : undefined }}" title="{{ x.w.av.title }}">{{ x.w.av.code }}</span>
+                  <span class="ta-av ta-av--member" ng-if="!x.w.av" aria-hidden="true"><i class="fas" ng-class="x.w.ic || 'fa-user'"></i></span>
+                  <div><b>{{ x.w.n }}{{ x.you ? ' (you)' : '' }}</b><small>{{ x.roleSub }}</small></div>
+                </div>
+                <div class="cff-box__state"><span class="ta-pill ta-pill--{{ x.pill.tone }}"><i class="fas" ng-class="x.pill.ic" ng-if="x.pill.ic"></i>{{ x.pill.t }}</span></div>
+                <div class="cff-ink" ng-if="x.b.status === 'signed' && x.b.signature_image"><img ng-src="{{ x.b.signature_image }}" alt="Signature of {{ x.w.n }}"></div>
+                <!-- signed on paper (caatpl fix, 28 Nov 2026): the scan stands for the signature -->
+                <div class="cff-box__state" ng-if="x.paper"><span><i class="fas fa-file-signature"></i> Signed on paper, the scan attached</span><button type="button" class="ta-link" ng-click="vm.viewFile(x.paper)" ng-disabled="x.paper._busy" no-busy-guard><i class="fas fa-spinner fa-spin" ng-if="x.paper._busy"></i>{{ x.paper._busy ? 'Opening the scan…' : 'See the scan' }}</button></div>
+                <div class="cff-box__state" ng-if="x.line"><span>{{ x.line }}</span><button type="button" class="ta-link" ng-if="x.b.status === 'signed' && x.b.declared" ng-click="vm.decl = vm.decl === x.b.id ? null : x.b.id" aria-expanded="{{ vm.decl === x.b.id }}" no-busy-guard>{{ vm.decl === x.b.id ? 'Hide' : 'What they declared' }}</button></div>
+                <p class="cff-decl" ng-if="vm.decl === x.b.id"><b>Declared when signing</b>{{ x.b.declared }}<span ng-if="x.b.note"><br><br><b>Their note</b>{{ x.b.note }}</span></p>
+                <blockquote class="cff-now__quote" ng-if="x.b.status === 'declined' && x.b.decline_reason">“{{ x.b.decline_reason }}”</blockquote>
+                <div class="cff-box__fail" ng-if="x.failed"><i class="fas fa-exclamation-circle"></i><span>{{ x.failed }}</span></div>
+                <div class="cff-box__state" ng-if="x.remindedWait"><span><i class="fas fa-bell"></i> {{ x.remindedWait }}</span></div>
+                <div class="cff-box__acts" ng-if="x.b.can_sign || x.b.can_remind || x.b.can_send_external || x.b.can_decline || x.canResend">
+                  <button type="button" class="ta-btn ta-btn--primary ta-btn--wrap" ng-if="x.b.can_sign" ng-click="vm.openSign(x)" no-busy-guard><i class="fas" ng-class="x.b.role === 'hot' ? 'fa-stamp' : 'fa-pen-nib'"></i>{{ x.b.role === 'hot' ? (vm.hs ? 'Complete ' + vm.hs.sec + ' and countersign' : 'Countersign') : 'Sign as ' + x.the }}</button>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-if="x.b.can_remind" ng-click="vm.remindGo(x)" ng-disabled="x._busy"><i class="fas fa-bell"></i>Remind {{ x.first }}</button>
+                  <span class="ta-confirm ta-confirm--inline" ng-if="x.canResend && vm.rs === x.b.id"><span>Send a new link? The one already sent stops working.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.rs = null" no-busy-guard>No</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.resendGo(x)">Send a new link</button></span>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-if="x.canResend && vm.rs !== x.b.id" ng-click="vm.rs = x.b.id" no-busy-guard><i class="fas fa-redo"></i>Send the link again</button>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-if="x.b.can_send_external && !x.b.external" ng-click="vm.openExt(x)" no-busy-guard><i class="fas fa-envelope"></i>Send to someone outside the club</button>
+                  <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="x.b.can_decline" ng-click="vm.openDecline(x)" no-busy-guard>{{ x.b.decline_for_them ? 'Decline it' : 'I can’t sign this' }}</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- as it will print / the finished PDF -->
+          <section class="ta-card" id="cff-doc">
+            <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.doc.done}"><i class="fas fa-file-pdf"></i></span><div class="ta-card__ttl"><h3>{{ vm.doc.done ? 'The finished PDF' : 'As it will print' }}</h3><p>{{ vm.doc.sub }}</p></div></div>
+            <div class="cff-doc">
+              <button type="button" class="cff-paper" ng-click="vm.readPdf()" aria-label="Open the PDF" no-busy-guard>
+                <span class="cff-paper__sheet" aria-hidden="true"><i class="cff-paper__h"></i><i></i><i></i><i class="cff-paper__s"></i><i></i><i></i><i class="cff-paper__s"></i><i></i><i class="cff-paper__sig"></i></span>
+                <span class="cff-paper__draft" ng-if="!vm.doc.done">DRAFT</span>
+              </button>
+              <div class="cff-doc__txt">
+                <span ng-if="vm.doc.done && vm.t.code"><b>Every signature is on it.</b> It keeps the CAA issue it was signed on, whatever the CAA publishes later.</span>
+                <span ng-if="vm.doc.done && !vm.t.code"><b>Signed and certified.</b> {{ vm.t.fam === 'copy' ? 'Every page of each document carries the certification and the signature.' : 'Every signature is on it.' }}</span>
+                <span ng-if="!vm.doc.done"><b>A preview.</b> “DRAFT” is printed across every page until the last signature is in.</span>
+                <span class="cff-doc__btns">
+                  <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': vm.doc.done}" ng-click="vm.readPdf()" ng-disabled="vm.pdfBusy" no-busy-guard><i class="fas" ng-class="vm.pdfBusy ? 'fa-spinner fa-spin' : (vm.tabOnly() ? 'fa-external-link-alt' : 'fa-expand')"></i>{{ vm.tabOnly() ? 'Open in a new tab' : (vm.doc.done ? 'Open the PDF' : 'Read it as it prints') }}</button>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.savePdf()" ng-disabled="vm.pdfBusy" no-busy-guard><i class="fas fa-download"></i>Download</button>
+                </span>
+              </div>
+            </div>
+            <dl class="cff-kept" ng-if="vm.doc.done && vm.doc.mailed">
+              <div><i class="fas fa-envelope"></i><span>{{ vm.doc.mailed }}<small>{{ vm.doc.mailedAt }}</small></span></div>
+              <div><i class="fas fa-download" ng-class="{'cff-kept__no': !vm.doc.downOn}"></i><span>{{ vm.doc.down }}<small ng-if="vm.doc.downAt">{{ vm.doc.downAt }}</small></span></div>
+              <div ng-if="vm.doc.caaShow"><i class="fas fa-landmark" ng-class="{'cff-kept__no': !vm.doc.caa}"></i>
+                <span ng-if="vm.doc.caa">{{ vm.doc.caa.t }}<small>{{ vm.doc.caa.by }}<span ng-if="vm.actions.can_record_caa_sent"> · <button type="button" class="ta-link" ng-click="vm.undoCaa()">Undo</button></span></small></span>
+                <span ng-if="!vm.doc.caa">Sent to the CAA? Not recorded<small><button type="button" class="ta-link" ng-click="vm.recordCaa()">Record that it was sent today</button></small></span>
+              </div>
+            </dl>
+          </section>
+
+          <!-- something wrong with it? -->
+          <section class="ta-card" ng-if="vm.manage">
+            <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tools"></i></span><div class="ta-card__ttl"><h3>Something wrong with it?</h3><p>Only {{ vm.viewer.is_initiator ? 'you (you started it)' : vm.D.first(vm.initiator) + ', who started it,' }} and the Head of Training can do these.</p></div></div>
+            <button type="button" class="ta-btn" ng-if="vm.actions.can_revert" ng-class="{'ta-btn--primary': vm.f.status === 'declined'}" ng-click="vm.ask('revert')" no-busy-guard><i class="fas fa-undo"></i>Take it back to a draft</button>
+            <button type="button" class="ta-btn ta-btn--danger" ng-if="vm.actions.can_cancel" ng-click="vm.ask('cancel')" no-busy-guard><i class="fas fa-ban"></i>Cancel the form</button>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <!-- history: who did what, and when -->
+    <section class="ta-card" id="cff-hist">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>History</h3><p>Who did what, and when. Nothing here can be changed or removed.</p></div><span class="ta-card__right" ng-if="vm.viewer.sees_where_from"><button type="button" class="ta-link" ng-click="vm.tech = !vm.tech" aria-pressed="{{ !!vm.tech }}" no-busy-guard>{{ vm.tech ? 'Hide' : 'Show' }} where from</button></span></div>
+      <ol class="cff-log">
+        <li class="cff-ev" ng-repeat="e in vm.hist track by e.id" ng-show="vm.histAll || $index < 4" ng-class="e.tone ? 'cff-ev--' + e.tone : ''">
+          <span class="cff-ev__ic"><i class="fas" ng-class="e.ic"></i></span>
+          <span class="cff-ev__t"><b ng-if="e.lead">{{ e.lead }}</b><b ng-if="e.who">{{ e.who }}</b> {{ e.verb }}</span>
+          <span class="cff-ev__w">{{ e.at }}</span>
+          <span class="cff-ev__d" ng-if="e.d || e.q || (vm.tech && e.where)">{{ e.d }}<q ng-if="e.q">{{ e.q }}</q><span class="cff-ev__dev" ng-if="vm.tech && e.where">{{ e.where }}</span></span>
+        </li>
+      </ol>
+      <button type="button" class="ta-link" ng-if="vm.hist.length > 4" ng-click="vm.histAll = !vm.histAll" no-busy-guard><i class="fas" ng-class="vm.histAll ? 'fa-chevron-up' : 'fa-chevron-down'"></i>{{ vm.histAll ? 'Show the latest only' : 'Show all ' + vm.hist.length + ' steps' }}</button>
+    </section>
+    <p class="ta-hint cff-end" ng-if="vm.edit && vm.actions.can_cancel">Not needed after all? <button type="button" class="ta-link" ng-click="vm.ask('cancel')" no-busy-guard><i class="fas fa-ban"></i>Cancel the form</button></p>
+
+    <!-- the one button, under the thumb on a phone -->
+    <div class="ta-actionbar ta-phone-only" ng-if="!vm.edit && vm.primary"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.doPrimary()" ng-disabled="vm.pdfBusy" no-busy-guard><i class="fas" ng-class="vm.primary.ic"></i>{{ vm.primary.t }}</button></div>
+  </div>
+
+  <div class="cff-in" ng-include="'views/v2/caa_form/_dialogs.html'"></div>
+</main>

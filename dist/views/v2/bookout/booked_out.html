@@ -61,6 +61,10 @@
 
     </dl>
 
+    <!-- ── "The airfields": what each end knows about this flight, live (Manage Club v2 › Airfield, 20 Nov 2026 —
+         <apr-airfields>, js/v2/mc_airfield/mc_airfield_pilot.js; draws nothing when no open book-out is found) ── -->
+    <apr-airfields booking-id="vm.bookout.booking_id" reg="{{ vm.booking.plane.registration }}" can-switch="vm.bo_can_switch()"></apr-airfields>
+
     <!-- ── after "Take another aircraft": what was done, line by line (so nobody wonders whether the first
          aircraft is still booked out or the airfield still expects it) ── -->
     <section class="swa-did" ng-if="vm.bo_sw_done_list.length" aria-label="What was done" data-e2e="bod-switched">
@@ -88,9 +92,13 @@
       <span>Please return at least 15 minutes prior to the end of your booking.</span>
     </p>
 
+    <!-- ── "After the flight" (28 Nov 2026, brief-to-book-out.html): the booking's instructor only ── -->
+    <bfl-after ng-if="vm.bfl_after" a="vm.bfl_after" on-home="vm.bfl_home()" on-book-in="vm.bfl_book_in()"></bfl-after>
+
     <!-- ── Actions ── -->
     <div class="bod-acts">
-      <button type="button" class="bod-btn bod-btn--primary" ng-click="go_flying()" data-e2e="bod-go-flying">
+      <!-- the instructor's main way on is "After the flight" (29 Nov 2026, polish fixes brief round 1): Go flying steps back to quiet there -->
+      <button type="button" class="bod-btn" ng-class="vm.bfl_after ? 'bod-btn--quiet' : 'bod-btn--primary'" ng-click="go_flying()" data-e2e="bod-go-flying">
         <i class="fas fa-paper-plane" aria-hidden="true"></i> Go flying
       </button>
       <button type="button" class="bod-btn bod-btn--quiet" ng-click="logout()" data-e2e="bod-logout">

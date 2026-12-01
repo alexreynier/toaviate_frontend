@@ -1,0 +1,39 @@
+<!-- Manage Club v2 › Accounting (dashboard.v2.mc_accounting). Design: mockups/manage-club/accounting.html — four pages drawn as four
+     tabs of one page: The books · Export · Codes · Xero / QuickBooks (+ the Sage pages). McAccountingController (js/v2/mc_accounting).
+     Prefix acx-. The tabs are partials (_books, _export, _codes, _link); every dialog is in _dialogs.html. -->
+<main class="ta-page acx">
+  <mc-bar icon="{{ vm.barIcon() }}" area="accounting" title="{{ vm.barTitle() }}" sub="{{ vm.barSub() }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Accounting">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.tabList" ng-class="{'ta-tab--on': t.k === vm.tab}" role="tab" aria-selected="{{ t.k === vm.tab ? 'true' : 'false' }}" ng-click="vm.go(t.k)" no-busy-guard><i class="fas {{ t.ic }}"></i>{{ t.t }}<span class="ta-tab__n" ng-if="t.n">{{ t.n }}</span></button>
+      </div>
+      <span class="mc-baracts" ng-if="vm.ready && vm.full() && vm.setUp() && vm.tab === 'books' && vm.B && !vm.phone">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.exFrom()" no-busy-guard><i class="fas fa-file-export"></i><span>Export {{ vm.B.R.exportWord }}</span></button>
+      </span>
+      <span class="mc-baracts" ng-if="vm.ready && vm.full() && vm.tab === 'codes' && !vm.sys">
+        <button type="button" class="ta-btn" ng-click="vm.chartAsk()" no-busy-guard><i class="fas fa-file-import"></i><span>Bring in a chart of accounts</span></button>
+      </span>
+      <span class="mc-baracts" ng-if="vm.ready && vm.full() && vm.tab === 'link' && vm.sys && !vm.expired">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.sendNow()"><i class="fas fa-paper-plane"></i><span>Send now</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.ready && vm.setUp()"><mc-needs items="vm.needs" ok-text="{{ vm.needsOk() }}" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- the first load -->
+  <div class="acx-inc" ng-if="!vm.ready && !vm.err">
+    <div class="ta-tiles acx-tiles" aria-busy="true"><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span></div>
+    <section class="ta-list" aria-busy="true" aria-label="Loading the books"><mc-skel n="7"></mc-skel></section>
+  </div>
+  <!-- the page could not load / not one of their pages -->
+  <div class="ta-note ta-note--bad" ng-if="vm.err && vm.err.retry"><i class="fas fa-exclamation-circle"></i><div><b>{{ vm.err.title }}.</b> {{ vm.err.text }}<div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.retryLoad()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></div></div>
+  <section class="ta-card" ng-if="vm.err && !vm.err.retry"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"></mc-empty></section>
+
+  <div class="acx-inc" ng-if="vm.ready && vm.tab === 'books'"><div class="acx-inc" ng-include="'views/v2/mc_accounting/_books.html'"></div></div>
+  <div class="acx-inc" ng-if="vm.ready && vm.tab === 'export'"><div class="acx-inc" ng-include="'views/v2/mc_accounting/_export.html'"></div></div>
+  <div class="acx-inc" ng-if="vm.ready && vm.tab === 'codes'"><div class="acx-inc" ng-include="'views/v2/mc_accounting/_codes.html'"></div></div>
+  <div class="acx-inc" ng-if="vm.ready && vm.tab === 'link'"><div class="acx-inc" ng-include="'views/v2/mc_accounting/_link.html'"></div></div>
+
+  <div class="acx-inc" ng-if="vm.dlg"><div class="acx-inc" ng-include="'views/v2/mc_accounting/_dialogs.html'"></div></div>
+</main>

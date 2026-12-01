@@ -857,6 +857,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     function fleetTypes() {
         var seen = {}, out = [];
         angular.forEach(((vm.day && vm.day.resources) || {}).aircraft || [], function (a) {
+            if (a.hidden) { return; }   // hidden from the scheduler, drawn only for its booking: never offered (final fix 10, 1 Dec 2026)
             // the model as the registry spells it, minus the trailing " -" some imports carry ("CESSNA AIRCRAFT COMPANY -")
             var model = String(a.model || '').replace(/[\s-]+$/, '');
             if (a.type && !seen[a.type]) { seen[a.type] = 1; out.push({ type: a.type, label: a.type + (model ? ' · ' + model : ''), club_id: a.club_id }); }

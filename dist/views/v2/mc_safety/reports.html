@@ -1,0 +1,52 @@
+<!-- ═══ Manage Club v2 › Safety › Reports (dashboard.v2.mc_safety_reports, McSafetyReportsController) ═══
+     Design: safety.html page "Reports" (safety-reports.js SR.vReports): hazards and occurrences in ONE list; the member's four words as
+     chips; Both / Hazards / Occurrences; the Area picker; search (title, reference, area, aircraft, a named reporter). -->
+<main class="ta-page sfy-page" data-e2e="sfy-reports">
+  <mc-bar icon="fa-exclamation-triangle" area="safety" title="Reports" sub="Hazards and occurrences members sent" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newReport()" no-busy-guard data-e2e="sfy-new-rep"><i class="fas fa-plus"></i>Record a report</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+
+  <section class="ta-card" ng-if="!vm.st.locked && !vm.st.error && vm.none" data-e2e="sfy-reps-none">
+    <mc-empty icon="fa-exclamation-triangle" title="No reports yet" text="Members send a hazard or an occurrence from My Account → Safety. Each one lands here with a reference, and the safety manager is told.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newReport()" no-busy-guard><i class="fas fa-plus"></i>Record a report</button>
+    </mc-empty>
+  </section>
+
+  <section class="ta-list sfy-reps" aria-label="Reports" ng-if="!vm.st.locked && !vm.st.error && !vm.none" data-e2e="sfy-reps">
+    <div class="ta-list__tools"><div class="sfy-tools">
+      <div class="ta-chips" role="group" aria-label="Status">
+        <button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-class="{'ta-chip--on': vm.f.status === c[0], 'ta-chip--attn': c[0] === 'received' && c[2]}" ng-click="vm.setSt(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button>
+      </div>
+      <div class="sfy-tools__r">
+        <div class="ta-seg ta-seg--row sfy-kinds" style="--seg-n:3" role="radiogroup" aria-label="Kind of report">
+          <button type="button" class="ta-seg__opt" ng-repeat="k in vm.KINDS track by k[0]" ng-class="{'ta-seg__opt--on': vm.f.kind === k[0]}" role="radio" aria-checked="{{ vm.f.kind === k[0] ? 'true' : 'false' }}" ng-click="vm.setKind(k[0])" no-busy-guard>{{ k[1] }}</button>
+        </div>
+        <span class="sfy-cat"><mc-pick ng-model="vm.f.category" list="vm.cats" none="Every area" placeholder="Every area" noun="area" icon="fa-tag" pick-id="sfy-cat" label="Area" bar on-change="vm.setCat()"></mc-pick></span>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="sfy-q" ng-model="vm.f.q" ng-change="vm.typed()" placeholder="A word, a reference, an aircraft" aria-label="A word, a reference, an aircraft" autocomplete="off"></label>
+      </div>
+    </div></div>
+    <div class="ta-list__cols"><span></span><span>Report</span><span>Who has it</span><span>Waiting for</span><span>Status</span><span>Risk</span><span></span></div>
+    <mc-skel n="5" ng-if="!vm.rows"></mc-skel>
+    <div class="ta-row sfy-row" ng-repeat="r in vm.rows track by r.key" data-e2e="sfy-rep">
+      <button type="button" class="ta-row__main" ng-click="vm.open(r)" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic {{ r._ic.cls }}"><i class="fas {{ r._ic.ic }}"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ r.title }}</span><span class="ta-row__sub">{{ r._sub }}</span></span>
+        <span class="ta-row__meta"><span class="sfy-col-who"><span class="ta-muted" ng-if="r._closed">{{ r.owner ? r.owner.name : 'Nobody' }}</span><sfy-who p="r.owner" ng-if="!r._closed"></sfy-who></span><span class="sfy-next" ng-class="r._next.tone ? 'sfy-next--' + r._next.tone : ''">{{ r._next.label }}</span><span class="ta-pill {{ r._pill.cls }}"><i class="fas {{ r._pill.ic }}"></i>{{ r._pill.label }}</span><sfy-sq x="r._risk" ng-if="r._risk"></sfy-sq><span class="ta-desk-only" ng-if="!r._risk"></span></span>
+        <span class="sfy-chev"><i class="fas fa-chevron-right"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
+      </button>
+    </div>
+    <mc-empty ng-if="vm.rows && !vm.rows.length" icon="fa-search" title="Nothing matches" text="Search looks at the title, the reference, the area, the aircraft and the reporter’s name. An anonymous report is never found by a name.">
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show every report</button>
+    </mc-empty>
+  </section>
+  <div class="ta-note" ng-if="!vm.st.locked && !vm.none"><i class="fas fa-user-secret"></i><div><b>A member sees the same four words</b> on their own reports: Received, Under review, Action taken, Closed. A hazard sent anonymously has no name on any Safety page.</div></div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newReport()" no-busy-guard><i class="fas fa-plus"></i>Record a report</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

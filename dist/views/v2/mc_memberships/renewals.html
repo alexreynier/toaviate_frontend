@@ -1,0 +1,69 @@
+<!-- Manage Club v2 › Renewals and terms (dashboard.v2.mc_membership_renewals). Design: mockups/manage-club/memberships.html,
+     page "Renewals & terms": a renewal as four moments with the reminder stepper (saves as you change it), then the terms people
+     agree to (viewed here, replaced in Club documents). McMembershipRenewalsController (js/v2/mc_memberships). Prefix mst-. -->
+<main class="ta-page mst" data-e2e="mst-renewals">
+  <mc-bar icon="fa-sync-alt" area="admin" title="Renewals and terms" sub="How memberships carry on, and what people agree to when they join">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Memberships">
+        <button type="button" class="ta-tab" role="tab" aria-selected="false" ng-click="vm.types()" no-busy-guard data-e2e="mst-tab-types"><i class="fas fa-id-card"></i>Membership types</button>
+        <button type="button" class="ta-tab ta-tab--on" role="tab" aria-selected="true" no-busy-guard><i class="fas fa-sync-alt"></i>Renewals &amp; terms</button>
+      </div>
+    </div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-card" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="mst-contents" ng-if="!vm.loading && !vm.err && vm.d">
+    <div class="ta-note ta-note--bad" ng-if="vm.paused" data-e2e="mst-paused"><i class="fas fa-pause-circle"></i><div><b>Renewals are paused for your club.</b> ToAviate switched them off<span ng-if="vm.pausedOn()"> on {{ vm.pausedOn() }}</span> while a payment problem is looked at. Nobody is charged and no membership is extended until they are switched back on; memberships that reach their end date in the meantime stop.
+      <button type="button" class="ta-link" ng-click="vm.ask()" no-busy-guard>Ask ToAviate <i class="fas fa-arrow-right"></i></button></div></div>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sync-alt"></i></span><div class="ta-card__ttl"><h3>How a renewal goes</h3><p>For monthly and yearly types, when the member has renewal switched on</p></div>
+        <span class="ta-card__right"><span class="ta-pill ta-pill--bad" ng-if="vm.paused"><i class="fas fa-pause-circle"></i>Paused</span><span class="ta-pill ta-pill--good" ng-if="!vm.paused"><i class="fas fa-check"></i>Running</span></span></div>
+      <ol class="mst-tl">
+        <li><span class="mst-tl__when" data-e2e="mst-tl-remind">{{ vm.days + vm.take.days }} days before</span><span class="mst-tl__dot"></span><span><b>The member gets a reminder</b> by email, {{ vm.days }} days before the payment: the date it is taken, the price and how it will be paid. A renewal is never charged without this notice.</span></li>
+        <li><span class="mst-tl__when" data-e2e="mst-tl-take">{{ vm.take.days }} {{ vm.take.days === 1 ? 'day' : 'days' }} before</span><span class="mst-tl__dot"></span><span><b>The payment is taken</b> from their direct debit or their card, whichever they set as their default, after any account credit. A free type is simply extended.</span></li>
+        <li><span class="mst-tl__when">The end date</span><span class="mst-tl__dot"></span><span><b>The new period starts on the end date</b>, never on the day it was paid, so paying early costs the member no days. It keeps the day of the month they joined on. If the payment didn’t go through, the membership stops after this day and they can no longer book.</span></li>
+        <li><span class="mst-tl__when">After that</span><span class="mst-tl__dot"></span><span><b>A stopped membership is never charged later.</b> The member rejoins, or you set new dates on their page.</span></li>
+      </ol>
+      <div class="ta-panel"><span class="ta-sec-k">Remind members this long before</span>
+        <div class="mst-days">
+          <span class="ta-stepper" role="group" aria-label="Reminder days">
+            <button type="button" class="ta-stepper__b" ng-click="vm.step(-1)" aria-label="One day fewer" ng-disabled="vm.days <= 3" no-busy-guard data-e2e="mst-days-minus"><i class="fas fa-minus"></i></button>
+            <span class="ta-stepper__n" data-e2e="mst-days">{{ vm.days }}</span>
+            <button type="button" class="ta-stepper__b" ng-click="vm.step(1)" aria-label="One day more" ng-disabled="vm.days >= 60" no-busy-guard data-e2e="mst-days-plus"><i class="fas fa-plus"></i></button></span>
+          <span class="mst-line"><b>{{ vm.days }} days</b> before the payment is taken, so {{ vm.days + vm.take.days }} days before the end date. Between 3 and 60. Saves as you change it.</span>
+          <span class="mc-saved" ng-if="vm.saved === 'saved'" data-e2e="mst-days-saved"><i class="fas fa-check-circle"></i>Saved</span>
+          <span class="mst-line" ng-if="vm.saved === 'saving'"><span class="ta-spin ta-spin--dark"></span> Saving…</span>
+        </div>
+      </div>
+      <!-- how early the payment is taken (owner, 22 Nov 2026): read-only here, set on Settings › Members (clubs.renewal_take_days) -->
+      <div class="ta-panel" data-e2e="mst-take"><span class="ta-sec-k">Take the payment this long before the end</span>
+        <div class="mst-days">
+          <span class="mst-line"><b data-e2e="mst-take-days">{{ vm.take.days }} {{ vm.take.days === 1 ? 'day' : 'days' }}</b> before the end date{{ vm.take.capLine }}.</span>
+          <button type="button" class="ta-link" ng-if="vm.take.ready" ng-click="vm.goTake()" no-busy-guard data-e2e="mst-take-go">Change it in Settings <i class="fas fa-arrow-right"></i></button>
+          <span class="mst-line" ng-if="!vm.take.ready">This becomes a setting shortly.</span>
+        </div>
+      </div>
+      <span class="mst-line">You get one email after each run, listing who was renewed and who was skipped, with the reason. Whether a member renews at all is a switch on their own account.</span>
+    </section>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file-contract"></i></span><div class="ta-card__ttl"><h3>Terms people agree to</h3><p>Shown as a link beside the Join button, and kept with each request</p></div></div>
+      <div>
+        <div class="mst-file" ng-repeat="f in vm.files track by f.kind" data-e2e="mst-file-{{ f.kind }}">
+          <span class="ta-ic" ng-class="f.set ? 'ta-ic--good' : 'ta-ic--warn'"><i class="fas" ng-class="f.set ? 'fa-file-pdf' : 'fa-file'"></i></span>
+          <span><b>{{ f.t }}</b><span>{{ f.set ? (f.at ? 'Uploaded ' + f.at : 'Uploaded') : 'Nothing uploaded. ' + f.what + '.' }}</span></span>
+          <span class="mst-file__acts">
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="f.set && f.route" ng-click="vm.view(f)" ng-disabled="f.opening" no-busy-guard><i class="fas" ng-class="f.opening ? 'fa-spinner fa-spin' : 'fa-eye'"></i>View</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': !f.set}" ng-click="vm.replace(f)" no-busy-guard data-e2e="mst-replace-{{ f.kind }}"><i class="fas fa-upload"></i>{{ f.set ? 'Replace' : 'Upload a PDF' }}</button></span>
+        </div>
+      </div>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>Replacing a file changes it for people who join from now on. Members who already joined agreed to the version at the time. The terms are kept with the club’s documents: <b>Upload</b> and <b>Replace</b> open them there.</div></div>
+    </section>
+  </div>
+</main>

@@ -1,0 +1,27 @@
+<!-- a questionnaire › a question being written or changed (course-content.js vQuiz editor). Scope: vm (qe = { i, id, d, err, msg }). -->
+<div class="crs-q crs-q--edit">
+  <div class="crs-q__n">{{ vm.qe.i < 0 ? vm.qs.length + 1 : vm.qe.i + 1 }}</div>
+  <div class="crs-q__body">
+    <span class="ta-tag"><i class="fas" ng-class="vm.qe.d.type === 'mc' ? 'fa-list-ul' : 'fa-align-left'"></i>{{ vm.qe.d.type === 'mc' ? 'Multiple choice' : 'Written answer' }}</span>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.qe.err === 'p'}"><label class="ta-label" for="qe-p">The question</label><textarea class="ta-input ta-textarea" id="qe-p" ng-model="vm.qe.d.prompt" placeholder="{{ vm.qe.d.type === 'mc' ? 'What is the circuit height at Denham?' : 'Describe what you would do if…' }}"></textarea><span class="ta-hint" ng-if="vm.qe.err === 'p'">Write the question</span></div>
+    <div class="ta-field" ng-if="vm.qe.d.type === 'mc'" ng-class="{'ta-field--error': vm.qe.err === 'o'}"><span class="ta-label">The answers <em>(tick the right {{ vm.qe.d.multi ? 'ones' : 'one' }})</em></span>
+      <div class="crs-opts"><div class="crs-opt" ng-repeat="o in vm.qe.d.o track by $index">
+        <button type="button" class="crs-opt__ok" ng-class="{'crs-opt__ok--on': o[1]}" ng-click="vm.qOk($index)" aria-pressed="{{ o[1] ? 'true' : 'false' }}" aria-label="{{ o[1] ? 'A right answer' : 'Mark as right' }}" no-busy-guard><i class="fas fa-check"></i></button>
+        <input class="ta-input" id="qe-o{{ $index }}" ng-model="o[0]" placeholder="Answer {{ $index + 1 }}" aria-label="Answer {{ $index + 1 }}" maxlength="1000">
+        <button type="button" class="ta-ib" ng-click="vm.qe.d.o.splice($index, 1)" ng-disabled="vm.qe.d.o.length <= 2" aria-label="Remove this answer" no-busy-guard><i class="fas fa-times"></i></button></div></div>
+      <span class="ta-hint" ng-if="vm.qe.err === 'o'">Two answers at least, each with words, and one ticked as right</span>
+      <div class="crs-q__row"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.qe.d.o.push(['', 0])" no-busy-guard><i class="fas fa-plus"></i>Another answer</button><label class="ta-check"><input type="checkbox" ng-model="vm.qe.d.multi" ng-true-value="1" ng-false-value="0" ng-change="vm.qMulti()">More than one answer is right</label></div></div>
+    <div class="crs-form__row">
+      <div class="ta-field"><span class="ta-label">Points</span><div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.qPts(-1)" ng-disabled="vm.qe.d.points <= 0" aria-label="One point less" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.qe.d.points }}</span><button type="button" class="ta-stepper__b" ng-click="vm.qPts(1)" aria-label="One point more" no-busy-guard><i class="fas fa-plus"></i></button></div></div>
+      <div class="ta-field"><span class="ta-label">Must it be answered?</span><label class="ta-check"><input type="checkbox" ng-model="vm.qe.d.required" ng-true-value="1" ng-false-value="0">The student can’t submit without it</label></div>
+    </div>
+    <div class="crs-form__row">
+      <div class="ta-field"><label class="ta-label" for="qe-help">A hint under the question <em>(optional)</em></label><input class="ta-input" id="qe-help" ng-model="vm.qe.d.help" placeholder="Think about the checks you practised" maxlength="1000"></div>
+      <div class="ta-field"><label class="ta-label" for="qe-link">A link to read first <em>(optional)</em></label><input class="ta-input" id="qe-link" ng-model="vm.qe.d.link" placeholder="https://" maxlength="1000"></div>
+    </div>
+    <!-- 28 Nov 2026 (qreview): a written question's model answer, shown to the instructor beside the student's answer when they mark it -->
+    <div class="ta-field" ng-if="vm.qe.d.type !== 'mc'"><label class="ta-label" for="qe-model">What a good answer says <em>(optional)</em></label><textarea class="ta-input ta-textarea" id="qe-model" ng-model="vm.qe.d.model" maxlength="5000" placeholder="Hold the attitude; a big bounce means a go-around"></textarea><span class="ta-hint">Only the club’s instructors see it, beside the student’s answer, when they mark it. Never the student.</span></div>
+    <div class="ta-note ta-note--bad mc-flush" ng-if="vm.qe.err === '_'"><i class="fas fa-exclamation-circle"></i><div>{{ vm.qe.msg }}</div></div>
+    <div class="crs-q__row"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.qCancel()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.qSave()" ng-disabled="vm.busy"><i class="fas fa-check"></i>{{ vm.qe.i < 0 ? 'Add the question' : 'Save the question' }}</button></div>
+  </div>
+</div>

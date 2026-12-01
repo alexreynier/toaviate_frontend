@@ -1,0 +1,41 @@
+<!-- "Maintained by" (a search over the organisations on ToAviate) and "Invite a maintenance organisation" — FltOrg -->
+<div class="ta-dlg-scrim" ng-if="vm.org.dlg === 'org'" ng-click="vm.orgClose()" ta-esc="vm.orgClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="flt-org-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd" style="--edge: {{ vm.org.p.c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.orgClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-tools"></i>Maintained by</div>
+      <div class="ta-dlg__title" id="flt-org-t">{{ vm.org.p.reg }}</div>
+      <div class="ta-dlg__sub">{{ vm.org.p.org ? 'Now: ' + vm.org.p.org.title : 'Nobody outside the club maintains it yet' }}</div></div>
+    <div class="ta-dlg__body">
+      <mc-pick ng-model="vm.org.pick" list="vm.org.list" noun="organisation" icon="fa-search" placeholder="Name, airfield, town or EGLD" wide pick-id="flt-org-q"
+               free="Not on ToAviate yet: invite them by email" on-search="vm.orgSearch(q)" on-change="vm.orgPicked(value)"
+               more="These are the nearest. Type a name, an airfield, a town or a four-letter airfield code to find others on ToAviate." label="Maintenance organisation"></mc-pick>
+      <p class="flt-line" ng-if="vm.org.loaded && !vm.org.list.length">No maintenance organisation near your home airfield is on ToAviate yet. Type a name to search them all, or invite yours.</p>
+      <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.org.none}" ng-click="vm.orgNobody()" role="radio" aria-checked="{{ !!vm.org.none }}" no-busy-guard>
+        <span class="ta-opt__ic"><i class="fas fa-user-shield"></i></span><span><span class="ta-opt__t">Nobody outside the club</span><span class="ta-opt__s">Only the club’s admins record its checks</span></span><span class="ta-opt__dot"></span></button>
+      <mc-delta rows="vm.orgDelta()" title="What this changes"></mc-delta>
+      <button type="button" class="ta-link" ng-click="vm.inviteOpen(vm.org.p)" no-busy-guard>Not on ToAviate yet? Invite them by email <i class="fas fa-arrow-right"></i></button>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.orgClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.orgSave()" ng-disabled="vm.org.busy" data-e2e="flt-org-save"><i class="fas fa-check"></i>Save</button></div>
+  </div>
+</div>
+
+<div class="ta-dlg-scrim" ng-if="vm.org.dlg === 'invite'" ng-click="vm.orgClose()" ta-esc="vm.orgClose()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="flt-iv-t" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.orgClose()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-envelope"></i>Invite a maintenance organisation</div>
+      <div class="ta-dlg__title" id="flt-iv-t">Ask your engineers to join</div>
+      <div class="ta-dlg__sub">They get an email with a link to set up their workspace. It is free for them.</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.org.ivErr}"><label class="ta-label" for="iv-email">Their email <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="iv-email" type="email" ng-model="vm.org.iv.email" ng-model-options="{allowInvalid: true}" placeholder="engineering@example.com" ng-change="vm.org.ivErr = false">
+        <span class="ta-field__msg" ng-if="vm.org.ivErr">Add an email address, such as engineering@example.com</span></div>
+      <div class="ta-field"><label class="ta-label" for="iv-org">Organisation name <em>(optional)</em></label><input class="ta-input" id="iv-org" ng-model="vm.org.iv.org"></div>
+      <div class="ta-field"><label class="ta-label" for="iv-msg">A note to them <em>(optional)</em></label>
+        <textarea class="ta-textarea" id="iv-msg" ng-model="vm.org.iv.msg" placeholder="We’d like you to record {{ vm.org.p ? vm.org.p.reg + '’s' : 'our aircraft’s' }} checks in ToAviate."></textarea></div>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>Once they have joined, come back here and assign them to an aircraft. Nothing is shared with them until you do.</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.orgClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.inviteSend()" ng-disabled="vm.org.busy" data-e2e="flt-iv-send"><i class="fas fa-paper-plane"></i>Send the invitation</button></div>
+  </div>
+</div>

@@ -107,14 +107,14 @@
       <div class="ta-sh bkg-sh bkg-sh--attn"><div><h3><i class="fas fa-exclamation-circle"></i>Needs you <span class="bkg-sh__n">{{ vm.ofNeed.length }}</span></h3>
         <p>{{ vm.ofNeed.length === 1 ? 'Your instructor suggested other times for a lesson you asked for.' : 'Your instructors suggested other times for lessons you asked for.' }}</p></div></div>
 
-      <article class="bkg-bk bkg-bk--{{ it.kind }} bkg-bk--pend bkg-bk--moved" id="bkg-of-{{ it.offer_id }}" ng-repeat="it in vm.ofNeed track by it.offer_id" ng-init="u = vm.ui(it)"
+      <article class="bkg-bk bkg-bk--{{ vm.D.flownKind(it) }} bkg-bk--pend bkg-bk--moved" id="bkg-of-{{ it.offer_id }}" ng-repeat="it in vm.ofNeed track by it.offer_id" ng-init="u = vm.ui(it)"
                ng-class="{'bkg-flash': vm.offerHi === it.offer_id}" style="{{ it.aircraft.colour ? '--ac: ' + it.aircraft.colour : '' }}" data-e2e="bkg-offer">
         <div class="bkg-bk__row">
           <div class="bkg-bk__main">
             <span class="bkg-bk__time" title="The time you asked for — released"><b>{{ vm.D.fTime(it.start) }}</b><i class="bkg-bk__dash ta-phone-only" aria-hidden="true">–</i><span>{{ vm.D.fTime(it.end) }}</span><em>{{ vm.D.len(it.minutes) }}</em></span>
             <span class="bkg-bk__txt">
               <span class="bkg-bk__l1">
-                <span class="ta-kind ta-kind--sm ta-kind--{{ it.kind }}" title="{{ vm.D.kindLabel(it.kind) }}"><i class="fas" ng-class="vm.D.kindIcon(it.kind)"></i></span>
+                <span class="ta-kind ta-kind--sm ta-kind--{{ vm.D.flownKind(it) }}" title="{{ vm.D.whatWords(it) }}"><i class="fas" ng-class="vm.D.whatIcon(it)"></i></span>
                 <span class="bkg-bk__title">{{ vm.title(it) }}<small ng-if="vm.subParts(it)"> · {{ vm.subParts(it) }}</small></span>
                 <span class="bkg-bk__date">{{ it._date }}</span>
               </span>
@@ -172,14 +172,14 @@
           <button type="button" class="ta-link" ng-if="it._end.go === 'taken'" ng-click="vm.showTaken(it)" no-busy-guard data-e2e="bkg-of-show">Show booking <i class="fas fa-arrow-right"></i></button>
           <button type="button" class="ta-link" ng-if="it._end.go === 'book'" ng-click="vm.bookAnother(it)" no-busy-guard>Book another time <i class="fas fa-arrow-right"></i></button>
         </div>
-        <article class="bkg-bk bkg-bk--{{ it.kind }} bkg-bk--pend bkg-bk--moved" id="{{ it._end ? '' : 'bkg-of-' + it.offer_id }}" ng-repeat-end ng-show="!it._end" ng-init="u = vm.ui(it)"
+        <article class="bkg-bk bkg-bk--{{ vm.D.flownKind(it) }} bkg-bk--pend bkg-bk--moved" id="{{ it._end ? '' : 'bkg-of-' + it.offer_id }}" ng-repeat-end ng-show="!it._end" ng-init="u = vm.ui(it)"
                  ng-class="{'bkg-flash': vm.offerHi === it.offer_id}" style="{{ it.aircraft.colour ? '--ac: ' + it.aircraft.colour : '' }}" data-e2e="bkg-of-replied">
           <div class="bkg-bk__row">
             <div class="bkg-bk__main">
               <span class="bkg-bk__time" title="The time you asked for — released"><b>{{ vm.D.fTime(it.start) }}</b><i class="bkg-bk__dash ta-phone-only" aria-hidden="true">–</i><span>{{ vm.D.fTime(it.end) }}</span><em>{{ vm.D.len(it.minutes) }}</em></span>
               <span class="bkg-bk__txt">
                 <span class="bkg-bk__l1">
-                  <span class="ta-kind ta-kind--sm ta-kind--{{ it.kind }}" title="{{ vm.D.kindLabel(it.kind) }}"><i class="fas" ng-class="vm.D.kindIcon(it.kind)"></i></span>
+                  <span class="ta-kind ta-kind--sm ta-kind--{{ vm.D.flownKind(it) }}" title="{{ vm.D.whatWords(it) }}"><i class="fas" ng-class="vm.D.whatIcon(it)"></i></span>
                   <span class="bkg-bk__title">{{ vm.title(it) }}<small ng-if="vm.subParts(it)"> · {{ vm.subParts(it) }}</small></span>
                   <span class="bkg-bk__date">{{ it._date }}</span>
                 </span>
@@ -246,7 +246,7 @@
           <button type="button" class="ta-link" ng-click="vm.history(b)" no-busy-guard>History <i class="fas fa-arrow-right"></i></button>
         </div>
 
-        <article class="bkg-bk bkg-bk--{{ b.kind }}" id="bkg-bk-{{ b.id }}" ng-repeat-end ng-show="!b._cancelled" data-e2e="bkg-card"
+        <article class="bkg-bk bkg-bk--{{ vm.D.flownKind(b) }}" id="bkg-bk-{{ b.id }}" ng-repeat-end ng-show="!b._cancelled" data-e2e="bkg-card"
                  ng-class="{'bkg-bk--pend': vm.D.notFinal(b), 'bkg-bk--open': vm.openId === b.id, 'bkg-bk--hi': vm.justBooked === b.id}"
                  style="{{ b.aircraft.colour ? '--ac: ' + b.aircraft.colour : '' }}">
           <div class="bkg-bk__row">
@@ -254,13 +254,14 @@
               <span class="bkg-bk__time"><b>{{ vm.D.fTime(b.start) }}</b><i class="bkg-bk__dash ta-phone-only" aria-hidden="true">–</i><span>{{ vm.D.fTime(b.end) }}</span><em>{{ vm.D.len(b.minutes) }}</em></span>
               <span class="bkg-bk__txt">
                 <span class="bkg-bk__l1">
-                  <span class="ta-kind ta-kind--sm ta-kind--{{ b.kind }}" title="{{ vm.D.kindLabel(b.kind) }}"><i class="fas" ng-class="vm.D.kindIcon(b.kind)"></i></span>
+                  <span class="ta-kind ta-kind--sm ta-kind--{{ vm.D.flownKind(b) }}" title="{{ vm.D.whatWords(b) }}"><i class="fas" ng-class="vm.D.whatIcon(b)"></i></span>
                   <span class="bkg-bk__title">{{ vm.title(b) }}<small ng-if="vm.subParts(b)"> · {{ vm.subParts(b) }}</small></span>
                 </span>
                 <span class="bkg-bk__l2">
                   <span class="ta-ac" ng-if="b.aircraft" style="{{ b.aircraft.colour ? '--ac: ' + b.aircraft.colour : '' }}" title="{{ b.aircraft.reg }} · {{ b.aircraft.model }}">{{ b.aircraft.reg }}<span>{{ b.aircraft.type }}</span></span>
                   <span class="bkg-who" ng-if="vm.who(b).kind === 'instructor'"><span class="ta-av ta-av--sm" style="{{ b.instructor.colour ? '--av: ' + b.instructor.colour : '' }}" title="{{ vm.who(b).title }}">{{ b.instructor.code }}</span>{{ b.instructor.name }}</span>
                   <span class="bkg-who" ng-if="vm.who(b).kind === 'member'" title="Student"><span class="ta-av ta-av--sm ta-av--member"><i class="fas fa-user"></i></span>{{ vm.who(b).name }}</span>
+                  <span class="bkg-who" ng-if="vm.who(b).kind === 'examiner'" title="Examiner"><span class="ta-av ta-av--sm ta-av--member"><i class="fas fa-user-tie"></i></span>{{ vm.who(b).name }}</span>
                   <span class="bkg-who bkg-who--none" ng-if="vm.who(b).kind === 'none'"><i class="fas fa-user-slash"></i>No instructor</span>
                   <span class="ta-pill ta-pill--{{ vm.state(b).tone }}"><i class="fas" ng-class="vm.state(b).icon"></i>{{ vm.state(b).label }}</span>
                   <span class="ta-pill ta-pill--solo" ng-if="b.solo" title="{{ b.solo_source === 'lesson' ? 'The lesson is a solo lesson' : 'Flagged as a potential solo by club staff' }}"><i class="fas fa-user"></i>Potential solo</span>
@@ -303,7 +304,8 @@
                   <div class="ta-fact"><dt>When</dt><dd>{{ vm.D.fDayLong(b.start) }}<small> · {{ vm.D.fTime(b.start) }}–{{ vm.D.fTime(b.end) }} · {{ vm.D.len(b.minutes) }}</small></dd></div>
                   <div class="ta-fact" ng-if="b.aircraft"><dt>Aircraft</dt><dd>{{ b.aircraft.reg }}<small ng-if="b.aircraft.model"> · {{ b.aircraft.model }}</small></dd></div>
                   <div class="ta-fact" ng-if="b.role === 'instructor'"><dt>Student</dt><dd>{{ b.pilot.name || '—' }}</dd></div>
-                  <div class="ta-fact" ng-if="b.role !== 'instructor'"><dt>Instructor</dt><dd>{{ b.instructor ? b.instructor.name : 'None' }}<small ng-if="!b.instructor"> · {{ vm.D.kindLabel(b.kind) }}</small></dd></div>
+                  <div class="ta-fact" ng-if="b.role !== 'instructor' && !b.skill_test"><dt>Instructor</dt><dd>{{ b.instructor ? b.instructor.name : 'None' }}<small ng-if="!b.instructor"> · {{ vm.D.kindLabel(b.kind) }}</small></dd></div>
+                  <div class="ta-fact" ng-if="b.role !== 'instructor' && b.skill_test"><dt>Examiner</dt><dd>{{ b.skill_test.examiner_name || 'Arranged with the club' }}<small> · {{ vm.D.whatLabel(b) }}</small></dd></div>
                   <div class="ta-fact"><dt>Club</dt><dd>{{ b.club_name }}</dd></div>
                   <div class="ta-fact" ng-if="b.course"><dt>Course</dt><dd>{{ b.course.title }}</dd></div>
                   <div class="ta-fact" ng-if="b.lesson"><dt>Lesson</dt><dd>{{ b.lesson.title }}<small ng-if="b.solo"> · {{ b.solo_source === 'lesson' ? 'solo lesson' : 'potential solo' }}</small></dd></div>
@@ -328,6 +330,7 @@
                 <button type="button" class="ta-btn" ng-if="b.can_view_history" ng-click="vm.history(b)" no-busy-guard><i class="fas fa-history"></i>History</button>
                 <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.onScheduler(b)" no-busy-guard><i class="fas fa-calendar-alt"></i>Show on the scheduler</button>
                 <span class="ta-sp"></span>
+                <span class="ta-hint" ng-if="b.skill_test && b.skill_test.state === 'arranged'" data-e2e="bkg-skilltest">To change or call off your {{ b.skill_test.short }} skill test, ask the club.</span>
                 <button type="button" class="ta-btn ta-btn--danger" ng-if="b.can_cancel" ng-click="vm.startCancel(b)" no-busy-guard data-e2e="bkg-cancel"><i class="fas fa-times"></i>{{ b.waiting_list > 0 ? 'Leave the waiting list' : 'Cancel booking' }}</button>
                 <button type="button" class="ta-btn" ng-if="b.can_edit" ng-click="vm.edit(b)" no-busy-guard><i class="fas fa-pen"></i>Edit booking</button>
               </div>

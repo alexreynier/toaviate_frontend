@@ -1,0 +1,36 @@
+<!-- Safety › one report's own dialogs (safety-reports.js SR.overlay): assess the risk (tap the matrix), close the report -->
+<div class="sfy-contents" ng-if="vm.dlg === 'assess' && vm.as">
+  <div class="ta-dlg__hd" ng-attr-style="{{ '--edge:' + (vm.asScore() && (vm.asScore().band === 'high' || vm.asScore().band === 'extreme') ? 'var(--ta-warn)' : 'var(--ta-brand-2)') }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+    <div class="ta-dlg__eyebrow"><i class="fas fa-th"></i>{{ vm.as.which === 'after' ? 'Score it after the actions' : 'Assess the risk' }}</div>
+    <div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.r.title }}</div><div class="ta-dlg__sub">{{ vm.as.which === 'after' ? 'With what has been done, where does it sit now?' : 'Tap where it sits: how likely, and how bad it would be' }}</div></div>
+  <div class="ta-dlg__body" data-e2e="sfy-assess">
+    <sfy-matrix pick="vm.as.pick" was="vm.as.was" on-pick="vm.asPick(l, s)"></sfy-matrix>
+    <div class="sfy-pickwords sfy-pickwords--{{ vm.asScore().band }}" ng-if="vm.asScore()"><span class="sfy-pickwords__n">{{ vm.asScore().score }}</span><div><b>{{ vm.M.BANDS[vm.asScore().band][0] }}: {{ vm.M.BANDS[vm.asScore().band][1].toLowerCase() }}.</b><span>{{ vm.M.LIKE[vm.as.pick.l] }} ({{ vm.M.LIKE_S[vm.as.pick.l].toLowerCase() }}) · {{ vm.M.SEV[vm.as.pick.s] }} ({{ vm.M.SEV_S[vm.as.pick.s].toLowerCase() }})</span></div></div>
+    <p class="ta-hint sfy-center" ng-if="!vm.asScore()">Rows are how likely it is to cause harm; columns are how bad that harm would be.</p>
+    <mc-delta rows="vm.as.delta" ng-if="vm.as.which === 'after' && vm.asScore() && vm.r.risk"></mc-delta>
+    <label class="ta-toggle" ng-if="vm.as.which === 'before' && vm.asScore() && !vm.r.risk_link"><input type="checkbox" class="ta-toggle__input" ng-model="vm.as.reg"><span class="ta-toggle__txt"><span class="ta-toggle__t">Put it in the risk register</span><span class="ta-toggle__s">{{ vm.as.reg ? 'A new entry, owned by ' + (vm.r.owner ? vm.r.owner.name : 'you') + ', reviewed in a month. Reports about the same thing can be linked to it later.' : 'Kept on this report only.' }}</span></span><span class="ta-switch"></span></label>
+    <mc-effects ng-if="vm.as.which === 'before' && vm.asScore() && (vm.asScore().band === 'high' || vm.asScore().band === 'extreme')" items="[['fa-user-tie', 'careful', '<b>' + vm.esc(vm.amName()) + ' is told</b> when the club has that switched on (People &amp; posts → Who is told): a ' + vm.asScore().word.toLowerCase() + ' risk needs the accountable manager to agree to carry on.']]"></mc-effects>
+    <div class="ta-note ta-note--bad sfy-dlgerr" ng-if="vm.as.error"><i class="fas fa-exclamation-circle"></i><div>{{ vm.as.error }}</div></div>
+  </div>
+  <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.asGo()" ng-disabled="!vm.asScore() || vm.as.busy" data-e2e="sfy-assess-go"><i class="fas" ng-class="vm.as.busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>{{ vm.asScore() ? 'Save: ' + (vm.as.which === 'after' ? 'now ' : '') + vm.asScore().score + ', ' + vm.asScore().word.toLowerCase() : 'Tap a square first' }}</button></div>
+</div>
+
+<div class="sfy-contents" ng-if="vm.dlg === 'close' && vm.cl">
+  <div class="ta-dlg__hd" style="--edge: var(--ta-good)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+    <div class="ta-dlg__eyebrow"><i class="fas fa-check-double"></i>Close the report</div>
+    <div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.r.ref }}</div><div class="ta-dlg__sub">{{ vm.r.title }}</div></div>
+  <div class="ta-dlg__body" data-e2e="sfy-close">
+    <div class="ta-note ta-note--warn" ng-if="vm.openActs.length"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.plural(vm.openActs.length, 'action') }} still open.</b> Closing the report leaves {{ vm.openActs.length === 1 ? 'it' : 'them' }} open under Actions, with {{ vm.openActs.length === 1 ? 'its' : 'their' }} owner.</div></div>
+    <div class="ta-note ta-note--warn" ng-if="!vm.r.after && vm.r.risk"><i class="fas fa-th"></i><div><b>The risk has not been scored again.</b> Without an “after” score nobody can show the actions worked.</div></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.cl.err}"><label class="ta-label" for="sfy-cl-note">What was done, and why it can close <span class="ta-req">Required</span></label>
+      <textarea class="ta-textarea" id="sfy-cl-note" rows="3" maxlength="2000" placeholder="For example: tyre changed, wear limits now on the Check A card, no further findings in four weeks" ng-model="vm.cl.note" ng-change="vm.cl.err = ''"></textarea>
+      <span class="ta-field__msg" ng-if="vm.cl.err">{{ vm.cl.err }}</span></div>
+    <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.cl.tell"><span class="ta-toggle__txt"><span class="ta-toggle__t">{{ vm.r.anonymous ? 'Post it on the reference' : 'Tell ' + vm.first + ' it is closed' }}</span><span class="ta-toggle__s">{{ vm.cl.tell ? (vm.r.anonymous ? 'Whoever holds ' + vm.r.ref + ' can read your words above.' : 'They get your words above by email, and their report shows “Closed”.') : 'Their report shows “Closed” with no explanation.' }}</span></span><span class="ta-switch"></span></label>
+    <mc-delta rows="[['Status a member sees', vm.rp.label, 'Closed'], ['Stage', vm.M.STAGES[vm.r.stage], 'Closed']]"></mc-delta>
+    <mc-effects items="[['fa-history', 'quiet', 'The report, its risk, its actions and everything said stay on record for good.'], ['fa-undo', 'quiet', 'It can be opened again.']]"></mc-effects>
+    <div class="ta-note ta-note--bad sfy-dlgerr" ng-if="vm.cl.error"><i class="fas fa-exclamation-circle"></i><div>{{ vm.cl.error }}</div></div>
+  </div>
+  <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--good" ng-click="vm.clGo()" ng-disabled="vm.cl.busy" data-e2e="sfy-close-go"><i class="fas" ng-class="vm.cl.busy ? 'fa-circle-notch fa-spin' : 'fa-check-double'"></i>Close {{ vm.r.ref }}</button></div>
+</div>

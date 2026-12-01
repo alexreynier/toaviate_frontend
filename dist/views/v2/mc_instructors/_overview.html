@@ -1,0 +1,72 @@
+<!-- One instructor › Overview: today, who can book them | Needs you, on the scheduler, e-mails, notes for the office -->
+<div class="ta-cols ta-cols--rail">
+  <div class="mci-cards">
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-day"></i></span><div class="ta-card__ttl"><h3>{{ vm.tday.label }}</h3><p>{{ vm.tday.sub }}</p></div>
+        <span class="ta-card__right"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.goScheduler()" no-busy-guard><i class="fas fa-calendar-alt"></i>On the scheduler</button></span></div>
+      <span class="mci-track mci-track--lg" ng-attr-style="--av:{{ vm.i._c }}"><i class="av" ng-repeat="s in vm.tday.tr.av track by $index" ng-attr-style="{{ s }}"></i><i class="bk" ng-repeat="s in vm.tday.tr.bk track by $index" ng-attr-style="{{ s }}"></i><i class="off" ng-if="vm.tday.tr.off" ng-attr-style="{{ vm.tday.tr.off }}"></i></span>
+      <div class="mci-day" ng-if="vm.tday.lessons.length">
+        <div class="mci-les" ng-repeat="l in vm.tday.lessons" ng-class="{'mci-les--now': l.now}">
+          <span class="mci-les__t">{{ l.from }}–{{ l.to }}<small>{{ l.len }}{{ l.now ? ' · now' : '' }}</small></span>
+          <span class="ta-kind ta-kind--{{ l.kind }}"><i class="fas {{ l.ic }}"></i></span>
+          <span class="mci-les__who"><b>{{ l.who }}</b><span>{{ l.what }}</span></span>
+          <span class="ta-ac" ng-if="l.reg">{{ l.reg }}</span><span class="ta-pill ta-pill--muted" ng-if="!l.reg">Briefing room</span>
+        </div>
+      </div>
+      <span class="mci-line" ng-if="!vm.tday.lessons.length">{{ vm.tday.none }}</span>
+    </section>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-door-open"></i></span><div class="ta-card__ttl"><h3>Who can book {{ vm.first }}</h3><p>Set separately for lessons and for trial and voucher flights.{{ vm.can.configure ? ' Each saves as you choose it.' : '' }}</p></div></div>
+      <div class="mci-mode2" ng-repeat="row in vm.modeRows">
+        <div class="mci-mode2__hd"><span class="ta-ic"><i class="fas {{ vm.modeNow(row.k).ic }}"></i></span>
+          <div class="mci-mode2__txt"><span class="ta-sec-k">{{ row.label }}</span><b>{{ vm.modeNow(row.k).t }}</b><span>{{ vm.modeNow(row.k).s }}</span></div>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="vm.can.configure && vm.modeEdit === row.k" ng-click="vm.setModeEdit(null)" no-busy-guard>Close</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.configure && vm.modeEdit !== row.k" ng-click="vm.setModeEdit(row.k)" no-busy-guard>Change</button></div>
+        <div class="mci-mode2__opts" role="radiogroup" aria-label="{{ row.label }}" ng-if="vm.modeEdit === row.k">
+          <button type="button" class="ta-opt" ng-repeat="o in vm.modeOpts" ng-class="{'ta-opt--on': o.k === vm.bk[row.k]}" ng-click="vm.setMode(row, o.k)" role="radio" aria-checked="{{ o.k === vm.bk[row.k] ? 'true' : 'false' }}">
+            <span class="ta-opt__ic"><i class="fas {{ o.ic }}"></i></span><span><span class="ta-opt__t">{{ o.t }}</span><span class="ta-opt__s">{{ o.s }}</span></span><span class="ta-opt__dot"></span></button>
+        </div>
+      </div>
+      <div class="ta-field" ng-if="vm.bk.ready"><span class="ta-label">Most trial and voucher flights in a day</span>
+        <div class="mci-foot">
+          <div class="ta-stepper" ng-if="vm.can.configure"><button type="button" class="ta-stepper__b" ng-click="vm.limit(-1)" aria-label="Fewer" ng-disabled="vm.bk.limit <= 0" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.bk.limit || 'Club' }}</span><button type="button" class="ta-stepper__b" ng-click="vm.limit(1)" aria-label="More" ng-disabled="vm.bk.limit >= 50" no-busy-guard><i class="fas fa-plus"></i></button></div>
+          <span class="mci-line">{{ vm.limitLine() }}</span></div></div>
+      <div class="mc-rule" ng-if="!vm.can.configure"><i class="fas fa-lock"></i><span>The club’s admins and super admins change who can book {{ vm.first }}.</span></div>
+    </section>
+  </div>
+
+  <aside class="ta-rail"><div class="mci-cards">
+    <section class="ta-card ta-card--attn" ng-if="vm.needs.length">
+      <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--warn"><i class="fas fa-exclamation"></i></span><div class="ta-card__ttl"><h3>Needs you</h3><p>{{ vm.needs.length }} {{ vm.needs.length === 1 ? 'thing' : 'things' }} about {{ vm.first }}</p></div></div>
+      <button type="button" class="mc-need mc-need--{{ n.tone === 'now' ? 'bad' : (n.tone || 'warn') }}" ng-repeat="n in vm.needs" ng-click="vm.needGo(n)" no-busy-guard>
+        <span class="mc-need__ic"><i class="fas {{ n.icon }}"></i></span><span><span class="mc-need__t">{{ n.t }}</span><span class="mc-need__s">{{ n.s }}</span></span><span class="mc-need__go">{{ n.go }} <i class="fas fa-arrow-right"></i></span></button>
+    </section>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-palette"></i></span><div class="ta-card__ttl"><h3>On the scheduler</h3><p>How {{ vm.first }} appears to everyone.{{ vm.can.configure ? ' The colour saves as you pick it.' : '' }}</p></div></div>
+      <div class="ta-field" ng-if="vm.can.configure"><span class="ta-label">Colour</span>
+        <div class="mci-sw" role="radiogroup" aria-label="Colour">
+          <button type="button" class="mci-swb" ng-repeat="c in vm.COLOURS" ng-class="{'mci-swb--on': vm.isColour(c)}" ng-attr-style="--av:{{ c }}" ng-click="vm.setColour(c)" role="radio" aria-checked="{{ vm.isColour(c) ? 'true' : 'false' }}" aria-label="Colour {{ c }}"><i class="fas fa-check" ng-if="vm.isColour(c)"></i></button>
+        </div></div>
+      <div class="mci-prev"><span>A lesson with {{ vm.first }}:</span><span class="mci-prev__chip" ng-attr-style="--av:{{ vm.i._c }}"><span class="ta-av ta-av--sm" ng-attr-style="--av:{{ vm.i._c }}">{{ vm.i.initials }}</span>Dual lesson · {{ vm.i.name }}</span></div>
+      <span class="mci-line">Row {{ vm.i.order }} of {{ vm.i.of }} on the scheduler. <button type="button" class="ta-link" ng-if="vm.can.configure && vm.i.of > 1" ng-click="vm.goReorder()" no-busy-guard>Change the order <i class="fas fa-arrow-right"></i></button></span>
+    </section>
+
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-envelope"></i></span><div class="ta-card__ttl"><h3>Emails {{ vm.first }} gets as an instructor</h3><p>{{ vm.can.configure ? 'Each switch saves as you flip it. ' : '' }}{{ vm.first }} can change the same three.</p></div></div>
+      <div class="mc-switches">
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.emails.notif" ng-change="vm.setEmail('notif')" ng-disabled="!vm.can.configure"><span class="ta-toggle__txt"><span class="ta-toggle__t">Booking notifications</span><span class="ta-toggle__s">When a lesson with them is booked, changed or cancelled</span></span><span class="ta-switch"></span></label>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.emails.rem" ng-change="vm.setEmail('rem')" ng-disabled="!vm.can.configure"><span class="ta-toggle__txt"><span class="ta-toggle__t">Booking reminders</span><span class="ta-toggle__s">The day before a lesson</span></span><span class="ta-switch"></span></label>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.emails.sum" ng-change="vm.setEmail('sum')" ng-disabled="!vm.can.configure"><span class="ta-toggle__txt"><span class="ta-toggle__t">Daily schedule summary</span><span class="ta-toggle__s">Tomorrow’s lessons, each evening</span></span><span class="ta-switch"></span></label>
+      </div>
+    </section>
+
+    <section class="ta-card" ng-if="vm.notesOn && vm.can.notes">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sticky-note"></i></span><div class="ta-card__ttl"><h3>Notes for the office</h3><p>Only the club’s admins and super admins see these. {{ vm.first }} does not.</p></div></div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.notes.err}"><label class="ta-label" for="mci-notes">Notes</label><textarea class="ta-textarea" id="mci-notes" rows="3" maxlength="5000" placeholder="Anything the office should know when booking {{ vm.first }}" ng-model="vm.notes.text" ng-change="vm.notes.err = ''"></textarea>
+        <span class="ta-field__msg" ng-if="vm.notes.err">{{ vm.notes.err }}</span></div>
+      <div class="mci-foot"><button type="button" class="ta-btn" ng-click="vm.saveNotes()" ng-disabled="!vm.notesDirty()">Save the notes</button></div>
+    </section>
+  </div></aside>
+</div>

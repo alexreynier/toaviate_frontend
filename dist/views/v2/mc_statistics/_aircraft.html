@@ -1,0 +1,53 @@
+<!-- Aircraft (the mockup's STV.vAircraft): one row an aircraft or one a type, most flown first. Hours with a bar; Used as one bar of its
+     open hours (flown · in maintenance, hatched · free); income, an hour, costs and what it made (by role). A row opens in place. -->
+<section class="ta-list stt-list" style="--stt-cols: {{ vm.V.acCols }}">
+  <div class="ta-list__tools">
+    <mc-view options="[['each', 'Each aircraft', 'fa-plane'], ['type', 'By type', 'fa-layer-group']]" value="vm.acGroup" on-change="vm.setAcGroup(value)" cls="stt-view"></mc-view>
+    <span class="ta-muted">{{ vm.V.acCount }}, the most flown first</span><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.exportOne(vm.V.acType ? 'types' : 'aircraft')" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting(vm.V.acType ? 'types' : 'aircraft') ? 'fa-spinner fa-spin' : 'fa-download'"></i><span>Export</span></button>
+  </div>
+  <div class="stt-cols" ng-if="vm.V.N.flights">
+    <span>{{ vm.V.acType ? 'Type' : 'Aircraft' }}</span><span>Hours flown</span><span>Used<small>of its open hours</small></span>
+    <span class="ta-r" ng-if="vm.V.money">Income</span><span class="ta-r" ng-if="vm.V.money">An hour<small>claimed hours</small></span>
+    <span class="ta-r" ng-if="vm.V.costs">Costs</span><span class="ta-r" ng-if="vm.V.costs">What it made</span>
+    <span class="ta-r" ng-if="vm.V.money && !vm.V.costs">Flights</span>
+    <span class="ta-r" ng-if="!vm.V.money">Flights</span><span class="ta-r" ng-if="!vm.V.money">Landings</span><span class="ta-r" ng-if="!vm.V.money">Pilots</span>
+    <span></span>
+  </div>
+  <div class="ta-row" ng-repeat="r in (vm.V.N.flights ? vm.V.acRows : [])" ng-class="{'ta-row--open': vm.row === r.key}" id="{{ r.id }}">
+    <button type="button" class="stt-row" style="--sp: {{ vm.V.acSp }}" ng-click="vm.toggleRow(r.key)" aria-expanded="{{ vm.row === r.key ? 'true' : 'false' }}" no-busy-guard>
+      <span class="stt-cell stt-cell--who">
+        <span class="ta-ac" ng-if="!r.type" style="--ac: {{ r.ac.c }}" title="{{ r.ac.reg }}{{ r.ac.model ? ' · ' + r.ac.model : '' }}">{{ r.ac.reg }}<span>{{ r.ac.type }}</span></span>
+        <span class="ta-ic ta-ic--sm" ng-if="r.type"><i class="fas fa-plane"></i></span><span ng-if="r.type">{{ r.tname }}<small>{{ r.regs }}</small></span>
+      </span>
+      <span class="stt-cell stt-cell--hrs">{{ r.hrs }}<small class="stt-cell__un" ng-if="r.un">{{ r.un }}</small><span class="stt-rb" ng-if="!r.un"><i style="--v: {{ r.w }}%"></i></span><span class="stt-rb stt-rb--split" ng-if="r.un" title="Claimed, then not claimed yet (hatched)"><i style="--v: {{ r.wc }}%"></i><i class="stt-k--unclaimed" style="--v: {{ r.wu }}%"></i></span></span>
+      <span class="stt-cell stt-cell--wide stt-cell--quiet" data-k="Used" ng-if="!r.used">Needs the club’s opening hours</span>
+      <span class="stt-cell stt-cell--wide" ng-if="r.used"><stt-split static="true" parts="r.used.parts" sm="true" label="How its open hours went"></stt-split><span class="stt-cell__line"><b>{{ r.used.pct }}</b><span>{{ r.used.line }}</span></span></span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Income" ng-if="vm.V.money">{{ r.inc }}</span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="An hour (claimed)" ng-if="vm.V.money">{{ r.perHour }}</span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Costs" ng-if="vm.V.costs">{{ r.cost }}<span ng-if="r.noBill"> <i class="fas fa-exclamation-circle" title="A maintenance bill is not entered"></i></span></span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="What it made" ng-if="vm.V.costs" ng-class="{'stt-neg': r.neg}">{{ r.made }}<small ng-if="r.noBill">so far</small></span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Flights" ng-if="vm.V.money && !vm.V.costs">{{ r.n }}<small ng-if="r.unN">{{ r.unN }}</small></span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Flights" ng-if="!vm.V.money">{{ r.n }}<small ng-if="r.unN">{{ r.unN }}</small></span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Landings" ng-if="!vm.V.money">{{ r.ldg }}</span>
+      <span class="stt-cell stt-cell--n stt-cell--r" data-k="Pilots" ng-if="!vm.V.money">{{ r.type ? '—' : r.pilots }}</span>
+      <i class="fas fa-chevron-down stt-chev"></i>
+    </button>
+    <div class="ta-detail" ng-if="vm.row === r.key && vm.D" ng-include="'views/v2/mc_statistics/_ac_detail.html'"></div>
+  </div>
+  <div class="stt-total" style="--sp: {{ vm.V.acSp }}" ng-if="vm.V.N.flights">
+    <span class="stt-cell stt-cell--who">The whole fleet</span><span class="stt-cell stt-cell--hrs">{{ vm.V.acTotal.hrs }}<small class="stt-cell__un" ng-if="vm.V.acTotal.un">{{ vm.V.acTotal.un }}</small></span>
+    <span class="stt-cell stt-cell--wide"><span class="stt-cell__line"><b>{{ vm.V.acTotal.used }}</b><span>{{ vm.V.acTotal.usedLine }}</span></span></span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Income" ng-if="vm.V.money">{{ vm.V.acTotal.inc }}</span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="An hour (claimed)" ng-if="vm.V.money">{{ vm.V.acTotal.perHour }}</span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Costs" ng-if="vm.V.costs">{{ vm.V.acTotal.cost }}<span ng-if="vm.V.acTotal.noBill"> <i class="fas fa-exclamation-circle" title="A maintenance bill is not entered"></i></span></span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="What it made" ng-if="vm.V.costs" ng-class="{'stt-neg': vm.V.acTotal.neg}">{{ vm.V.acTotal.made }}<small ng-if="vm.V.acTotal.noBill">so far</small></span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Flights" ng-if="vm.V.money && !vm.V.costs">{{ vm.V.acTotal.n }}<small ng-if="vm.V.acTotal.unN">{{ vm.V.acTotal.unN }}</small></span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Flights" ng-if="!vm.V.money">{{ vm.V.acTotal.n }}<small ng-if="vm.V.acTotal.unN">{{ vm.V.acTotal.unN }}</small></span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Landings" ng-if="!vm.V.money">{{ vm.V.acTotal.ldg }}</span>
+    <span class="stt-cell stt-cell--n stt-cell--r" data-k="Pilots" ng-if="!vm.V.money">{{ vm.V.acTotal.pilots }}</span>
+    <span></span>
+  </div>
+  <div class="stt-inc" ng-if="!vm.V.N.flights"><mc-empty icon="fa-plane" title="No flights in these days" text="Pick a longer period, or wait for the first book-in. Aircraft appear here as soon as one flies."></mc-empty></div>
+  <div class="stt-foot"><p class="stt-means"><span ng-if="vm.V.acSplit"><b>Hours flown</b> count every flight, claimed or not: <span class="stt-legend stt-legend--in"><span><i class="stt-sw stt-k--flown"></i>Claimed</span><span><i class="stt-sw stt-k--unclaimed stt-sw--un"></i>Not claimed yet (a tracker recorded it; nobody has claimed or booked it in).</span></span> </span><b>Used</b> = hours flown ÷ the hours the club was open on the days the aircraft was not in maintenance. <span class="stt-legend"><span><i class="stt-sw stt-k--flown"></i>Flown</span><span><i class="stt-sw stt-k--maint"></i>In maintenance</span><span><i class="stt-sw stt-k--track"></i>Free</span></span><span ng-if="vm.V.money"> <b>Income</b> = its hire and landing fees, and the voucher flights flown in it. The instructor’s fee is not the aircraft’s. <b>An hour</b> = income ÷ claimed hours: a flight not claimed yet has no invoice, so it would only lower it.</span> <button type="button" class="ta-link" ng-click="vm.means('used')" no-busy-guard>More on what counts</button></p></div>
+</section>

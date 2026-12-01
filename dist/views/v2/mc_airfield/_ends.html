@@ -1,0 +1,53 @@
+<!-- <apr-airfields> — "The airfields" on the v2 booked-out page (AprAirfieldsController as ae, js/v2/mc_airfield/mc_airfield_pilot.js):
+     each end's answer, live, the log, and what to do. Nothing is drawn when no open book-out of this booking is found. -->
+<section class="ta-card apr-card" id="apr-airfields" ng-if="ae.loading || ae.d" data-e2e="apr-airfields">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-broadcast-tower"></i></span><div class="ta-card__ttl"><h3>The airfields</h3><p>{{ ae.d ? ae.sub : 'Checking what each airfield knows…' }}</p></div></div>
+  <div class="apr-ends" ng-if="ae.loading"><div class="apr-end"><span class="ta-skel apr-skel"></span></div><div class="apr-end"><span class="ta-skel apr-skel"></span></div></div>
+  <div class="apr-ends" ng-if="ae.d">
+    <div class="apr-end" ng-class="ae.home.cls" id="apr-end-home">
+      <span class="apr-stat"><i class="fas" ng-class="ae.home.ic"></i></span>
+      <span class="apr-end__k">{{ ae.home.k }}</span>
+      <span class="apr-end__t">{{ ae.home.t }}</span>
+      <span class="apr-end__s">{{ ae.home.s }}</span>
+      <!-- the numbers (owner, 21 Nov 2026, Q53): text, a tel: link beside it -->
+      <span class="apr-end__s apr-end__tel" ng-if="ae.home.tel">{{ ae.home.telName }}: <b>{{ ae.home.tel }}</b> <a class="ta-ib" ng-href="{{ ae.telLink(ae.home.tel) }}" aria-label="Ring {{ ae.home.telName }}"><i class="fas fa-phone"></i></a></span>
+    </div>
+    <div class="apr-end" ng-if="ae.away" ng-class="[ae.away.cls, ae.pop ? 'apr-end--pop' : '']" id="apr-end-away" data-e2e="apr-end-away">
+      <span class="apr-stat"><i class="fas" ng-class="ae.away.ic"></i></span>
+      <span class="apr-end__k">{{ ae.away.k }}</span>
+      <span class="apr-end__t" id="apr-ppr-t">{{ ae.away.t }}</span>
+      <p class="apr-end__q" ng-if="ae.away.q">“{{ ae.away.q }}”</p>
+      <span class="apr-end__s">{{ ae.away.s }}<span ng-if="ae.away.b"> <b>{{ ae.away.b }}</b>{{ ae.away.bs }}</span></span>
+      <span class="apr-end__s apr-end__tel" ng-if="ae.away.tel" data-e2e="apr-end-tel">{{ ae.away.telName }}: <b>{{ ae.away.tel }}</b> <a class="ta-ib" ng-href="{{ ae.telLink(ae.away.tel) }}" aria-label="Ring {{ ae.away.telName }}"><i class="fas fa-phone"></i></a></span>
+      <div class="apr-end__acts" ng-if="ae.acts.length">
+        <button type="button" class="ta-btn ta-btn--primary" id="apr-else" ng-if="ae.has('else')" ng-click="ae.elseOpen()" no-busy-guard data-e2e="apr-else"><i class="fas fa-map-signs"></i>Fly somewhere else</button>
+        <button type="button" class="ta-btn ta-btn--danger-line" ng-if="ae.has('nf')" ng-click="ae.nfOpen()" no-busy-guard><i class="fas fa-ban"></i>Not flying {{ ae.reg || 'this aircraft' }}?</button>
+        <button type="button" class="ta-btn ta-btn--primary" id="apr-retry" ng-if="ae.has('retry')" ng-click="ae.retry()" ng-disabled="ae.busy" data-e2e="apr-retry"><i class="fas fa-redo"></i>Try again</button>
+      </div>
+    </div>
+  </div>
+  <ol class="arf-log" ng-if="ae.d && ae.log.length">
+    <li ng-repeat="l in ae.log track by $index" ng-class="[l.cls, ($last && ae.pop) ? 'is-new' : '']"><time>{{ l.t }}</time><b>{{ l.w }}</b><span ng-if="l.d">{{ l.d }}</span></li>
+  </ol>
+</section>
+
+<!-- Fly somewhere else: the new airfield, then the same "When you book out" lines for it -->
+<div class="ta-dlg-scrim" ng-if="ae.dlg === 'else'" ng-click="ae.scrim($event)">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="apr-else-t" id="apr-dlg-else">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="ae.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-map-signs"></i>Fly somewhere else</div>
+      <div class="ta-dlg__title" id="apr-else-t">Where are you going instead?</div>
+      <div class="ta-dlg__sub">You stay booked out. {{ ae.d.home.name ? ae.d.home.name + ' tower is told of the change, and ' : '' }}{{ ae.d.away.name }} is told you are not coming.</div></div>
+    <div class="ta-dlg__body">
+      <mc-pick ng-model="ae.x.pick" list="ae.x.list" noun="airfield" icon="fa-map-marker-alt" placeholder="Type a name or a four-letter code" wide pick-id="apr-else-q"
+               on-search="ae.search(q)" on-change="ae.picked(value)" label="The new destination" more="Type a four-letter code, or the first letters of the airfield’s name."></mc-pick>
+      <apr-know ng-if="ae.x.dest" booking-id="ae.d.sheet.booking_id" from="null" to="ae.x.dest" needs-to="true" off="ae.x.off" afh="ae.x.afh"></apr-know>
+      <div class="ta-note ta-note--bad" ng-if="ae.x.err" role="alert"><i class="fas fa-exclamation-circle"></i><span>{{ ae.x.err }}</span></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="ae.close()" no-busy-guard>Keep {{ ae.d.away.name }}</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="ae.elseSave()" ng-disabled="!ae.x.dest || ae.x.busy" data-e2e="apr-else-save"><i class="fas fa-plane-departure"></i>{{ ae.x.dest ? 'Go to ' + ae.x.dest.title : 'Choose an airfield' }}</button></div>
+  </div>
+</div>
+
+<swa-not-flying ng-if="ae.dlg === 'nf'" reg="{{ ae.reg || 'this aircraft' }}" sub="You are booked out" can-switch="ae.canSwitch" busy="ae.x.busy" lines="ae.lines"
+                on-switch="ae.nfSwitch()" on-cancel="ae.nfCancel(reason)" on-close="ae.close()"></swa-not-flying>

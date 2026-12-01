@@ -1,0 +1,59 @@
+<!-- Manage Club v2 › Members — ONE MEMBER (dashboard.v2.mc_member). Design: mockups/manage-club/members.html vMember + member-*.js.
+     McMemberController (js/v2/mc_members/mc_member.js); the Documents tab is McMemberDocsController (mc_member_docs.js). Prefix mbr-. -->
+<main class="ta-page mbr">
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the member"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-click="vm.M.go('dashboard.v2.mc_members')" no-busy-guard><i class="fas fa-arrow-left"></i>All members</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button>
+    </mc-empty>
+  </section>
+
+  <div class="mbr-dc" ng-if="vm.d && !vm.err">
+    <!-- ═══ the hero ═══ -->
+    <section class="ta-hero mc-hero mbr-hero" aria-label="{{ vm.m._name }}">
+      <div class="ta-hero__top"><a class="ta-hero__back" href="" ng-click="vm.M.go('dashboard.v2.mc_members')"><i class="fas fa-arrow-left"></i>All members</a><mc-tag area="ops"></mc-tag></div>
+      <div class="mc-hero__row">
+        <div class="ta-hero__head">
+          <span class="ta-hero__badge"><span ng-if="vm.roles.instructor && !vm.temp">{{ (vm.m.first_name || '').charAt(0) }}{{ (vm.m.last_name || '').charAt(0) }}</span><i class="fas" ng-if="!vm.roles.instructor || vm.temp" ng-class="vm.temp ? 'fa-user-tag' : 'fa-user'"></i></span>
+          <div><div class="ta-hero__title">{{ vm.m._name }}</div>
+            <div class="mc-hero__sub"><span>{{ vm.temp ? (vm.tMail || 'No email yet') : vm.m.email }}</span><span class="mbr-doubt" ng-if="vm.doubt" title="Only {{ vm.first }} can change or confirm it, in My Account. E-mails still go."><i class="fas fa-exclamation-circle" aria-hidden="true"></i>{{ vm.doubt }}</span><span class="mc-hero__st mc-hero__st--{{ vm.temp ? 'muted' : vm.m._st.tone }}"><i></i>{{ vm.m._st.label }}</span></div></div>
+        </div>
+        <div class="mc-hero__btns">
+          <button type="button" class="ta-hero__btn" ng-if="!vm.roles.pax && (!vm.temp || vm.tp.flights || vm.tp.records)" ng-click="vm.records()" no-busy-guard><i class="fas fa-graduation-cap"></i>Student records</button>
+          <a class="ta-hero__btn" ng-if="vm.temp ? vm.tMail : vm.m.email" ng-href="mailto:{{ vm.temp ? vm.tMail : vm.m.email }}"><i class="fas fa-envelope"></i>Email</a>
+        </div>
+      </div>
+      <div class="ta-hero__facts mc-facts-4">
+        <div class="ta-hero__fact" ng-repeat="f in (vm.temp ? vm.tFacts : vm.facts)"><div class="ta-hero__fact-k">{{ f.k }}</div><div class="ta-hero__fact-v">{{ f.v }}</div></div>
+      </div>
+    </section>
+
+    <div class="mc-tabsrow"><div class="ta-tabs" role="tablist" aria-label="{{ vm.m._name }}">
+      <button type="button" class="ta-tab" ng-repeat="x in vm.tabs" ng-show="vm.tabShown(x[0])" ng-class="{'ta-tab--on': vm.tab === x[0]}" role="tab" aria-selected="{{ vm.tab === x[0] ? 'true' : 'false' }}" ng-click="vm.setTab(x[0])" no-busy-guard><i class="fas {{ x[1] }}"></i>{{ x[2] }}<span class="ta-tab__n" ng-if="vm.tabN(x[0])">{{ vm.tabN(x[0]) }}</span></button>
+    </div></div>
+
+    <!-- one line under the tabs: whose row this is, or what the status needs -->
+    <div class="mbr-dc" ng-if="!vm.temp">
+      <div class="ta-note ta-note--warn" ng-if="vm.lock"><i class="fas fa-lock"></i><div><b>{{ vm.first }} is a club super admin.</b> You can look but not change anything here. A club super admin can.</div></div>
+      <div class="ta-note" ng-if="!vm.can.write"><i class="fas fa-eye"></i><div><b>You can look, not change.</b> Changing a member, checking their documents and approving them is for admins and super admins.</div></div>
+      <div class="ta-note ta-note--{{ vm.why.tone }}" ng-if="vm.why && vm.can.write && !vm.lock"><i class="fas {{ vm.m._st.ic }}"></i><div><b>{{ vm.why.b }}.</b> {{ vm.why.t }}
+        <button type="button" class="ta-link" ng-if="vm.why.pay" ng-click="vm.take()" no-busy-guard>Take {{ vm.F.money(vm.due) }} now <i class="fas fa-arrow-right"></i></button>
+        <button type="button" class="ta-link" ng-if="vm.why.docs && vm.tab !== 'docs'" ng-click="vm.setTab('docs')" no-busy-guard>Check the documents <i class="fas fa-arrow-right"></i></button></div></div>
+    </div>
+    <div ng-if="vm.temp && vm.tab !== 'overview' && vm.tab !== 'activity'" class="ta-note"><i class="fas fa-user-tag"></i><div>
+      <span ng-if="vm.tab === 'docs'"><b>{{ vm.first }} can’t sign in to add documents yet.</b> Add them for {{ vm.first }} when you have the original in front of you: they stay on the record when it becomes their account.</span>
+      <span ng-if="vm.tab === 'access'"><b>What {{ vm.first }} may fly.</b> It applies now, to bookings made for them, and carries over to their account.</span>
+      <span ng-if="vm.tab === 'money'"><b>{{ vm.first }} can’t pay online yet.</b> Take a payment here or add credit: invoices and credit stay on the record when it becomes their account.</span>
+    </div></div>
+
+    <div class="mbr-dc" ng-if="vm.tab === 'overview' && !vm.temp" ng-include="'views/v2/mc_members/_overview.html'"></div>
+    <div class="mbr-dc" ng-if="vm.tab === 'overview' && vm.temp" ng-include="'views/v2/mc_members/_temp.html'"></div>
+    <div class="mbr-dc" ng-if="vm.tab === 'docs'" ng-include="'views/v2/mc_members/_docs.html'"></div>
+    <div class="mbr-dc" ng-if="vm.tab === 'access'" ng-include="'views/v2/mc_members/_aircraft.html'"></div>
+    <div class="mbr-dc" ng-if="vm.tab === 'money'" ng-include="'views/v2/mc_members/_money.html'"></div>
+    <div class="mbr-dc" ng-if="vm.tab === 'activity'" ng-include="'views/v2/mc_members/_training.html'"></div>
+  </div>
+
+  <div class="mbr-dc" ng-include="'views/v2/mc_members/_dialogs.html'"></div>
+</main>

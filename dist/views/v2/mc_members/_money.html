@@ -1,0 +1,120 @@
+<!-- one member › Money (member-money.js tMoney). Take payment and the card machine are the shared McPay (js/v2/mc_core/mc_pay.js). -->
+<section class="ta-list" ng-if="vm.moneyLoading && !vm.moneyD" aria-label="Loading the money"><mc-skel n="4"></mc-skel></section>
+<div class="ta-note ta-note--bad" ng-if="vm.moneyErr && !vm.moneyD"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.moneyErr }}</div></div>
+<div class="mbr-dc" ng-if="vm.moneyD">
+  <!-- 23 Nov 2026 (owner, N45): a membership renewal whose direct debit finally failed was undone (the money read's renewal_undone).
+       Taking the payment for its invoice puts the renewal back from the old end date. -->
+  <div class="ta-note ta-note--bad mbr-undone" ng-repeat="u in vm.moneyD.renewal_undone track by u.renewal_id" data-e2e="mbr-renewal-undone">
+    <i class="fas fa-undo" aria-hidden="true"></i>
+    <div><b>{{ vm.first }}’s renewal was undone.</b> The bank did not pay {{ vm.F.money(u.amount) }} for it (invoice {{ u.invoice_number }}).
+      <span ng-if="u.reverted">The membership {{ u.ended ? 'ended on' : 'ends on' }} {{ u.old_end | mcDate }}{{ u.ended ? '' : ' again' }}. Nothing was cancelled. Take the payment and the renewal is put back from that date, to {{ u.was_to | mcDate }}.</span>
+      <span ng-if="!u.reverted">The membership dates were changed since, so they were left as they are: check them, then take the payment or void the invoice.</span>
+      <div class="mbr-undone__acts"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.take([u.invoice_id])" data-e2e="mbr-renewal-take" no-busy-guard><i class="fas fa-hand-holding-usd"></i>Take a card payment</button></div>
+    </div>
+  </div>
+  <!-- the account: what is owed now, then where the rest is -->
+  <section class="ta-card mbr-acct mbr-acct--{{ vm.acct.tone }}" aria-label="Account">
+    <div class="mbr-acct__top">
+      <div class="mbr-acct__fig"><span class="mbr-acct__k"><i class="fas {{ vm.acct.ic }}"></i>{{ vm.acct.k }}</span><span class="mbr-acct__v">{{ vm.acct.v }}</span><span class="mbr-acct__s">{{ vm.acct.s }}</span></div>
+      <div class="mbr-acct__acts">
+        <button type="button" class="ta-btn ta-btn--primary mbr-acct__go" ng-if="vm.due > 0" ng-click="vm.take()" no-busy-guard><span class="ta-cta__main"><i class="fas fa-hand-holding-usd"></i>Take payment</span><span class="ta-cta__sub">{{ vm.F.money(vm.due) }}{{ vm.mach.st === 'online' ? ' · card machine ready' : '' }}</span></button>
+        <button type="button" class="ta-btn" ng-if="!vm.lock" ng-click="vm.addCredit()" no-busy-guard><i class="fas fa-plus"></i>Add credit</button>
+        <button type="button" class="ta-btn" ng-if="!vm.lock && vm.creditOff" ng-click="vm.takeCreditOff()" no-busy-guard data-e2e="mbr-credit-off"><i class="fas fa-minus"></i>Take credit off</button>
+      </div>
+    </div>
+    <mc-tiles items="vm.acctTiles" cls="mc-tiles--3"></mc-tiles>
+  </section>
+
+  <div class="mbr-money2">
+    <div class="ta-stack">
+      <!-- invoices: rows that open in place -->
+      <section class="ta-list mbr-inv" aria-label="Invoices" ng-if="vm.invCount('all')">
+        <div class="ta-list__tools"><div class="mbr-inv__hd"><h3>Invoices</h3>
+          <div class="ta-chips">
+            <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.invF === 'latest'}" ng-click="vm.invFilter('latest')" no-busy-guard>Latest<span class="ta-chip__n">{{ vm.invCount('all') }}</span></button>
+            <button type="button" class="ta-chip" ng-if="vm.invCount('unpaid')" ng-class="{'ta-chip--attn': vm.due > 0, 'ta-chip--on': vm.invF === 'unpaid'}" ng-click="vm.invFilter('unpaid')" no-busy-guard>Not paid yet<span class="ta-chip__n">{{ vm.invCount('unpaid') }}</span></button>
+            <button type="button" class="ta-chip" ng-if="vm.invCount('paid')" ng-class="{'ta-chip--on': vm.invF === 'paid'}" ng-click="vm.invFilter('paid')" no-busy-guard>Paid<span class="ta-chip__n">{{ vm.invCount('paid') }}</span></button>
+          </div>
+          <button type="button" class="ta-link mbr-inv__all" ng-click="vm.openInAccounting({number: vm.m._name})" no-busy-guard>All of {{ vm.first }}’s invoices <i class="fas fa-arrow-right"></i></button></div></div>
+        <div class="ta-list__cols"><span></span><span>Invoice</span><span>Aircraft</span><span>Date</span><span>Status</span><span class="ta-r">Amount</span><span></span></div>
+        <div class="ta-row" ng-repeat="i in vm.moneyD.invoices track by i.id" ng-class="{'ta-row--open': vm.invOpen === i.id}">
+          <button type="button" class="ta-row__main" ng-click="vm.invToggle(i)" aria-expanded="{{ vm.invOpen === i.id ? 'true' : 'false' }}" no-busy-guard>
+            <span class="ta-row__lead"><span class="ta-kind ta-kind--{{ i._k }}"><i class="fas" ng-class="i._k === 'membership' ? 'fa-id-card' : i._k === 'hire' ? 'fa-key' : 'fa-receipt'"></i></span></span>
+            <span class="ta-row__txt"><span class="ta-row__title">{{ i.title || 'Invoice' }}</span><span class="ta-row__sub">{{ i.number }}</span></span>
+            <span class="ta-row__meta"><span class="ta-ac" ng-if="i.registration">{{ i.registration }}</span><span class="ta-muted ta-desk-only" ng-if="!i.registration">—</span><span class="ta-row__date">{{ i.created_at | mcDate }}</span><span class="ta-pill ta-pill--{{ i._w[0] }}"><i class="fas {{ i._w[2] }}"></i>{{ i._w[1] }}</span></span>
+            <span class="ta-row__end ta-money">{{ vm.F.money(i.total) }}</span>
+            <span class="ta-row__acts"><span class="ta-btn ta-btn--sm ta-btn--primary" ng-if="i.st === 'issued' || i.st === 'failed'" role="button" tabindex="0" ng-click="$event.stopPropagation(); vm.take([i.id])">Take payment</span><i class="fas fa-chevron-down mbr-inv__chev" aria-hidden="true"></i></span>
+            <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+          </button>
+          <div class="ta-detail" ng-if="vm.invOpen === i.id">
+            <div class="ta-note ta-note--{{ vm.invNote(i).tone }}"><i class="fas {{ vm.invNote(i).ic }}"></i><div><b ng-if="vm.invNote(i).b">{{ vm.invNote(i).b }}</b>{{ vm.invNote(i).t }}</div></div>
+            <mc-skel n="2" ng-if="i._det === null"></mc-skel>
+            <div class="mbr-ivd" ng-if="i._det && !i._det.failed">
+              <div class="ta-panel ta-panel--white">
+                <div class="ta-panel__hd"><span class="ta-ac" ng-if="i.registration">{{ i.registration }}</span><span class="ta-kind ta-kind--sm ta-kind--{{ i._k }}" ng-if="!i.registration"><i class="fas fa-receipt"></i></span><span>{{ (i._det.flights[0] && i._det.flights[0].what) || i.title }}</span></div>
+                <dl class="ta-facts">
+                  <div class="ta-fact" ng-if="i._det.flights[0]"><dt>Flown</dt><dd>{{ i._det.flights[0].date | mcDayLong }}</dd></div>
+                  <div class="ta-fact" ng-if="i._det.flights[0].brakes_off"><dt>Brakes</dt><dd>{{ i._det.flights[0].brakes_off.slice(0, 5) }} to {{ i._det.flights[0].brakes_on.slice(0, 5) }}</dd></div>
+                  <div class="ta-fact" ng-if="i._det.flights[0].crew.instructor"><dt>Instructor</dt><dd>{{ i._det.flights[0].crew.instructor.name }}</dd></div>
+                  <div class="ta-fact"><dt>Invoice</dt><dd><span class="ta-ref">{{ i.number }}</span> · {{ i.created_at | mcDate }}</dd></div>
+                </dl>
+              </div>
+              <div class="ta-panel ta-panel--white"><div class="ta-panel__hd">Billing summary</div>
+                <table class="ta-table ta-table--plain mbr-items"><thead><tr><th>Item</th><th>Units</th><th>Each</th><th>Total</th></tr></thead>
+                  <tbody><tr ng-repeat="x in i._det.items"><td>{{ x.title }}</td><td>{{ x.units }}</td><td>{{ vm.F.money(x.each) }}</td><td>{{ vm.F.money(x.total) }}</td></tr></tbody>
+                  <tfoot><tr><td colspan="3">Total</td><td>{{ vm.F.money(i.total) }}</td></tr></tfoot></table>
+                <span class="ta-hint" ng-if="i._det.vat"><i class="fas fa-info-circle"></i> {{ +i._det.vat.amount ? 'Of which VAT ' + vm.F.money(i._det.vat.amount) : 'No VAT on this invoice' }}</span></div>
+            </div>
+            <span class="mbr-line" ng-if="i._det && i._det.failed">The billing summary could not be loaded here: open it in Accounting.</span>
+            <div class="ta-detail__foot">
+              <button type="button" class="ta-btn" ng-click="vm.pdf(i)" no-busy-guard><i class="fas fa-download"></i>Download PDF</button>
+              <button type="button" class="ta-btn" ng-click="vm.openInAccounting(i)" no-busy-guard><i class="fas fa-external-link-alt"></i>Open in Accounting</button>
+              <span class="ta-sp"></span>
+              <button type="button" class="ta-btn ta-btn--primary" ng-if="i._payable" ng-click="vm.take([i.id])" no-busy-guard><i class="fas fa-hand-holding-usd"></i>{{ i.st === 'dd' ? 'Take ' + vm.F.money(i.total) + ' now' : 'Take payment · ' + vm.F.money(i.total) }}</button>
+            </div>
+          </div>
+        </div>
+        <div ng-if="!vm.moneyD.invoices.length"><mc-empty icon="fa-file-invoice" title="Nothing here" text="No invoice matches this filter."></mc-empty></div>
+      </section>
+      <section class="ta-card" ng-if="!vm.invCount('all')"><mc-empty icon="fa-file-invoice" title="No invoices yet" text="Flights, memberships and fees for {{ vm.first }} appear here as they are invoiced."></mc-empty></section>
+    </div>
+
+    <div class="ta-stack">
+      <!-- how they pay -->
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-credit-card"></i></span><div class="ta-card__ttl"><h3>How {{ vm.first }} pays</h3><p>What is on file, and what you can use at the desk</p></div></div>
+        <div class="mbr-hows">
+          <div class="mbr-how" ng-if="vm.moneyD.mandate.on_file"><span class="ta-ic" ng-class="{'ta-ic--bad': vm.moneyD.pays_by === 'dd_failed'}"><i class="fas fa-university"></i></span>
+            <div class="mbr-how__txt"><b>Direct debit · {{ vm.m.first_name.charAt(0) }} {{ vm.m.last_name }}</b><span>{{ vm.moneyD.mandate.bank ? vm.moneyD.mandate.bank + ', account ending ' + vm.moneyD.mandate.account_ending + ' · Bacs' : 'Bacs · the bank details are for admins' }}</span></div>
+            <span class="ta-pill ta-pill--bad" ng-if="vm.moneyD.pays_by === 'dd_failed'"><i class="fas fa-times-circle"></i>Last payment refused</span><span class="ta-pill ta-pill--good" ng-if="vm.moneyD.pays_by !== 'dd_failed'"><i class="fas fa-check"></i>{{ vm.moneyD.mandate.status === 'active' ? 'Active' : 'Being set up' }}</span></div>
+          <div class="mbr-how" ng-if="vm.moneyD.card_on_file"><span class="ta-ic"><i class="far fa-credit-card"></i></span>
+            <div class="mbr-how__txt"><b>A saved card</b><span>Saved card{{ vm.moneyD.pays_by === 'card' ? ' · collects ' + vm.first + '’s invoices' : ' · for one-off payments' }}</span></div>
+            <span class="ta-pill ta-pill--good"><i class="fas fa-check"></i>{{ vm.moneyD.pays_by === 'card' ? 'Default' : 'On file' }}</span></div>
+          <div class="mbr-how mbr-how--none" ng-if="!vm.moneyD.mandate.on_file && !vm.moneyD.card_on_file"><span class="ta-ic"><i class="fas fa-ban"></i></span>
+            <div class="mbr-how__txt"><b>No payment method</b><span>{{ vm.moneyD.pays_by === 'none' && vm.noPay ? 'Staff and free memberships don’t need one.' : vm.first + ' adds a direct debit or a card in My Account.' }}</span></div></div>
+          <div class="mbr-how mbr-how--none" ng-if="vm.mach.st === 'none'"><span class="ta-ic"><i class="fas fa-cash-register"></i></span>
+            <div class="mbr-how__txt"><b>No card machine at {{ vm.clubTitle }}</b><span>To take cards in person at the desk, ask ToAviate to set one up.</span></div></div>
+          <div class="mbr-how" ng-if="vm.mach.st === 'online' || vm.mach.st === 'offline'"><span class="ta-ic" ng-class="vm.mach.st === 'online' ? 'ta-ic--good' : 'ta-ic--warn'"><i class="fas fa-cash-register"></i></span>
+            <div class="mbr-how__txt"><b>The club’s card machine</b><span>{{ vm.mach.st === 'online' ? 'At the desk, for paying in person. Take payment sends the amount to its screen.' : 'It isn’t answering. Wake it up (press a key on the reader), then try again.' }}</span></div>
+            <span class="ta-pill ta-pill--good" ng-if="vm.mach.st === 'online'"><i class="fas fa-check"></i>Online</span><span class="ta-pill ta-pill--warn" ng-if="vm.mach.st === 'offline'"><i class="fas fa-power-off"></i>Offline</span></div>
+        </div>
+      </section>
+      <!-- packages -->
+      <section class="ta-card" ng-repeat="pk in vm.pkgs">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-box-open"></i></span><div class="ta-card__ttl"><h3>{{ pk.title }}</h3><p>{{ pk.sub }}</p></div></div>
+        <div class="mbr-pkg"><div class="mbr-pkg__b" ng-repeat="b in pk.bars"><div class="mbr-pkg__n"><b>{{ vm.F.hm(b.v) }}</b><span>{{ b.k }} left of {{ vm.F.hm(b.of) }}</span></div><div class="ta-meter"><div class="ta-meter__bar" ng-attr-style="{{ b.bar }}"></div></div></div></div>
+        <span class="mbr-line">Flights use these hours before anything is invoiced.</span>
+      </section>
+    </div>
+  </div>
+
+  <!-- the club's references -->
+  <section class="ta-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calculator"></i></span><div class="ta-card__ttl"><h3>Your club’s references</h3><p>The accounting code goes on this member’s lines in the accounting export; the membership number is your own</p></div></div>
+    <div class="ta-grid-2 ta-cols--2">
+      <div class="ta-field"><label class="ta-label" for="mbr-acc">Accounting code</label><input class="ta-input" id="mbr-acc" ng-model="vm.refs.acc" placeholder="e.g. MEM-0140" maxlength="50" ng-disabled="vm.ro" autocomplete="off"></div>
+      <div class="ta-field"><label class="ta-label" for="mbr-num">Membership number <em>if your club uses them</em></label><input class="ta-input" id="mbr-num" ng-model="vm.refs.num" placeholder="e.g. 1987/114" maxlength="50" ng-disabled="vm.ro" autocomplete="off"></div>
+    </div>
+    <div class="mbr-cardfoot" ng-if="!vm.ro"><button type="button" class="ta-btn" ng-class="{'ta-btn--primary': vm.refsChanged()}" ng-disabled="!vm.refsChanged()" ng-click="vm.refsSave()">Save</button></div>
+  </section>
+</div>

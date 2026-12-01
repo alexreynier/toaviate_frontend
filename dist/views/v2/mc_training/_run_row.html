@@ -1,0 +1,88 @@
+<!-- One import › an opened row (training-import.js iDetail): what is wrong, the workbook beside ToAviate's flight, the fixes. -->
+<div class="ta-note" ng-class="r._rec && r._rec.tone === 'warn' ? 'ta-note--warn' : 'ta-note--good'" ng-if="r.state === 'in'"><i class="fas fa-check-circle"></i><div><b>This row is in.</b> {{ r._rec ? r._rec.t : r._who + ' has the flight.' }}</div></div>
+<div class="ta-note ta-note--bad" ng-if="r.state === 'failed'"><i class="fas fa-times-circle"></i><div><b>It did not go in.</b> {{ r.error || 'Try it again.' }}</div></div>
+<div class="ta-note" ng-if="r.state === 'out'"><i class="fas fa-ban"></i><div><b>Left out on purpose.</b> Nothing of this row is written. It can be put back.</div></div>
+<div class="ta-note" ng-if="r.state === 'already'"><i class="fas fa-check-double"></i><div><b>Already brought in.</b> An earlier import wrote this flight.</div></div>
+<div class="ta-note" ng-if="r.state === 'cant'"><i class="fas fa-ban"></i><div><b>{{ r._dead ? r._dead.label : 'Can’t go in' }}, so it can’t go in.</b></div></div>
+<div class="ta-note ta-note--warn" ng-repeat="k in r._look" ng-show="r.state === 'need'" data-issue="{{ k }}"><i class="fas {{ vm.ICON[k] || 'fa-search' }}"></i><div><b>{{ (r.reasons | filter:{key: k})[0].label }}.</b> {{ vm.says(k) }}.</div></div>
+<!-- the training record it will get, or why none (record_plan, 22 Nov 2026) -->
+<div class="ta-note" data-slot="record" ng-if="r._rec && r.state !== 'in' && !r._ch" ng-class="{'ta-note--warn': r._rec.tone === 'warn', 'ta-note--info': r._rec.tone === 'info'}"><i class="fas {{ r._rec.ic }}"></i><div>{{ r._rec.t }}</div></div>
+<!-- Choose the lesson (22 Nov 2026): why, the suggestion (used only when pressed), the lessons it could be, or none -->
+<div class="mct-res mct-lesson" data-slot="lesson" ng-if="r._ch && (r.state === 'need' || r.state === 'ready' || r.state === 'failed')">
+  <div class="mct-res__hd"><b>Which lesson was it?</b><small>{{ r._ch.why }}</small></div>
+  <div class="mct-lesson__sug" data-slot="suggestion" ng-if="r._sug"><i class="fas fa-lightbulb"></i>
+    <span><b>Suggested: {{ r._sug.title }}</b><small>{{ r._sug.why }}</small></span>
+    <button type="button" class="ta-btn ta-btn--primary ta-btn--sm" ng-click="vm.useLesson(r, r._sug.id)" ng-disabled="r._busy"><i class="fas fa-check"></i>Use it</button></div>
+  <div class="mct-lesson__opts" ng-if="r._few" role="group" aria-label="The lessons it could be">
+    <button type="button" class="ta-btn mct-lesson__opt" ng-repeat="l in r._cands track by l.v" ng-click="vm.useLesson(r, l.v)" ng-disabled="r._busy"><span>{{ l.t }}</span><small>{{ l.s }}</small></button></div>
+  <div class="ta-field" ng-if="!r._few && r._cands.length"><label class="ta-label" for="mct-l-{{ r.id }}">The lesson</label>
+    <mc-pick ng-model="vm.pick[r.id]" list="r._cands" pick-id="mct-l-{{ r.id }}" on-change="vm.useLesson(r, value)" noun="lesson" icon="fa-book-open" placeholder="Choose the lesson" wide></mc-pick></div>
+  <button type="button" class="ta-link mct-lesson__none" ng-click="vm.noLesson(r)" ng-disabled="r._busy"><i class="fas fa-ban"></i>None of these: no training record</button>
+</div>
+<div class="ta-note" data-slot="chosen" ng-if="(r._chosen || r._none) && r.state !== 'in'"><i class="fas" ng-class="r._none ? 'fa-ban' : 'fa-book-open'"></i>
+  <div>{{ r._none ? 'You chose no training record for this row.' : 'Lesson chosen in the review: ' + r._chosen + '.' }} <button type="button" class="ta-link" ng-click="vm.clearLesson(r)" ng-disabled="r._busy">Undo</button></div></div>
+<div class="ta-note ta-note--info" data-slot="pair" ng-if="r._split && (r.state === 'need' || r.state === 'ready')"><i class="fas fa-cut"></i><div><b>Two rows, one tracker flight.</b> This row is half {{ r._split.leg }} of a lesson and a solo in the same flight<span ng-if="r._ot"> ({{ r._ot.brakes_off }} → {{ r._ot.brakes_on }})</span>. Putting them in splits the flight in two.</div></div>
+
+<div class="mct-cmp">
+  <div class="mct-cmp__col"><span class="ta-sec-k"><i class="fas fa-file-excel"></i> In the workbook, row {{ r.import_key }}</span>
+    <div class="mct-cmp__c"><span>Flown</span><b>{{ r.flight_date | mcDayLong }}</b></div>
+    <div class="mct-cmp__c" ng-class="{'mct-cmp__c--bad': r._look.indexOf('unknown_aircraft') > -1}"><span>Aircraft</span><b><span class="ta-ref">{{ r.registration || 'None given' }}</span></b></div>
+    <div class="mct-cmp__c" ng-class="{'mct-cmp__c--bad': !r.new_times.brakes_off}"><span>Brakes off to on</span><b>{{ r.new_times.brakes_off ? r.new_times.brakes_off + ' → ' + r.new_times.brakes_on : 'None given' }}</b></div>
+    <div class="mct-cmp__c" ng-class="{'mct-cmp__c--bad': !r._found}"><span>Student</span><b>{{ r._who }} <small ng-if="r.student_kind === 'trial'">no student record is made</small><small ng-if="!r._found">not found</small></b></div>
+    <div class="mct-cmp__c" ng-class="{'mct-cmp__c--bad': !r.instructor_user_id && r.instructor_name && !r._hire}"><span>Instructor</span><b>{{ r._ins }} <small ng-if="!r.instructor_user_id && r.instructor_name && !r._hire">not found</small><small ng-if="r._hire">no instructor on board</small></b></div>
+    <div class="mct-cmp__c"><span>What was taught</span><b>{{ r.exercise || 'Nothing said' }} <small ng-if="r.lesson_title">filed as {{ r.lesson_title }}</small><small ng-if="r.exercise && !r.lesson_title && r.course_title">kept as a note on {{ r.course_title }}; no lesson fits</small><small ng-if="r.exercise && !r.lesson_title && !r.course_title && r.record_plan !== 'trial'">kept as a note on the flight</small></b></div>
+  </div>
+  <i class="fas fa-arrows-alt-h mct-cmp__vs" aria-hidden="true"></i>
+  <div class="mct-cmp__col"><span class="ta-sec-k"><i class="fas fa-satellite-dish"></i> {{ r._ot ? 'The flight ToAviate has' : 'No flight like it in ToAviate' }}</span>
+    <div class="mct-cmp__c" ng-if="r._ot"><span>Brakes off to on</span><b>{{ r._ot.brakes_off }} → {{ r._ot.brakes_on }} <small>{{ r._ot.has_fox_data ? 'from the tracker' : 'on the flight' }}</small></b></div>
+    <div class="mct-cmp__c" ng-if="r._ot" ng-class="{'mct-cmp__c--bad': r._look.indexOf('time_review') > -1}"><span>Compared</span><b>{{ r._delta === 0 ? 'The same times' : r._delta != null ? r._delta + ' minutes apart' : 'Not compared' }} <small ng-if="r._delta >= 50 && r._delta <= 70">about an hour: a clock set to the wrong time zone?</small></b></div>
+    <div class="mct-cmp__c"><span>What happens</span><b>
+      <span ng-if="r.state === 'in'">Flight <span class="ta-ref">#{{ r.applied_pls_id }}</span> {{ r._ot ? (r.applied_training_record_id ? 'has its student, instructor and record' : 'has its student and instructor') : 'was made from this row' }}</span>
+      <span ng-if="r.state !== 'in' && r._ot">The workbook’s people{{ r.record_plan === 'record' ? ' and record go' : ' go' }} onto flight <span class="ta-ref">#{{ r._pls }}</span>. The tracker’s times and recording are kept.</span>
+      <span ng-if="r.state !== 'in' && !r._ot">{{ r._look.indexOf('unknown_aircraft') > -1 ? 'Nothing, until the aircraft is in the fleet' : 'A new flight is made from this row, with these times' }}</span></b></div>
+  </div>
+</div>
+
+<!-- who is “NAME”? (a student or an instructor the workbook names) -->
+<div class="mct-res" data-slot="fix" ng-if="vm.fix.id === r.id">
+  <div class="mct-res__hd"><b>Who is “{{ vm.fix.kind === 'student' ? (r.first_name + ' ' + r.last_name) : r.instructor_name }}”?</b><button type="button" class="ta-link" ng-click="vm.fixOpen(null)" no-busy-guard>Close</button></div>
+  <mc-pick ng-model="vm.fix.val" on-search="vm.findPeople(q)" on-change="vm.fixPick(r, value)" noun="{{ vm.fix.kind === 'student' ? 'member' : 'instructor' }}" icon="fa-user" placeholder="{{ vm.fix.kind === 'student' ? 'Search every member' : 'Search the instructors' }}" wide more="Type a name or an email"></mc-pick>
+  <label class="ta-check"><input type="checkbox" ng-model="vm.fix.all" no-busy-guard><span>Use them for every row that says “{{ vm.fix.kind === 'student' ? (r.first_name + ' ' + r.last_name) : r.instructor_name }}”</span></label>
+  <button type="button" class="ta-link mct-res__new" ng-if="vm.fix.kind === 'student'" ng-click="vm.fixNew(r)" no-busy-guard><i class="fas fa-user-plus"></i>They are not a member: add them as a temporary member</button>
+</div>
+
+<!-- change what the row says (only this import's copy; the workbook file is not touched) -->
+<div class="mct-res" data-slot="rowedit" ng-if="vm.edit.id === r.id">
+  <div class="mct-res__hd"><b>Change what row {{ r.import_key }} says</b><small>Only this import’s copy of the row changes. The workbook file is not touched.</small></div>
+  <div class="mct-mvgrid">
+    <div class="ta-field"><span class="ta-label">Flown</span><ta-date-picker ng-model="vm.edit.date" format="short" block="true"></ta-date-picker></div>
+    <div class="ta-field"><label class="ta-label" for="mct-e-reg">Aircraft</label><mc-ac-pick ng-model="vm.edit.reg" list="vm.acList" pick-id="mct-e-reg" free="Not one of the club’s aircraft" wide></mc-ac-pick></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.edit.err}"><label class="ta-label" for="mct-e-off">Brakes off</label><input class="ta-input" id="mct-e-off" ng-model="vm.edit.off" placeholder="HH:MM" inputmode="numeric" maxlength="5" autocomplete="off"></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.edit.err}"><label class="ta-label" for="mct-e-on">Brakes on</label><input class="ta-input" id="mct-e-on" ng-model="vm.edit.on" placeholder="HH:MM" inputmode="numeric" maxlength="5" autocomplete="off"></div>
+    <div class="ta-field"><span class="ta-label">Landings</span><span class="ta-stepper ta-stepper--joined"><button type="button" class="ta-stepper__b" ng-click="vm.ldg(-1)" ng-disabled="vm.edit.ldg <= 0" aria-label="One fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.edit.ldg }}</span><button type="button" class="ta-stepper__b" ng-click="vm.ldg(1)" aria-label="One more" no-busy-guard><i class="fas fa-plus"></i></button></span></div>
+    <div class="ta-field"><label class="ta-label" for="mct-e-cap">Flown as</label><mc-pick ng-model="vm.edit.cap" list="vm.capList" pick-id="mct-e-cap" noun="role" icon="fa-user-tag" wide></mc-pick></div>
+  </div>
+  <span class="ta-field__msg" ng-if="vm.edit.err">{{ vm.edit.err }}</span>
+  <div class="mct-res__btns"><button type="button" class="ta-btn ta-btn--primary" id="mct-e-save" ng-click="vm.editGo(r)" ng-disabled="vm.edit.busy"><i class="fas fa-check"></i>Save the row</button><button type="button" class="ta-btn" ng-click="vm.editOpen(null)" no-busy-guard>Cancel</button></div>
+</div>
+
+<span class="ta-field__msg" ng-if="r._err">{{ r._err }}</span>
+<div class="ta-detail__foot" ng-if="r.state !== 'cant' && r.state !== 'already'">
+  <button type="button" class="ta-btn" ng-if="r.state === 'in' && r.applied_pls_id" ng-click="vm.openFlight(r)" no-busy-guard><i class="fas fa-play-circle"></i>Open the flight</button>
+  <button type="button" class="ta-btn ta-btn--primary" ng-if="r.state === 'out'" ng-click="vm.back(r)" ng-disabled="r._busy"><i class="fas fa-undo"></i>Put it back</button>
+  <button type="button" class="ta-btn ta-btn--primary" ng-if="r.state === 'failed'" ng-click="vm.retry(r)"><i class="fas fa-redo"></i>Try it again</button>
+  <button type="button" class="ta-btn" ng-if="r.state === 'failed'" ng-click="vm.out(r)" ng-disabled="r._busy">Leave it out</button>
+  <span class="mct-contents" ng-if="r.state === 'need' || r.state === 'ready'">
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('time_review') > -1 && r._pls" ng-click="vm.same(r)" ng-disabled="r._busy"><i class="fas fa-link"></i>It is this flight</button>
+    <button type="button" class="ta-btn" ng-if="r._look.indexOf('time_review') > -1" ng-click="vm.fresh(r)" ng-disabled="r._busy"><i class="fas fa-plus"></i>It is another flight: make a new one</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('student_unresolved') > -1 && vm.fix.id !== r.id" ng-click="vm.fixOpen(r, 'student')" no-busy-guard><i class="fas fa-user-tag"></i>Find the student</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('instructor_unresolved') > -1 && vm.fix.id !== r.id" ng-click="vm.fixOpen(r, 'instructor')" no-busy-guard><i class="fas fa-user-tie"></i>Find the instructor</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('unknown_aircraft') > -1" ng-click="vm.addPlane()" no-busy-guard><i class="fas fa-plane"></i>Add {{ r.registration }} to the fleet</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r.state === 'ready'" ng-click="vm.apply(r)"><i class="fas fa-check"></i>{{ r._split && r._split.partner_row_id ? 'Put both rows in' : 'Put this row in' }}</button>
+    <button type="button" class="ta-btn" ng-if="r._ot && r._look.indexOf('time_review') < 0 && !r._split" ng-click="vm.fresh(r)" ng-disabled="r._busy"><i class="fas fa-unlink"></i>Not this flight: make a new one</button>
+    <button type="button" class="ta-btn" ng-if="r._split" ng-click="vm.unsplit(r)" ng-disabled="r._busy"><i class="fas fa-unlink"></i>They are two separate flights</button>
+    <button type="button" class="ta-btn" ng-if="vm.edit.id !== r.id" ng-click="vm.editOpen(r)" no-busy-guard><i class="fas fa-pen"></i>Change what the row says</button>
+    <span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.out(r)" ng-disabled="r._busy"><i class="fas fa-ban"></i>Leave it out</button>
+  </span>
+</div>

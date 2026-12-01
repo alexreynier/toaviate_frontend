@@ -1,0 +1,88 @@
+<!-- "Renew now" (owner, 23 Nov 2026, N45) — one dialog for the Memberships page and the Membership page.
+     vm.rn = MembershipRenewV2.make(…) (js/v2/memberships/memberships.js); vm.rn.dlg = { stage: ask | busy | done | stop, o: the server's offer, … }.
+     It asks first (before and after, the amount, what the account credit covers, how it is paid), then the runway while the one
+     request runs, then what happened in the server's own words. The page never sends an amount or a date. -->
+<div class="ta-dlg-scrim" ng-if="vm.rn.dlg" mem-portal ta-esc="vm.rn.close()" data-e2e="mem-rn-dlg" ng-click="vm.rn.close()" no-busy-guard>
+  <div class="ta-dlg mem-rn" role="dialog" aria-modal="true" aria-labelledby="mem-rn-t" ng-click="$event.stopPropagation()" no-busy-guard>
+    <!-- the same header as the page's other dialog (_gcl_dialog.html): the icon tile is drawn for the gradient header -->
+    <div class="ta-dlg__hd ta-dlg__hd--alert">
+      <div class="ta-dlg__grab"></div>
+      <span class="ta-dlg__ic" aria-hidden="true"><i class="fas fa-sync-alt"></i></span>
+      <div>
+        <div class="ta-dlg__title" id="mem-rn-t">{{ vm.rn.dlg.stage === 'done' ? vm.rn.dlg.head : 'Renew your membership' }}</div>
+        <div class="ta-dlg__sub">{{ vm.rn.dlg.o.membership }} · {{ vm.rn.dlg.title }}</div>
+      </div>
+      <button type="button" class="ta-dlg__x" ng-click="vm.rn.close()" ng-disabled="vm.rn.dlg.stage === 'busy'" aria-label="Close">×</button>
+    </div>
+
+    <!-- ask first -->
+    <div class="ta-dlg__body" ng-if="vm.rn.dlg.stage === 'ask'">
+      <div class="ta-note ta-note--bad" ng-if="vm.rn.dlg.o.undone" data-e2e="mem-rn-undone"><i class="fas fa-undo" aria-hidden="true"></i><div>{{ vm.rn.dlg.o.undone.words }}</div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.rn.dlg.o.state === 'to_pay'"><i class="fas fa-file-invoice" aria-hidden="true"></i><div>Invoice {{ vm.rn.dlg.o.invoice.number }} for this renewal is waiting to be paid. Paying it here renews your membership at once.</div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.rn.dlg.note" role="alert" data-e2e="mem-rn-changed"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div>{{ vm.rn.dlg.note }}</div></div>
+
+      <div class="mem-rn__ba" data-e2e="mem-rn-ba">
+        <div class="mem-rn__side"><span class="mem-rn__k">{{ vm.rn.dlg.ended ? 'Ended' : 'Ends now' }}</span><b class="ta-num">{{ vm.rn.dlg.endsTxt }}</b></div>
+        <span class="mem-rn__arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+        <div class="mem-rn__side mem-rn__side--to"><span class="mem-rn__k">After renewing</span><b class="ta-num">{{ vm.rn.dlg.newTxt }}</b></div>
+      </div>
+      <p class="mem-rn__say">The new period starts on {{ vm.rn.dlg.endsTxt }}, the day {{ vm.rn.dlg.ended ? 'the last one ended' : 'this one ends' }}, so {{ vm.rn.dlg.ended ? 'it is counted from then' : 'renewing today costs you no days' }}.</p>
+
+      <div class="mem-rn__sum">
+        <span>{{ vm.rn.dlg.o.invoice ? 'Invoice ' + vm.rn.dlg.o.invoice.number : vm.rn.dlg.o.membership + ' membership' }}</span>
+        <b class="ta-money" data-e2e="mem-rn-amount">{{ vm.rn.dlg.amountTxt }}</b>
+      </div>
+
+      <div class="mem-rn__ways" role="radiogroup" aria-label="How to pay" ng-if="!vm.rn.dlg.o.free">
+        <button type="button" class="ta-opt" role="radio" ng-repeat="x in vm.rn.dlg.opts track by x.id" ng-class="{'ta-opt--on': vm.rn.dlg.pick.id === x.id}"
+                aria-checked="{{ vm.rn.dlg.pick.id === x.id }}" ng-click="vm.rn.choose(x)" data-e2e="mem-rn-way" data-way="{{ x.key }}" no-busy-guard>
+          <span class="ta-opt__ic" aria-hidden="true"><i class="{{ x.ic }}"></i></span>
+          <span><span class="ta-opt__t">{{ x.t }}</span><span class="ta-opt__s">{{ x.s }}</span></span>
+          <span class="ta-opt__dot"></span>
+        </button>
+      </div>
+      <p class="mem-rn__how" ng-if="vm.rn.dlg.how" data-e2e="mem-rn-how">{{ vm.rn.dlg.how }}</p>
+      <!-- 24 Nov 2026 (owner): while direct debits are not being collected, their direct debit is not one of the ways -->
+      <p class="mem-rn__say" ng-if="vm.rn.dlg.o.dd_off" data-e2e="mem-rn-ddoff"><i class="fas fa-university" aria-hidden="true"></i> Your direct debit can't be used to renew just now, so it isn't offered here.</p>
+      <div class="ta-note ta-note--bad" ng-if="vm.rn.dlg.err" role="alert" data-e2e="mem-rn-err"><i class="fas fa-times-circle" aria-hidden="true"></i><div>{{ vm.rn.dlg.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.rn.dlg.stage === 'ask'">
+      <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.rn.close()">Not now</button>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.rn.go()" data-e2e="mem-rn-go" no-busy-guard><i class="fas fa-sync-alt" aria-hidden="true"></i>{{ vm.rn.dlg.cta }}</button>
+    </div>
+
+    <!-- the one request runs -->
+    <div class="ta-dlg__body mem-rn__run" ng-if="vm.rn.dlg.stage === 'busy'" aria-live="polite">
+      <ta-runway steps="vm.rn.dlg.steps" step="vm.rn.dlg.step"></ta-runway>
+    </div>
+
+    <!-- what happened, in the server's words -->
+    <div class="ta-dlg__body" ng-if="vm.rn.dlg.stage === 'done'" data-e2e="mem-rn-result" data-outcome="{{ vm.rn.dlg.res.outcome }}">
+      <div class="mem-rn__res mem-rn__res--{{ vm.rn.dlg.tone }}">
+        <span class="mem-rn__resic" aria-hidden="true"><i class="fas {{ vm.rn.dlg.icon }}"></i></span>
+        <p role="status">{{ vm.rn.dlg.res.words }}</p>
+      </div>
+      <dl class="ta-facts ta-facts--3" ng-if="vm.rn.dlg.res.outcome === 'renewed' || vm.rn.dlg.res.outcome === 'with_bank'">
+        <div class="ta-fact"><dt>Now runs to</dt><dd class="ta-num">{{ vm.rn.dlg.resEnds }}</dd></div>
+        <div class="ta-fact" ng-if="vm.rn.dlg.paidTxt"><dt>{{ vm.rn.dlg.res.outcome === 'with_bank' ? 'How' : 'Paid' }}</dt><dd>{{ vm.rn.dlg.paidTxt }}</dd></div>
+        <div class="ta-fact" ng-if="vm.rn.dlg.res.invoice"><dt>Invoice</dt><dd><span class="ta-ref">{{ vm.rn.dlg.res.invoice.number }}</span></dd></div>
+      </dl>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.rn.dlg.stage === 'done'">
+      <button type="button" class="ta-btn ta-btn--quiet" ng-if="vm.rn.dlg.res.outcome === 'refused' && vm.rn.dlg.res.offer.can" ng-click="vm.rn.again()" no-busy-guard>Look again</button>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': !(vm.rn.dlg.res.outcome === 'declined' || vm.rn.dlg.res.outcome === 'action_required')}" ng-click="vm.rn.close()" data-e2e="mem-rn-done" no-busy-guard>{{ vm.rn.dlg.res.outcome === 'renewed' || vm.rn.dlg.res.outcome === 'with_bank' ? 'Done' : 'Close' }}</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.rn.dlg.res.outcome === 'declined' || vm.rn.dlg.res.outcome === 'action_required'" ng-click="vm.rn.toInvoices()" data-e2e="mem-rn-pay" no-busy-guard>Pay the invoice<i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+    </div>
+
+    <!-- it can't be renewed here after all -->
+    <div class="ta-dlg__body" ng-if="vm.rn.dlg.stage === 'stop'">
+      <div class="ta-note ta-note--bad" role="alert" data-e2e="mem-rn-stop"><i class="fas fa-times-circle" aria-hidden="true"></i><div>{{ vm.rn.dlg.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.rn.dlg.stage === 'stop'">
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.rn.close()" no-busy-guard>Close</button>
+    </div>
+  </div>
+</div>

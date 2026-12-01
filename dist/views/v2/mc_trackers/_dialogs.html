@@ -1,0 +1,167 @@
+<!-- Trackers dialogs (McTrackersController): Tell ToAviate · ToAviate staff: close a message · ToAviate staff: fit, move, take out.
+     ta-base .ta-dlg-scrim > .ta-dlg (a sheet on phones); the footer of a long dialog stays in reach (.mtk-dlg .ta-dlg__ft). -->
+
+<!-- ══ Tell ToAviate ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'tell'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide mtk-dlg" role="dialog" aria-modal="true" aria-labelledby="mtk-tl-t" ng-click="$event.stopPropagation()" data-e2e="mtk-tell-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-comment-medical"></i>Tell ToAviate</div>
+      <div class="ta-dlg__title" id="mtk-tl-t">{{ vm.tl.stage === 'busy' ? 'Sending it to ToAviate' : vm.tl.title }}</div>
+      <div class="ta-dlg__sub">{{ vm.tl.stage === 'busy' ? vm.tl.title : 'ToAviate fits, moves and swaps trackers. Tell them, and they do it.' }}</div></div>
+    <div class="ta-dlg__body" ng-if="vm.tl.stage === 'busy'"><ta-runway steps="vm.tl.steps" step="vm.tl.step"></ta-runway></div>
+    <div class="ta-dlg__body" ng-if="vm.tl.stage !== 'busy'">
+      <div class="ta-field" ng-if="vm.tl.pick && vm.hasTrackers" ng-class="{'ta-field--error': vm.tl.err === 'tracker'}">
+        <label class="ta-label" for="mtk-tl-tracker">Which tracker</label>
+        <mc-pick ng-model="vm.tl.tid" list="vm.trackerOpts" none="None in particular" placeholder="None in particular" noun="tracker" icon="fa-satellite-dish"
+                 pick-id="mtk-tl-tracker" error="vm.tl.err === 'tracker'" on-change="vm.tellPick()"></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.tl.err === 'tracker'">Choose the tracker it is about</span>
+      </div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.tl.err === 'kind'}">
+        <span class="ta-label" id="mtk-tl-kind">What is it about</span>
+        <div class="mtk-opts" role="radiogroup" aria-labelledby="mtk-tl-kind">
+          <button type="button" class="ta-opt" ng-repeat="k in vm.tl.kinds track by k.k" ng-class="{'ta-opt--on': vm.tl.kind === k.k}" role="radio" aria-checked="{{ vm.tl.kind === k.k ? 'true' : 'false' }}" ng-click="vm.tellKind(k.k)" no-busy-guard data-e2e="mtk-kind-{{ k.k }}">
+            <span class="ta-opt__ic"><i class="fas {{ k.ic }}"></i></span><span><span class="ta-opt__t">{{ k.t }}</span><span class="ta-opt__s">{{ k.s }}</span></span><span class="ta-opt__dot"></span></button>
+        </div>
+        <span class="ta-field__msg" ng-if="vm.tl.err === 'kind'">Choose the nearest one</span>
+      </div>
+      <div class="ta-field" ng-if="vm.tl.need" ng-class="{'ta-field--error': vm.tl.err === 'reg'}">
+        <label class="ta-label" for="mtk-tl-reg">Which aircraft is it in now <em>if you know</em></label>
+        <mc-ac-pick ng-model="vm.tl.reg" list="vm.tl.acs" key="id" pick-id="mtk-tl-reg" error="vm.tl.err === 'reg'" on-change="vm.tellReg()"></mc-ac-pick>
+        <span class="ta-field__msg" ng-if="vm.tl.err === 'reg'">{{ vm.tl.errMsg || 'Choose the aircraft' }}</span>
+        <span class="ta-hint" ng-if="vm.tl.err !== 'reg' && vm.tl.otherHint">{{ vm.tl.otherHint }}</span>
+      </div>
+      <div class="ta-field" ng-class="{'ta-field--error': vm.tl.err === 'text'}">
+        <label class="ta-label" for="mtk-tl-text">A few words <span class="ta-req" ng-if="vm.tl.kind === 'other'">Required</span><em ng-if="vm.tl.kind !== 'other'">optional</em></label>
+        <textarea class="ta-textarea" id="mtk-tl-text" rows="2" maxlength="2000" placeholder="{{ vm.tl.ph }}" ng-model="vm.tl.text" ng-change="vm.tl.err === 'text' && (vm.tl.err = null)"></textarea>
+        <span class="ta-field__msg" ng-if="vm.tl.err === 'text'">{{ vm.tl.errMsg || 'Say what it is about' }}</span>
+      </div>
+      <div class="mtk-fields">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.tl.err === 'name'}">
+          <label class="ta-label" for="mtk-tl-name">Who ToAviate should ring, if they need to</label>
+          <input class="ta-input" id="mtk-tl-name" maxlength="120" ng-model="vm.tl.name" ng-change="vm.tl.err === 'name' && (vm.tl.err = null)" autocomplete="name">
+          <span class="ta-field__msg" ng-if="vm.tl.err === 'name'">A name</span>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.tl.err === 'phone'}">
+          <label class="ta-label" for="mtk-tl-phone">On</label>
+          <input class="ta-input" id="mtk-tl-phone" inputmode="tel" maxlength="40" ng-model="vm.tl.phone" ng-change="vm.tl.err === 'phone' && (vm.tl.err = null)" autocomplete="tel" placeholder="A phone number">
+          <span class="ta-field__msg" ng-if="vm.tl.err === 'phone'">A phone number</span>
+        </div>
+      </div>
+      <div class="ta-panel" ng-if="vm.tl.facts.length"><div class="ta-panel__hd"><i class="fas fa-paperclip"></i>ToAviate gets these with your message</div>
+        <dl class="ta-facts ta-facts--3"><div class="ta-fact" ng-repeat="f in vm.tl.facts"><dt>{{ f[0] }}</dt><dd ng-bind-html="f[1]"></dd></div></dl></div>
+      <mc-effects items="vm.tl.effects"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.tl.stage !== 'busy'"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.tellGo()" data-e2e="mtk-tell-go"><i class="fas fa-paper-plane"></i>Tell ToAviate</button></div>
+  </div>
+</div>
+
+<!-- ══ ToAviate staff: close a message, with the line the club will see ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'close'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg mtk-dlg" role="dialog" aria-modal="true" aria-labelledby="mtk-cl-t" ng-click="$event.stopPropagation()" data-e2e="mtk-close-dlg">
+    <div class="ta-dlg__hd" style="--edge: var(--ta-good)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-user-shield"></i>ToAviate staff only · close a message</div>
+      <div class="ta-dlg__title" id="mtk-cl-t">{{ vm.cl.x.ref }}<span ng-if="vm.cl.t"> · {{ vm.cl.t._label }}</span></div>
+      <div class="ta-dlg__sub">{{ vm.cl.x.by.name }} · {{ vm.cl.x.at | mcDay }} · {{ vm.cl.x.about }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.cl.err}">
+        <label class="ta-label" for="mtk-cl-line">What was done <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="mtk-cl-line" maxlength="160" placeholder="One line the club will read" ng-model="vm.cl.line" ng-change="vm.cl.err = false">
+        <span class="ta-field__msg" ng-if="vm.cl.err">Say in a line what was done: the club sees it</span>
+      </div>
+      <mc-effects items="vm.cl.effects"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.staffCloseGo()" ng-disabled="vm.cl.busy" data-e2e="mtk-close-go"><i class="fas fa-check"></i>Close it and tell the club</button></div>
+  </div>
+</div>
+
+<!-- ══ ToAviate staff: fit, move, take out (a dry run first: the server's own plan) ══ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'move'" ng-click="vm.closeDlg()">
+  <div class="ta-dlg ta-dlg--wide mtk-dlg" role="dialog" aria-modal="true" aria-labelledby="mtk-mv-t" ng-click="$event.stopPropagation()" data-e2e="mtk-move-dlg">
+    <!-- done -->
+    <div class="ta-dlg__hd" style="--edge: var(--ta-good)" ng-if="vm.mv.stage === 'done'"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.mvDone()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-check"></i>Done</div><div class="ta-dlg__title" id="mtk-mv-t">{{ vm.mv.res.title }}</div><div class="ta-dlg__sub">{{ vm.mv.res.when }}</div></div>
+    <div class="ta-dlg__body" ng-if="vm.mv.stage === 'done'"><div class="mtk-result"><span class="mtk-result__ic"><i class="fas fa-check"></i></span><mc-effects items="vm.mv.res.list"></mc-effects></div></div>
+    <div class="ta-dlg__ft" ng-if="vm.mv.stage === 'done'"><a class="ta-btn" ng-if="vm.mv.res.moved" ui-sref="dashboard.my_account.claim_a_flight"><i class="fas fa-hand-paper"></i>See them in Claim a Flight</a><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.mvDone()" no-busy-guard data-e2e="mtk-move-done"><i class="fas fa-check"></i>Done</button></div>
+
+    <!-- busy -->
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)" ng-if="vm.mv.stage === 'busy'"><div class="ta-dlg__grab"></div>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-exchange-alt"></i>Trackers</div><div class="ta-dlg__title">{{ vm.mv.plan._button }}</div><div class="ta-dlg__sub">One moment</div></div>
+    <div class="ta-dlg__body" ng-if="vm.mv.stage === 'busy'"><ta-runway steps="vm.mv.steps" step="vm.mv.step"></ta-runway></div>
+
+    <!-- the form -->
+    <div class="ta-dlg__hd" style="--edge: var(--ta-zone)" ng-if="vm.mv.stage === 'form'"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-user-shield"></i>{{ vm.mv.t ? vm.mv.eyebrow : 'ToAviate staff only · fit or move a tracker' }}</div>
+      <div class="ta-dlg__title" id="mtk-mv-t">{{ vm.mv.title }}</div>
+      <div class="ta-dlg__sub">{{ vm.mv.t ? 'Clubs do not see this. Set where it is, so each flight goes to the right aircraft' : 'Clubs do not see this. Choose one to begin' }}</div></div>
+    <div class="ta-dlg__body" ng-if="vm.mv.stage === 'form'">
+      <div class="ta-field" ng-if="vm.mv.pick">
+        <label class="ta-label" for="mtk-mv-tracker">Which tracker</label>
+        <mc-pick ng-model="vm.mv.tid" list="vm.trackerOpts" noun="tracker" icon="fa-satellite-dish" pick-id="mtk-mv-tracker" on-change="vm.mvPick()"></mc-pick>
+      </div>
+      <div class="mtk-stack" ng-if="vm.mv.t">
+        <div class="ta-field" ng-if="vm.mv.t.plane_id"><span class="ta-label">What happened</span>
+          <div class="ta-seg ta-seg--row" style="--seg-n: 2" role="radiogroup" aria-label="What happened">
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.mv.mode === 'move'}" role="radio" aria-checked="{{ vm.mv.mode === 'move' ? 'true' : 'false' }}" ng-click="vm.mvMode('move')" no-busy-guard><i class="fas fa-exchange-alt"></i>It went into another aircraft</button>
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.mv.mode === 'out'}" role="radio" aria-checked="{{ vm.mv.mode === 'out' ? 'true' : 'false' }}" ng-click="vm.mvMode('out')" no-busy-guard data-e2e="mtk-mode-out"><i class="fas fa-sign-out-alt"></i>It came out</button>
+          </div></div>
+        <div class="ta-field" ng-if="vm.mv.mode !== 'out'" ng-class="{'ta-field--error': vm.mv.err === 'target'}">
+          <label class="ta-label" for="mtk-mv-ac">Which aircraft is it in{{ vm.mv.t.plane_id ? ' now' : '' }} <span class="ta-req">Required</span></label>
+          <mc-ac-pick ng-model="vm.mv.target" list="vm.mv.acs" key="id" pick-id="mtk-mv-ac" error="vm.mv.err === 'target'" on-change="vm.mvChanged()"></mc-ac-pick>
+          <span class="ta-field__msg" ng-if="vm.mv.err === 'target'">{{ vm.mv.errMsg || 'Choose the aircraft' }}</span>
+        </div>
+        <!-- the aircraft still has a tracker: a swap, never a second one in the same aircraft (owner, 22 Nov 2026, N3) -->
+        <div class="ta-note ta-note--info mtk-fitted" ng-if="vm.mv.fitted && vm.mv.err !== 'target'" data-e2e="mtk-fitted"><i class="fas fa-sync-alt"></i>
+          <div><b>{{ vm.mv.fitted.reg }} still has {{ vm.mv.fitted.lbl }} fitted.</b>
+            <span ng-if="vm.mv.fitted.two">This is a swap: the two change places at the same moment, so {{ vm.mv.fitted.lbl }} goes into {{ vm.mv.fitted.home }}.</span>
+            <span ng-if="!vm.mv.fitted.two">This is a swap: {{ vm.mv.fitted.lbl }} comes out at the moment {{ vm.mv.t._label }} goes in, and becomes “Not fitted”. An aircraft never has two trackers at once.</span></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mv.err === 'time' || vm.mv.err === 'future' || vm.mv.err === 'early' || vm.mv.err === 'overlap'}"><span class="ta-label">When did it happen</span>
+          <div class="ta-seg ta-seg--row" style="--seg-n: 2" role="radiogroup" aria-label="When did it happen">
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.mv.whenK === 'now'}" role="radio" aria-checked="{{ vm.mv.whenK === 'now' ? 'true' : 'false' }}" ng-click="vm.mvWhen('now')" no-busy-guard><i class="fas fa-clock"></i>Just now</button>
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.mv.whenK === 'earlier'}" role="radio" aria-checked="{{ vm.mv.whenK === 'earlier' ? 'true' : 'false' }}" ng-click="vm.mvWhen('earlier')" no-busy-guard data-e2e="mtk-when-earlier"><i class="fas fa-history"></i>Earlier</button>
+          </div>
+          <div class="mtk-when mc-gap-t" ng-if="vm.mv.whenK === 'earlier'">
+            <div class="mtk-when__row"><span class="ta-label">On</span><ta-date-picker ng-model="vm.mv.day" format="short" options="vm.dayOpts"></ta-date-picker></div>
+            <div class="mtk-when__row"><ta-time ng-model="vm.mv.time" input-id="mtk-mv-time" label="At, club time" format="HH:mm" step="1" early="0" min="vm.mv.minTime"></ta-time></div>
+          </div>
+          <span class="ta-field__msg" ng-if="vm.mv.err === 'time' || vm.mv.err === 'future' || vm.mv.err === 'early' || vm.mv.err === 'overlap'" data-e2e="mtk-when-err">{{ vm.mv.errMsg }}</span>
+          <!-- the earliest moment allowed, in words, with one press to use it (owner, 22 Nov 2026, N3) -->
+          <div class="mtk-min" ng-if="vm.mv.min && vm.mv.err !== 'overlap'" data-e2e="mtk-min"><i class="fas fa-history" aria-hidden="true"></i>
+            <span class="mtk-min__t">{{ vm.mv.min.text }}</span>
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mvUseMin()" no-busy-guard data-e2e="mtk-use-min">{{ vm.mv.min.use }}</button></div>
+          <div class="mtk-min mtk-min--bare" ng-if="vm.mv.min && vm.mv.err === 'overlap'"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mvUseMin()" no-busy-guard data-e2e="mtk-use-min">{{ vm.mv.min.use }}</button></div>
+          <span class="ta-hint"><span ng-if="vm.mv.firstFloat && !vm.mv.t.plane_id">Its first flight with no aircraft was on <b>{{ vm.mv.firstFloat.date | mcDay }} at {{ vm.mv.firstFloat.off }}</b>, so it went in before that. </span>The time the box was physically {{ vm.mv.mode === 'out' ? 'taken out' : 'put in' }}: your engineer’s worksheet will say.</span>
+        </div>
+
+        <div class="ta-note ta-note--bad" ng-if="vm.mv.err === 'other'"><i class="fas fa-exclamation-circle"></i><div>{{ vm.mv.errMsg }}</div></div>
+        <div class="ta-hint" ng-if="vm.mv.planning"><i class="fas fa-circle-notch fa-spin"></i> Working out what changes…</div>
+
+        <div class="mtk-stack" ng-if="vm.mv.plan">
+          <div class="mtk-swap" aria-label="Before and after">
+            <div class="mtk-swap__col"><span class="mtk-swap__k">Now</span>
+              <div class="mtk-swap__row" ng-repeat="r in vm.mv.plan._before track by $index"><span class="ta-ac" ng-if="r.reg" style="--ac: {{ vm.colour[r.reg] || 'var(--ta-faint)' }}">{{ r.reg }}</span><span class="ta-tag" ng-if="!r.reg">Not in an aircraft</span><span class="mtk-lbl" ng-class="{'mtk-lbl--none': r.none}">{{ r.none ? 'No tracker' : r.lbl }}</span></div></div>
+            <i class="fas fa-arrow-right mtk-swap__arrow" aria-hidden="true"></i>
+            <div class="mtk-swap__col mtk-swap__col--to"><span class="mtk-swap__k">From {{ vm.mv.plan._at }}</span>
+              <div class="mtk-swap__row" ng-repeat="r in vm.mv.plan._after track by $index"><span class="ta-ac" ng-if="r.reg" style="--ac: {{ vm.colour[r.reg] || 'var(--ta-faint)' }}">{{ r.reg }}</span><span class="ta-tag" ng-if="!r.reg">Not in an aircraft</span><span class="mtk-lbl" ng-class="{'mtk-lbl--none': r.none}">{{ r.none ? 'No tracker' : r.lbl }}</span></div></div>
+          </div>
+          <div class="ta-field"><span class="ta-label">Flights already recorded since then</span>
+            <ul class="mtk-fls" ng-if="vm.mv.plan._moved.length || vm.mv.plan._stay.length">
+              <li class="mtk-fl mtk-fl--move" ng-repeat="f in vm.mv.plan._moved track by $index"><span class="mtk-fl__d"><b>{{ f._day }}</b>{{ f.off }} to {{ f.on }}</span><span class="mtk-fl__t">{{ f.route }}<small>{{ f._len }} · {{ f._ldg }}</small></span><span class="mtk-fl__to"><i class="fas fa-arrow-right"></i>{{ f._dest }}</span></li>
+              <li class="mtk-fl mtk-fl--stay" ng-repeat="f in vm.mv.plan._stay track by $index"><span class="mtk-fl__d"><b>{{ f._day }}</b>{{ f.off }} to {{ f.on }}</span><span class="mtk-fl__t">{{ f.route }}<small>{{ f._len }} · {{ f._ldg }}</small></span><span class="mtk-fl__to"><i class="fas fa-lock"></i>{{ f._dest }}</span></li>
+            </ul>
+            <span class="ta-hint" ng-if="!vm.mv.plan._moved.length && !vm.mv.plan._stay.length">{{ vm.mv.whenK === 'now' ? 'None: nothing recorded so far changes.' : 'None since then, so no flight moves.' }}</span>
+            <span class="ta-hint"><b>The rule:</b> a flight belongs to the aircraft the tracker was in when the brakes came off. Flights nobody has claimed yet follow the tracker. Flights already claimed or booked in are never moved.</span>
+          </div>
+          <mc-effects items="vm.mv.plan._effects"></mc-effects>
+        </div>
+        <div class="ta-field"><label class="ta-label" for="mtk-mv-note">A note <em>optional</em></label>
+          <input class="ta-input" id="mtk-mv-note" maxlength="140" placeholder="For example: fitted at the 50-hour check" ng-model="vm.mv.note"></div>
+      </div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.mv.stage === 'form'"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-class="vm.mv.mode === 'out' ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="vm.mvGo()" ng-disabled="!vm.mv.plan || vm.mv.planning" data-e2e="mtk-move-go">
+        <i class="fas" ng-class="vm.mv.mode === 'out' ? 'fa-sign-out-alt' : 'fa-check'"></i>{{ vm.mv.plan ? vm.mv.plan._button : (vm.mv.t ? 'Choose the aircraft' : 'Choose the tracker') }}</button></div>
+  </div>
+</div>

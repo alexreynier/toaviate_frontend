@@ -1,0 +1,19 @@
+<!-- Manage Club v2 › money — the period button (invoices-payments.html periodCtl): the shared picker menu (a sheet on phones)
+     with the quick choices and two dates, "By the date it was raised". Included INTO a <div class="ta-pickf acc-periodf">. -->
+<button type="button" class="ta-btn acc-period" ng-click="vm.perToggle()" aria-haspopup="listbox" aria-expanded="{{ vm.per.open ? 'true' : 'false' }}" no-busy-guard data-e2e="acc-period"><i class="fas fa-calendar-alt"></i><span>{{ vm.perWords()[0] }} · {{ vm.perWords()[1] }}</span><i class="fas fa-chevron-down"></i></button>
+<div class="ta-pickmenu-scrim" ng-if="vm.per.open" ng-click="vm.per.open = false" no-busy-guard></div>
+<div class="ta-pickmenu acc-periodmenu" role="listbox" aria-label="Which period" ng-if="vm.per.open" data-e2e="acc-periodmenu">
+  <div class="ta-pickmenu__grab"></div>
+  <div class="ta-pickmenu__hd"><b>Which period</b><button type="button" class="ta-ib" ng-click="vm.per.open = false" aria-label="Close" no-busy-guard><i class="fas fa-times"></i></button></div>
+  <ul class="ta-pickmenu__list">
+    <li class="ta-pickmenu__opt" ng-repeat="x in vm.perList track by x.k" ng-class="{'ta-pickmenu__opt--hi': x.k === vm.per.key}" role="option" aria-selected="{{ x.k === vm.per.key ? 'true' : 'false' }}" ng-click="vm.perPick(x.k)" tabindex="0" ng-keydown="vm.keyAct($event, 'perPick', x.k)" data-e2e="acc-period-opt" data-k="{{ x.k }}">
+      <span class="ta-pickmenu__txt"><span class="ta-pickmenu__t">{{ x.t }}</span><span class="ta-pickmenu__s">{{ x.s }}</span></span><i class="fas fa-check ta-pickmenu__chk" ng-if="x.k === vm.per.key"></i>
+    </li>
+  </ul>
+  <div class="acc-periodmenu__dates">
+    <div class="ta-field"><span class="ta-label">From</span><ta-date-picker ng-model="vm.per.dFrom" options="vm.perOpts" block="true" format="short"></ta-date-picker></div>
+    <div class="ta-field"><span class="ta-label">To</span><ta-date-picker ng-model="vm.per.dTo" options="vm.perOpts" block="true" format="short"></ta-date-picker></div>
+  </div>
+  <div class="acc-periodmenu__err" ng-if="vm.per.err" role="alert">{{ vm.per.err }}</div>
+  <div class="ta-pickmenu__foot"><span>By the date it was {{ vm.page === 'payments' ? 'taken' : 'raised' }}</span><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.perShow()" no-busy-guard data-e2e="acc-period-show">Show</button></div>
+</div>

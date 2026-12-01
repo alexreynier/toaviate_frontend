@@ -1,0 +1,208 @@
+/* ═══ Manage Club v2 — Trackers (Ops) (package `trackers_tv_docs`, built 20 Nov 2026) ═══
+   From mockups/manage-club/trackers.html + css/club-trackers.css (stage v2 "now": see the trackers, tell ToAviate; ToAviate
+   staff fit / move / take out). Prefix mtk- (the mockup's trk- belongs to the classic css/trackers.css). The v2.1 parts
+   (orders, returns, the shop, paying, Activity) are left out with their pages. Tokens only, on css/ta-base.css + css/v2/mc-core.css;
+   night = ta-night tokens (no body.night-mode here). Views views/v2/mc_trackers/ · js/v2/mc_trackers/mc_trackers.js.
+     mtk-cover        the strip of squares under "With a tracker" (one per aircraft)
+     mtk-sig          the lead square of a row: the tracker's status as a signal (rings while it is recording)
+     mtk-fleet        the list's columns; mtk-grp = a group heading inside it
+     mtk-spark        flights recorded a day, last 14 days; mtk-fl = one recorded flight; mtk-hist = where it has been
+     mtk-swap         the move picture (staff): where each tracker is now → where it will be
+     mtk-sup / mtk-msg  the Support card (staff) and the words a club sent
+     mtk-why          the page of a club that has no tracker yet
+   Motion is a class for ONE render (mtk-in, mtk-flash, mtk-sig--in), off under prefers-reduced-motion. ═══ */
+:root { --mtk-on: var(--mc-on, #fff); }   /* ink on a solid colour or gradient: the shared one (club.css) */
+/* ───── the four figures: the shared headline tiles (MC.tiles, mc-tiles--lead; mtk-figs is only a hook). Own: the cover strip ───── */
+/* one small square per aircraft under "with a tracker" */
+.mtk-cover { display: flex; gap: 4px; margin-top: 4px; }
+.mtk-cover i { flex: 1 1 0; max-width: 34px; height: 6px; border-radius: 3px; background: var(--ta-good); }
+.mtk-cover i.mtk-cover--no { background: var(--ta-line-2); }
+.mtk-cover i.mtk-cover--warn { background: var(--ta-warn); } .mtk-cover i.mtk-cover--bad { background: var(--ta-bad); } .mtk-cover i.mtk-cover--muted { background: var(--ta-faint); }
+
+/* ───── the signal square ───── */
+.mtk-sig { position: relative; flex: none; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; background: var(--ta-paper-3); color: var(--ta-muted); }
+.mtk-sig--good { background: var(--ta-good-bg); color: var(--ta-good-ink); }
+.mtk-sig--warn { background: var(--ta-warn-bg); color: var(--ta-warn-ink); }
+.mtk-sig--bad { background: var(--ta-bad-bg); color: var(--ta-bad-ink); }
+.mtk-sig--info { background: var(--ta-info-bg); color: var(--ta-info-ink); }
+.mtk-sig--none { background: transparent; border: 1.5px dashed var(--ta-line-2); color: var(--ta-faint); }
+.mtk-sig--live::after { content: ""; position: absolute; inset: -1px; border-radius: 11px; border: 2px solid var(--ta-good); opacity: 0; animation: mtk-ring 2.6s ease-out infinite; pointer-events: none; }
+/* own keyframes: a slow ring that repeats (ta-base has no pulse) */
+@keyframes mtk-ring { 0% { opacity: 0.55; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.32); } }
+.mtk-sig--in { animation: mtk-pop 0.3s ease-out backwards; }
+/* own: a small square grows in from its centre (ta-pop rises, which suits a row or a dialog, not a 36px square) */
+@keyframes mtk-pop { from { transform: scale(0.7); opacity: 0; } }
+
+/* ───── the fleet list ───── */
+.mtk-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; }
+.mtk-tools .ta-chips { flex: 1 1 260px; }
+.mtk-tools .ta-search { flex: 1 1 200px; max-width: 300px; }
+.mtk-grp { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 9px 16px; background: var(--ta-paper-2); border-top: 1px solid var(--ta-line); border-bottom: 1px solid var(--ta-line); font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.mtk-grp span { font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 12px; color: var(--ta-faint); }
+.mtk-row__name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 800; }
+.mtk-row__name--none { color: var(--ta-muted); }
+.mtk-lbl { font-family: var(--ta-mono); font-size: 12.5px; font-weight: 700; color: var(--ta-ink-2); white-space: nowrap; }
+.mtk-heard { display: grid; gap: 1px; font-size: 12px; color: var(--ta-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mtk-heard b { font-size: 13.5px; color: var(--ta-ink); }
+.mtk-heard--bad b { color: var(--ta-bad-ink); }
+.mtk-sparkcell { display: grid; gap: 3px; font-size: 11.5px; color: var(--ta-muted); min-width: 0; }
+.mtk-quietline { font-size: 12px; color: var(--ta-faint); }
+.mtk-flash > .ta-row__main, .mtk-flash.mtk-case { animation: mtk-flash 1.3s ease-out backwards; }
+/* own: the changed row glows once */
+@keyframes mtk-flash { from { background: var(--ta-good-wash); box-shadow: inset 3px 0 0 var(--ta-good); } }
+.mtk-in { animation: ta-pop 0.32s ease-out backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+@media (min-width: 769px) {
+  .mtk-fleet { --ta-row-cols: 36px minmax(0, 1.15fr) 96px 132px 150px 176px 20px; }
+  .mtk-fleet .ta-row__main > .mtk-chev, .mtk-old .ta-row__main > .mtk-chev, .mtk-invs .ta-row__main > .mtk-chev { justify-self: end; color: var(--ta-faint); font-size: 12px; transition: transform 0.15s ease; }
+  .mtk-fleet .ta-row--open > .ta-row__main > .mtk-chev, .mtk-old .ta-row--open > .ta-row__main > .mtk-chev, .mtk-invs .ta-row--open > .ta-row__main > .mtk-chev { transform: rotate(180deg); }
+  .mtk-fleet .ta-detail, .mtk-old .ta-detail, .mtk-invs .ta-detail { padding-left: 16px; }
+  .mtk-dgrid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .mtk-old { --ta-row-cols: 36px minmax(0, 1fr) 120px 190px 100px 20px; }
+  .mtk-invs { --ta-row-cols: 36px minmax(0, 1fr) 120px 190px 100px 20px; }
+}
+@media (max-width: 768px) { .mtk-chev { display: none; } }
+.mtk-dgrid { display: grid; gap: 14px; min-width: 0; }
+.mtk-side { display: grid; gap: 12px; min-width: 0; }
+.mtk-date { font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.mtk-told { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--ta-muted); }
+.mtk-told i { font-size: 10px; color: var(--ta-faint); }
+.mtk-stafftag { border: 1px dashed var(--ta-line-2); }
+.mtk-told--done { color: var(--ta-good-ink); } .mtk-told--done i { color: var(--ta-good); }
+.mtk-batt { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; font-size: 13px; font-weight: 700; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.mtk-batt i { font-size: 10px; color: var(--ta-faint); } .mtk-batt i.mtk-up { color: var(--ta-good); } .mtk-batt i.mtk-down { color: var(--ta-warn); }
+.mtk-support { border-style: dashed; }
+.mtk-support h3 .ta-tag { margin-left: 6px; vertical-align: middle; }
+.mtk-sup { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--ta-r-tile); border: 1px solid var(--ta-line); background: var(--ta-paper-2); }
+.mtk-sup__hd { display: flex; align-items: flex-start; gap: 10px; }
+.mtk-sup__ttl { display: grid; gap: 1px; min-width: 0; font-size: 12.5px; color: var(--ta-muted); }
+.mtk-sup__ttl b { font-size: 14px; color: var(--ta-ink); }
+.mtk-sup .mtk-msg { max-width: none; justify-self: stretch; }
+.mtk-opts { display: grid; gap: 8px; }
+.mtk-stats { margin-bottom: 2px; }
+.mtk-stats .ta-tile { background: var(--ta-paper); }
+.mtk-stats .ta-tile__v small { font-size: 12.5px; font-weight: 700; color: var(--ta-muted); }
+/* ───── flights recorded, 14 days ───── */
+.mtk-spark { display: flex; align-items: flex-end; gap: 2px; height: 22px; width: 100%; max-width: 132px; }
+.mtk-spark__d { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; }
+.mtk-spark__d i { display: block; height: max(2px, var(--h)); border-radius: 2px 2px 0 0; background: var(--ta-accent); }
+.mtk-spark__d i.mtk-spark__0 { height: 2px; border-radius: 1px; background: var(--ta-line-2); }
+.mtk-spark--big { height: 74px; max-width: none; gap: 4px; }
+.mtk-spark--big .mtk-spark__d { align-items: center; }
+.mtk-spark--big .mtk-spark__d i { width: 100%; max-width: 18px; border-radius: 4px 4px 0 0; }
+.mtk-spark--big .mtk-spark__d i.mtk-spark__0 { max-width: none; }
+.mtk-spark--big .mtk-spark__d:hover i { opacity: 0.7; }
+.mtk-spark--big .mtk-spark__d em { font-style: normal; font-size: 10.5px; color: var(--ta-faint); text-align: center; padding-top: 4px; font-variant-numeric: tabular-nums; }
+.mtk-days__sum { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--ta-muted); }
+.mtk-days__sum b { font-size: 17px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+
+/* ───── a recorded flight ───── */
+.mtk-fls { margin: 0; padding: 0; list-style: none; display: grid; }
+.mtk-fl { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ta-line); font-size: 13px; color: var(--ta-ink-2); cursor: default; }
+.mtk-fl:first-child { border-top: 0; }
+.mtk-fl:hover { color: var(--ta-ink-2); text-decoration: none; }
+.mtk-fl__d { font-size: 12px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.mtk-fl__d b { display: block; font-size: 13px; color: var(--ta-ink); }
+.mtk-fl__t { min-width: 0; }
+.mtk-fl__t small { display: block; font-size: 12px; color: var(--ta-muted); }
+.mtk-fl--move { background: var(--ta-good-wash); margin: 0 -8px; padding: 8px; border-radius: var(--ta-r-sm); border-top-color: transparent; }
+.mtk-fl--stay { background: var(--ta-warn-wash); margin: 0 -8px; padding: 8px; border-radius: var(--ta-r-sm); border-top-color: transparent; }
+.mtk-fl__to { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ta-good-ink); white-space: nowrap; }
+.mtk-fl--stay .mtk-fl__to { color: var(--ta-warn-ink); }
+@media (max-width: 768px) { .mtk-fl { grid-template-columns: 72px minmax(0, 1fr); } .mtk-fl > :last-child { grid-column: 2; justify-self: start; } }
+
+.mtk-btnrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mtk-hist { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mtk-hist li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--ta-muted); cursor: default; }
+.mtk-hist li:hover { color: var(--ta-muted); text-decoration: none; }
+
+/* ───── the move picture ───── */
+.mtk-swap { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.mtk-swap__col { display: grid; gap: 6px; align-content: start; padding: 10px 12px; border-radius: var(--ta-r-tile); border: 1px solid var(--ta-line); background: var(--ta-paper-2); min-width: 0; }
+.mtk-swap__col--to { background: var(--ta-good-wash); border-color: var(--ta-good-line); }
+.mtk-swap__k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.mtk-swap__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; min-height: 26px; }
+.mtk-swap__row .mtk-lbl--none { font-family: var(--ta-font); font-weight: 600; color: var(--ta-faint); }
+.mtk-swap__arrow { align-self: center; color: var(--ta-faint); font-size: 16px; }
+@media (max-width: 480px) { .mtk-swap { grid-template-columns: minmax(0, 1fr); } .mtk-swap__arrow { justify-self: center; transform: rotate(90deg); } }
+.mtk-when { display: grid; gap: 10px; }
+.mtk-when__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mtk-when__row .ta-label { margin: 0; }
+.mtk-when__row ta-date-picker { flex: 0 1 260px; min-width: 0; }
+/* the earliest moment allowed, in words + "Use that time" (22 Nov 2026, N3: no two periods overlap) */
+.mtk-min { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); font-size: 13px; color: var(--ta-ink-2); }
+.mtk-min > .fas { color: var(--ta-muted); }
+.mtk-min__t { flex: 1 1 220px; min-width: 0; }
+.mtk-min .ta-btn { flex: 0 0 auto; }
+.ta-field__msg + .mtk-min { margin-top: 6px; }
+.mtk-min--bare { padding: 0; background: none; border: 0; }
+@media (max-width: 480px) { .mtk-min .ta-btn { width: 100%; justify-content: center; } }
+.mtk-fitted { margin: 0; }
+/* the footer of a long dialog stays in reach (a proposed ta-base modifier: .ta-dlg__ft--stick) */
+.mtk-dlg .ta-dlg__ft { position: sticky; bottom: 0; z-index: 2; margin-top: 4px; padding-top: 12px; background: var(--ta-paper); border-top: 1px solid var(--ta-line); }
+/* own: .ta-chip in a form field WRAPS onto more lines (the shared .ta-chips is one line that scrolls, for filters) */
+.mtk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mtk-result { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 6px 0 2px; }
+.mtk-result__ic { width: 56px; height: 56px; border-radius: 50%; background: var(--ta-good-bg); color: var(--ta-good-ink); display: inline-flex; align-items: center; justify-content: center; font-size: 22px; animation: mtk-pop 0.35s ease-out backwards; }
+.mtk-result h4 { margin: 0; font-size: 17px; font-weight: 800; }
+.mtk-result .mc-effects { text-align: left; width: 100%; }
+
+/* ───── the message a club sent (Support) ───── */
+.mtk-msg { max-width: 92%; padding: 9px 12px; border-radius: var(--ta-r-tile) var(--ta-r-tile) var(--ta-r-tile) 4px; background: var(--ta-paper); border: 1px solid var(--ta-line); font-size: 13px; color: var(--ta-ink-2); justify-self: start; }
+.mtk-msg--club { justify-self: end; border-radius: var(--ta-r-tile) var(--ta-r-tile) 4px var(--ta-r-tile); background: var(--ta-tint); border-color: var(--ta-brand-line); }
+.mtk-msg__m { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 11.5px; color: var(--ta-muted); }
+.mtk-msg__st { font-size: 11.5px; font-weight: 700; color: var(--ta-muted); }
+.mtk-fields { display: grid; gap: 10px 12px; }
+@media (min-width: 620px) { .mtk-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mtk-fields .mtk-full { grid-column: 1 / -1; } }
+/* ───── a club with none yet ───── */
+.mtk-why { display: grid; gap: 18px; }
+.mtk-why__top { display: grid; gap: 16px; align-items: center; }
+@media (min-width: 860px) { .mtk-why__top { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
+.mtk-why h3 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.mtk-why__lead { margin: 8px 0 0; font-size: 14.5px; color: var(--ta-ink-2); max-width: 52ch; }
+.mtk-why__cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.mtk-why__price { font-size: 12.5px; color: var(--ta-muted); }
+.mtk-demo { display: grid; gap: 8px; padding: 14px; border-radius: var(--ta-r-card); background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.mtk-demo__hd { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--ta-muted); }
+.mtk-demo__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 11px; border-radius: var(--ta-r-tile); background: var(--ta-paper); border: 1px solid var(--ta-line); font-size: 13px; }
+.mtk-demo__row small { display: block; font-size: 12px; color: var(--ta-muted); }
+.mtk-demo__row--in { animation: ta-pop 0.5s ease-out backwards; animation-delay: calc(var(--i, 0) * 260ms + 300ms); }
+.mtk-gains { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .mtk-gains { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.mtk-gain { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: var(--ta-r-tile); border: 1px solid var(--ta-line); background: var(--ta-paper); font-size: 12.5px; color: var(--ta-muted); min-width: 0; }
+.mtk-gain b { font-size: 13.5px; color: var(--ta-ink); }
+.mtk-how { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: mtk; }
+@media (min-width: 860px) { .mtk-how { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mtk-how li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); font-size: 12.5px; color: var(--ta-muted); cursor: default; counter-increment: mtk; }
+.mtk-how li:hover { color: var(--ta-muted); text-decoration: none; }
+.mtk-how li::before { content: counter(mtk); width: 30px; height: 30px; border-radius: 50%; background: var(--ta-grad); color: var(--mtk-on); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; }
+.mtk-how b { display: block; font-size: 13.5px; color: var(--ta-ink); }
+
+/* ───── loading: the shared grey rows (MC.skel) under four grey tiles ───── */
+.mtk-skeltile { height: 124px; }
+
+@media (max-width: 768px) {
+  .mtk-cost__v { font-size: 28px; }
+  .mtk-why h3 { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtk-sig--live::after, .mtk-sig--in, .mtk-in, .mtk-flash > .ta-row__main, .mtk-flash.mtk-case, .mtk-result__ic, .mtk-demo__row--in { animation: none; }
+}
+
+
+/* ───── app-side ───── */
+.mtk-page { display: grid; gap: 14px; }
+.mtk-body { display: grid; gap: 14px; min-width: 0; }
+.mtk-body > .mtk-stackwrap { display: grid; gap: 14px; min-width: 0; }
+.mtk-closeit { display: grid; gap: 8px; }
+.mtk-told { flex-wrap: wrap; }
+.mtk-stats .ta-tile__s .mtk-batt > span { display: inline-flex; align-items: center; gap: 6px; }
+/* ToAviate Admin → Support · trackers (a child of the super-admin hub, whose page centres its text) */
+.mtk-supportpage { text-align: left; }
+.mtk-supportpage .ta-bar__row--tools { flex-wrap: wrap; gap: 10px; }
+.mtk-supportpage .ta-bar__row--tools .ta-search { flex: 1 1 220px; max-width: 360px; }
+.mtk-suplist .ta-detail { display: grid; gap: 12px; }
+.mtk-suplist .mtk-msg { max-width: none; justify-self: stretch; }
+@media (min-width: 769px) { .mtk-suplist { --ta-row-cols: 36px minmax(0, 1fr) 120px 20px; } }
+.mtk-fleet .ta-row__meta .mtk-lbl, .mtk-fleet .ta-row__meta .mtk-quietline { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtk-stack { display: grid; gap: 10px; min-width: 0; }

@@ -1,0 +1,47 @@
+<!-- Manage Club v2 › Courses › ONE COURSE (dashboard.v2.mc_course, ?tab; also mc_lesson_add). McCrsCourseController as vm
+     (js/v2/mc_courses/mc_courses_course.js). Design: courses.html vCourse + course-*.js. -->
+<main class="ta-page crs-root">
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="fa-graduation-cap" title="{{ vm.err.error === 'NOT_FOUND' ? 'This course was not found' : 'The course could not be read' }}" text="{{ vm.K.err(vm.err) }}">
+      <button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>All courses</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.error !== 'NOT_FOUND'" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="crs-contents" ng-if="vm.c">
+    <!-- the hero -->
+    <section class="ta-hero mc-hero crs-hero" aria-label="{{ vm.c.short }}">
+      <div class="ta-hero__top"><a class="ta-hero__back" href="" ng-click="vm.back()"><i class="fas fa-arrow-left"></i>All courses</a><mc-tag area="admin"></mc-tag></div>
+      <div class="mc-hero__row">
+        <div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas fa-graduation-cap"></i></span>
+          <div><div class="ta-hero__title">{{ vm.c.short }}</div>
+            <div class="mc-hero__sub"><span ng-if="vm.c.title !== vm.c.short">{{ vm.c.title }}</span><span class="mc-hero__st mc-hero__st--{{ vm.heroSt().tone }}"><i></i>{{ vm.heroSt().words }}</span></div></div></div>
+        <div class="mc-hero__btns"><button type="button" class="ta-hero__btn" ng-if="vm.m" ng-click="vm.openDlg('about')" no-busy-guard><i class="fas fa-pen"></i>Course details</button><button type="button" class="ta-hero__btn" ng-click="vm.asStudent()" no-busy-guard><i class="fas fa-user-graduate"></i>See it as a student</button></div>
+      </div>
+      <div class="ta-hero__facts mc-facts-4">
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Lessons</div><div class="ta-hero__fact-v">{{ vm.lessons.length }}<span ng-if="vm.phases.length > 1"> in {{ vm.phases.length }} phases</span></div></div>
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Objectives to grade</div><div class="ta-hero__fact-v">{{ vm.c.objectives }}</div></div>
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Enrolled</div><div class="ta-hero__fact-v">{{ vm.c.enrolled }}</div></div>
+        <div class="ta-hero__fact"><div class="ta-hero__fact-k">Minimum hours</div><div class="ta-hero__fact-v">{{ vm.c.minimum_hours ? vm.c.minimum_hours + ' h' : 'None set' }}</div></div>
+      </div>
+    </section>
+    <div class="ta-note ta-note--warn" ng-if="!vm.c.offered"><i class="fas fa-pause-circle"></i><div><b>{{ vm.c.short }} has not been offered since {{ vm.c.off_since | mcDate }}.</b> Nobody new can be put on it.
+      <span ng-if="vm.c.enrolled">{{ vm.K.plural(vm.c.enrolled, 'student') }} who were on it keep it and their records. </span><button type="button" class="ta-link" ng-if="vm.m" ng-click="vm.offerIt()">Offer it again</button></div></div>
+
+    <div class="mc-tabsrow"><div class="ta-tabs" role="tablist" aria-label="{{ vm.c.short }}" crs-tabs-in-view="vm.tab">
+      <button type="button" class="ta-tab" ng-repeat="t in vm.tabs() track by t[0]" ng-class="{'ta-tab--on': vm.tab === t[0]}" role="tab" aria-selected="{{ vm.tab === t[0] ? 'true' : 'false' }}" ng-click="vm.setTab(t[0])" no-busy-guard><i class="fas {{ t[1] }}"></i>{{ t[2] }}<span class="ta-tab__n" ng-if="t[3] !== undefined && t[3] !== ''">{{ t[3] }}</span></button>
+    </div></div>
+
+    <div class="crs-contents" ng-if="vm.tab === 'overview'" ng-include="'views/v2/mc_courses/_c_overview.html'"></div>
+    <div class="crs-contents" ng-if="vm.tab === 'lessons'" ng-include="'views/v2/mc_courses/_c_lessons.html'"></div>
+    <div class="crs-contents" ng-if="vm.tab === 'before'" ng-include="'views/v2/mc_courses/_c_before.html'"></div>
+    <div class="crs-contents" ng-if="vm.tab === 'req'" ng-include="'views/v2/mc_courses/_c_req.html'"></div>
+    <div class="crs-contents" ng-if="vm.tab === 'students'" ng-include="'views/v2/mc_courses/_c_students.html'"></div>
+    <div class="crs-contents" ng-if="vm.tab === 'prices'" ng-include="'views/v2/mc_courses/_c_prices.html'"></div>
+  </div>
+
+  <div class="crs-contents" ng-if="vm.dlg" ng-include="'views/v2/mc_courses/_c_dialogs.html'"></div>
+  <div class="crs-contents" ng-if="vm.sl.dlg" ng-include="'views/v2/mc_courses/_slot_dialogs.html'"></div>
+  <!-- before the first solo: add / change, remove, the usual ones (28 Nov 2026, package solo) -->
+  <div class="crs-contents" ng-if="vm.ps.dlg" ng-include="'views/v2/mc_courses/_c_presolo_dialogs.html'"></div>
+</main>

@@ -1,0 +1,83 @@
+<!-- Manage Club v2 › money — an invoice opened in place (invoices-payments.html invOpen / holdBlock / itemsTable).
+     Included inside the row's .ta-detail with ng-init="X = vm.det[i.id]": `i` = the list row, X = {loading, err, d},
+     X.d = GET manage_club/v2/money/{club}/invoices/{id} (+ the controller's _note, _facts, _pays, _hold). -->
+<div class="acc-skel" ng-if="X.loading" aria-busy="true"><span class="ta-skel"></span><span class="ta-skel"></span></div>
+<div class="ta-note ta-note--bad" ng-if="X.err" role="alert"><i class="fas fa-times-circle"></i><div>{{ X.err }} <button type="button" class="ta-link" ng-click="vm.retryDetail(i.id)" no-busy-guard>Try again</button></div></div>
+
+<!-- a direct debit on hold: is this the same money? -->
+<div class="acc-hold" ng-if="X.d && i.st === 'held'" data-e2e="acc-hold">
+  <div class="ta-note ta-note--warn"><i class="fas fa-pause-circle"></i><div><b>Held back from the direct debit.</b> GoCardless already has a payment that looks like this invoice{{ X.d._holdWhy ? ': ' + X.d._holdWhy : '' }}. Say which is true and it carries on.</div></div>
+  <div class="acc-match" ng-if="X.d._hold">
+    <div class="ta-panel ta-panel--white"><span class="acc-match__k">This invoice</span><span class="acc-match__amt">{{ vm.money(i.amount) }}</span><span class="acc-match__s"><span class="ta-ref">{{ i.number }}</span> · raised {{ i.raised | mcDate }}<br>{{ i.what }}</span></div>
+    <div class="acc-match__q"><span aria-hidden="true">?</span></div>
+    <div class="ta-panel ta-panel--white"><span class="acc-match__k">A payment GoCardless already has</span><span class="acc-match__amt">{{ vm.money(X.d._hold.p.amount) }}</span>
+      <span class="acc-match__s"><span class="ta-ref" ng-if="X.d._hold.p.ref">{{ X.d._hold.p.ref }}</span><span ng-if="X.d._hold.p.on"> · {{ X.d._hold.p.on | mcDate }}</span> · <span class="ta-pill ta-pill--{{ X.d._hold.can ? 'good' : 'bad' }}"><i class="fas {{ X.d._hold.can ? 'fa-check' : 'fa-times-circle' }}"></i>{{ X.d._hold.w.t }}</span><span ng-if="X.d._hold.more"><br>and {{ vm.plural(X.d._hold.more, 'other payment') }} like it</span></span></div>
+  </div>
+  <span class="acc-hold__q">Is this the same money?</span>
+  <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.hold[i.id] === 'link'}" ng-click="vm.holdPick(i, 'link')" aria-pressed="{{ vm.hold[i.id] === 'link' ? 'true' : 'false' }}" ng-disabled="!X.d._hold.can || vm.holdBusy" no-busy-guard data-e2e="acc-hold-opt" data-v="link">
+    <span class="ta-opt__ic"><i class="fas fa-link"></i></span><span><span class="ta-opt__t">Yes, it is the same money</span><span class="ta-opt__s">{{ X.d._hold.can ? 'The invoice is tied to that payment and becomes ' + X.d._hold.w.t + '. Nothing more is collected.' : 'Not possible: GoCardless never took that payment, so there is no money to tie this to.' }}</span></span><span class="ta-opt__dot"></span></button>
+  <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.hold[i.id] === 'release'}" ng-click="vm.holdPick(i, 'release')" aria-pressed="{{ vm.hold[i.id] === 'release' ? 'true' : 'false' }}" ng-disabled="vm.holdBusy || !X.d.can.hold" no-busy-guard data-e2e="acc-hold-opt" data-v="release">
+    <span class="ta-opt__ic"><i class="fas fa-university"></i></span><span><span class="ta-opt__t">No, collect this as well</span><span class="ta-opt__s">It goes out with the direct debit on {{ X.d.next_collection.date ? vm.day(X.d.next_collection.date) : 'the next collection' }}, and is not held for that payment again.</span></span><span class="ta-opt__dot"></span></button>
+  <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.hold[i.id] === 'void'}" ng-click="vm.holdPick(i, 'void')" aria-pressed="{{ vm.hold[i.id] === 'void' ? 'true' : 'false' }}" ng-disabled="!X.d.can.void || vm.holdBusy" no-busy-guard data-e2e="acc-hold-opt" data-v="void">
+    <span class="ta-opt__ic"><i class="fas fa-ban"></i></span><span><span class="ta-opt__t">It should not have been charged</span><span class="ta-opt__s">{{ X.d.can.void ? 'The invoice is voided. Nothing is collected.' : 'Only admins, super admins and accounting staff can void an invoice. Ask one to open this.' }}</span></span><span class="ta-opt__dot"></span></button>
+  <div class="ta-note ta-note--bad acc-fail" ng-if="vm.holdErr" role="alert"><i class="fas fa-times-circle"></i><div>{{ vm.holdErr }}</div></div>
+  <div class="ta-detail__foot">
+    <button type="button" class="ta-btn" ng-click="vm.pdf(i)" ng-disabled="vm.pdfBusy === i.id" no-busy-guard><i class="fas fa-download"></i>Download PDF</button><span class="ta-sp"></span>
+    <button type="button" class="ta-btn" ng-class="vm.hold[i.id] === 'void' ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="vm.holdGo(i)" ng-disabled="!vm.hold[i.id] || vm.holdBusy" no-busy-guard data-e2e="acc-hold-go">
+      <span class="ta-spin" ng-if="vm.holdBusy"></span><i class="fas" ng-if="!vm.holdBusy && vm.hold[i.id]" ng-class="vm.hold[i.id] === 'link' ? 'fa-link' : vm.hold[i.id] === 'release' ? 'fa-university' : 'fa-ban'"></i>{{ vm.holdLabel(i) }}</button>
+  </div>
+</div>
+
+<!-- the note at the top: where this invoice stands -->
+<div class="ta-note" ng-if="X.d && i.st !== 'held' && X.d._note" ng-class="X.d._note[0] ? 'ta-note--' + X.d._note[0] : ''" data-e2e="acc-note"><i class="fas {{ X.d._note[1] }}"></i><div ng-bind-html="X.d._note[2]"></div></div>
+
+<div class="acc-dgrid" ng-if="X.d">
+  <div class="ta-stack">
+    <div class="ta-panel ta-panel--white">
+      <div class="ta-panel__hd"><span class="ta-ac" ng-if="X.d._head" ng-attr-style="{{ X.d._head.c ? '--ac:' + X.d._head.c : '' }}" title="{{ X.d._head.reg }}{{ X.d._head.model ? ' · ' + X.d._head.model : '' }}">{{ X.d._head.reg }}<span ng-if="X.d._head.type">{{ X.d._head.type }}</span></span><span class="ta-kind ta-kind--sm ta-kind--{{ X.d._k.cls }}" ng-if="!X.d._head" title="{{ X.d._k.t }}"><i class="fas {{ X.d._k.ic }}"></i></span><span>{{ i.what }}</span></div>
+      <dl class="ta-facts">
+        <div class="ta-fact"><dt>{{ X.d.member.guest ? 'Bought by' : 'Member' }}</dt><dd>{{ X.d.member.name || '—' }} <small ng-if="X.d.member.email">{{ X.d.member.email }}</small></dd></div>
+        <div class="ta-fact" ng-repeat="f in X.d._facts track by $index"><dt>{{ f[0] }}</dt><dd>{{ f[1] }}</dd></div>
+        <div class="ta-fact"><dt>Invoice</dt><dd><span class="ta-ref">{{ i.number }}</span> · raised {{ i.raised | mcDate }}</dd></div>
+      </dl>
+    </div>
+    <div class="ta-panel ta-panel--white" ng-if="i.st !== 'held'"><div class="ta-panel__hd">Payments</div>
+      <div class="acc-links" ng-if="X.d._pays.length">
+        <button type="button" class="acc-link" ng-repeat="x in X.d._pays track by x.p.id" ng-click="vm.openPay(x, i)" ng-disabled="!vm.can.payments" no-busy-guard data-e2e="acc-paylink">
+          <span class="ta-ic ta-ic--sm"><i class="{{ x.ic }}"></i></span><span><span class="acc-link__t">{{ x.t }}</span><span class="acc-link__s">{{ x.s }}</span></span><span class="ta-pill ta-pill--{{ x.w.tone }}"><i class="fas {{ x.w.ic }}"></i>{{ x.w.t }}</span><i class="fas fa-chevron-right" ng-if="vm.can.payments"></i></button>
+      </div>
+      <span class="acc-nolink" ng-if="!X.d._pays.length">{{ X.d._noPay }}</span>
+    </div>
+  </div>
+  <div class="ta-panel ta-panel--white"><div class="ta-panel__hd">Billing summary</div>
+    <table class="ta-table ta-table--plain acc-items">
+      <thead><tr><th>Item</th><th>Units</th><th>Each</th><th>Total</th></tr></thead>
+      <tbody>
+        <tr ng-repeat="r in X.d.items track by $index"><td>{{ r.title }}<span class="ta-tag" ng-if="r.package"> Package</span></td><td>{{ r.units }}</td><td>{{ vm.money(r.each) }}</td><td>{{ vm.money(r.total) }}</td></tr>
+        <tr ng-if="!X.d.items.length"><td colspan="4" class="acc-nolink">No lines on this invoice.</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Total</td><td>{{ vm.money(i.amount) }}</td></tr>
+        <tr class="acc-items__vat" ng-if="X.d.vat.amount > 0"><td colspan="3">Of which VAT at {{ X.d.vat.rates.join('% and ') }}%</td><td>{{ vm.money(X.d.vat.amount) }}</td></tr>
+        <tr class="acc-items__vat" ng-if="!(X.d.vat.amount > 0)"><td colspan="4">No VAT on this invoice</td></tr></tfoot>
+    </table>
+  </div>
+</div>
+
+<!-- void: asks first, with a reason (accounting staff) -->
+<div class="ta-confirm" ng-if="X.d && i.st !== 'held' && vm.voiding && vm.voiding.id === i.id" data-e2e="acc-void">
+  <span><b>Void {{ i.number }}?</b> Nothing is collected for it and it leaves {{ X.d._first }}’s account. It stays in this list as Voided, with your name and the reason. It can’t be brought back.</span>
+  <div class="ta-field" ng-class="{'ta-field--error': vm.voiding.err}"><label class="ta-label" for="acc-void-why">Why <span class="ta-req">Required</span></label>
+    <input class="ta-input" id="acc-void-why" ng-model="vm.voiding.why" placeholder="For example: charged twice" maxlength="200" autocomplete="off" ng-disabled="vm.voiding.busy">
+    <span class="ta-field__msg" ng-if="vm.voiding.err">{{ vm.voiding.err }}</span></div>
+  <div class="ta-note ta-note--bad acc-fail" ng-if="vm.voiding.note" role="alert"><i class="fas fa-times-circle"></i><div>{{ vm.voiding.note }}</div></div>
+  <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.voidKeep()" ng-disabled="vm.voiding.busy" no-busy-guard>Keep it</button>
+    <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.voidGo(i)" ng-disabled="vm.voiding.busy" no-busy-guard data-e2e="acc-void-go"><span class="ta-spin" ng-if="vm.voiding.busy"></span><i class="fas fa-ban" ng-if="!vm.voiding.busy"></i>Void the invoice</button></div>
+</div>
+<div class="ta-detail__foot" ng-if="X.d && i.st !== 'held' && !(vm.voiding && vm.voiding.id === i.id)">
+  <button type="button" class="ta-btn" ng-click="vm.pdf(i)" ng-disabled="vm.pdfBusy === i.id" no-busy-guard data-e2e="acc-pdf"><span class="ta-spin ta-spin--dark" ng-if="vm.pdfBusy === i.id"></span><i class="fas fa-download" ng-if="vm.pdfBusy !== i.id"></i>Download PDF</button>
+  <button type="button" class="ta-btn" ng-if="!X.d.member.guest" ng-click="vm.memberPage(X.d.member)" ng-disabled="vm.memberBusy" no-busy-guard data-e2e="acc-member"><i class="fas fa-user"></i>{{ X.d._first }}’s page</button>
+  <button type="button" class="ta-btn ta-btn--danger" ng-if="X.d.can.void_this" ng-click="vm.voidAsk(i)" no-busy-guard data-e2e="acc-void-ask"><i class="fas fa-ban"></i>Void</button>
+  <span class="ta-sp"></span>
+  <button type="button" class="ta-btn ta-btn--primary" ng-if="X.d.can.take_now && vm.can.take" ng-click="vm.take(i)" no-busy-guard data-e2e="acc-take-open"><i class="fas fa-hand-holding-usd"></i>{{ i.st === 'dd' ? 'Take ' + vm.money(i.amount) + ' now' : 'Take payment · ' + vm.money(i.amount) }}</button>
+</div>
+<span class="mc-rule" ng-if="X.d && i.st !== 'held' && !X.d.can.void && (i.st === 'issued' || i.st === 'failed' || i.st === 'cancelled' || i.st === 'dd' || i.st === 'small')"><i class="fas fa-lock"></i><span>Only admins, super admins and accounting staff can void an invoice.</span></span>

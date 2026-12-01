@@ -1,0 +1,41 @@
+<!-- <vch-cert> — the flight certificate (voucher-world.js VW.cert). One markup, four looks by CSS (vcf--modern | classic |
+     night | sky), A4 landscape, every size in cqw. --club = the club's colour. -->
+<div class="vcf vcf--{{ x.style }}" ng-if="x" ng-attr-style="--club:{{ x.accent }}" role="img" aria-label="{{ x.label }}">
+  <div class="vcf__art">
+    <svg ng-if="x.track" viewBox="0 0 400 260" aria-hidden="true">
+      <path ng-attr-d="{{ x.track.d }}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" class="vcf__path"></path>
+      <path ng-if="x.track.m" d="M-9 -6 L8 0 L-9 6 L-5 0 Z" fill="currentColor" ng-attr-transform="translate({{ x.track.m[0] }} {{ x.track.m[1] }}) rotate({{ x.track.ang }})"></path>
+      <circle ng-if="x.track.a" ng-attr-cx="{{ x.track.a[0] }}" ng-attr-cy="{{ x.track.a[1] }}" r="6.5" fill="currentColor"></circle>
+      <circle ng-if="x.track.a" ng-attr-cx="{{ x.track.a[0] }}" ng-attr-cy="{{ x.track.a[1] }}" r="12" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.5"></circle>
+      <text ng-if="x.la" ng-attr-x="{{ x.la.x }}" ng-attr-y="{{ x.la.y }}" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">{{ x.la.t }}</text>
+      <circle ng-if="x.lb" ng-attr-cx="{{ x.track.b[0] }}" ng-attr-cy="{{ x.track.b[1] }}" r="6.5" fill="none" stroke="currentColor" stroke-width="3"></circle>
+      <text ng-if="x.lb" ng-attr-x="{{ x.lb.x }}" ng-attr-y="{{ x.lb.y }}" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">{{ x.lb.t }}</text>
+    </svg>
+    <svg ng-if="!x.track" viewBox="0 0 400 260" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="200" cy="130" r="92" stroke-width="2"></circle><circle cx="200" cy="130" r="70" stroke-width="1.2" stroke-dasharray="2 7"></circle><path d="M200 26 V54 M200 206 V234 M96 130 H124 M276 130 H304" stroke-width="2.5" stroke-linecap="round"></path><path d="M200 70 L214 130 L200 190 L186 130 Z" stroke-width="2" stroke-linejoin="round"></path></g><path d="M200 70 L214 130 L186 130 Z" fill="currentColor"></path><text x="200" y="20" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">N</text></svg>
+  </div>
+  <div class="vcf__in">
+    <div class="vcf__head">
+      <span class="vcf__logo" ng-class="{'vcf__logo--mono': !x.logo}"><img ng-if="x.logo" ng-src="{{ x.logo }}" alt="{{ x.club }}"><span ng-if="!x.logo">{{ x.mono }}</span></span>
+      <div class="vcf__club"><b ng-if="x.name || !x.logo">{{ x.club }}</b></div>
+      <span class="vcf__kind">Certificate of flight</span>
+    </div>
+    <div class="vcf__main">
+      <span class="vcf__pre">This is to certify that</span>
+      <div class="vcf__name">{{ x.who }}</div>
+      <p class="vcf__did" ng-bind-html="x.did"></p>
+      <p class="vcf__line" ng-if="x.line">{{ x.line }}</p>
+    </div>
+    <div class="vcf__log" ng-if="x.log"><div ng-repeat="r in x.log track by $index"><small>{{ r[0] }}</small><b title="{{ r[1] }}">{{ r[1] }}</b></div></div>
+    <div class="vcf__foot">
+      <div class="vcf__sign" ng-if="x.sign">
+        <img class="vcf__sigimg vcf__sigimg--png" ng-if="x.sigImg" ng-src="{{ x.sigImg }}" alt="">
+        <svg class="vcf__sigimg" ng-if="x.sigPath" viewBox="0 0 220 56" aria-hidden="true"><path ng-attr-d="{{ x.sigPath }}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <i ng-if="!x.sigImg && !x.sigPath">{{ x.inst }}</i>
+        <span>{{ x.inst }} · flight instructor</span>
+      </div>
+      <span class="vcf__note" ng-if="x.log">For your logbook, {{ x.first }}: the details of your flight. Times are UTC.</span>
+      <span class="vcf__note" ng-if="!x.log">With our thanks for flying with us, {{ x.first }}.</span>
+      <span class="vcf__tav">Powered by <img class="vcf__tavimg" src="images/main_logo.png" alt="ToAviate"></span>
+    </div>
+  </div>
+</div>

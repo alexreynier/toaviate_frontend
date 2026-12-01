@@ -1,0 +1,104 @@
+<!-- Manage Club v2 › Ops › Vouchers (dashboard.v2.mc_vouchers) + the Sales tab (Accounting). Design: mockups/manage-club/
+     vouchers.html, pages "Vouchers" and "Sales". McVouchersController (js/v2/mc_vouchers/mc_vouchers_work.js). Prefix vch-. -->
+<main class="ta-page vch">
+
+  <!-- ═════ VOUCHERS ═════ -->
+  <mc-bar ng-if="vm.tab === 'list'" icon="fa-ticket-alt" area="ops" title="Vouchers" sub="{{ vm.d && !vm.d.counts.all ? 'Flight vouchers people have bought, and where each one stands' : 'Every flight voucher, by where it stands' }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.d && (vm.can.sales || vm.can.work)">
+      <div class="ta-tabs" role="tablist" aria-label="Vouchers" ng-if="vm.can.sales">
+        <button type="button" class="ta-tab ta-tab--on" role="tab" aria-selected="true" no-busy-guard><i class="fas fa-ticket-alt"></i>Vouchers</button>
+        <button type="button" class="ta-tab" role="tab" aria-selected="false" ng-click="vm.setTab('sales')" no-busy-guard><i class="fas fa-chart-line"></i>Sales</button>
+      </div>
+      <span class="ta-sp" ng-if="!vm.can.sales"></span>
+      <span class="mc-baracts" ng-if="vm.can.work">
+        <button type="button" class="ta-btn" ng-click="vm.go('other')" title="A voucher bought from Into The Blue, Virgin Experience Days or another seller" no-busy-guard><i class="fas fa-store"></i><span>From another seller</span></button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('sell')" no-busy-guard><i class="fas fa-plus"></i><span>Sell a voucher</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.needs"><mc-needs items="vm.needs" ok-text="Nothing is waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+
+  <div ng-if="vm.tab === 'list'" class="vch-inc">
+    <mc-who rows="vm.who" ng-if="vm.d && vm.d.counts.all"></mc-who>
+
+    <section class="ta-list" ng-if="vm.loading" aria-label="Loading the vouchers"><mc-skel n="6"></mc-skel></section>
+    <section class="ta-card" ng-if="!vm.loading && vm.err">
+      <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+    </section>
+
+    <!-- a club with no vouchers yet -->
+    <section class="ta-card" ng-if="vm.d && !vm.err && !vm.d.counts.all">
+      <mc-empty icon="fa-ticket-alt" title="No vouchers yet" text="Vouchers appear here as they are bought on your website or sold at the desk. Each one shows where it stands: not booked, booked, flown.">
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.work" ng-click="vm.go('sell')" no-busy-guard><i class="fas fa-plus"></i>Sell your first voucher</button>
+      </mc-empty>
+    </section>
+    <mc-who rows="vm.who" ng-if="vm.d && !vm.err && !vm.d.counts.all"></mc-who>
+
+    <section class="ta-list vch-list" aria-label="Vouchers" ng-if="vm.d && !vm.err && vm.d.counts.all">
+      <div class="ta-list__tools">
+        <div class="vch-tools">
+          <div class="ta-chips">
+            <button type="button" class="ta-chip" ng-repeat="c in vm.chipList track by c.k" ng-class="{'ta-chip--attn': c.k === 'needs', 'ta-chip--on': vm.filter === c.k}" ng-click="vm.setFilter(c.k)" no-busy-guard>{{ c.t }}<span class="ta-chip__n">{{ c.n }}</span></button>
+          </div>
+          <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="vch-q" placeholder="Name, code or email" ng-model="vm.q" ng-change="vm.search()" aria-label="Search vouchers" autocomplete="off"></label>
+        </div>
+        <div class="ta-chips">
+          <button type="button" class="ta-chip" ng-repeat="c in vm.S.SOURCES track by c[0]" ng-class="{'ta-chip--on': vm.src === c[0]}" ng-click="vm.setSrc(c[0])" no-busy-guard>{{ c[1] }}</button>
+        </div>
+      </div>
+      <div class="ta-list__cols"><span></span><span>Who it is for</span><span>From</span><span>When</span><span>Where it stands</span><span class="ta-r">Paid</span><span></span></div>
+
+      <div class="ta-group ta-group--attn" ng-if="vm.needRows.length"><span><i class="fas fa-exclamation-circle"></i>Needs you</span><span>{{ vm.needN }}</span></div>
+      <div class="ta-row" ng-repeat="v in vm.needRows track by v.id" ng-include="'views/v2/mc_vouchers/_row.html'"></div>
+      <div class="ta-group" ng-if="vm.needRows.length && vm.restRows.length"><span>Everything else, newest first</span><span>{{ vm.restN }}</span></div>
+      <div class="ta-row" ng-repeat="v in vm.restRows track by v.id" ng-class="{'vch-row--done': v.status.grp === 'done'}" ng-include="'views/v2/mc_vouchers/_row.html'"></div>
+
+      <mc-empty ng-if="!vm.rows.length" icon="fa-search" title="Nothing matches" text="Search looks at the name of the person it is for, who bought it, the code (with or without the space), the email and another seller’s voucher number.">
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show all vouchers</button>
+      </mc-empty>
+      <div class="vch-more" ng-if="vm.more"><button type="button" class="ta-btn" ng-click="vm.loadMore()" ng-disabled="vm.paging" no-busy-guard><i class="fas" ng-class="vm.paging ? 'fa-spinner fa-spin' : 'fa-chevron-down'"></i>Show more <span class="ta-muted">· {{ vm.rows.length }} of {{ vm.d.total }}</span></button></div>
+    </section>
+  </div>
+
+  <!-- ═════ SALES (Accounting) ═════ -->
+  <mc-bar ng-if="vm.tab === 'sales'" icon="fa-chart-line" area="accounting" title="Voucher sales" sub="What was sold, what has been flown, and what is still owed as flights" back-state="{{ vm.can.sales ? '' : 'dashboard.v2.mc_vouchers' }}" back-label="{{ vm.can.sales ? '' : 'Vouchers' }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.d && vm.can.sales">
+      <div class="ta-tabs" role="tablist" aria-label="Vouchers">
+        <button type="button" class="ta-tab" role="tab" aria-selected="false" ng-click="vm.setTab('list')" no-busy-guard><i class="fas fa-ticket-alt"></i>Vouchers</button>
+        <button type="button" class="ta-tab ta-tab--on" role="tab" aria-selected="true" no-busy-guard><i class="fas fa-chart-line"></i>Sales</button>
+      </div>
+      <span class="mc-baracts"><button type="button" class="ta-btn" ng-click="vm.exportSales()" ng-disabled="vm.exporting || !vm.sales" title="Downloads the sales as a spreadsheet, with invoice numbers and billing codes" no-busy-guard><i class="fas" ng-class="vm.exporting ? 'fa-spinner fa-spin' : 'fa-file-export'"></i><span>Export</span></button></span>
+    </div>
+  </mc-bar>
+
+  <div ng-if="vm.tab === 'sales'" class="vch-inc">
+    <section class="ta-list" ng-if="vm.loading || vm.salesLoading" aria-label="Loading the sales"><mc-skel n="4"></mc-skel></section>
+    <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"></mc-empty></section>
+    <section class="ta-card" ng-if="vm.d && !vm.err && !vm.can.sales">
+      <mc-empty icon="fa-lock" title="Sales are for the club’s accounting" text="Accounting staff, admins and super admins see this tab. Ops staff work the vouchers.">
+        <button type="button" class="ta-btn" ng-click="vm.setTab('list')" no-busy-guard><i class="fas fa-ticket-alt"></i>Back to the vouchers</button>
+      </mc-empty>
+    </section>
+    <section class="ta-card" ng-if="vm.salesErr"><mc-empty icon="{{ vm.salesErr.icon }}" title="Couldn’t load the sales" text="{{ vm.salesErr.text }}"></mc-empty></section>
+    <div ng-if="vm.sales && vm.can.sales" class="ta-stack">
+      <mc-who rows="vm.who"></mc-who>
+      <mc-tiles items="vm.salesTiles"></mc-tiles>
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-store"></i></span><div class="ta-card__ttl"><h3>By where it was sold</h3><p>Other sellers pay you their share once the flight is flown · {{ vm.F.date(vm.sales.from) }} to {{ vm.F.date(vm.sales.to) }}</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.srcRows.length"><table class="ta-table"><thead><tr><th>From</th><th></th><th class="ta-r">Vouchers</th><th class="ta-r">Paid to you</th></tr></thead>
+          <tbody><tr ng-repeat="r in vm.srcRows track by $index"><td>{{ r.label }}</td><td><div class="vch-meter"><div class="ta-meter"><div class="ta-meter__bar" ng-attr-style="--v:{{ r.pct }}%"></div></div></div></td><td class="ta-r">{{ r.n }}</td><td class="ta-r"><b>{{ r.amount | mcMoney }}</b></td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.srcRows.length">Nothing sold in these twelve months.</p>
+        <div class="ta-note" ng-if="vm.sales.owed.length"><i class="fas fa-store"></i><div><b>Owed by other sellers, for flights flown:</b> <span ng-repeat="o in vm.sales.owed track by $index">{{ o.name }} {{ o.amount | mcMoney }} ({{ vm.F.plural(o.count, 'flight') }}){{ $last ? '.' : ' · ' }}</span></div></div>
+      </section>
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list"></i></span><div class="ta-card__ttl"><h3>Every sale</h3><p>With its invoice and billing code</p></div></div>
+        <div class="ta-table-wrap" ng-if="vm.sales.sales.length"><table class="ta-table vch-salestable"><thead><tr><th>Sold</th><th>Code</th><th>Flight</th><th>From</th><th>Discount</th><th>Invoice</th><th>Billing code</th><th>Stands</th><th class="ta-r">Paid</th></tr></thead>
+          <tbody><tr ng-repeat="s in vm.sales.sales track by s.id" ng-click="vm.openSale(s)" class="vch-salerow">
+            <td>{{ vm.F.date(s.sold_on) }}</td><td><span class="vch-code">{{ s.code_display }}</span></td><td>{{ s.flight }}</td><td>{{ s.from }}</td><td>{{ s.discount_code || '—' }}</td>
+            <td><span class="ta-ref" ng-if="s.invoice">{{ s.invoice.number }}</span><span ng-if="!s.invoice">—</span></td><td><span class="ta-ref" ng-if="s.billing_code">{{ s.billing_code }}</span><span ng-if="!s.billing_code">—</span></td>
+            <td><span class="{{ vm.stands(s.stands).c }}">{{ vm.stands(s.stands).t }}</span></td><td class="ta-r"><b>{{ s.paid | mcMoney }}</b></td></tr></tbody></table></div>
+        <p class="ta-hint" ng-if="!vm.sales.sales.length">No sales in these twelve months.</p>
+      </section>
+    </div>
+  </div>
+</main>

@@ -1,0 +1,197 @@
+<!-- Manage Club v2 › Aircraft › Add an aircraft (mockup aircraft.html "Add · find it" + "Add · the rest") — McFleetAddController as vm -->
+<main class="ta-page flt-page" data-e2e="flt-add-page">
+
+  <!-- ═════ step 1: the registration ═════ -->
+  <div class="flt-contents" ng-if="vm.step === 'find'">
+    <mc-bar icon="fa-plus" area="ops" title="Add an aircraft" sub="Start with the registration. We fill in what the register knows." back-state="dashboard.v2.mc_fleet" back-label="Aircraft"></mc-bar>
+    <div class="ta-note ta-note--warn" ng-if="vm.can.read && !vm.can.manage"><i class="fas fa-lock"></i><div>Adding an aircraft is for the club’s admins and super admins.</div></div>
+    <section class="ta-card"><div class="flt-find">
+      <span class="ta-ic ta-ic--lg ta-ic--brand"><i class="fas fa-search"></i></span>
+      <h3>What is its registration?</h3>
+      <p>Five letters for a UK aircraft, such as G-BNSR. You can change anything we fill in before it is saved.</p>
+      <form class="flt-find__row" ng-submit="vm.find()" novalidate>
+        <input class="flt-find__in" id="flt-reg" ng-model="vm.reg" ng-change="vm.typed()" placeholder="G-" maxlength="9" autocomplete="off" autocapitalize="characters" aria-label="Registration" data-e2e="flt-reg">
+        <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="vm.finding" data-e2e="flt-find"><i class="fas" ng-class="vm.finding ? 'fa-spinner fa-spin' : 'fa-search'"></i>Find it</button>
+      </form>
+      <div class="ta-note ta-note--warn mc-narrow" ng-if="vm.found.bad"><i class="fas fa-keyboard"></i><div><b>{{ vm.found.message || 'Type the registration, such as G-BMTJ.' }}</b></div></div>
+      <div class="ta-note ta-note--warn mc-narrow" ng-if="vm.found.none"><i class="fas fa-search"></i><div><b>{{ vm.reg }} isn’t on the register we hold.</b> Check the letters, or carry on and type the details yourself. <button type="button" class="ta-link" ng-click="vm.cont(true)" no-busy-guard>Type them in <i class="fas fa-arrow-right"></i></button></div></div>
+      <div class="ta-note ta-note--bad mc-narrow" ng-if="vm.found.dup" data-e2e="flt-dup"><i class="fas fa-ban"></i><div><b>{{ vm.found.dup.registration }} is already in your fleet.</b> <button type="button" class="ta-link" ng-click="vm.openDup()" no-busy-guard>Open it <i class="fas fa-arrow-right"></i></button></div></div>
+      <div class="flt-found" ng-if="vm.found.reg" style="--ac: var(--ta-brand-2)" data-e2e="flt-found">
+        <div class="flt-found__hd"><span class="flt-mark"><i class="fas fa-plane"></i></span><div><div class="flt-found__reg">{{ vm.reg }}</div><div class="flt-found__s">{{ vm.rv().title }}<span ng-if="vm.rv().year_built"> · built {{ vm.rv().year_built }}</span></div></div><span class="ta-sp"></span><span class="ta-pill ta-pill--good"><i class="fas fa-check"></i>On the register</span></div>
+        <dl class="mc-kv mc-kv--3">
+          <div><dt>Class</dt><dd>{{ vm.rv().plane_class }}</dd></div>
+          <div><dt>ICAO type</dt><dd>{{ vm.rv().plane_type || '—' }}</dd></div>
+          <div><dt>Serial number</dt><dd>{{ vm.rv().serial_no || '—' }}</dd></div>
+          <div><dt>Engine</dt><dd>{{ (vm.rv().eng_make + ' ' + vm.rv().eng_model).trim() || '—' }}</dd></div>
+          <div><dt>Propeller</dt><dd>{{ (vm.rv().prop_make + ' ' + vm.rv().prop_model).trim() || '—' }}</dd></div>
+          <div><dt>Certified under</dt><dd>{{ vm.rv().cofa || '—' }}</dd></div>
+        </dl>
+        <div class="flt-cardfoot"><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.clearFound()" no-busy-guard>Not this one</button><span class="ta-sp"></span>
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.cont(false)" ng-disabled="!vm.can.manage" no-busy-guard data-e2e="flt-continue">That’s it, continue <i class="fas fa-arrow-right"></i></button></div>
+      </div>
+    </div></section>
+    <div class="ta-note"><i class="fas fa-info-circle"></i><div>Nothing is added until you press the last button. An aircraft you add can stay <b>hidden from the scheduler</b> until you are happy with it.</div></div>
+  </div>
+
+  <!-- ═════ step 2: the rest, one page with a checklist ═════ -->
+  <div class="flt-contents" ng-if="vm.step === 'form'">
+    <section class="ta-hero mc-hero"><div class="ta-hero__top"><a class="ta-hero__back" href="" ng-click="vm.backToFind()"><i class="fas fa-arrow-left"></i>Change registration</a><mc-tag area="ops"></mc-tag></div>
+      <div class="mc-hero__row"><div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas fa-plus"></i></span><div><div class="ta-hero__title">{{ vm.reg }}</div>
+        <div class="mc-hero__sub"><span>Adding {{ (vm.f.manufacturer + ' ' + (vm.f.type_name || vm.f.plane_type)).trim() || 'an aircraft' }} to {{ vm.clubTitle }}</span><span class="mc-hero__st mc-hero__st--muted"><i></i>Not added yet</span></div></div></div></div></section>
+
+    <div class="ta-cols ta-cols--rail"><div class="ta-stack">
+      <!-- 1 · what it is -->
+      <section class="ta-card" id="add-identity"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ck('identity').done}"><i class="fas" ng-class="vm.ck('identity').done ? 'fa-check' : 'fa-id-card'"></i><span class="ta-card__step">1</span></span>
+        <div class="ta-card__ttl"><h3>What it is</h3><p>{{ vm.fromRegister ? 'Check these against the aircraft’s documents' : 'What the aircraft is' }}</p></div>
+        <span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ck('identity').done"><i class="fas fa-check"></i>Ready</span></span></div>
+        <dl class="mc-kv mc-kv--3" ng-if="!vm.idEdit">
+          <div><dt>Manufacturer</dt><dd>{{ vm.f.manufacturer || '—' }}</dd></div><div><dt>Model</dt><dd>{{ vm.f.type_name || '—' }}</dd></div><div><dt>ICAO type</dt><dd>{{ vm.f.plane_type || '—' }}</dd></div>
+          <div><dt>Class</dt><dd>{{ vm.f.plane_class }}</dd></div><div><dt>Seats</dt><dd>{{ vm.f.seats || '—' }}</dd></div><div><dt>Year built</dt><dd>{{ vm.f.year_built || '—' }}</dd></div>
+          <div><dt>Serial number</dt><dd>{{ vm.f.serial_no || '—' }}</dd></div><div><dt>Maximum take-off weight</dt><dd>{{ vm.f.mtow ? vm.f.mtow + ' kg' : '—' }}</dd></div>
+        </dl>
+        <div class="flt-cardfoot" ng-if="!vm.idEdit"><span class="flt-prefill"><i class="fas fa-magic"></i>From the register</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.idEdit = true" no-busy-guard><i class="fas fa-pen"></i>Change</button></div>
+        <div class="ta-form" ng-if="vm.idEdit"><div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><label class="ta-label" for="add-manufacturer">Manufacturer</label><input class="ta-input" id="add-manufacturer" ng-model="vm.f.manufacturer"></div>
+          <div class="ta-field"><label class="ta-label" for="add-model">Model</label><input class="ta-input" id="add-model" ng-model="vm.f.type_name"></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f.plane_type}"><label class="ta-label" for="add-type">ICAO type <span class="ta-req">Required</span></label><input class="ta-input" id="add-type" ng-model="vm.f.plane_type" placeholder="C152"><span class="ta-hint">The four-character code, such as C152.</span></div>
+          <div class="ta-field"><span class="ta-label">Class</span><mc-pick ng-model="vm.f.plane_class" list="vm.classList" icon="fa-list-ul" wide label="Class"></mc-pick></div>
+          <div class="ta-field"><span class="ta-label">Landing gear</span><mc-pick ng-model="vm.f.gear_type" list="vm.gearList" icon="fa-list-ul" wide label="Landing gear"></mc-pick></div>
+          <div class="ta-field"><label class="ta-label" for="add-seats">Seats</label><input class="ta-input" id="add-seats" ng-model="vm.f.seats" inputmode="numeric"></div>
+          <div class="ta-field"><label class="ta-label" for="add-year">Year built</label><input class="ta-input" id="add-year" ng-model="vm.f.year_built" inputmode="numeric"></div>
+          <div class="ta-field"><label class="ta-label" for="add-serial">Serial number</label><input class="ta-input" id="add-serial" ng-model="vm.f.serial_no"></div>
+          <div class="ta-field"><label class="ta-label" for="add-mtow">Maximum take-off weight</label><span class="flt-unit"><input class="ta-input" id="add-mtow" ng-model="vm.f.mtow" inputmode="decimal"><span>kg</span></span></div>
+          <div class="ta-field"><label class="ta-label" for="add-af">Airframe hours <em>(optional)</em></label><span class="flt-unit"><input class="ta-input" id="add-af" ng-model="vm.f.airframe_hours" inputmode="decimal"><span>hours</span></span></div>
+        </div></div>
+      </section>
+
+      <!-- 2 · engine and propeller (or later) -->
+      <section class="ta-card" id="add-parts"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ck('parts').done && !vm.f.parts_later}"><i class="fas" ng-class="vm.ck('parts').done && !vm.f.parts_later ? 'fa-check' : 'fa-cogs'"></i><span class="ta-card__step">2</span></span>
+        <div class="ta-card__ttl"><h3>Engine and propeller</h3><p>Each gets its own logbook, starting from these hours. Afterwards they are looked after in Maintenance.</p></div>
+        <span class="ta-card__right"><span class="ta-pill ta-pill--muted" ng-if="vm.f.parts_later"><i class="fas fa-clock"></i>Later</span><span class="ta-pill ta-pill--good" ng-if="!vm.f.parts_later && vm.ck('parts').done"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-note" ng-if="vm.f.parts_later"><i class="fas fa-clock"></i><div><b>You’ll add the engine and propeller later</b>, in Maintenance → Engine &amp; propeller. Until then their logbooks don’t start and no overhaul is counted down. <button type="button" class="ta-link" ng-click="vm.f.parts_later = false" no-busy-guard>Enter them now <i class="fas fa-arrow-right"></i></button></div></div>
+        <div ng-if="!vm.f.parts_later">
+          <label class="ta-check flt-twin"><input type="checkbox" ng-model="vm.f.twin"> A twin: two engines and two propellers</label>
+          <div class="flt-parts">
+            <div class="ta-panel flt-part" ng-repeat="pt in [['eng', 'Engine', 'fa-cog', 'On the data plate'], ['prop', 'Propeller', 'fa-fan', 'On the hub'], ['eng2', 'Engine 2', 'fa-cog', 'On the data plate'], ['prop2', 'Propeller 2', 'fa-fan', 'On the hub']]" ng-show="$index < 2 || vm.f.twin">
+              <div class="flt-part__hd"><span class="ta-sec-k flt-part__k"><i class="fas" ng-class="pt[2]"></i> {{ pt[1] }}</span><span class="flt-prefill" ng-if="vm.fromRegister && vm.f[pt[0] + '_model']"><i class="fas fa-magic"></i>From the register</span></div>
+              <div class="ta-form">
+                <div class="flt-pair">
+                  <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f[pt[0] + '_make']}"><label class="ta-label" for="add-{{ pt[0] }}-make">Make</label><input class="ta-input" id="add-{{ pt[0] }}-make" ng-model="vm.f[pt[0] + '_make']"></div>
+                  <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f[pt[0] + '_model']}"><label class="ta-label" for="add-{{ pt[0] }}-model">Model</label><input class="ta-input" id="add-{{ pt[0] }}-model" ng-model="vm.f[pt[0] + '_model']"></div>
+                </div>
+                <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f[pt[0] + '_serial']}"><label class="ta-label" for="add-{{ pt[0] }}-serial">Serial number</label><input class="ta-input" id="add-{{ pt[0] }}-serial" ng-model="vm.f[pt[0] + '_serial']" placeholder="{{ pt[3] }}"></div>
+                <div class="flt-pair">
+                  <div class="ta-field"><label class="ta-label" for="add-{{ pt[0] }}-hours">Total hours today</label><span class="flt-unit"><input class="ta-input" id="add-{{ pt[0] }}-hours" ng-model="vm.f[pt[0] + '_hours']" inputmode="decimal"><span>hours</span></span></div>
+                  <div class="ta-field"><label class="ta-label" for="add-{{ pt[0] }}-tso">Since overhaul</label><span class="flt-unit"><input class="ta-input" id="add-{{ pt[0] }}-tso" ng-model="vm.f[pt[0] + '_tso']" inputmode="decimal" placeholder="Same as total"><span>hours</span></span></div>
+                </div>
+                <div class="ta-field"><span class="ta-label">Date fitted</span><ta-date-picker ng-model="vm.f[pt[0] + '_fitted']" ng-change="vm.fitted(pt[0])" options="vm.pastOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+                <span class="ta-sec-k flt-part__sub">Overhaul due<em>whichever comes first</em></span>
+                <div class="flt-pair">
+                  <div class="ta-field"><label class="ta-label" for="add-{{ pt[0] }}-tbo">After</label><span class="flt-unit"><input class="ta-input" id="add-{{ pt[0] }}-tbo" ng-model="vm.f[pt[0] + '_tbo']" inputmode="numeric"><span>hours</span></span><span class="ta-hint">Hours since overhaul.</span></div>
+                  <div class="ta-field"><span class="ta-label">Or by</span><ta-date-picker ng-model="vm.f[pt[0] + '_tbo_date']" block="true" format="short" placeholder="Pick a date"></ta-date-picker><span class="ta-hint">{{ vm.twelve(pt[0]) ? '12 years after it was fitted.' : 'Usually 12 years after fitting.' }}</span></div>
+                </div>
+                <label class="ta-check"><input type="checkbox" ng-model="vm.f[pt[0] + '_oc']"> Run on condition, past the hours or the date</label>
+                <span class="ta-hint" ng-if="vm.f[pt[0] + '_oc']">On condition: it keeps flying past either limit for as long as each inspection finds it fit. The limits are still shown, never as overdue.</span>
+                <div ng-if="pt[0] === 'eng' || pt[0] === 'eng2'">
+                  <button type="button" class="ta-link" ng-if="!vm.f.engCycles" ng-click="vm.f.engCycles = true" no-busy-guard><i class="fas fa-plus"></i>Engine cycles (turbines)</button>
+                  <div class="ta-field" ng-if="vm.f.engCycles"><label class="ta-label" for="add-{{ pt[0] }}-cyc">Engine cycles</label><input class="ta-input" id="add-{{ pt[0] }}-cyc" ng-model="vm.f[pt[0] + '_cycles']" inputmode="numeric"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flt-cardfoot"><button type="button" class="ta-link" ng-click="vm.f.parts_later = true" no-busy-guard>Don’t have these to hand? Add them later in Maintenance <i class="fas fa-arrow-right"></i></button></div>
+        </div>
+      </section>
+
+      <!-- 3 · how it is certified -->
+      <section class="ta-card" id="add-cert"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ck('cert').done}"><i class="fas" ng-class="vm.ck('cert').done ? 'fa-check' : 'fa-certificate'"></i><span class="ta-card__step">3</span></span>
+        <div class="ta-card__ttl"><h3>How it is certified</h3><p>Decides which certificate we count down</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ck('cert').done"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-field"><div class="ta-seg" style="--seg-n: 2">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.f.aw === 'cofa'}" ng-click="vm.f.aw = 'cofa'" no-busy-guard><i class="fas fa-stamp"></i>CofA + ARC</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.f.aw === 'ptf'}" ng-click="vm.f.aw = 'ptf'" no-busy-guard><i class="fas fa-file-contract"></i>Permit to fly</button></div>
+          <span class="ta-hint">{{ vm.f.aw === 'cofa' ? 'Two documents. The certificate of airworthiness doesn’t expire; the airworthiness review certificate (ARC) is renewed every 12 months and is the date that matters.' : 'Two documents. The permit to fly is only valid with a current certificate of validity, and that expiry is the date that matters.' }}</span></div>
+        <div class="flt-certs">
+          <div class="ta-panel ta-panel--white flt-part"><div class="flt-part__hd"><span class="ta-sec-k flt-part__k"><i class="fas" ng-class="vm.f.aw === 'cofa' ? 'fa-stamp' : 'fa-file-contract'"></i> {{ vm.f.aw === 'cofa' ? 'Certificate of airworthiness' : 'Permit to fly' }}</span></div>
+            <span class="flt-line">{{ vm.f.aw === 'cofa' ? 'Issued once. It has no expiry date of its own.' : 'The permit itself. It has no expiry date of its own.' }}</span>
+            <input type="file" class="flt-file" id="add-file-cofa" flt-file="vm.chosen('cofa', files)" accept="application/pdf,image/*">
+            <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.files.cofa}" ng-click="vm.files.cofa ? vm.unfile('cofa') : vm.choose('add-file-cofa')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.uploading.cofa ? 'fa-spinner fa-spin' : vm.files.cofa ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.files.cofa ? vm.files.cofa.name : 'Upload it' }}</b><small>{{ vm.files.cofa ? 'Tap to remove' : 'A photo or a PDF · optional' }}</small></span></button></div>
+          <div class="ta-panel ta-panel--white flt-part"><div class="flt-part__hd"><span class="ta-sec-k flt-part__k"><i class="fas fa-certificate"></i> {{ vm.f.aw === 'cofa' ? 'Airworthiness review certificate (ARC)' : 'Certificate of validity' }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f.arc_exp}"><span class="ta-label">Expires <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.f.arc_exp" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+            <input type="file" class="flt-file" id="add-file-arc" flt-file="vm.chosen('arc', files)" accept="application/pdf,image/*">
+            <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.files.arc}" ng-click="vm.files.arc ? vm.unfile('arc') : vm.choose('add-file-arc')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.uploading.arc ? 'fa-spinner fa-spin' : vm.files.arc ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.files.arc ? vm.files.arc.name : 'Upload it' }}</b><small>{{ vm.files.arc ? 'Tap to remove' : 'A photo or a PDF · optional' }}</small></span></button></div>
+        </div>
+      </section>
+
+      <!-- 4 · the last check and the next one -->
+      <section class="ta-card" id="add-maint"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ck('maint').done}"><i class="fas" ng-class="vm.ck('maint').done ? 'fa-check' : 'fa-wrench'"></i><span class="ta-card__step">4</span></span>
+        <div class="ta-card__ttl"><h3>Last check and the next one</h3><p>The countdown to the next check starts from here</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ck('maint').done"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f.last_type}"><span class="ta-label">The last check it had <span class="ta-req">Required</span></span>
+          <div class="flt-types" role="radiogroup"><button type="button" class="flt-type" ng-repeat="k in vm.typeKeys" ng-class="{'flt-type--on': vm.f.last_type === k}" ng-click="vm.f.last_type = k" role="radio" aria-checked="{{ vm.f.last_type === k }}" no-busy-guard><b><i class="fas" ng-class="vm.F.CHECK[k].ic"></i>{{ vm.F.CHECK[k].t }}</b></button></div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f.last_date}"><span class="ta-label">Date it was done</span><ta-date-picker ng-model="vm.f.last_date" options="vm.pastOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && vm.F.num(vm.f.hours_next) === null}"><label class="ta-label" for="add-hours-next">Hours left to the next check, as of today</label><span class="flt-unit"><input class="ta-input" id="add-hours-next" ng-model="vm.f.hours_next" inputmode="decimal" placeholder="e.g. 42.5"><span>hours</span></span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': (vm.tried && !vm.f.next_date) || vm.datesBack()}"><span class="ta-label">Next check due by</span><ta-date-picker ng-model="vm.f.next_date" block="true" format="short" placeholder="Pick a date"></ta-date-picker><span class="ta-field__msg" ng-if="vm.datesBack()">The next check can’t be due before the last one was done</span></div>
+        </div>
+        <span class="flt-suggest" ng-if="vm.lastC() && vm.lastC().hours"><i class="fas fa-lightbulb"></i><span>After a {{ vm.lastC().t.toLowerCase() }} most clubs count <b>{{ vm.lastC().hours }} hours</b> or <b>{{ vm.lastC().months }} months</b>, whichever comes first<span ng-if="vm.f.last_type === 'annual' || vm.f.last_type === '100hours'"> (UK CAA Part-ML: every 100 hours or 12 months)</span>. Your maintenance programme decides. <button type="button" class="ta-link" ng-click="vm.suggest()" no-busy-guard>Use these</button></span></span>
+      </section>
+
+      <!-- 5 · insurance -->
+      <section class="ta-card" id="add-ins"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ck('ins').done}"><i class="fas" ng-class="vm.ck('ins').done ? 'fa-check' : 'fa-shield-alt'"></i><span class="ta-card__step">5</span></span>
+        <div class="ta-card__ttl"><h3>Insurance</h3><p>An expired policy stops bookings if your club has chosen to block them</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ck('ins').done"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f.ins_exp}"><span class="ta-label">Insurance expires <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.f.ins_exp" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+          <div class="ta-field"><span class="ta-label">The certificate</span>
+            <input type="file" class="flt-file" id="add-file-ins" flt-file="vm.chosen('ins', files)" accept="application/pdf,image/*">
+            <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.files.ins}" ng-click="vm.files.ins ? vm.unfile('ins') : vm.choose('add-file-ins')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.uploading.ins ? 'fa-spinner fa-spin' : vm.files.ins ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.files.ins ? vm.files.ins.name : 'Upload it' }}</b><small>{{ vm.files.ins ? 'Tap to remove' : 'A photo or a PDF · optional' }}</small></span></button></div>
+        </div>
+      </section>
+
+      <!-- 6 · what a flight costs -->
+      <section class="ta-card" id="add-charge"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ck('charge').done}"><i class="fas" ng-class="vm.ck('charge').done ? 'fa-check' : 'fa-pound-sign'"></i><span class="ta-card__step">6</span></span>
+        <div class="ta-card__ttl"><h3>What a flight costs</h3><p>The default price for this aircraft</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ck('charge').done"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.f.charge}"><span class="ta-label">What time is charged <span class="ta-req">Required</span></span><mc-pick ng-model="vm.f.charge" list="vm.chargeList" placeholder="Choose…" wide icon="fa-stopwatch" label="What time is charged" pick-id="add-charge-f"></mc-pick><span class="ta-hint">{{ vm.chargeHint() }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !(vm.F.num(vm.f.rate) > 0)}"><label class="ta-label" for="add-rate">Default price per {{ vm.unitOf() }} <span class="ta-req">Required</span></label><span class="flt-money"><b>£</b><input class="ta-input" id="add-rate" ng-model="vm.f.rate" inputmode="decimal" placeholder="0.00"></span><span class="ta-hint" ng-if="vm.otherRate()">{{ vm.otherRate() }}</span></div>
+        </div>
+        <span class="mc-rule"><i class="fas fa-layer-group"></i>Everyone pays this unless their membership type has its own price for {{ vm.reg }}. You set those afterwards, with landing fees and surcharges.</span>
+      </section>
+
+      <!-- 7 · radio and noise (optional) -->
+      <section class="ta-card" id="add-extra"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-broadcast-tower"></i><span class="ta-card__step">7</span></span>
+        <div class="ta-card__ttl"><h3>Radio licence and noise certificate</h3><p>Neither stops a booking. Add them now or later.</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--muted">Optional</span></span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><span class="ta-label">Radio licence expires <em>(optional)</em></span><ta-date-picker ng-model="vm.f.radio_exp" block="true" format="short" placeholder="Pick a date"></ta-date-picker><span class="ta-hint">Leave empty if it has no expiry date.</span></div>
+          <div class="ta-field"><label class="ta-label" for="add-noise">Noise level <em>(optional)</em></label><span class="flt-unit"><input class="ta-input" id="add-noise" ng-model="vm.f.noise" inputmode="decimal"><span>dB</span></span></div>
+        </div>
+      </section>
+
+      <!-- the final card -->
+      <div class="ta-card ta-final" ng-class="{'ta-final--ready': !vm.left().length}" id="add-final">
+        <div class="ta-sum">
+          <div class="ta-sum__row"><i class="fas fa-plane"></i><span class="ta-sum__k">Aircraft</span><span class="ta-sum__v">{{ vm.reg }} · {{ (vm.f.manufacturer + ' ' + (vm.f.type_name || vm.f.plane_type)).trim() }}</span></div>
+          <div class="ta-sum__row"><i class="fas fa-wrench"></i><span class="ta-sum__k">Next check</span><span class="ta-sum__v"><span ng-if="vm.ck('maint').done">{{ vm.fmt.hm(vm.F.num(vm.f.hours_next)) }} hours or {{ vm.f.next_date | mcDate }}, whichever is first</span><em ng-if="!vm.ck('maint').done">Not set yet</em></span></div>
+          <div class="ta-sum__row"><i class="fas fa-pound-sign"></i><span class="ta-sum__k">Default price</span><span class="ta-sum__v"><span ng-if="vm.ck('charge').done">{{ vm.F.num(vm.f.rate) | mcMoney }} per {{ vm.unitOf() }}</span><em ng-if="!vm.ck('charge').done">Not set yet</em></span></div>
+        </div>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.show"><span class="ta-toggle__txt"><span class="ta-toggle__t">Show it on the scheduler straight away</span><span class="ta-toggle__s">{{ vm.f.show ? 'Members who may fly it can book it as soon as it is added.' : 'It is added hidden. Show it from its page when you are ready.' }}</span></span><span class="ta-switch"></span></label>
+        <ul class="ta-left" ng-if="vm.left().length" ng-class="{'ta-left--bad': vm.tried}"><li ng-repeat="c in vm.left()"><button type="button" ng-click="vm.jump(c.k)" no-busy-guard><i class="fas fa-exclamation-circle"></i>{{ c.t }}<i class="fas fa-arrow-up"></i></button></li></ul>
+        <button type="button" class="ta-btn ta-btn--primary ta-cta ta-final__go" ng-class="{'ta-cta--wait': vm.left().length}" ng-click="vm.save()" ng-disabled="vm.saving || !vm.can.manage" data-e2e="flt-add-save">
+          <span class="ta-cta__main"><i class="fas" ng-class="vm.saving ? 'fa-spinner fa-spin' : 'fa-plus'"></i>Add {{ vm.reg }} to the fleet</span>
+          <span class="ta-cta__sub">{{ vm.left().length ? vm.fmt.plural(vm.left().length, 'thing') + ' left to fill in' : vm.f.show ? 'It appears on the scheduler straight away' : 'It stays hidden until you show it' }}</span></button>
+      </div>
+    </div>
+
+    <!-- the checklist rail -->
+    <aside class="ta-rail ta-ready-rail"><div class="ta-card ta-ready" ng-class="{'ta-ready--done': !vm.left().length}">
+      <div class="ta-ready__hd"><div class="ta-ring" ng-class="{'ta-ring--done': !vm.left().length}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle class="ta-ring__bg" cx="29" cy="29" r="23"/><circle class="ta-ring__fg" cx="29" cy="29" r="23" stroke-dasharray="{{ vm.ringC }}" stroke-dashoffset="{{ vm.ringOffset() }}"/></svg><b>{{ vm.doneN() }}/{{ vm.need().length }}</b></div>
+        <div class="ta-ready__ttl"><h3><span ng-if="vm.left().length">Before it can be added</span><span ng-if="!vm.left().length"><i class="fas fa-check-circle"></i>Ready to add</span></h3><p>What the club needs to know to book it safely</p></div><span class="ta-ready__count">{{ vm.doneN() }} of {{ vm.need().length }}</span></div>
+      <div class="ta-meter ta-ready__meter"><div class="ta-meter__bar" style="--v: {{ vm.pctReady() }}%"></div></div>
+      <ul class="ta-cks"><li ng-repeat="c in vm.checks()"><button type="button" class="ta-ck" ng-class="{'ta-ck--part': c.later || (c.part && !c.done), 'ta-ck--done': c.done && !c.later, 'ta-ck--opt': c.opt}" ng-click="vm.jump(c.k)" no-busy-guard>
+        <span class="ta-ck__ic"><i class="fas" ng-class="c.later ? 'fa-clock' : c.part && !c.done ? 'fa-adjust' : 'fa-check'"></i></span><span class="ta-ck__t">{{ c.t }}<small>{{ c.sub }}</small></span><i class="fas fa-chevron-right ta-ck__go"></i></button></li></ul>
+      <div class="ta-actionbar ta-ready__foot"><div class="ta-ready__row"><span>{{ vm.doneN() }} of {{ vm.need().length }} ready</span><div class="ta-meter"><div class="ta-meter__bar" style="--v: {{ vm.pctReady() }}%"></div></div></div>
+        <button type="button" class="ta-btn ta-ready__desk" ng-if="vm.left().length" ng-click="vm.jump(vm.left()[0].k)" no-busy-guard><i class="fas fa-arrow-down"></i>Next: {{ vm.left()[0].t }}</button>
+        <button type="button" class="ta-btn ta-ready__phone" ng-if="vm.left().length" ng-click="vm.jump(vm.left()[0].k)" no-busy-guard><i class="fas fa-arrow-down"></i>Next: {{ vm.left()[0].t }}</button>
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__phone" ng-if="!vm.left().length" ng-click="vm.save()" ng-disabled="vm.saving || !vm.can.manage"><i class="fas fa-plus"></i>Add {{ vm.reg }} to the fleet</button></div>
+      <div class="ta-ready__remind"><i class="fas fa-info-circle"></i><span>The Add button is at the end of the page, under a summary.</span></div>
+    </div></aside></div>
+  </div>
+</main>

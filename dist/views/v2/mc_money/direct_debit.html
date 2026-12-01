@@ -1,0 +1,133 @@
+<!-- Manage Club v2 › Accounting → Direct debit (dashboard.v2.mc_direct_debit). Design: mockups/manage-club/invoices-payments.html
+     vCollection / collectDlg: the next collection before it goes (one payment per member, credit first, nothing under £1.00), what
+     is NOT going and why, then the earlier collections. McMoneyDirectDebitController (js/v2/mc_money). Prefix acc-. -->
+<main class="ta-page acc" data-e2e="acc-dd">
+  <ng-include src="'views/v2/mc_money/_bar.html'"></ng-include>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- loading · could not load -->
+  <section class="ta-card acc-skel" ng-if="vm.loading" aria-busy="true" aria-label="Loading the next collection"><span class="ta-skel"></span><span class="ta-skel"></span></section>
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err" data-e2e="acc-err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- not connected -->
+  <section class="ta-card" ng-if="!vm.loading && !vm.err && vm.d && !vm.d.connected" data-e2e="acc-dd-off">
+    <mc-empty icon="fa-university" title="Direct debit is not connected yet" text="Once it is, invoices queue through the week and go to the members’ banks in one collection. Until then members pay by card.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.settingsGo()" no-busy-guard><i class="fas fa-plug"></i>Connect direct debit</button>
+    </mc-empty>
+  </section>
+
+  <div ng-if="!vm.loading && !vm.err && vm.d && vm.d.connected" class="acc-ddbody">
+    <div class="ta-note ta-note--warn" ng-if="vm.d.disabled" data-e2e="acc-dd-killed"><i class="fas fa-power-off"></i><div><b>Direct debit collections are switched off across ToAviate at the moment.</b> Nothing is asked from the banks until they are back on. What is below is what would go.</div></div>
+    <div class="ta-note ta-note--warn" ng-if="vm.next.paused" data-e2e="acc-dd-paused"><i class="fas fa-pause-circle"></i><div><b>ToAviate has paused this club’s direct debit collection.</b> Nothing is asked from the banks until it is resumed.</div></div>
+    <div class="ta-note ta-note--info" ng-if="vm.next.open_run"><i class="fas fa-sync-alt"></i><div><b>A collection is under way today.</b> What is below may change as it finishes.</div></div>
+
+    <!-- ═══ the next collection ═══ -->
+    <section class="ta-card acc-run" aria-label="The next collection" data-e2e="acc-run">
+      <div class="acc-run__top">
+        <div class="acc-run__when">
+          <span class="acc-sum__k"><i class="fas fa-calendar-check"></i>The next collection</span>
+          <span class="acc-run__v">{{ vm.next.date ? vm.day(vm.next.date) : 'Not set' }}<small ng-if="vm.next.date">{{ vm.next.time || '04:00' }}<span ng-if="vm.days !== null"> · {{ vm.days | mcInDays }}</span></small></span>
+          <span class="acc-sum__s">{{ vm.next.cycle === 'daily' ? 'Every day.' : vm.next.cycle === 'weekly' ? 'Every Monday.' : vm.next.cycle === 'monthly' ? 'On the last day of each month.' : 'No collection day is set.' }} <button type="button" class="ta-link" ng-click="vm.settingsGo('collection-day')" no-busy-guard>Change the day</button></span>
+          <button type="button" class="ta-btn acc-run__now" ng-if="vm.can.collect" ng-click="vm.collectOpen()" ng-disabled="!vm.goable.length || vm.d.disabled || vm.next.paused" no-busy-guard data-e2e="acc-collect"><i class="fas fa-bolt"></i>Collect now</button>
+        </div>
+        <mc-tiles items="vm.tiles" cls="mc-tiles--3 acc-run__figs"></mc-tiles>
+      </div>
+      <ol class="acc-how" aria-label="How a collection goes">
+        <li ng-repeat="h in vm.how track by $index"><small>{{ h[0] }}</small><b>{{ h[1] }}</b><span>{{ h[2] }}</span></li>
+      </ol>
+      <span class="mc-rule" ng-if="!vm.can.collect"><i class="fas fa-lock"></i><span>“Collect now” is for admins, super admins and accounting staff.</span></span>
+    </section>
+
+    <!-- ═══ going out ═══ -->
+    <section class="ta-list acc-list acc-going" aria-label="Going out" data-e2e="acc-going">
+      <div class="ta-list__tools"><div class="acc-list__hd"><h3>Going out on {{ vm.nextDay() }}</h3>
+        <span>{{ vm.going.length ? vm.plural(vm.going.length, 'member') + ', ' + vm.money(vm.goingTotal) + ' of invoices. It changes as flights are booked in before ' + vm.nextDay() + '.' : 'Nothing is queued yet.' }}</span></div></div>
+      <div class="ta-list__cols" ng-if="vm.going.length"><span></span><span>Member</span><span>Credit</span><span>What will happen</span><span class="ta-r">Asked</span><span></span></div>
+      <div class="ta-row" ng-repeat="r in vm.going track by r._k" ng-class="{'ta-row--open': vm.openGo === r._k}" data-e2e="acc-going-row" data-st="{{ r.st }}">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleGo(r)" aria-expanded="{{ vm.openGo === r._k ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-av ta-av--member" title="Member"><i class="fas fa-user"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ r.name }}</span><span class="ta-row__sub">{{ vm.plural(r.invoices.length, 'invoice') }} · {{ r._nums }}</span></span>
+          <span class="ta-row__meta"><span class="acc-why" ng-if="r._why">{{ r._why }}</span><span class="ta-muted ta-desk-only" ng-if="!r._why">No credit</span><span class="ta-pill ta-pill--{{ r._w.tone }}"><i class="fas {{ r._w.ic }}"></i>{{ r._w.t }}</span></span>
+          <span class="ta-row__end ta-money acc-amt">{{ vm.money(r.st === 'ready' || r.st === 'credit' || r.st === 'done' ? r.ask : r.total) }}<small class="acc-of" ng-if="r.credit > 0">of {{ vm.money(r.total) }}</small></span>
+          <span class="ta-row__acts"><i class="fas fa-chevron-down acc-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+        <div class="ta-detail" ng-if="vm.openGo === r._k">
+          <div class="ta-note" ng-if="r._note" ng-class="'ta-note--' + r._note[0]"><i class="fas {{ r._note[1] }}"></i><div ng-bind-html="r._note[2]"></div></div>
+          <div class="ta-panel ta-panel--white"><div class="ta-panel__hd">In this payment</div>
+            <div class="acc-links"><button type="button" class="acc-link" ng-repeat="x in r._invs track by x.i.id" ng-click="vm.openInv(x.i)" no-busy-guard>
+              <span class="ta-kind ta-kind--sm ta-kind--{{ x.k.cls }}" title="{{ x.k.t }}"><i class="fas {{ x.k.ic }}"></i></span><span><span class="acc-link__t">{{ x.i.number }} · {{ x.i.what }}</span><span class="acc-link__s">Raised {{ x.i.raised | mcDate }}</span></span><span class="ta-money">{{ vm.money(x.i.amount) }}</span><i class="fas fa-chevron-right"></i></button></div>
+          </div>
+          <div class="ta-detail__foot"><button type="button" class="ta-btn" ng-click="vm.goMember(r)" ng-disabled="vm.memberBusy" no-busy-guard><i class="fas fa-user"></i>{{ r._first }}’s page</button><span class="ta-sp"></span>
+            <button type="button" class="ta-btn" ng-if="vm.can.take" ng-class="{'ta-btn--primary': r.st === 'nomandate' || r.st === 'refused'}" ng-click="vm.takeRun(r)" no-busy-guard data-e2e="acc-take-run"><i class="fas fa-hand-holding-usd"></i>Take {{ vm.money(r.total) }} now instead</button></div>
+        </div>
+      </div>
+      <mc-empty ng-if="!vm.going.length" icon="fa-check" title="Nothing queued" text="Invoices for members who pay by direct debit appear here until the next collection."></mc-empty>
+    </section>
+
+    <!-- ═══ not going, and why ═══ -->
+    <section class="ta-list acc-list acc-notgoing" aria-label="Not going" ng-if="vm.notGoing.length" data-e2e="acc-notgoing">
+      <div class="ta-list__tools"><div class="acc-list__hd"><h3>Not going on {{ vm.nextDay() }}</h3><span>{{ vm.plural(vm.notGoing.length, 'invoice') }}, {{ vm.money(vm.notTotal) }}. Each one says why, and what you can do.</span></div></div>
+      <div class="ta-list__cols"><span></span><span>Member</span><span>Why</span><span class="ta-r">Amount</span><span></span></div>
+      <div class="ta-row" ng-repeat="x in vm.notGoing track by x.i.id" data-e2e="acc-not-row" data-st="{{ x.st }}">
+        <button type="button" class="ta-row__main" ng-click="vm.openInv(x.i)" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-ic ta-ic--sm" ng-class="'ta-ic--' + x.tone"><i class="fas {{ x.ic }}"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ x.i.member.name }}</span><span class="ta-row__sub">{{ x.i.number }} · {{ x.i.what }}</span></span>
+          <span class="ta-row__meta"><span class="acc-why" ng-bind-html="x.why"></span></span>
+          <span class="ta-row__end ta-money">{{ vm.money(x.i.amount) }}</span>
+          <span class="ta-row__acts"><span class="ta-btn ta-btn--sm" ng-if="x.act === 'decide'">Decide</span><span class="ta-btn ta-btn--sm ta-btn--primary" ng-if="x.act === 'take' && vm.can.take" role="button" tabindex="0" ng-click="vm.take(x, $event)" ng-keydown="vm.keyAct($event, 'take', x)">Take payment</span><i class="fas fa-chevron-right acc-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ═══ the collections so far ═══ -->
+    <section class="ta-list acc-list acc-runs" aria-label="Earlier collections" data-e2e="acc-runs">
+      <div class="ta-list__tools"><div class="acc-list__hd"><h3>Earlier collections</h3><span>What was asked for, and what came of it.</span></div></div>
+      <div class="ta-list__cols" ng-if="vm.runs.length"><span></span><span>Collection</span><span>What came of it</span><span class="ta-r">Asked</span><span></span></div>
+      <div class="ta-row" ng-repeat="r in vm.runs track by r.id" ng-class="{'ta-row--open': vm.openRun === r.id}" data-e2e="acc-run-row">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleRun(r)" aria-expanded="{{ vm.openRun === r.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-ic ta-ic--sm" ng-class="{'ta-ic--bad': r.failed > 0}"><i class="fas fa-university"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ vm.dayLong(r.on) }}</span><span class="ta-row__sub">Collection #{{ r.n }} · {{ vm.plural(r.members, 'member') }}{{ r.open ? ' · still running' : '' }}{{ r.source === 'manual' ? ' · collected now' : '' }}</span></span>
+          <span class="ta-row__meta"><span class="acc-split">
+            <span class="ta-pill ta-pill--good" ng-if="r.paid > 0"><i class="fas fa-check"></i>Paid {{ vm.money(r.paid) }}</span>
+            <span class="ta-pill ta-pill--info" ng-if="r.way > 0"><i class="fas fa-university"></i>With the bank {{ vm.money(r.way) }}</span>
+            <span class="ta-pill ta-pill--bad" ng-if="r.failed > 0"><i class="fas fa-times-circle"></i>Not paid {{ vm.money(r.failed) }}</span>
+            <span class="ta-pill ta-pill--muted" ng-if="r.credit > 0"><i class="fas fa-wallet"></i>From credit {{ vm.money(r.credit) }}</span>
+          </span></span>
+          <span class="ta-row__end ta-money">{{ vm.money(r.asked) }}</span>
+          <span class="ta-row__acts"><i class="fas fa-chevron-down acc-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+        <div class="ta-detail" ng-if="vm.openRun === r.id"><div class="ta-panel ta-panel--white"><div class="ta-panel__hd">The payments in this collection</div>
+          <div class="acc-links" ng-if="r._pays.length"><button type="button" class="acc-link" ng-repeat="x in r._pays track by x.p.id" ng-click="vm.openPay(x)" no-busy-guard>
+            <span class="ta-ic ta-ic--sm"><i class="{{ x.ic }}"></i></span><span><span class="acc-link__t">{{ x.p.member.name }} · {{ vm.money(x.p.amount) }}</span><span class="acc-link__s">{{ x.s }}</span></span><span class="ta-pill ta-pill--{{ x.w.tone }}"><i class="fas {{ x.w.ic }}"></i>{{ x.w.t }}</span><i class="fas fa-chevron-right"></i></button></div>
+          <span class="acc-nolink" ng-if="!r._pays.length">No payment was made in this collection.</span>
+        </div></div>
+      </div>
+      <mc-empty ng-if="!vm.runs.length" icon="fa-university" title="No collections yet" text="Each collection appears here once it has run, with what came of it."></mc-empty>
+      <div class="acc-more" ng-if="vm.runs.length"><span>{{ vm.runs.length === vm.runsTotal ? (vm.runsTotal === 1 ? 'The only collection so far' : 'All ' + vm.runsTotal + ' collections') : 'The ' + vm.runs.length + ' most recent collections' }}</span><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.runsMore" ng-click="vm.moreRuns()" ng-disabled="vm.runsBusy" no-busy-guard data-e2e="acc-runs-more"><span class="ta-spin ta-spin--dark" ng-if="vm.runsBusy"></span>Show earlier ones</button></div>
+    </section>
+  </div>
+
+  <!-- ═══ Collect now: asks first, says exactly what goes ═══ -->
+  <div class="ta-dlg-scrim" ng-if="vm.col" ng-click="vm.collectClose()" no-busy-guard data-e2e="acc-collect-dlg">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acc-col-t" ng-click="$event.stopPropagation()" no-busy-guard>
+      <div class="ta-dlg__hd mc-pay__hd" ng-class="vm.col.stage === 'done' ? 'mc-pay__hd--good' : 'mc-pay__hd--warn'"><div class="ta-dlg__grab"></div>
+        <button type="button" class="ta-dlg__x" ng-click="vm.collectClose()" aria-label="Close" ng-disabled="vm.col.stage === 'busy'" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-bolt"></i>Collect the direct debit now</div>
+        <div class="ta-dlg__amt" id="acc-col-t">{{ vm.money(vm.col.amount) }}</div>
+        <div class="ta-dlg__sub">{{ vm.col.stage === 'done' ? 'Requested today, ' + vm.dayLong(vm.today) : 'Today, instead of waiting for ' + vm.nextDay() }}</div>
+      </div>
+      <div class="ta-dlg__body" ng-if="vm.col.stage !== 'done'">
+        <mc-effects items="vm.col.fx"></mc-effects>
+        <span class="mc-rule"><i class="fas fa-info-circle"></i><span>It can’t be taken back once the banks have been asked.</span></span>
+        <div class="ta-note ta-note--bad acc-fail" ng-if="vm.col.note" role="alert" data-e2e="acc-collect-note"><i class="fas fa-times-circle"></i><div>{{ vm.col.note }}</div></div>
+      </div>
+      <div class="ta-dlg__ft" ng-if="vm.col.stage !== 'done'"><button type="button" class="ta-btn" ng-click="vm.collectClose()" ng-disabled="vm.col.stage === 'busy'" no-busy-guard>Not now</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.collectGo()" ng-disabled="vm.col.stage === 'busy'" no-busy-guard data-e2e="acc-collect-go"><span class="ta-spin" ng-if="vm.col.stage === 'busy'"></span><i class="fas fa-bolt" ng-if="vm.col.stage !== 'busy'"></i>{{ vm.col.stage === 'busy' ? 'Asking the banks…' : 'Collect ' + vm.money(vm.col.amount) + ' now' }}</button></div>
+      <div ng-if="vm.col.stage === 'done'"><div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>Requested</h3><p>The banks usually answer within three working days. Each payment is on the Payments tab; anything refused comes back to “Needs you”.</p></div></div>
+      <div class="ta-dlg__ft" ng-if="vm.col.stage === 'done'"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.collectClose()" no-busy-guard>Done</button></div>
+    </div>
+  </div>
+</main>

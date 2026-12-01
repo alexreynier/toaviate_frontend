@@ -1,0 +1,72 @@
+<!-- One document opened in place (McDocumentsController; `x` = the document): the mockup's vOpen -->
+<div class="ta-detail cdo-open">
+  <div class="ta-note ta-note--warn" ng-if="x.review_due"><i class="fas fa-clock"></i><div><b>Time to check this again.</b> You asked to look at it on {{ x.review_on | mcDayLong }}. Is it still right?
+    <div class="mc-rowline mc-gap-t cdo-more" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.stillRight(x)" data-e2e="cdo-still"><i class="fas fa-check"></i>Still right: ask me again in a year</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openReplace(x)" no-busy-guard><i class="fas fa-sync-alt"></i>Replace the file</button></div></div></div>
+  <div class="ta-note" ng-if="!x.review_due && x.audience === 'hidden'"><i class="fas fa-eye-slash"></i><div><b>Hidden for now.</b> Only the people who manage this page can open it. Choose who it is for, below, when it is ready.</div></div>
+  <div class="ta-note ta-note--info" ng-if="!x.review_due && x.audience !== 'hidden' && x.status.k === 'new_version'"><i class="fas fa-sync-alt"></i><div><b>Replaced on {{ x.last_at | mcDay }}.</b> Members see “New version” beside it until they have opened it.</div></div>
+  <div class="ta-note ta-note--info" ng-if="!x.review_due && x.audience !== 'hidden' && x.status.k === 'new'"><i class="fas fa-plus-circle"></i><div><b>Added on {{ x.last_at | mcDay }}.</b> Members see “New” beside it until they have opened it.</div></div>
+
+  <div class="cdo-open__top">
+    <button type="button" class="cdo-peek" ng-click="vm.openFile(x)" aria-label="Open {{ x.title }}" no-busy-guard data-e2e="cdo-peek"><cdo-cover doc="x" n="132" club="{{ vm.club }}" pic="vm.covers[x.id]"></cdo-cover>
+      <span class="cdo-peek__go"><i class="fas" ng-class="x._busy ? 'fa-spinner fa-spin' : (x._open ? 'fa-expand' : 'fa-download')"></i>{{ x._open ? 'Open' : 'Download' }}</span></button>
+    <div class="cdo-open__side">
+      <div class="ta-panel ta-panel--white">
+        <dl class="ta-facts cdo-facts">
+          <div class="ta-fact"><dt>File</dt><dd>{{ x._file }}</dd></div>
+          <div class="ta-fact"><dt>Size</dt><dd>{{ x._typeLine }}</dd></div>
+          <div class="ta-fact"><dt>Added</dt><dd><span ng-if="x.added">{{ x.added.at | mcDate }} <small>{{ x.added.by.name || x.added.by }}</small></span><span ng-if="!x.added">Date not recorded</span></dd></div>
+          <div class="ta-fact"><dt>Last replaced</dt><dd><span ng-if="x.replaced">{{ x.replaced.at | mcDate }} <small>{{ x.replaced.by.name || x.replaced.by }}</small></span><span ng-if="!x.replaced">Never</span></dd></div>
+          <div class="ta-fact"><dt>Check it again on</dt><dd><span ng-if="x.review_on">{{ x.review_on | mcDate }} <small ng-if="x.checked">checked {{ x.checked.at | mcDate }}</small></span><span ng-if="!x.review_on">No date <button type="button" class="ta-link" ng-if="vm.can.manage" ng-click="vm.openEdit(x)" no-busy-guard>Set one</button></span></dd></div>
+          <div class="ta-fact"><dt>In section</dt><dd>{{ x._secName }}</dd></div>
+        </dl>
+        <div class="cdo-seen" ng-if="x.audience !== 'hidden' && (x.opens === null || x.opens === undefined)"><div class="cdo-seen__row"><span>Opened by</span><b>Not counted yet</b></div><span class="ta-hint">Counting starts the day this page goes live.</span></div>
+        <div class="cdo-seen" ng-if="x.audience !== 'hidden' && x.opens !== null && x.opens !== undefined">
+          <div class="cdo-seen__row"><span>{{ x.version > 1 ? 'Opened since it was replaced' : 'Opened by' }}</span><b>{{ x.opens }} of {{ x._seenOf }}</b></div>
+          <div class="ta-meter" ng-class="{'ta-meter--good': x._seenOf && x.opens / x._seenOf > 0.6}"><div class="ta-meter__bar" style="--v: {{ x._seenPct }}%"></div></div>
+          <span class="ta-hint">{{ x.opens === 0 ? 'Nobody has opened it yet.' + (x._office ? ' The ' + x._office + ' who look after this page are not counted.' : '') : 'Of the ' + x._seenOf + ' people who can see it' + (x._office ? ', not counting the ' + x._office + ' who look after this page.' : '.') }} <button type="button" class="ta-link" ng-click="vm.openWho(x, 'open')" no-busy-guard data-e2e="cdo-seewho">See who</button></span>
+        </div>
+      </div>
+
+      <div class="cdo-aud"><span class="ta-sec-k">Who can see it</span>
+        <div class="ta-seg" style="--seg-n: 4" role="radiogroup" aria-label="Who can see it">
+          <button type="button" class="ta-seg__opt" ng-repeat="a in vm.AUDS track by a" ng-class="{'ta-seg__opt--on': x.audience === a}" role="radio" aria-checked="{{ x.audience === a }}" ng-click="vm.can.manage && vm.setAud(x, a)" ng-disabled="!vm.can.manage || x._audBusy" data-e2e="cdo-aud-{{ a }}">
+            <i class="fas {{ vm.AUD[a].ic }}"></i>{{ vm.AUD[a].t }}<small>{{ a === 'hidden' ? 'you only' : (vm.people[a] || 0) + ' ' + ((vm.people[a] || 0) === 1 ? 'person' : 'people') }}</small></button>
+        </div>
+        <span class="ta-hint">{{ x._aud.s }}. Saved as soon as you choose.</span>
+      </div>
+
+      <div class="cdo-ack" ng-if="x.audience !== 'hidden'">
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-checked="!!x.ack" ng-click="vm.ackSwitch(x); $event.preventDefault()" ng-disabled="!vm.can.manage" data-e2e="cdo-ack-switch">
+          <span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-signature"></i>Members confirm they have read it</span>
+            <span class="ta-toggle__s">{{ x.ack ? 'It is in each person’s “To acknowledge” list, in Safety and on their My Account page.' : 'Off: opening it is enough. Turn it on and it joins each person’s “To acknowledge” list.' }}</span></span><span class="ta-switch"></span></label>
+        <div class="cdo-seen" ng-if="x.ack">
+          <div class="cdo-seen__row"><span>Confirmed<span ng-if="x.ack.due"> · asked for by {{ x.ack.due | mcDate }}</span></span><b>{{ x.ack.done }} of {{ x._n }}</b></div>
+          <div class="ta-meter" ng-class="{'ta-meter--warn': x.ack.left && x.ack.late, 'ta-meter--good': !x.ack.left}"><div class="ta-meter__bar" style="--v: {{ x._ackPct }}%"></div></div>
+          <div class="mc-rowline cdo-more">
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openWho(x, x.ack.left ? 'not' : 'done')" no-busy-guard><i class="fas fa-users"></i>See who</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="x.ack.left && vm.can.manage" ng-click="vm.remind(x)" ng-disabled="x._reminding" data-e2e="cdo-remind"><i class="fas fa-bell"></i>Remind the {{ x.ack.left }} who haven’t</button>
+            <span class="mc-saved" ng-if="!x.ack.left"><i class="fas fa-check-circle"></i>Everyone has confirmed</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ta-panel ta-panel--white" ng-if="x._vers.length > 1"><div class="ta-panel__hd"><i class="fas fa-history"></i>{{ x._vers.length }} versions <span class="ta-hint">Members only ever see the latest. The earlier ones are kept for you.</span></div>
+    <ul class="cdo-vers"><li ng-repeat="v in x._vers track by $index"><b>{{ v.label }}</b><span>{{ v.line }}<small ng-if="v.note">{{ v.note }}</small></span><span class="cdo-doc__n">{{ v.size }}</span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="!$first" ng-click="vm.openFile(x, v.v.version)" no-busy-guard><i class="fas fa-eye"></i>Open</button></li></ul></div>
+
+  <div class="ta-confirm ta-confirm--inline" ng-if="vm.confirm === 'rm:' + x.id"><span><b>Remove “{{ x.title }}”?</b> {{ x.audience === 'hidden' ? 'It' : 'Members lose it straight away. It' }} goes to Removed, where you can put it back.</span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button>
+    <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.removeGo(x)" data-e2e="cdo-rm-go"><i class="fas fa-trash-alt"></i>Remove it</button></div>
+
+  <div class="ta-detail__foot">
+    <button type="button" class="ta-btn" ng-click="vm.openFile(x)" no-busy-guard><i class="fas" ng-class="x._open ? 'fa-eye' : 'fa-download'"></i>{{ x._open ? 'Open' : 'Download' }}</button>
+    <button type="button" class="ta-btn" ng-click="vm.copyLink(x)" no-busy-guard><i class="fas fa-link"></i>Copy a link</button>
+    <span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--danger" ng-if="vm.can.manage" ng-click="vm.askRemove(x)" no-busy-guard data-e2e="cdo-rm"><i class="fas fa-trash-alt"></i>Remove</button>
+    <button type="button" class="ta-btn" ng-if="vm.can.manage" ng-click="vm.openEdit(x)" no-busy-guard data-e2e="cdo-edit"><i class="fas fa-pen"></i>Edit details</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.openReplace(x)" no-busy-guard data-e2e="cdo-replace"><i class="fas fa-sync-alt"></i>Replace the file</button>
+  </div>
+</div>

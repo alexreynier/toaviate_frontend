@@ -1,0 +1,134 @@
+<!-- Manage Club v2 › Members — the list (dashboard.v2.mc_members). Design: mockups/manage-club/members.html, pages "Members" and
+     "Members · temporary only" (vMembers + member-temp.js subTools / manyDlg). McMembersController (js/v2/mc_members). Prefix mbr-. -->
+<main class="ta-page mbr">
+  <mc-bar icon="fa-users" area="ops" title="Members" sub="{{ vm.barSub() }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Members">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.hubTabs" ng-class="{'ta-tab--on': t.k === 'members'}" role="tab" aria-selected="{{ t.k === 'members' ? 'true' : 'false' }}" ng-click="vm.hub(t)" no-busy-guard><i class="fas {{ t.ic }}"></i>{{ t.t }}<span class="ta-tab__n" ng-if="t.k === 'joining' && vm.asked">{{ vm.asked }}</span></button>
+      </div>
+      <span class="mc-baracts" ng-if="vm.canWrite()">
+        <button type="button" class="ta-btn" ng-if="vm.d && (vm.d.club_total || 0) > 4" ng-click="vm.go('dashboard.v2.mc_import')" title="Add many members from a spreadsheet" no-busy-guard><i class="fas fa-file-csv"></i><span>Import a list</span></button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('dashboard.v2.mc_invite')" no-busy-guard><i class="fas fa-user-plus"></i><span>Invite a member</span></button>
+      </span>
+      <!-- owner, 21 Nov 2026 (Q16): inviting and importing are for admins and super admins; Ops staff see them locked, with who can -->
+      <span class="mc-baracts mbr-lockacts" ng-if="vm.d && !vm.canWrite()">
+        <button type="button" class="ta-btn" disabled title="Admins and super admins import members"><i class="fas fa-lock"></i><span>Import a list</span></button>
+        <button type="button" class="ta-btn" disabled title="Admins and super admins invite members"><i class="fas fa-lock"></i><span>Invite a member</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.d && !vm.canWrite()"><span class="mc-rule"><i class="fas fa-user-lock"></i>Inviting and importing members is for the club’s admins and super admins.</span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.needs"><mc-needs items="vm.needs" ok-text="Nobody is waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- loading · could not load -->
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the members"><mc-skel n="6"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <section class="ta-list mbr-list" aria-label="Members" ng-if="!vm.loading && !vm.err && vm.d" ng-class="{'snazzy-pager-busy': vm.paging}">
+    <div class="ta-list__tools"><div class="mbr-tools">
+      <div class="mbr-bartools">
+        <div class="ta-chips">
+          <button type="button" class="ta-chip" ng-repeat="c in vm.chips" ng-show="vm.chipShown(c)" ng-class="{'ta-chip--attn': c[0] === 'attn', 'ta-chip--on': vm.filter === c[0]}" ng-click="vm.setFilter(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ vm.nf(vm.count(c[0])) }}</span></button>
+        </div>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="mbr-q" placeholder="Name or email" ng-model="vm.q" ng-change="vm.search()" aria-label="Search members" autocomplete="off"></label>
+      </div>
+      <div class="mbr-tools__row">
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.canWrite()" ng-click="vm.selMode()" no-busy-guard><i class="fas" ng-class="vm.sel ? 'fa-times' : 'fa-check-double'"></i>{{ vm.sel ? 'Stop selecting' : 'Select several' }}</button>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="vm.sel" ng-click="vm.pickAll()" no-busy-guard>Select all {{ vm.rows.length }} shown</button>
+        <button type="button" class="ta-btn ta-btn--sm mbr-tmp__hide" ng-if="vm.tempTotal() && vm.filter !== 'temp'" ng-click="vm.toggleHide()" aria-pressed="{{ vm.hideTemp ? 'true' : 'false' }}" title="People with no account of their own yet. Your choice is remembered." no-busy-guard><i class="fas" ng-class="vm.hideTemp ? 'fa-eye' : 'fa-eye-slash'"></i>{{ vm.hideTemp ? 'Show temporary members' : 'Hide temporary members' }}</button>
+        <span class="mbr-count">{{ vm.countLine() }}</span>
+      </div>
+      <!-- the Temporary filter's second row (member-temp.js subTools) -->
+      <div class="mbr-tmp__sub" ng-if="vm.filter === 'temp'">
+        <div class="ta-chips" role="group" aria-label="Which temporary members">
+          <button type="button" class="ta-chip" ng-repeat="c in vm.tfChips" ng-class="{'ta-chip--on': vm.tf === c[0]}" ng-click="vm.setTf(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ vm.nf(vm.tfCount(c)) }}</span></button>
+        </div>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.canWrite()" ng-click="vm.manyOpen(true)" no-busy-guard><i class="fas fa-paper-plane"></i>Invite them all…</button>
+      </div>
+      <div class="ta-note mbr-tmp__what" ng-if="vm.filter === 'temp'"><i class="fas fa-user-tag"></i><div><b>Temporary members have no account of their own.</b> The club made each record so bookings, flights and training records had someone to belong to. Invite the person and the record becomes their account, with everything already on it.</div></div>
+    </div></div>
+    <div class="ta-list__cols"><span></span><span>Member</span><span>Membership</span><span>Role</span><span>Status</span><span></span></div>
+
+    <div class="ta-group ta-group--attn" ng-repeat-start="r in vm.rows track by r.member_id" ng-show="$first && vm.pinned()"><span><i class="fas fa-exclamation-circle"></i>Needs you</span><span>{{ vm.pinned() }}</span></div>
+    <div class="ta-group" ng-if="vm.pinned() && $index === vm.pinned()"><span>Everyone else, A to Z</span><span>{{ vm.nf((vm.d.total || 0) - vm.pinned()) }}</span></div>
+    <div class="ta-row" ng-repeat-end ng-class="{'mbr-row--picked': vm.pick[r.member_id], 'mbr-row--ended': r._ended, 'mbr-row--temp': r.temporary}">
+      <button type="button" class="ta-row__main" ng-click="vm.open(r)" aria-pressed="{{ vm.sel ? (vm.pick[r.member_id] ? 'true' : 'false') : undefined }}" aria-label="{{ r._name }}, {{ r._st.label }}" no-busy-guard>
+        <span class="ta-row__lead">
+          <span class="mbr-pickmark" ng-if="vm.sel"><i class="fas fa-check"></i></span>
+          <span class="ta-av" ng-if="!vm.sel && r._lead" title="{{ r._name }} (instructor)">{{ r._lead.code }}</span>
+          <span class="ta-av ta-av--member" ng-if="!vm.sel && !r._lead" title="Member"><i class="fas" ng-class="r.temporary ? 'fa-user-tag' : 'fa-user'"></i></span>
+        </span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ r._name }}</span><span class="ta-row__sub"><span ng-if="r._mail">{{ r._mail }}</span><span class="mbr-tmp__nomail" ng-if="!r._mail && r.temporary">No email yet</span></span></span>
+        <span class="ta-row__meta">
+          <span class="mbr-tier"><b>{{ r._line.name }}</b><span>{{ r._line.dates }}</span></span>
+          <span class="mbr-roles" ng-if="r.temporary"><span class="ta-pill ta-pill--muted"><i class="fas {{ r._src.ic }}"></i>{{ r._src.t }}</span></span>
+          <span class="mbr-roles" ng-if="!r.temporary && r._roles.length"><span class="ta-pill mbr-role" ng-repeat="x in r._roles"><i class="fas {{ x.ic }}"></i>{{ x.t }}</span></span>
+          <span class="mbr-roles" ng-if="!r.temporary && !r._roles.length"><span class="ta-pill ta-pill--muted">{{ r.roles.pax ? 'Passenger' : 'Member' }}</span></span>
+          <span class="ta-pill ta-pill--{{ r._st.tone }}"><i class="fas {{ r._st.ic }}"></i>{{ r._st.label }}</span>
+        </span>
+        <span class="ta-row__end">
+          <span class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.approveReady(r) && !vm.sel" role="button" tabindex="0" ng-click="vm.approve(r, $event)" ng-class="{'wg-busy': vm.busy[r.member_id]}">Approve</span>
+          <i class="fas fa-chevron-right ta-muted" ng-if="!(vm.approveReady(r) && !vm.sel)"></i>
+        </span>
+        <span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
+      </button>
+    </div>
+
+    <div ng-if="!vm.rows.length"><mc-empty icon="fa-search" title="Nobody matches" text="Search looks at first name, last name, email and membership number across the whole club."></mc-empty></div>
+
+    <!-- the bulk bar -->
+    <div class="mbr-bulk" ng-if="vm.sel && vm.picked().length">
+      <span><b>{{ vm.picked().length === 1 ? '1 member' : vm.picked().length + ' members' }} selected</b></span><span class="ta-sp"></span>
+      <div class="ta-confirm ta-confirm--inline" ng-if="vm.confirm === 'bulkStop'"><span>Stop {{ vm.picked().length === 1 ? '1 member' : vm.picked().length + ' members' }} booking? Bookings they already have stay.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.bulk(false)">Stop bookings</button></div>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.confirm !== 'bulkStop' && vm.pickedTemp().length !== vm.picked().length" ng-click="vm.confirm = 'bulkStop'" no-busy-guard>Stop bookings</button>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.confirm !== 'bulkStop' && vm.pickedTemp().length !== vm.picked().length" ng-click="vm.bulk(true)"><i class="fas fa-check"></i>Approve to book</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.confirm !== 'bulkStop' && vm.pickedTemp().length" ng-class="{'ta-btn--primary': vm.pickedTemp().length === vm.picked().length}" ng-click="vm.manyOpen(false)" no-busy-guard><i class="fas fa-paper-plane"></i>Invite {{ vm.pickedTemp().length === vm.picked().length ? 'them' : 'the ' + vm.pickedTemp().length + ' temporary' }} to their own account…</button>
+    </div>
+    <div class="mbr-more" ng-if="vm.d.has_more"><span>{{ vm.nf(vm.rows.length) }} of {{ vm.nf(vm.d.total) }} loaded</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.more()" ng-disabled="vm.paging" no-busy-guard>Show 50 more</button></div>
+  </section>
+
+  <!-- ═══ invite several temporary members (member-temp.js manyDlg) ═══ -->
+  <div class="ta-dlg-scrim" ng-if="vm.many" ng-click="vm.scrim($event, vm.manyClose)">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mbr-dlg-t">
+      <div class="ta-dlg__hd" style="--edge:var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.manyClose()" ng-disabled="vm.many.stage === 'send'" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.many.stage === 'done' ? 'fa-check-circle' : 'fa-paper-plane'"></i>Temporary members</div>
+        <div class="ta-dlg__title" id="mbr-dlg-t">{{ vm.manyTitle() }}</div>
+        <div class="ta-dlg__sub">{{ vm.many.stage === 'send' ? 'You can keep this open or come back: nothing is sent twice' : vm.many.stage === 'done' ? 'They wait under Joining until each person accepts' : 'One membership and one set of dates for everyone in this batch' }}</div>
+      </div>
+      <div class="ta-dlg__body" ng-if="vm.many.stage === 'loading'"><mc-skel n="3"></mc-skel></div>
+      <div class="ta-dlg__body" ng-if="vm.many.stage === 'error'"><div class="ta-note ta-note--bad"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.many.why }}</div></div></div>
+      <div class="ta-dlg__body" ng-if="vm.many.stage === 'form'">
+        <mc-effects items="vm.many.eff"></mc-effects>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.many.err}"><label class="ta-label" for="tmp-mt">Membership for everyone <span class="ta-req">Required</span></label>
+          <mc-pick ng-model="vm.many.tier" list="vm.tierList" pick-id="tmp-mt" noun="membership" icon="fa-id-card" placeholder="Choose…" wide error="vm.many.err" on-change="vm.manyTierChanged()"></mc-pick>
+          <span class="ta-field__msg" ng-if="vm.many.err">Choose a membership</span><span class="ta-hint" ng-if="!vm.many.err">Someone on a different membership? Leave them out of the selection and invite them from their page.</span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><span class="ta-label">This period starts</span><span><ta-date-picker ng-model="vm.many.start" format="short" block="true"></ta-date-picker></span></div>
+          <div class="ta-field"><span class="ta-label">Ends</span>
+            <input class="ta-input" value="No end date" disabled ng-if="vm.manyTier() && !vm.manyEnds()">
+            <span ng-show="!vm.manyTier() || vm.manyEnds()"><ta-date-picker ng-model="vm.many.end" placeholder="{{ vm.manyEnds() ? (vm.manyEnds() | mcDate) : 'Choose a membership first' }}" format="short" block="true" ng-change="vm.manyEndPicked()"></ta-date-picker></span>
+            <span class="ta-hint" ng-if="!vm.manyTier()">Choose a membership first.</span>
+            <span class="ta-hint" ng-if="vm.manyTier() && !vm.many.endOwn && vm.manyEnds()">Worked out from the membership. Change it if they are all paid up to another day.</span>
+            <span class="ta-hint" ng-if="vm.many.endOwn">Set by you. <button type="button" class="ta-link" ng-click="vm.manyEndAuto()" no-busy-guard>Work it out again</button></span></div>
+        </div>
+        <div class="ta-field" ng-if="vm.manyPriced()"><span class="ta-label">First payment</span>
+          <div class="ta-seg" style="--seg-n:2"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !vm.manyPays()}" ng-click="vm.many.pay = false" no-busy-guard><i class="fas fa-check"></i>Already paid up</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.manyPays()}" ng-click="vm.many.pay = true" no-busy-guard><i class="fas fa-bolt"></i>When they join</button></div>
+          <span class="ta-hint">{{ vm.payHint(vm.manyPays(), vm.manyEnds()) }}</span></div>
+      </div>
+      <div class="ta-dlg__body" ng-if="vm.many.stage === 'send'"><ta-runway text="Sending the invitations…" steps="vm.manySteps" step="vm.many.step"></ta-runway></div>
+      <div class="ta-dlg__body" ng-if="vm.many.stage === 'done'">
+        <mc-effects items="vm.many.done"></mc-effects>
+        <div class="ta-panel" ng-if="!vm.many.all && vm.many.res.results.length"><span class="ta-sec-k">Each person</span>
+          <ul class="mbr-tmp__res"><li ng-repeat="x in vm.many.res.results"><i class="fas {{ vm.manyRes(x)[1] }} {{ vm.manyRes(x)[0] }}"></i><b>{{ x.name || ('Member ' + x.member_id) }}</b><span>{{ vm.manyRes(x)[2] }}</span></li></ul></div>
+        <span class="mc-rule" ng-if="vm.many.all"><i class="fas fa-info-circle"></i>The people left out stay under Temporary. “No email yet” lists the ones who need an address.</span>
+      </div>
+      <div class="ta-dlg__ft" ng-if="vm.many.stage === 'form' || vm.many.stage === 'error' || vm.many.stage === 'loading'"><button type="button" class="ta-btn" ng-click="vm.manyClose()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.many.stage === 'form'" ng-click="vm.manySend()" ng-disabled="!vm.many.prev.counts.reach" no-busy-guard><i class="fas fa-paper-plane"></i>{{ vm.many.prev.counts.reach ? 'Send ' + vm.invWord(vm.many.prev.counts.reach) : 'Nobody to invite' }}</button></div>
+      <div class="ta-dlg__ft" ng-if="vm.many.stage === 'done'"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.manyClose()" no-busy-guard>Done</button></div>
+    </div>
+  </div>
+</main>

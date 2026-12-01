@@ -1,0 +1,269 @@
+<!-- Manage Club v2 › Instructors — the team (dashboard.v2.mc_instructors). Design: mockups/manage-club/instructors.html,
+     pages "The team" and "Who teaches what". McInstructorsTeamController (js/v2/mc_instructors). Prefix mci-. -->
+<main class="ta-page mci">
+  <mc-bar icon="fa-chalkboard-teacher" area="ops" title="Instructors" sub="{{ vm.barSub() }}" back-state="{{ vm.backState }}" back-label="{{ vm.backLabel }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.teamOk">
+      <div class="ta-tabs" role="tablist" aria-label="Members" crs-tabs-in-view="'instructors'">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.hubTabs" ng-class="{'ta-tab--on': t.k === 'instructors'}" role="tab" aria-selected="{{ t.k === 'instructors' ? 'true' : 'false' }}" ng-click="vm.hub(t)" no-busy-guard><i class="fas {{ t.ic }}"></i>{{ t.t }}</button>
+      </div>
+      <span class="mc-baracts"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addInstructor()" no-busy-guard><i class="fas fa-user-plus"></i><span>Add an instructor</span></button></span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.needs"><mc-needs items="vm.needs" ok-text="Everyone can be booked and nothing clashes" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- loading · could not load -->
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the instructors"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- the view switch (three views since 28 Nov: Examiners; a viewer who isn't Ops sees the Examiners view only) + find -->
+  <div class="mci-viewrow" ng-if="((vm.wk && !vm.err && vm.n) || vm.view === 'exam') && (vm.teamOk || vm.exMany)">
+    <div class="ta-seg ta-seg--row mci-view mci-view--3" style="--seg-n:3" role="tablist" aria-label="View" ng-if="vm.teamOk">
+      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.view === 'when'}" ng-click="vm.setView('when')" role="tab" aria-selected="{{ vm.view === 'when' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-calendar-week"></i>Who teaches when</button>
+      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.view === 'what'}" ng-click="vm.setView('what')" role="tab" aria-selected="{{ vm.view === 'what' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-th"></i>Who teaches what</button>
+      <button type="button" class="ta-seg__opt mci-view__ex" ng-class="{'ta-seg__opt--on': vm.view === 'exam'}" ng-click="vm.setView('exam')" role="tab" aria-selected="{{ vm.view === 'exam' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-user-tie"></i>Examiners</button>
+    </div>
+    <label class="ta-search mci-find" ng-if="!vm.reorder && (vm.n > 8 || (vm.view === 'exam' && vm.exMany))"><i class="fas fa-search"></i><input type="search" id="mci-q" placeholder="Find an instructor" ng-model="vm.q" ng-change="vm.filter()" aria-label="Find an instructor" autocomplete="off"></label>
+  </div>
+
+  <!-- nobody yet -->
+  <section class="ta-card" ng-if="vm.wk && !vm.err && !vm.n && vm.view !== 'exam'">
+    <mc-empty icon="fa-chalkboard-teacher" title="No instructors yet" text="An instructor is a member with the Instructor switch on. Turn it on on a member’s page, or invite someone as an instructor."><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.addInstructor()" no-busy-guard><i class="fas fa-user-plus"></i>Add an instructor</button></mc-empty>
+  </section>
+
+  <!-- ═══ WHO TEACHES WHEN ═══ -->
+  <section class="ta-card" aria-label="The week" ng-if="vm.wk && !vm.err && vm.n && vm.view === 'when'">
+    <div class="mci-wk__hd">
+      <div class="mci-wk__ttl"><h3>Who teaches when</h3><p>Hours each instructor offers at {{ vm.clubTitle }}, the lessons booked in them, and time off</p></div>
+      <div class="mci-wk__nav">
+        <button type="button" class="ta-ib" ng-click="vm.week(-7)" aria-label="The week before" no-busy-guard><i class="fas fa-chevron-left"></i></button>
+        <b>{{ vm.weekLabel }}</b>
+        <button type="button" class="ta-ib" ng-click="vm.week(7)" aria-label="The week after" no-busy-guard><i class="fas fa-chevron-right"></i></button>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.from !== vm.thisWeek" ng-click="vm.week(0)" no-busy-guard>This week</button>
+      </div>
+    </div>
+
+    <!-- a computer: the week as a grid -->
+    <div class="mci-grid" role="table" aria-label="Who teaches when" ng-if="!vm.phone" ng-class="{'mci-busy': vm.wkBusy}">
+      <div class="mci-gh mci-c0">Instructor</div>
+      <div class="mci-gh" ng-repeat="x in vm.days" ng-class="{'mci-gh--today': x.today}">{{ x.today ? 'Today' : x.dow }}<b>{{ x.n }}</b></div>
+      <div class="mci-gh">Booked</div>
+      <button type="button" class="mci-who mci-c0" ng-repeat-start="i in vm.shown track by i.user_id" ng-click="vm.open(i)" aria-label="Open {{ i.name }}" no-busy-guard><span class="ta-av" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span><b>{{ i.name }}</b><span>{{ i._roles }}</span></button>
+      <button type="button" class="mci-cell {{ c.cls }}" ng-repeat="c in i._cells" ng-click="vm.openDay(i, c)" aria-label="{{ i._first }}, {{ c.day }}: {{ c.t }}, {{ c.s }}" no-busy-guard>
+        <span class="mci-track" ng-attr-style="--av:{{ i._c }}"><i class="av" ng-repeat="s in c.tr.av track by $index" ng-attr-style="{{ s }}"></i><i class="bk" ng-repeat="s in c.tr.bk track by $index" ng-attr-style="{{ s }}"></i><i class="off" ng-if="c.tr.off" ng-attr-style="{{ c.tr.off }}"></i></span>
+        <span class="mci-cell__t">{{ c.t }}</span><span class="mci-cell__s">{{ c.s }}</span>
+      </button>
+      <div class="mci-sum" ng-repeat-end>
+        <b>{{ i._sum.b }} <span class="mci-of" ng-if="i._sum.o">of {{ i._sum.o }}</span></b>
+        <div class="ta-meter" ng-if="i._sum.o"><div class="ta-meter__bar" ng-attr-style="{{ i._sum.bar }}"></div></div>
+        <span ng-if="i._sum.o">{{ i._sum.pct }}% of the hours offered</span><span ng-if="!i._sum.o">No hours offered</span>
+      </div>
+      <div class="mci-gf mci-c0">Instructors in</div>
+      <div class="mci-gf" ng-repeat="x in vm.days" ng-class="{'mci-gf--gap': !x.cover}">{{ x.cover || 'Nobody' }}<small>{{ x.cover ? (x.cover === 1 ? 'instructor' : 'instructors') : 'no lessons can be booked' }}</small></div>
+      <div class="mci-gf"></div>
+    </div>
+    <div class="mci-nomatch" ng-if="!vm.phone && !vm.shown.length">No instructor matches “{{ vm.q }}”.</div>
+
+    <!-- a phone: one day at a time -->
+    <div class="mci-inc" ng-if="vm.phone">
+      <div class="mci-days" role="tablist" aria-label="Day">
+        <button type="button" class="mci-dayb" ng-repeat="x in vm.days" ng-class="{'mci-dayb--on': $index === vm.day, 'mci-dayb--gap': !x.cover}" ng-click="vm.setDay($index)" role="tab" aria-selected="{{ $index === vm.day ? 'true' : 'false' }}" aria-label="{{ x.label }}, {{ x.cover }} {{ x.cover === 1 ? 'instructor' : 'instructors' }} in" no-busy-guard>{{ x.dow }}<b>{{ x.n }}</b></button>
+      </div>
+      <div class="ta-note ta-note--warn" ng-if="vm.days[vm.day] && !vm.days[vm.day].cover"><i class="fas fa-exclamation-triangle"></i><div><b>Nobody is teaching on {{ vm.days[vm.day].label }}.</b> A lesson can’t be booked that day.</div></div>
+      <div class="mci-dayrows" ng-class="{'mci-busy': vm.wkBusy}">
+        <button type="button" class="mci-dayrow" ng-repeat="i in vm.shown track by i.user_id" ng-click="vm.open(i)" no-busy-guard>
+          <span class="ta-av" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span>
+          <span class="mci-dayrow__txt"><b>{{ i.name }}</b><span>{{ vm.dayLine(i._cells[vm.day]) }}</span></span>
+          <i class="fas fa-chevron-right"></i>
+          <span class="mci-track mci-track--lg" ng-attr-style="--av:{{ i._c }}"><i class="av" ng-repeat="s in i._cells[vm.day].tr.av track by $index" ng-attr-style="{{ s }}"></i><i class="bk" ng-repeat="s in i._cells[vm.day].tr.bk track by $index" ng-attr-style="{{ s }}"></i><i class="off" ng-if="i._cells[vm.day].tr.off" ng-attr-style="{{ i._cells[vm.day].tr.off }}"></i></span>
+        </button>
+        <div class="mci-nomatch" ng-if="!vm.shown.length">No instructor matches “{{ vm.q }}”.</div>
+      </div>
+    </div>
+
+    <div class="mci-legend"><span><i class="av"></i>Hours offered</span><span><i class="bk"></i>Lessons booked</span><span><i class="off"></i>Time off</span><span class="ta-sp ta-desk-only"></span><span class="ta-desk-only">Each day runs 06:00 to 22:00, left to right. Click a day to open it.</span></div>
+  </section>
+
+  <!-- the team list (and Reorder) -->
+  <section class="ta-list mci-list" ng-class="{'mci-list--sort': vm.reorder}" aria-label="The team" ng-if="vm.wk && !vm.err && vm.n && vm.view === 'when'" mci-sort="vm.moveTo(id, to)">
+    <div class="ta-list__tools"><div class="mci-listhd"><h3>The team</h3><span class="mci-line">{{ vm.reorder ? 'Reordering' : 'In the order they appear on the scheduler' }}</span>
+      <span class="ta-chips mci-lf" role="group" aria-label="Show" ng-if="!vm.reorder && (vm.exN || vm.lf === 'ex')"><button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.lf !== 'ex'}" ng-click="vm.setLf('all')" aria-pressed="{{ vm.lf !== 'ex' ? 'true' : 'false' }}" no-busy-guard>Everyone<span class="ta-chip__n">{{ vm.n }}</span></button><button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.lf === 'ex'}" ng-click="vm.setLf('ex')" aria-pressed="{{ vm.lf === 'ex' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-user-tie"></i>Examiners<span class="ta-chip__n">{{ vm.exN }}</span></button></span><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.n > 1 && vm.can.configure" ng-class="{'ta-btn--primary': vm.reorder}" ng-click="vm.toggleReorder()" ng-disabled="vm.ordering" title="Change the order instructors appear in on the scheduler"><i class="fas" ng-class="vm.reorder ? 'fa-check' : 'fa-sort'"></i>{{ vm.reorder ? 'Done' : 'Reorder' }}</button></div></div>
+    <div class="ta-note ta-note--info mc-flush" ng-if="vm.reorder"><i class="fas fa-grip-vertical"></i><div>This is the order of the instructor rows on the scheduler. <b>Drag an instructor by the handle</b> to where they should be, or use the arrows. <b>Done</b> saves it.</div></div>
+    <div class="ta-list__cols" ng-if="!vm.reorder"><span></span><span>Instructor</span><span>Courses</span><span>This month</span><span>Right now</span><span></span></div>
+    <div class="mci-inc" ng-if="vm.reorder">
+      <div class="ta-row mci-sortrow" ng-repeat="i in vm.order track by i.user_id">
+        <div class="ta-row__main">
+          <span class="ta-row__lead mci-sortlead"><button type="button" class="mci-grip" data-id="{{ i.user_id }}" aria-label="Drag {{ i.name }} to another place in the list" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button><span class="ta-av" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span></span>
+          <span class="ta-row__txt mci-nm"><b>{{ i.name }}</b><span><span ng-repeat="t in i._tags" class="{{ t.cls }}"><i class="fas {{ t.ic }}" ng-if="t.ic"></i>{{ t.t }}</span></span></span>
+          <span class="ta-row__meta"><span class="mci-fig"><b>Row {{ $index + 1 }} of {{ vm.n }}</b> <span>on the scheduler</span></span></span>
+          <span class="ta-row__end mci-move"><button type="button" class="ta-ib" ng-click="vm.move(i, -1)" ng-disabled="$first" aria-label="Move {{ i.name }} up" no-busy-guard><i class="fas fa-arrow-up"></i></button><button type="button" class="ta-ib" ng-click="vm.move(i, 1)" ng-disabled="$last" aria-label="Move {{ i.name }} down" no-busy-guard><i class="fas fa-arrow-down"></i></button></span>
+        </div>
+      </div>
+    </div>
+    <div class="mci-inc" ng-if="!vm.reorder">
+      <div class="ta-row" ng-repeat="i in vm.listed track by i.user_id">
+        <button type="button" class="ta-row__main" ng-click="vm.open(i)" aria-label="{{ i.name }}, {{ i.status.label }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-av" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span></span>
+          <span class="ta-row__txt mci-nm"><b>{{ i.name }}</b><span><span ng-repeat="t in i._tags" class="{{ t.cls }}"><i class="fas {{ t.ic }}" ng-if="t.ic"></i>{{ t.t }}</span></span></span>
+          <span class="ta-row__meta">
+            <span class="mci-teach"><span class="ta-pill ta-pill--muted" ng-repeat="c in i._crs">{{ c.title }}</span><span class="ta-pill ta-pill--muted" ng-if="i._crsMore">+{{ i._crsMore }}</span><span class="ta-pill ta-pill--muted" ng-if="!i._crs.length">No courses ticked</span></span>
+            <span class="mci-fig ta-desk-only"><b>{{ i._fig }}</b><span>{{ i._figSub }}</span></span>
+            <span class="ta-pill ta-pill--{{ i.status.tone }}"><i class="fas {{ i.status.icon }}"></i>{{ i.status.label }}</span>
+          </span>
+          <span class="ta-row__end"><i class="fas fa-chevron-right ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
+        </button>
+      </div>
+      <div class="mci-nomatch" ng-if="!vm.listed.length">{{ vm.lf === 'ex' && !vm.q ? 'No instructor examines here yet.' : 'No instructor matches “' + vm.q + '”.' }}</div>
+    </div>
+    <div class="mci-exmore" ng-if="!vm.reorder && vm.lf === 'ex'"><i class="fas fa-user-tie"></i><span>{{ vm.visitingLine() }}</span><button type="button" class="ta-link" ng-click="vm.setView('exam')" no-busy-guard>All examiners <i class="fas fa-arrow-right"></i></button></div>
+  </section>
+
+  <!-- ═══ WHO TEACHES WHAT ═══ -->
+  <section class="ta-list" ng-if="vm.view === 'what' && !vm.teach && !vm.teachErr && !vm.err" aria-label="Loading who teaches what"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.view === 'what' && vm.teachErr">
+    <mc-empty icon="{{ vm.teachErr.icon }}" title="{{ vm.teachErr.title }}" text="{{ vm.teachErr.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.teachErr.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+  <section class="ta-card mci-what" aria-label="Who teaches what" ng-if="vm.view === 'what' && vm.teach && !vm.err">
+    <div class="mci-wk__hd"><div class="mci-wk__ttl"><h3>Who teaches what</h3>
+      <p ng-if="vm.phone">Each course with its instruction types. Tap one to {{ vm.can.configure ? 'choose who teaches it' : 'see who teaches it' }}.</p>
+      <p ng-if="!vm.phone">Instructors down the side; each course with its instruction types across the top.{{ vm.can.configure ? ' It saves as you go.' : '' }}</p></div></div>
+    <mc-tiles items="vm.covTiles" cls="mc-tiles--3 mci-cov" on-act="vm.setCov(item.av)"></mc-tiles>
+    <button type="button" class="ta-btn mci-several" ng-if="vm.phone && vm.tn > 1 && vm.can.configure" ng-click="vm.openDlg('pick')" no-busy-guard><i class="fas fa-users-cog"></i>Change several instructors at once</button>
+    <div class="mc-rule" ng-if="!vm.can.configure"><i class="fas fa-lock"></i><span>The club’s admins and super admins choose what each instructor teaches. You can see it here.</span></div>
+  </section>
+
+  <section class="ta-card" ng-if="vm.view === 'what' && vm.teach && !vm.err && !vm.shownGroups.length">
+    <mc-empty icon="fa-check" title="{{ vm.cov === 'one' ? 'Nothing rests on one instructor' : 'Everything on offer has someone to teach it' }}" text="{{ vm.cov === 'one' ? 'Every course, instruction type and experience has at least two instructors, or none.' : 'No course, instruction type or experience is without an instructor.' }}"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.covAll()" no-busy-guard>Show everything</button></mc-empty>
+  </section>
+
+  <!-- a phone: a card per course, a line per instruction type -->
+  <div class="mci-board" ng-if="vm.view === 'what' && vm.teach && !vm.err && vm.shownGroups.length && vm.phone">
+    <section class="ta-card mci-cv" ng-repeat="x in vm.shownGroups" aria-label="{{ x.g.title }}">
+      <div class="mci-cv__hd"><span class="ta-ic"><i class="fas {{ x.g._icon }}"></i></span><div class="mci-cv__ttl"><h3>{{ x.g.title }}</h3><p>{{ x.g._sub }}</p></div>
+        <span class="mci-cv__sum" ng-if="x.g.kind === 'course' && vm.tn > 1">{{ vm.openL ? 'Everyone' : x.g._by ? 'Taught by ' + x.g._by + ' of ' + vm.tn : 'Nobody teaches it' }}</span></div>
+      <button type="button" class="mci-ln" ng-repeat="r in x.rows" ng-click="vm.openLine(r)" aria-label="{{ r.full }}: {{ vm.can.configure ? 'choose who teaches it' : 'who teaches it' }}" no-busy-guard>
+        <span class="mci-cv__k"><b>{{ r.g === 'course' ? 'Teaches this course' : r.title }}</b><span>{{ r._sub }}</span></span>
+        <span class="mci-cv__n">
+          <span class="ta-pill ta-pill--bad" ng-if="r.st === 'none'"><i class="fas fa-user-slash"></i>Nobody</span>
+          <span class="ta-pill ta-pill--warn" ng-if="r.st === 'one'"><i class="fas fa-user"></i>Only {{ r._who[0]._first }}</span>
+          <span class="mci-cv__cnt" ng-if="r.st === 'open'">Everyone</span>
+          <span class="mci-cv__cnt" ng-if="r.st === 'ok'"><b>{{ r._who.length }}</b> of {{ vm.tn }}</span>
+        </span>
+        <i class="fas fa-chevron-right"></i>
+        <span class="mci-ln__who" ng-if="r._who.length"><span class="ta-av ta-av--sm" ng-repeat="p in r._whoShown" ng-attr-style="--av:{{ p._c }}">{{ p.initials }}</span><em ng-if="r._who.length > 6">+{{ r._who.length - 6 }}</em></span>
+      </button>
+    </section>
+  </div>
+
+  <!-- a computer: the table -->
+  <section class="ta-card mci-tbc" aria-label="Who teaches what, as a table" ng-if="vm.view === 'what' && vm.teach && !vm.err && vm.shownGroups.length && !vm.phone">
+    <div class="mci-bulk mci-bulk--on" ng-if="vm.can.configure && vm.selN()"><b>{{ vm.selN() }} {{ vm.selN() === 1 ? 'instructor' : 'instructors' }} selected</b><span class="mci-bulk__who">{{ vm.selWho() }}</span><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.openDlg('set')" no-busy-guard><i class="fas fa-tasks"></i>Set what they teach</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.pickNone()" no-busy-guard>Clear selection</button></div>
+    <div class="mci-bulk" ng-if="vm.can.configure && !vm.selN()"><span class="mci-line"><b>Click a cell</b> to tick or untick it. <b>Click a column heading</b> to choose everyone who teaches it. <b>Tick instructors</b> on the left to change several at once.</span></div>
+    <div class="mci-bulk" ng-if="!vm.can.configure"><span class="mci-line"><b>Click a column heading</b> to see everyone who teaches it.</span></div>
+    <div class="mci-tb__wrap">
+      <table class="mci-tb">
+        <thead>
+          <tr>
+            <th class="mci-tb__who mci-tb__corner" rowspan="2"><div class="mci-tb__whoin">
+              <label class="mci-tb__pick" title="Select everyone shown" ng-if="vm.can.configure"><input type="checkbox" ng-checked="vm.allSel()" ng-click="vm.pickAll()" aria-label="Select every instructor shown"></label>
+              <span>Instructor<small>{{ vm.tshown.length === vm.tn ? vm.tn : vm.tshown.length + ' of ' + vm.tn }}</small></span></div></th>
+            <th class="mci-tb__g" ng-repeat="x in vm.shownGroups" ng-attr-colspan="{{ x.rows.length }}" title="{{ x.g.title }}"><span><i class="fas {{ x.g._icon }}"></i><span class="mci-tb__gt">{{ x.g.title }}</span></span></th>
+          </tr>
+          <tr>
+            <th class="mci-tb__c" ng-repeat="c in vm.cols" ng-class="{'mci-tb__c--first': c.first}"><button type="button" class="mci-tb__col" ng-click="vm.openLine(c.r)" title="{{ c.r.full }}: {{ vm.can.configure ? 'choose who teaches it' : 'who teaches it' }}{{ c.r.st === 'one' ? ' (only ' + c.r._who[0]._first + ' today)' : '' }}" no-busy-guard><span>{{ c.r._label }}</span><em class="mci-tb__n {{ c.r._nCls }}">{{ c.r._nTxt }}</em></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="i in vm.tshown track by i.user_id" ng-class="{'mci-tb__r--sel': vm.sel[i.user_id]}">
+            <th class="mci-tb__who" scope="row"><div class="mci-tb__whoin">
+              <label class="mci-tb__pick" ng-if="vm.can.configure"><input type="checkbox" ng-model="vm.sel[i.user_id]" ng-change="vm.selChanged(i)" aria-label="Select {{ i.name }}"></label>
+              <button type="button" class="mci-tb__name" ng-click="vm.openTab(i, 'teach')" title="Open {{ i.name }}" no-busy-guard><span class="ta-av ta-av--sm" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span><span><b>{{ i.name }}</b><small>{{ i._roles }}{{ i._roles ? ' · ' : '' }}{{ i._n }} of {{ vm.allN }}</small></span></button></div></th>
+            <td class="mci-tb__c" ng-repeat="c in vm.cols" ng-class="{'mci-tb__c--first': c.first}"><button type="button" class="mci-tk" ng-class="{'mci-tk--on': i._on[c.key], 'mci-tk--ro': !vm.can.configure}" ng-click="vm.face(i, c)" ng-disabled="!vm.can.configure" aria-pressed="{{ i._on[c.key] ? 'true' : 'false' }}" aria-label="{{ i.name }} {{ i._on[c.key] ? 'teaches' : 'does not teach' }} {{ c.r.full }}"><i class="fas" ng-class="i._on[c.key] ? 'fa-check' : 'fa-plus'"></i></button></td>
+          </tr>
+          <tr ng-if="!vm.tshown.length"><td class="mci-tb__nomatch" ng-attr-colspan="{{ vm.cols.length + 1 }}">No instructor matches “{{ vm.q }}”.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="ta-note ta-note--warn" ng-if="vm.view === 'what' && vm.teach && (vm.openL || vm.openE)"><i class="fas fa-unlock"></i><div><b>{{ vm.openL && vm.openE ? 'Nothing is ticked, so nobody is restricted:' : vm.openL ? 'No course or instruction type is ticked, so lessons are not restricted:' : 'No experience is ticked, so trial lessons and experiences are not restricted:' }}</b> every instructor is offered. The first tick switches the rule on for the whole club.</div></div>
+  <div class="ta-note ta-note--info" ng-if="vm.view === 'what' && vm.teach"><i class="fas fa-info-circle"></i><div>When a member books a lesson, only the instructors who teach that course <b>and</b> that instruction type are offered; for a trial lesson or experience, only those ticked for it. A line nobody teaches can’t be booked with an instructor.</div></div>
+
+  <!-- ═══ EXAMINERS (28 Nov 2026; package examiners: js/v2/mc_instructors/mc_examiners.js) ═══ -->
+  <div class="mci-inc" ng-if="vm.view === 'exam' && !vm.err" ng-include="'views/v2/mc_instructors/_examiners.html'"></div>
+
+  <div class="ta-note" ng-if="(vm.wk && !vm.err) || vm.view === 'exam'"><i class="fas fa-info-circle"></i><div><b>An instructor is a member with the Instructor switch on.</b> Their membership, documents and money are on their member page; this page is the teaching side: when, what, and who can book them.</div></div>
+
+  <!-- ═══ dialogs: one line · several instructors · what they teach ═══ -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg" ng-click="vm.closeDlg()">
+    <div class="ta-dlg" ng-class="{'ta-dlg--wide': vm.dlg.kind === 'set'}" role="dialog" aria-modal="true" aria-labelledby="mci-dlg-t" ng-click="$event.stopPropagation()">
+
+      <div class="mci-inc" ng-if="vm.dlg.kind === 'line' && vm.line()">
+        <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+          <div class="ta-dlg__eyebrow"><i class="fas {{ vm.line()._group._icon }}"></i>{{ vm.line()._group.title }}</div>
+          <div class="ta-dlg__title" id="mci-dlg-t">{{ vm.line().g === 'course' ? 'Who teaches it' : vm.line().title }}</div>
+          <div class="ta-dlg__sub">{{ vm.line()._sub }}</div></div>
+        <div class="ta-dlg__body">
+          <label class="ta-search" ng-if="vm.tn > 8"><i class="fas fa-search"></i><input type="search" id="mci-dq" placeholder="Find an instructor" ng-model="vm.dq" aria-label="Find an instructor" autocomplete="off"></label>
+          <div class="mci-pkbar"><span class="mci-line" ng-if="vm.line().st === 'open'"><b>Nobody is restricted yet.</b> The first tick switches the rule on.</span><span class="mci-line" ng-if="vm.line().st !== 'open'"><b>{{ vm.line()._who.length }} of {{ vm.tn }}</b> teach it</span><span class="ta-sp"></span>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.tn > 1 && vm.can.configure" ng-click="vm.lineEvery(1)" ng-disabled="vm.lineAllOn()">{{ vm.dq ? 'Tick the ' + vm.dvis().length + ' shown' : 'Everyone' }}</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.tn > 1 && vm.can.configure" ng-click="vm.lineEvery(0)">{{ vm.dq ? 'Untick them' : 'Nobody' }}</button></div>
+          <div class="mci-pk" role="group" aria-label="Instructors" ng-if="vm.dvis().length">
+            <label class="mci-pk__r" ng-repeat="i in vm.dvis() track by i.user_id" ng-class="{'mci-pk__r--on': i._on[vm.line()._key], 'mci-pk__r--ro': !vm.can.configure}">
+              <input type="checkbox" ng-model="i._on[vm.line()._key]" ng-true-value="1" ng-false-value="0" ng-change="vm.pkLine(i)" ng-disabled="!vm.can.configure">
+              <span class="ta-av ta-av--sm" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span><span class="mci-pk__txt"><b>{{ i.name }}</b><small>{{ i._roles || 'Instructor' }}</small></span><span class="mci-pk__box"><i class="fas fa-check"></i></span></label>
+          </div>
+          <div class="mci-pk mci-pk--none" ng-if="!vm.dvis().length">No instructor matches “{{ vm.dq }}”.</div>
+        </div>
+        <div class="ta-dlg__ft"><span class="mci-line">{{ vm.can.configure ? 'Each tick saves as you make it.' : 'The club’s admins and super admins choose who teaches it.' }}</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard><i class="fas fa-check"></i>Done</button></div>
+      </div>
+
+      <div class="mci-inc" ng-if="vm.dlg.kind === 'pick'">
+        <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+          <div class="ta-dlg__eyebrow"><i class="fas fa-users-cog"></i>Several instructors at once</div><div class="ta-dlg__title" id="mci-dlg-t">Who do you want to change?</div><div class="ta-dlg__sub">Tick them, then set what they teach</div></div>
+        <div class="ta-dlg__body">
+          <label class="ta-search" ng-if="vm.tn > 8"><i class="fas fa-search"></i><input type="search" placeholder="Find an instructor" ng-model="vm.dq" aria-label="Find an instructor" autocomplete="off"></label>
+          <div class="mci-pkbar"><span class="mci-line"><b>{{ vm.selN() }} selected</b></span><span class="ta-sp"></span>
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.pickEvery(1)" no-busy-guard>{{ vm.dq ? 'Tick the ' + vm.dvis().length + ' shown' : 'Everyone' }}</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.pickEvery(0)" no-busy-guard>{{ vm.dq ? 'Untick them' : 'Nobody' }}</button></div>
+          <div class="mci-pk" role="group" aria-label="Instructors" ng-if="vm.dvis().length">
+            <label class="mci-pk__r" ng-repeat="i in vm.dvis() track by i.user_id" ng-class="{'mci-pk__r--on': vm.sel[i.user_id]}">
+              <input type="checkbox" ng-model="vm.sel[i.user_id]" ng-change="vm.selChanged(i)">
+              <span class="ta-av ta-av--sm" ng-attr-style="--av:{{ i._c }}">{{ i.initials }}</span><span class="mci-pk__txt"><b>{{ i.name }}</b><small>{{ i._roles || 'Instructor' }}</small></span><span class="mci-pk__box"><i class="fas fa-check"></i></span></label>
+          </div>
+          <div class="mci-pk mci-pk--none" ng-if="!vm.dvis().length">No instructor matches “{{ vm.dq }}”.</div>
+        </div>
+        <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.openDlg('set')" ng-disabled="!vm.selN()" no-busy-guard>Next: what they teach <i class="fas fa-arrow-right"></i></button></div>
+      </div>
+
+      <div class="mci-inc" ng-if="vm.dlg.kind === 'set' && vm.selN()">
+        <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+          <div class="ta-dlg__eyebrow"><i class="fas fa-tasks"></i>Several instructors at once</div><div class="ta-dlg__title" id="mci-dlg-t">{{ vm.setTitle() }}</div><div class="ta-dlg__sub">{{ vm.setSub() }}</div></div>
+        <div class="ta-dlg__body">
+          <div class="mci-setbar">
+            <div class="ta-field"><label class="ta-label" for="mci-copy">Start from</label>
+              <mc-pick pick-id="mci-copy" ng-model="vm.copy" list="vm.copyList" wide noun="instructor" icon="fa-user" none="What each one teaches now" placeholder="What each one teaches now" on-change="vm.setCopy(value)"></mc-pick></div>
+            <div class="mci-setbar__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setAll(1)" no-busy-guard>Tick everything</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setAll(0)" no-busy-guard>Clear everything</button></div>
+          </div>
+          <span class="mci-line">A tick you don’t touch stays as it is for each instructor. <i class="fas fa-minus"></i> means some of them teach it now.</span>
+          <div class="mci-cos">
+            <div class="mci-co" ng-repeat="g in vm.teach.groups" data-co="{{ g.id }}">
+              <div class="mci-crs"><span class="ta-ic"><i class="fas {{ g._icon }}"></i></span><span class="mci-crs__txt"><b>{{ g.title }}</b><span>{{ g._sub }}</span></span>
+                <span class="mci-co__allnone" ng-if="g.rows.length > 1"><button type="button" class="ta-link" ng-click="vm.setGroup(g, 1)" no-busy-guard>All</button><button type="button" class="ta-link" ng-click="vm.setGroup(g, 0)" no-busy-guard>None</button></span><span ng-if="g.rows.length <= 1"></span></div>
+              <div class="mci-co__kinds">
+                <button type="button" class="mci-kind" ng-repeat="r in g.rows" ng-class="{'mci-kind--on': vm.chips[r._key].st === 'on', 'mci-kind--some': vm.chips[r._key].st === 'some', 'mci-kind--chg': vm.chips[r._key].staged}" ng-click="vm.setChip(r)" aria-pressed="{{ vm.chips[r._key].st === 'on' ? 'true' : vm.chips[r._key].st === 'some' ? 'mixed' : 'false' }}" no-busy-guard>
+                  <i class="fas" ng-class="vm.chips[r._key].st === 'on' ? 'fa-check' : vm.chips[r._key].st === 'some' ? 'fa-minus' : 'fa-plus'"></i><span><b>{{ r.g === 'course' ? 'Teaches this course' : r.title }}</b><small>{{ vm.chips[r._key].s }}</small></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ta-dlg__ft"><span class="mci-line"><span ng-if="vm.nChg"><b>{{ vm.nChg }} {{ vm.nChg === 1 ? 'change' : 'changes' }}</b> for {{ vm.selN() }} {{ vm.selN() === 1 ? 'instructor' : 'instructors' }}</span><span ng-if="!vm.nChg">Nothing changed yet</span></span><span class="ta-sp"></span>
+          <button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.setApply()" ng-disabled="!vm.nChg"><i class="fas fa-check"></i>Apply to {{ vm.selN() }} {{ vm.selN() === 1 ? 'instructor' : 'instructors' }}</button></div>
+      </div>
+    </div>
+  </div>
+</main>

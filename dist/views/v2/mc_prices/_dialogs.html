@@ -1,0 +1,143 @@
+<!-- Instruction prices › its dialogs (instruction-prices.html overlay): the form as a sheet on a phone · the question before a
+     save (what changes, what it does, a slip of the decimal point) with the runway while it saves · Add a price · Put prices up ·
+     Start with the usual two. Scope: B (the board). Esc = the × of the topmost one (ta-esc). -->
+
+<!-- the form as a sheet (a phone): the reach sentence pinned at the top while typing, Cancel and Save at the foot -->
+<div class="ta-dlg-scrim" ng-if="B.ed && B.ed.sheet" ng-click="B.edCancel()">
+  <div class="ta-dlg ipr-sheet" role="dialog" aria-modal="true" aria-label="{{ B.ed.isNew ? 'Add a price' : 'Change ' + (B.ed.orig.t || 'the price') }}" ng-click="$event.stopPropagation()">
+    <div class="ipr-sheet__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="B.edCancel()" aria-label="Close" no-busy-guard>×</button>
+      <div ng-include="'views/v2/mc_prices/_reach.html'" class="ipr-contents"></div></div>
+    <div class="ta-dlg__body ipr-sheet__body"><div ng-include="'views/v2/mc_prices/_editor.html'" class="ipr-contents"></div></div>
+    <div class="ta-dlg__ft ipr-sheet__ft"><button type="button" class="ta-btn" ng-click="B.edCancel()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="B.edSave()" ng-disabled="B.ed.asking" no-busy-guard><i class="fas fa-check"></i>{{ B.ed.isNew ? 'Add it' : 'Save' }}</button></div>
+  </div>
+</div>
+
+<!-- ═══ the question before it is saved ═══ -->
+<div class="ta-dlg-scrim" ng-if="B.dlg.k === 'confirm'" ng-click="B.close()" ta-esc="B.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="ipr-dlg-t" ng-click="$event.stopPropagation()">
+    <!-- saving: the runway -->
+    <div class="ipr-contents" ng-if="B.dlg.run">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas {{ B.dlg.icon || 'fa-check' }}"></i>Saving</div><div class="ta-dlg__title" id="ipr-dlg-t">{{ B.dlg.title }}</div></div>
+      <div class="ta-dlg__body"><ta-runway steps="B.dlg.steps" step="B.dlg.step" compact="true"></ta-runway></div>
+    </div>
+    <div class="ipr-contents" ng-if="!B.dlg.run">
+      <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--{{ B.dlg.tone }}" ng-if="B.dlg.tone"><span class="ta-dlg__ic"><i class="fas {{ B.dlg.hdIcon }}"></i></span>
+        <div><div class="ta-dlg__eyebrow">{{ B.dlg.eyebrow }}</div><div class="ta-dlg__title" id="ipr-dlg-t">{{ B.dlg.title }}</div></div>
+        <button type="button" class="ta-dlg__x" ng-click="B.close()" aria-label="Close" no-busy-guard>×</button></div>
+      <div class="ta-dlg__hd" ng-if="!B.dlg.tone"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="B.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas {{ B.dlg.hdIcon || 'fa-pound-sign' }}"></i>{{ B.dlg.eyebrow || 'Before it is saved' }}</div><div class="ta-dlg__title" id="ipr-dlg-t">{{ B.dlg.title }}</div></div>
+      <div class="ta-dlg__body ipr-dbody ipr-dbody--in">
+        <div class="ipr-reach ipr-reach--all ipr-reach--sm" ng-if="B.dlg.reach"><span class="ipr-reach__ic"><i class="fas fa-layer-group"></i></span><div class="ipr-reach__t"><span ng-bind-html="B.dlg.reach"></span></div></div>
+        <mc-delta rows="B.dlg.rows" title="What changes" ng-if="B.dlg.rows.length"></mc-delta>
+        <div class="ipr-fx" ng-if="B.dlg.fx.length"><span class="ta-sec-k">What it does</span><mc-effects items="B.dlg.fx"></mc-effects></div>
+        <div class="ta-note ta-note--warn ipr-slip" ng-if="B.dlg.slip"><i class="fas fa-search-dollar"></i><div><b>{{ B.dlg.slip.words }}</b> Is the decimal point in the right place?
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="B.dlg.slip.btn" ng-click="B.slipFix()" no-busy-guard>{{ B.dlg.slip.btn }}</button></div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="B.close()" no-busy-guard>Not now</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn" id="ipr-dlg-go" ng-class="B.dlg.danger ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="B.confirm()" no-busy-guard><i class="fas {{ B.dlg.icon || 'fa-check' }}"></i>{{ B.dlg.btn }}</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Add a price: who is it for? ═══ -->
+<div class="ta-dlg-scrim" ng-if="B.dlg.k === 'add'" ng-click="B.close()" ta-esc="B.close()">
+  <form class="ta-dlg ipr-adddlg" role="dialog" aria-modal="true" aria-labelledby="ipr-dlg-t" ng-click="$event.stopPropagation()" ng-submit="B.addGo()" novalidate no-busy-guard>
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="B.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-plus"></i>Add a price</div><div class="ta-dlg__title" id="ipr-dlg-t">Who is it for?</div><div class="ta-dlg__sub">Choose first: then the price is filled in where it belongs, on the list.</div></div>
+    <div class="ta-dlg__body">
+      <div class="ipr-big2">
+        <button type="button" class="ipr-big" ng-class="{'ipr-big--on': B.dlg.where === 'all'}" ng-click="B.addWhere('all')" aria-pressed="{{ B.dlg.where === 'all' ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ipr-big__ic"><i class="fas fa-layer-group"></i></span><span class="ipr-big__t">For every course</span>
+          <span class="ipr-big__s">The club’s own instruction price, offered on {{ B.nCourses ? B.K.allOf(B.nCourses) : 'every course' }} and on lessons booked without one</span></button>
+        <button type="button" class="ipr-big" ng-class="{'ipr-big--on': B.dlg.where === 'one'}" ng-click="B.addWhere('one')" ng-disabled="!B.courses.length" aria-pressed="{{ B.dlg.where === 'one' ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ipr-big__ic"><i class="fas fa-graduation-cap"></i></span><span class="ipr-big__t">For one course…</span>
+          <span class="ipr-big__s">{{ B.courses.length ? 'Instruction only that course offers, or a fee a student pays to join it' : 'The club has no courses yet' }}</span></button>
+      </div>
+      <div class="ipr-addone" ng-if="B.dlg.where === 'one'">
+        <div class="ta-field" ng-class="{'ta-field--error': B.dlg.err === 'course'}"><label class="ta-label" for="ipr-add-c">Which course</label>
+          <mc-pick ng-model="B.dlg.course" list="B.addList" on-change="B.addCourse()" pick-id="ipr-add-c" noun="course" icon="fa-graduation-cap" label="Which course" placeholder="Choose a course" error="B.dlg.err === 'course'" wide></mc-pick>
+          <span class="ta-field__msg" ng-if="B.dlg.err === 'course'">Choose the course it is for</span></div>
+        <div class="ta-field"><span class="ta-label">What is it?</span>
+          <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="What is it?">
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': B.dlg.what === 'type'}" role="radio" aria-checked="{{ B.dlg.what === 'type' ? 'true' : 'false' }}" ng-click="B.dlg.what = 'type'" no-busy-guard><i class="fas fa-chalkboard-teacher"></i>Instruction</button>
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': B.dlg.what === 'fee'}" role="radio" aria-checked="{{ B.dlg.what === 'fee' ? 'true' : 'false' }}" ng-click="B.dlg.what = 'fee'" no-busy-guard><i class="fas fa-receipt"></i>A fee for joining</button></div>
+          <span class="ta-hint">{{ B.dlg.what === 'fee' ? 'Charged once to each student who joins the course.' : 'Offered at book-in on lessons of this course only.' }}</span></div>
+      </div>
+      <span class="ta-field__msg" ng-if="B.dlg.err === 'where'">Choose one of the two</span>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="B.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="submit" class="ta-btn ta-btn--primary" no-busy-guard>Continue <i class="fas fa-arrow-right"></i></button></div>
+  </form>
+</div>
+
+<!-- ═══ Put prices up ═══ -->
+<div class="ta-dlg-scrim" ng-if="B.dlg.k === 'bulk'" ng-click="B.close()" ta-esc="B.close()">
+  <form class="ta-dlg ta-dlg--wide ipr-bulkdlg" role="dialog" aria-modal="true" aria-labelledby="ipr-dlg-t" ng-click="$event.stopPropagation()" ng-submit="B.bkGo()" novalidate no-busy-guard>
+    <div class="ipr-contents" ng-if="B.dlg.run">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-percentage"></i>Saving</div><div class="ta-dlg__title" id="ipr-dlg-t">Putting {{ B.K.plural(B.dlg.steps.length, 'price') }} up</div></div>
+      <div class="ta-dlg__body ipr-bulkrun"><ta-runway steps="B.dlg.steps" step="B.dlg.step"></ta-runway></div>
+    </div>
+    <div class="ipr-contents" ng-if="!B.dlg.run">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="B.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-percentage"></i>Every price at once</div><div class="ta-dlg__title" id="ipr-dlg-t">Put prices up</div><div class="ta-dlg__sub">Choose how much, then untick anything that stays as it is.</div></div>
+      <div class="ta-dlg__body ipr-bulk">
+        <div class="ipr-bulk__how">
+          <div class="ta-field"><span class="ta-label">Put them up</span>
+            <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="Put them up">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': B.dlg.how === 'pct'}" role="radio" aria-checked="{{ B.dlg.how === 'pct' ? 'true' : 'false' }}" ng-click="B.bkHow('pct')" no-busy-guard>By a percentage</button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': B.dlg.how === 'amt'}" role="radio" aria-checked="{{ B.dlg.how === 'amt' ? 'true' : 'false' }}" ng-click="B.bkHow('amt')" no-busy-guard>By an amount</button></div></div>
+          <div class="ta-field" ng-class="{'ta-field--error': B.dlg.vErr}"><label class="ta-label" for="ipr-bk-v">{{ B.dlg.how === 'pct' ? 'By how much' : 'By how much, on each price' }}</label>
+            <label class="mc-money ipr-money" ng-class="{'ipr-money--pct': B.dlg.how === 'pct'}"><b ng-if="B.dlg.how !== 'pct'">£</b><input class="ta-input" id="ipr-bk-v" inputmode="decimal" autocomplete="off" ng-model="B.dlg.v" ng-change="B.bkV()" maxlength="8"><span class="ipr-money__u" ng-if="B.dlg.how === 'pct'">%</span></label>
+            <span class="ta-field__msg" ng-if="B.dlg.vErr">{{ B.dlg.vErr }}</span></div>
+          <div class="ta-field"><span class="ta-label">Round each new price to</span>
+            <div class="ta-seg ta-seg--row" style="--seg-n:3" role="radiogroup" aria-label="Round each new price to">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': B.dlg.round === 'p'}" role="radio" aria-checked="{{ B.dlg.round === 'p' ? 'true' : 'false' }}" ng-click="B.bkRound('p')" no-busy-guard>The penny</button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': B.dlg.round === '50p'}" role="radio" aria-checked="{{ B.dlg.round === '50p' ? 'true' : 'false' }}" ng-click="B.bkRound('50p')" no-busy-guard>The nearest 50p</button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': B.dlg.round === '1'}" role="radio" aria-checked="{{ B.dlg.round === '1' ? 'true' : 'false' }}" ng-click="B.bkRound('1')" no-busy-guard>The nearest £1</button></div></div>
+        </div>
+        <div class="ta-note ta-note--warn" ng-if="B.dlg.note" role="alert"><i class="fas fa-exclamation-triangle"></i><div>{{ B.dlg.note }}</div></div>
+        <div class="ipr-bulk__list" ng-class="{'ipr-bulk__list--asking': B.dlg.asking}"><span class="ta-sec-k">Each price, before and after</span>
+          <div class="ta-list ipr-bulk__skel" ng-if="!B.dlg.rows"><mc-skel n="4"></mc-skel></div>
+          <div class="ipr-bulk__grp" ng-repeat="b in B.dlg.blocks track by b.blk">
+            <label class="ta-check ipr-bulk__gk"><input type="checkbox" ng-checked="!B.dlg.offB[b.blk]" ng-click="B.bkToggleBlock(b)" no-busy-guard><b>{{ b.t }}</b></label>
+            <label class="ipr-bulk__r" ng-repeat="r in b.rows track by r.key" ng-class="{'ipr-bulk__r--off': B.dlg.offB[b.blk] || B.dlg.off[r.key]}">
+              <input type="checkbox" ng-checked="!B.dlg.offB[b.blk] && !B.dlg.off[r.key]" ng-disabled="B.dlg.offB[b.blk]" ng-click="B.bkToggleRow(r)" no-busy-guard>
+              <span class="ipr-bulk__t">{{ r.title }}<small>{{ r.unit }}</small></span>
+              <span class="ipr-bulk__v"><span class="ipr-bulk__same" ng-show="!r.changes">{{ r.from | mcMoney }} · no change</span><s ng-show="r.changes">{{ r.from | mcMoney }}</s><i class="fas fa-arrow-right" aria-hidden="true" ng-show="r.changes"></i><b ng-show="r.changes">{{ r.to | mcMoney }}</b></span></label>
+          </div>
+        </div>
+        <mc-effects items="[['fa-calendar-check', 'ok', 'Bookings ahead and flights out now are charged the new prices when they are booked in.'], ['fa-lock', 'quiet', 'Flights already booked in, fees already charged and exams already sold keep their prices.'], ['fa-undo', 'quiet', 'You can put them all back afterwards.']]"></mc-effects>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="B.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="B.dlg.bad || B.dlg.asking || !B.dlg.chosen.length" no-busy-guard><i class="fas fa-arrow-up"></i>{{ B.dlg.btn || 'Put prices up' }}</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- ═══ Start with the usual two ═══ -->
+<div class="ta-dlg-scrim" ng-if="B.dlg.k === 'starter'" ng-click="B.close()" ta-esc="B.close()">
+  <form class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="ipr-dlg-t" ng-click="$event.stopPropagation()" ng-submit="B.stGo()" novalidate no-busy-guard>
+    <div class="ipr-contents" ng-if="B.dlg.run">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><div class="ta-dlg__eyebrow"><i class="fas fa-magic"></i>Saving</div><div class="ta-dlg__title" id="ipr-dlg-t">Adding the club’s prices</div></div>
+      <div class="ta-dlg__body"><ta-runway steps="B.dlg.steps" step="B.dlg.step" compact="true"></ta-runway></div>
+    </div>
+    <div class="ipr-contents" ng-if="!B.dlg.run">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="B.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-magic"></i>Every course</div><div class="ta-dlg__title" id="ipr-dlg-t">Start with the usual two</div><div class="ta-dlg__sub">Most clubs charge for an instructor this way. Type your prices; change the names and the rest afterwards.</div></div>
+      <div class="ta-dlg__body">
+        <div class="ipr-reach ipr-reach--all" role="note"><span class="ipr-reach__ic"><i class="fas fa-layer-group"></i></span><div class="ipr-reach__t"><span>These are used on <b>EVERY course</b>{{ B.nCourses ? ' (' + B.K.plural(B.nCourses, 'course') + ')' : '' }} and on lessons booked without a course.</span></div></div>
+        <div class="ipr-st" ng-repeat="r in B.dlg.rows track by $index" ng-class="{'ipr-st--off': !r.on}">
+          <label class="ta-check ipr-st__k"><input type="checkbox" ng-model="r.on" ng-change="B.stOn()" no-busy-guard><span><b>{{ r.t }}</b><small>{{ B.K.BY[r.by].t }}</small></span></label>
+          <div class="ta-field" ng-class="{'ta-field--error': B.dlg.err[$index]}"><label class="ta-label" for="ipr-st-{{ $index }}">Price</label>
+            <label class="mc-money ipr-money"><b>£</b><input class="ta-input" id="ipr-st-{{ $index }}" inputmode="decimal" autocomplete="off" ng-model="r.p" ng-change="B.dlg.err[$index] = ''" placeholder="{{ r.ph }}" ng-disabled="!r.on" maxlength="12"><span class="ipr-money__u">{{ B.K.BY[r.by].unit }}</span></label>
+            <span class="ta-field__msg" ng-if="B.dlg.err[$index]">{{ B.dlg.err[$index] }}</span></div>
+          <span class="ipr-st__code" ng-if="B.codes() && B.cl.default_code">Code {{ B.cl.default_code }}, the club’s</span>
+        </div>
+        <div class="ta-note ta-note--warn" ng-if="B.dlg.note" role="alert"><i class="fas fa-exclamation-triangle"></i><div>{{ B.dlg.note }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="B.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="submit" class="ta-btn ta-btn--primary" no-busy-guard><i class="fas fa-check"></i>Add {{ B.dlg.n === 1 ? 'it' : 'them' }}</button></div>
+    </div>
+  </form>
+</div>

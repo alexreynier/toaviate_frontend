@@ -1,0 +1,71 @@
+<!-- One course › Requirements (course-rules.js tReq): three moments, written exams, hours counted separately; how they work, minimum hours. -->
+<div class="ta-cols ta-cols--rail">
+  <div class="crs-stack">
+    <section class="ta-card" ng-if="!vm.reqs && !vm.reqErr"><mc-skel n="4"></mc-skel></section>
+    <section class="ta-card" ng-if="vm.reqErr"><mc-empty icon="fa-exclamation-triangle" title="The requirements could not be read" text="{{ vm.reqErr }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.loadReqs()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+
+    <!-- three moments: Before starting · Before the first solo (28 Nov 2026, package solo: its own card, _c_presolo.html) · Before finishing -->
+    <div class="crs-contents" ng-if="vm.reqs"><div class="crs-contents" ng-repeat="w in ['start', 'solo', 'finish']">
+      <div class="crs-contents" ng-if="w === 'solo'" ng-include="'views/v2/mc_courses/_c_presolo.html'"></div>
+      <section class="ta-card" data-card="req-{{ w }}" ng-if="w !== 'solo' && vm.reqs.moments_ready">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas {{ vm.K.WHEN[w][1] }}"></i></span>
+          <div class="ta-card__ttl"><h3>{{ vm.K.WHEN[w][0] }}</h3><p>{{ vm.K.WHEN[w][2] }}</p></div>
+          <span class="ta-card__right"><span class="ta-tag">{{ vm.reqs.groups[w].length }}</span></span></div>
+        <div class="crs-chks" ng-if="vm.reqs.groups[w].length">
+          <div class="crs-chk crs-req" ng-repeat="x in vm.reqs.groups[w] track by x.id" ng-class="{'crs-chk--off': !x.active}" data-req="{{ x.id }}">
+            <span class="ta-ic" ng-class="{'ta-ic--good': x.active}"><i class="fas {{ vm.K.CHK[x.kind][1] }}"></i></span>
+            <span class="crs-chk__txt"><b>{{ x.name }}</b><span>{{ vm.reqDetail(x) }}</span>
+              <span class="crs-chk__tags"><span class="ta-tag">{{ vm.K.CHK[x.kind][0] }}</span>
+                <span class="ta-tag" ng-class="{'crs-tag--good': x.self_ticks}" title="{{ vm.K.CHK[x.kind][2] }}"><i class="fas" ng-class="x.self_ticks ? 'fa-magic' : x.kind === 'skill_test' ? 'fa-user-tie' : 'fa-signature'"></i>{{ x.self_ticks ? 'Ticks itself' : x.kind === 'skill_test' ? 'Recorded by the examiner or an admin' : 'Signed by an instructor' }}</span>
+                <span class="ta-tag ta-tag--wrap" ng-if="x.active && x.of">{{ vm.ps.haveWords(x) }}</span><span class="ta-tag" ng-if="!x.active">Turned off</span><span class="ta-tag" ng-if="x.club_wide">Every course with a solo lesson</span></span>
+              <span class="crs-req__chain" ng-if="x.kind === 'exam'"><i class="fas fa-shopping-basket"></i>Exam bought<i class="fas fa-arrow-right"></i><i class="fas fa-pen"></i>Result entered by the office<i class="fas fa-arrow-right"></i><i class="fas fa-check"></i>Ticked here, with nothing for the instructor to do</span>
+              <span class="crs-req__chain" ng-if="x.kind === 'skill_test'"><i class="fas fa-user-tie"></i>An examiner flies the test<i class="fas fa-arrow-right"></i><i class="fas fa-pen"></i>The examiner or an admin records Pass, Partial pass or Fail<i class="fas fa-arrow-right"></i><i class="fas fa-check"></i>A Pass ticks it and completes the course</span></span>
+            <span class="crs-chk__acts" ng-if="vm.m"><label class="ta-toggle crs-chk__on"><input type="checkbox" class="ta-toggle__input" ng-model="x.active" ng-change="vm.reqOn(x)" aria-label="{{ x.name }} is asked for"><span class="ta-switch"></span></label>
+              <button type="button" class="ta-ib" ng-click="vm.openDlg('req', { row: x })" aria-label="Change {{ x.name }}" no-busy-guard><i class="fas fa-pen"></i></button><button type="button" class="ta-ib" ng-click="vm.reqDel(x)" aria-label="Delete {{ x.name }}" no-busy-guard><i class="fas fa-trash"></i></button></span>
+            <div class="crs-confirm" ng-if="vm.ask === 'req:' + x.id"><div class="ta-confirm ta-confirm--inline"><span>Delete {{ x.name }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.reqDel(x)">Delete</button></div>
+              <span class="crs-line" ng-if="x.kind === 'signoff'">Sign-offs already given for it are kept on the students’ records, revoked. To stop asking for it and keep them as they are, turn it off instead.</span></div>
+          </div>
+        </div>
+        <div class="crs-el__empty" ng-if="!vm.reqs.groups[w].length" ng-switch="w">
+          <span ng-switch-when="start">Nothing is asked: any member can be enrolled on {{ vm.c.short }}.</span>
+          <span ng-switch-when="finish">Nothing is asked: a student is marked as finished when the club says so.</span></div>
+        <div class="crs-foot">
+          <span class="crs-line"><i class="fas fa-eye"></i>{{ vm.K.WHEN[w][3] }}</span><span class="ta-sp"></span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.m" ng-class="{'ta-btn--primary': !vm.reqs.groups[w].length}" ng-click="vm.openDlg('req', { moment: w })" no-busy-guard><i class="fas fa-plus"></i>Add a requirement</button>
+          <span class="crs-line" ng-if="!vm.m"><i class="fas fa-lock"></i>Only admins and super admins change these</span></div>
+      </section>
+    </div></div>
+
+    <!-- Written exams -->
+    <section class="ta-card" data-card="exams">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file-signature"></i></span><div class="ta-card__ttl"><h3>Written exams</h3><p>The theory exams a student sits on this course</p></div>
+        <span class="ta-card__right" ng-if="vm.c.enrolled && vm.m"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.setTab('students')" no-busy-guard>Enter a result on a student <i class="fas fa-arrow-right"></i></button></span></div>
+      <crs-elist rows="vm.examRows" opts="vm.L.exams"></crs-elist>
+      <span class="crs-line">Each exam costs <span ng-if="vm.c.exam_default_price != null">{{ vm.K.money(vm.c.exam_default_price) }}</span><span ng-if="vm.c.exam_default_price == null">the course price set in Exam results</span> unless it has its own price. To ask for one before the first solo or before finishing, add a Written exam requirement above: it ticks itself when the pass is entered. A result is entered on the student, when they sit it here or bring proof of one sat elsewhere.</span>
+    </section>
+    <!-- The skill test (28 Nov 2026 build, package skilltests: js/v2/mc_courses/mc_courses_skilltest.js; mounted by the foundation,
+         CONTRACT §7.3-13) — draws nothing until the directive exists -->
+    <crs-st-card class="crs-contents" club-id="vm.club" course-id="vm.cid" short="{{ vm.c.short }}" reqs="vm.reqs" on-changed="vm.loadReqs()" on-req="vm.openDlg('req', arg)" on-ask="vm.openDlg('req', { moment: 'finish' }); vm.x.kind = 'skill_test'; vm.x.test = test"></crs-st-card>
+    <!-- Hours counted separately -->
+    <section class="ta-card" data-card="tags">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tags"></i></span><div class="ta-card__ttl"><h3>Hours counted separately</h3><p>Flight tags the instructor adds in the debrief, such as navigation or instrument time</p></div></div>
+      <crs-elist rows="vm.tagRows" opts="vm.L.tags"></crs-elist>
+      <span class="crs-line">Each tag gives the student a total of its own. The course-completion certificate takes its night and instrument hours from the tags that count as those.</span>
+    </section>
+  </div>
+
+  <aside class="ta-rail"><div class="crs-stack">
+    <section class="ta-card" data-card="how">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-link"></i></span><div class="ta-card__ttl"><h3>How requirements work</h3><p>They belong to {{ vm.c.short }} and no other course</p></div></div>
+      <ul class="crs-means"><li><i class="fas fa-magic"></i><span><b>Linked ones tick themselves.</b> A medical, a licence, one of this course’s exams or questionnaires, flying hours, lessons signed off: each is read from the student’s records the moment they change.</span></li>
+        <li><i class="fas fa-signature"></i><span><b>A named one is signed by an instructor</b> for each student, in Student records.</span></li><li><i class="fas fa-user-graduate"></i><span>The student sees all three lists on the course in Training, with what is done and what is left.</span></li>
+        <li><i class="fas fa-lock"></i><span>Nothing here changes another course. The same requirement on two courses is two requirements.</span></li></ul>
+    </section>
+    <section class="ta-card" data-card="minhours">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-hourglass-half"></i></span><div class="ta-card__ttl"><h3>Minimum hours</h3><p>What the course asks for in total</p></div></div>
+      <div class="crs-min"><div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.minStep(-5)" ng-disabled="!vm.m || !vm.c.minimum_hours" aria-label="Five hours fewer"><i class="fas fa-minus"></i></button><span class="ta-stepper__n">{{ vm.c.minimum_hours ? vm.c.minimum_hours + ' h' : 'None' }}</span><button type="button" class="ta-stepper__b" ng-click="vm.minStep(5)" ng-disabled="!vm.m" aria-label="Five hours more"><i class="fas fa-plus"></i></button></div>
+        <span class="crs-line" ng-if="vm.c.minimum_hours">Students see “{{ vm.K.hm(vm.c.minimum_hours * 60) }} · course minimum {{ vm.c.minimum_hours }} h” beside their course hours. It is the least the licence allows, not a target: most students take longer. To make hours a condition of finishing, add a Flying hours requirement under Before finishing.</span>
+        <span class="crs-line" ng-if="!vm.c.minimum_hours">No minimum: students see their course hours on their own.</span></div>
+    </section>
+  </div></aside>
+</div>

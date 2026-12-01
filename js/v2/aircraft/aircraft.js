@@ -58,7 +58,8 @@ function AircraftV2Data(PlaneService, SchedulerV2Service, $q) {
         var d = new Date(), day = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
         extras = SchedulerV2Service.GetDay({ date: day, days: 1 }).then(function (res) {
             var out = { ins: {} };
-            ((res && res.resources && res.resources.aircraft) || []).forEach(function (a) { out[+a.id] = { colour: a.colour || null, model: a.model || '', seats: +a.seats || null }; });
+            // + the aircraft hidden from the scheduler, which have no row (final fix 10, 1 Dec 2026)
+            ((res && res.resources && res.resources.aircraft) || []).concat((res && res.hidden_aircraft) || []).forEach(function (a) { out[+a.id] = { colour: a.colour || null, model: a.model || '', seats: +a.seats || null }; });
             // instructors' own colours + codes: the initials circle on a flight is the instructor's, as on the scheduler
             ((res && res.resources && res.resources.instructors) || []).forEach(function (i) { out.ins[+i.id] = { colour: i.colour || null, code: i.code || '' }; });
             return out;

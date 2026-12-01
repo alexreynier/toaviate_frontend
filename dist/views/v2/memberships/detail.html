@@ -33,14 +33,25 @@
         <dl class="ta-facts ta-facts--3">
           <div class="ta-fact"><dt>Price</dt><dd>{{ vm.priceTxt || '—' }}</dd></div>
           <div class="ta-fact"><dt>Started</dt><dd>{{ vm.startTxt }}</dd></div>
-          <div class="ta-fact"><dt>{{ vm.endsK }}</dt><dd>{{ vm.ends ? vm.endsTxt : 'Never' }}</dd></div>
+          <div class="ta-fact"><dt>{{ vm.endsK }}</dt><dd>{{ vm.ends ? vm.endsTxt : 'No end date' }}</dd></div>
         </dl>
         <label class="ta-toggle" ng-if="vm.ends && vm.m.membership_id > 0">
           <input type="checkbox" class="ta-toggle__input" ng-model="vm.auto" ng-change="vm.setAuto()" data-e2e="mem-auto">
           <span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-sync-alt" aria-hidden="true"></i>Renew automatically</span><span class="ta-toggle__s">{{ vm.renewText }}</span></span>
           <span class="ta-switch" aria-hidden="true"></span>
         </label>
-        <div class="ta-note ta-note--warn" ng-if="vm.st.why === 'ends'"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div>Your membership ends in {{ vm.days }} days. Turn on <b>Renew automatically</b> to keep flying with {{ vm.title }}, or renew with the club.</div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.st.why === 'ends'"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div>Your membership ends in {{ vm.days }} days. Turn on <b>Renew automatically</b> to keep flying with {{ vm.title }}, {{ vm.rno.can ? 'or renew it now yourself.' : 'or renew with the club.' }}</div></div>
+        <!-- "Renew now" (owner, 23 Nov 2026): what happened to a renewal, then the button, with the server's figures -->
+        <div class="ta-note ta-note--bad" ng-if="vm.rno.undone" data-e2e="mem-undone"><i class="fas fa-undo" aria-hidden="true"></i><div>{{ vm.rno.undone.words }}<span ng-if="!vm.rno.can && vm.rno.words"> {{ vm.rno.words }}</span></div></div>
+        <div class="ta-note ta-note--warn" ng-if="vm.rno.state === 'to_pay'" data-e2e="mem-topay"><i class="fas fa-file-invoice" aria-hidden="true"></i><div>Invoice {{ vm.rno.invoice.number }} for your renewal is waiting to be paid. Your membership renews as soon as it is paid, to {{ vm.D.fDate(vm.rno.new_end) }}.<span ng-if="!vm.rno.can"> <a class="ta-link" ui-sref="dashboard.my_account.invoices">Pay it in Invoices</a></span></div></div>
+        <div class="ta-note ta-note--info" ng-if="vm.rno.with_bank" data-e2e="mem-withbank"><i class="fas fa-university" aria-hidden="true"></i><div>{{ vm.rno.with_bank.words }}</div></div>
+        <div class="mem-rnow" ng-if="vm.rno.can" ng-class="{'mem-rnow--flash': vm.flash}" data-e2e="mem-rnow">
+          <span class="mem-rnow__txt"><b>{{ vm.rno.state === 'open' ? 'Renew it now yourself' : vm.rno.state === 'undone' ? 'Put the renewal back' : 'Pay it and renew' }}</b>
+            <span ng-if="vm.rnoLine">{{ vm.rnoLine }}</span>
+            <span ng-if="vm.rno.state !== 'open'">{{ vm.D.money(vm.D.num(vm.rno.amount), vm.rno.currency) }} by card{{ vm.rno.credit.available > 0 ? ', after your account credit' : '' }}, and it runs to {{ vm.D.fDate(vm.rno.new_end) }}.</span></span>
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.renewNow()" data-e2e="mem-renew-now" no-busy-guard><i class="fas fa-sync-alt"></i>{{ vm.rn.label(vm.rno) }}</button>
+        </div>
+        <p class="mem-k" ng-if="vm.rno && !vm.rno.can && !vm.rno.undone && vm.rno.words && vm.rno.state !== 'ended'" data-e2e="mem-rn-why">{{ vm.rno.words }}</p>
         <div class="ta-note ta-note--warn" ng-if="vm.payWarn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div>{{ vm.payWarn }}</div></div>
       </section>
 
@@ -109,6 +120,7 @@
   </div>
 </main>
 <div ng-include="'views/v2/memberships/_gcl_dialog.html'"></div>
+<div ng-include="'views/v2/memberships/_renew_dialog.html'"></div>
 <!-- a club document, shown here (js/v2/core/docview.js) -->
 <div class="ta-dlg-scrim" ng-if="vm.docView" mem-portal ng-click="vm.closeDocView()" no-busy-guard>
   <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="mem-doc-t" ng-click="$event.stopPropagation()">

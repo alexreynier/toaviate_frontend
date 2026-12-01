@@ -1,0 +1,375 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   MANAGE CLUB v2 — shared stylesheet                                                css/v2/mc-core.css
+   The mockups' css/club.css (mockups/manage-club, 19 Nov 2026), verbatim from section 1; its graphite zone tokens live in
+   css/ta-base.css / css/ta-night.css as body[data-zone="club"] (design.js sets it on dashboard.v2.mc_*). Section 7 (end of
+   file) is the app's own: the directive hosts and the pieces page. Load order: ta-base → ta-night → v2/core → … →
+   v2/mc-core.css → v2/mc-<package>.css. Prefix mc- (never .mc-card*, .mc-cards, .mc-table-wrap: classic pages use them).
+   Tokens only. The pieces themselves: js/v2/mc_core/mc_core.js + mc_pick.js (usage there and in FACTS.md (e)).
+
+   Nothing here can reach a My Account or Instructor page:
+   • the zone rules are scoped with :where(body[data-zone="club"]) — zero specificity, so they weigh exactly what the
+     plain class weighs (.ta-hero stays 0,1,0), the same trick as v2/instructor.css;
+   • everything else carries an mc- class, used only by Manage Club screens.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ═════ 1. the zone: place markers take graphite — the page icon, section icons, the selected tab, the hero ═════ */
+:where(body[data-zone="club"]) .ta-bar__icon,
+:where(body[data-zone="club"]) .ta-tab--on,
+:where(body[data-zone="club"]) .ta-tab--on:hover,
+:where(body[data-zone="club"]) .ta-hero,
+:where(body[data-zone="club"]) .ta-card__icon:not(.ta-card__icon--done):not(.ta-card__icon--warn):not(.ta-card__icon--bad) { background: var(--ta-zone-grad); }
+:where(body[data-zone="club"]) .ta-tab--on { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+
+/* ═════ 2. the "Manage Club · Ops" tag above every page title (and in a hero's top row): says where you are without
+   colour, and on phones, where the menu is collapsed. The area (Ops / Accounting / Admin) is the second half. ═════ */
+.mc-tag { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 3px; padding: 2px 8px 2px 7px; border-radius: var(--ta-r-pill); background: var(--ta-zone-wash); border: 1px solid var(--ta-zone-line); color: var(--ta-zone-ink); font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.5; white-space: nowrap; }
+.mc-tag i { font-size: 10px; }
+.mc-tag > span { padding-left: 6px; border-left: 1px solid var(--ta-zone-line); font-weight: 700; opacity: 0.85; }
+.ta-hero .mc-tag { background: color-mix(in srgb, var(--mc-on) 14%, transparent); border-color: color-mix(in srgb, var(--mc-on) 28%, transparent); color: var(--mc-on); }
+.ta-hero .mc-tag > span { border-left-color: color-mix(in srgb, var(--mc-on) 30%, transparent); }
+@media (max-width: 560px) { .ta-hero__top .mc-tag ~ .ta-hero__eyebrow { display: none; } }
+/* 28 Nov 2026: a long Back label and the tag that don't fit side by side (320px) put the tag on a line of its own, still on
+   the right, instead of running into the hero's edge */
+.mc-hero .ta-hero__top { flex-wrap: wrap; row-gap: 8px; }
+.mc-hero .ta-hero__top > mc-tag:last-child > .mc-tag { margin-left: auto; }
+
+/* ═════ 3. "Who can do what here" — one quiet line under the page bar that opens into a row per role.
+   Manage Club is where "who sees this?" matters, so every screen answers it in the same place. ═════ */
+.mc-who { border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); min-width: 0; }
+.mc-who__hd { width: 100%; display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 8px 12px; border: 0; border-radius: var(--ta-r-tile); background: none; cursor: pointer; text-align: left; color: var(--ta-ink-2); font: inherit; font-size: 12.5px; }
+.mc-who__hd:hover { background: var(--ta-paper-2); }
+.mc-who__hd > i:first-child { color: var(--ta-zone-ink); font-size: 12px; }
+.mc-who__t { font-weight: 700; white-space: nowrap; }
+.mc-who__sum { min-width: 0; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-who__chev { margin-left: auto; font-size: 10px; color: var(--ta-faint); }
+.mc-who--open .mc-who__chev { transform: rotate(180deg); }
+.mc-who__list { display: grid; padding: 2px 12px 10px; }
+.mc-who__row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; line-height: 1.45; }
+.mc-who__role { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ta-ink); }
+.mc-who__role i { width: 16px; text-align: center; font-size: 12px; color: var(--ta-zone-ink); }
+.mc-who__can { color: var(--ta-ink-2); }
+.mc-who__can b { font-weight: 700; color: var(--ta-ink); }
+.mc-who__row--no .mc-who__role, .mc-who__row--no .mc-who__can { color: var(--ta-faint); }
+.mc-who__row--no .mc-who__role i { color: var(--ta-faint); }
+@media (max-width: 768px) {
+  .mc-who__hd { min-height: 44px; }
+  .mc-who__sum { display: none; }
+  .mc-who__row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ═════ 4. small pieces several Manage Club screens share ═════ */
+/* "Needs you" strip in a page bar: the few things waiting for this admin, each a button that goes there */
+.mc-needs { display: flex; align-items: stretch; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.mc-needs__k { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-warn-ink); white-space: nowrap; }
+.mc-needs__k--ok { color: var(--ta-good-ink); }
+.mc-need { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; flex: 1 1 250px; min-width: 0; padding: 8px 10px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.mc-need:hover { border-color: var(--ta-line-2); background: var(--ta-paper-2); }
+.mc-need--warn { background: var(--ta-warn-wash); border-color: var(--ta-warn-line); }
+.mc-need--bad { background: var(--ta-bad-wash); border-color: var(--ta-bad-line); }
+.mc-need__ic { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: var(--ta-paper-3); color: var(--ta-ink-2); font-size: 12.5px; }
+.mc-need--warn .mc-need__ic { background: var(--ta-warn-bg); color: var(--ta-warn-ink); }
+.mc-need--bad .mc-need__ic { background: var(--ta-bad-bg); color: var(--ta-bad-ink); }
+.mc-need__t { display: block; font-size: 13px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-need__s { display: block; font-size: 12px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-need--more { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding-inline: 14px; }
+.mc-need--more .mc-need__t { color: var(--ta-accent); }
+.mc-need__go { font-size: 12px; font-weight: 700; color: var(--ta-accent); white-space: nowrap; }
+@media (max-width: 768px) {
+  .mc-needs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -4px; padding: 2px 4px 4px; scrollbar-width: none; }
+  .mc-needs::-webkit-scrollbar { display: none; }
+  .mc-needs__k { display: none; }
+  .mc-needs__k--ok { display: inline-flex; white-space: normal; }   /* "Nothing is waiting" still says so on a phone, and a long one wraps */
+  .mc-need { flex: 0 0 82%; min-height: 52px; }
+  .mc-need:only-of-type { flex-basis: 100%; }   /* 28 Nov 2026 (qreview usability): ONE thing waiting takes the row (at 82% its words were cut beside an empty fifth) */
+  .mc-need--more { flex: 0 0 auto; }
+}
+
+/* a label + value pair inside a card, read-only (the "view" half of view → edit in place) */
+.mc-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.mc-kv--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mc-kv > div { min-width: 0; }
+.mc-kv dt, .mc-kv__k { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); }
+.mc-kv dd, .mc-kv__v { display: block; margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--ta-ink); overflow-wrap: anywhere; }
+.mc-kv__v--quiet { font-weight: 500; color: var(--ta-faint); }
+.mc-kv__s { display: block; font-size: 12px; color: var(--ta-muted); }
+@media (max-width: 768px) { .mc-kv, .mc-kv--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; } }
+
+/* the "what changes" line in a dialog: before → after, so a save is never a surprise */
+.mc-delta { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-tint-2); border: 1px solid var(--ta-brand-line); }
+.mc-delta__k { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-accent); }
+.mc-delta__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ta-ink-2); }
+.mc-delta__row b { font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mc-delta__row s { color: var(--ta-faint); font-weight: 500; margin-right: 6px; }
+.mc-delta__row i { font-size: 10px; color: var(--ta-faint); margin-right: 6px; }
+/* phones: a long value drops under its label instead of squeezing it */
+@media (max-width: 480px) { .mc-delta__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1px 10px; } .mc-delta__row b { white-space: normal; } }
+
+/* the danger zone at the end of an edit page (its icon is .ta-card__icon--bad) */
+.mc-danger { border-color: var(--ta-bad-line); }
+
+/* ═════ 5. the page bar's right-hand actions, and the hero of a page about ONE thing (an aircraft, a member) ═════ */
+.mc-baracts { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+/* row 2 of the page bar: the tabs on the left, the page's actions on the right (My logbook's header) */
+.mc-bartools { gap: 10px 14px; }
+.mc-bartools > :first-child:not(.mc-baracts) { min-width: 0; }
+.mc-bar > .ta-bar__row:first-child { align-items: center; }
+.mc-hero__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mc-hero__sub { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; color: color-mix(in srgb, var(--mc-on) 82%, transparent); }
+.mc-hero__st { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px; border-radius: var(--ta-r-pill); background: color-mix(in srgb, var(--mc-on) 14%, transparent); border: 1px solid color-mix(in srgb, var(--mc-on) 26%, transparent); color: var(--mc-on); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.mc-hero__st i { width: 9px; height: 9px; border-radius: 50%; background: var(--d, var(--ta-good)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc-on) 20%, transparent); }
+.mc-hero__st--warn { --d: var(--ta-warn); } .mc-hero__st--bad { --d: var(--ta-bad); } .mc-hero__st--muted { --d: var(--ta-faint); }
+.mc-hero__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.mc-hero .ta-hero__back { white-space: nowrap; }
+@media (max-width: 768px) {
+  .mc-hero .ta-hero__title { font-size: 28px; }
+  .mc-hero__btns { width: 100%; } .mc-hero__btns .ta-hero__btn { flex: 1 1 auto; min-height: 44px; }
+  /* the page bar's actions drop under the title on a phone: the primary one takes the width */
+  .mc-baracts { display: flex; margin-left: 0; }
+  .mc-baracts:empty { display: none; }
+  .mc-baracts .ta-btn { min-height: 44px; }
+  .mc-baracts .ta-btn--primary { flex: 1 1 auto; }
+  .mc-baracts .ta-btn:not(.ta-btn--primary) > span { display: none; }
+  .mc-baracts .ta-btn:not(.ta-btn--primary) { min-width: 44px; padding-inline: 12px; }
+  .mc-baracts .ta-btn:only-child > span { display: inline; }
+  /* 28 Nov 2026 (qreview usability): a lone action with a long label ("See it as Bartholomew-Alexander will") wraps inside the bar
+     instead of running past it at 320 */
+  .mc-baracts { min-width: 0; max-width: 100%; }
+  .mc-baracts .ta-btn:only-child { white-space: normal; text-align: center; min-width: 0; }
+}
+@media (min-width: 769px) { .ta-hero__facts.mc-facts-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* tabs inside a page about one thing: a row under the hero that scrolls sideways on phones */
+.mc-tabsrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mc-tabsrow .ta-tabs { flex: 0 1 auto; }
+@media (max-width: 768px) { .mc-tabsrow .ta-tabs { flex: 1 1 auto; } .mc-tabsrow .ta-tab { flex: none; min-height: 40px; padding-inline: 14px; } }
+
+/* a row of settings switches that save as you flip them, with the reason each exists */
+.mc-switches { display: grid; gap: 8px; }
+.mc-saved { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ta-good-ink); }
+.mc-rule { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.45; color: var(--ta-muted); }
+.mc-rule i { margin-top: 2px; color: var(--ta-zone-ink); }
+
+/* a three-tab sub-navigation stays on one row on a phone (ta-base wraps 3–4 tabs two-up, which strands the third) */
+@media (max-width: 768px) {
+  .mc-tabs3 .ta-tabs { flex-wrap: nowrap; width: 100%; }
+  .mc-tabs3 .ta-tab { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
+  .mc-tabs3 .ta-tab i { display: none; }
+}
+
+/* ═════ 6. more shared pieces (kept here so no page needs an inline style) ═════ */
+/* "what happens" in a dialog: one line per consequence, the icon says good / careful / bad */
+.mc-effects { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.mc-effects li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); }
+.mc-effects li > i { margin-top: 2px; text-align: center; }
+.mc-effects b { color: var(--ta-ink); }
+.mc-ok { color: var(--ta-good); } .mc-careful { color: var(--ta-warn); } .mc-no { color: var(--ta-bad); } .mc-quiet { color: var(--ta-muted); }
+.mc-noink { color: var(--ta-bad-ink); }
+/* a money field (£ prefix) and a field with a unit suffix */
+.mc-money { position: relative; display: block; }
+.mc-money > b { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--ta-muted); pointer-events: none; }
+.mc-money .ta-input { padding-left: 26px; font-variant-numeric: tabular-nums; }
+/* small layout helpers */
+.mc-full { width: 100%; }
+.mc-flush { border-radius: 0; }
+.mc-gap-t { margin-top: 8px; }
+.mc-block { display: block; }
+.mc-rowline { display: flex; align-items: center; gap: 10px; }
+.mc-center { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--ta-line); }
+.mc-plain { border: 0; }
+.mc-narrow { width: min(560px, 100%); text-align: left; }
+.mc-docstage { min-height: 240px; place-items: center; text-align: center; }
+.mc-delta--stack .mc-delta__row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.mc-delta--stack .mc-delta__row b { white-space: normal; }
+/* 28 Nov 2026: a long e-mail address (before or after) breaks inside the box instead of pushing the dialog sideways */
+.mc-delta__row b, .mc-delta__row s { overflow-wrap: anywhere; }
+
+/* ═════════════ Shared small pieces (19 Nov 2026) ═════════════ */
+/* Ink on a solid colour or a gradient (a button, a badge, a hero). ta-base writes #fff there and has no token: this is the
+   one place the Manage Club stylesheets say it (proposed for ta-base as --ta-on-fill). */
+:root { --mc-on: #fff; }
+/* The aircraft picker (ac-pick.js, MCAc.pick): picker B (.ta-combo) with aircraft options. One way to choose an aircraft. */
+.mc-acp { display: grid; gap: 8px; min-width: 0; max-width: 420px; }
+.mc-acp--wide { max-width: none; }
+.mc-acp--bar { max-width: 250px; }
+.mc-acp [hidden] { display: none !important; }
+.mc-acp .ta-combo:not(.ta-combo--open) .ta-combo__cancel { display: none; }
+.mc-acp__val .ta-ac { font-size: 13px; }
+.mc-acp__val { max-width: 78%; overflow: hidden; flex-shrink: 1; }   /* shrink: a long name + the clear × pushed the chevron out of a phone's field (28 Nov 2026, skilltests usability) */
+/* …but only once the empty typing box beside it has given up all its room: while the field is shut the box (flex-basis 60px)
+   shrinks first (a factor so large that the value's share rounds to nothing until the box is at 0) and gives back the gap it
+   sits behind (the box's own gap: ta-base 10px, tight 6px), so a short value ("05:00", "£ GBP") stays whole in a narrow field
+   as it did before (Fable 5.2 review, 29 Nov 2026) */
+.mc-acp .ta-combo:not(.ta-combo--open) .mc-acp__val + .ta-combo__in { flex-shrink: 1000000; margin-left: -10px; }
+.mc-acp--tight .ta-combo:not(.ta-combo--open) .mc-acp__val + .ta-combo__in { margin-left: -6px; }
+/* …and on the narrowest phones (under 375px) a shut field with a chosen value drops its leading icon, as a tight field does:
+   the value says what it is, and a two-to-a-row time field (106px at 320) has room for "09:00" and its chevron only without
+   it (Fable 5.2, round 2, 29 Nov 2026). Open, the icon is back for typing. */
+@media (max-width: 374px) { .mc-acp .ta-combo:not(.ta-combo--open) .ta-combo__ic:has(+ .mc-acp__val) { display: none; } }
+/* a chosen value fills the field; the chevron says it opens ("Change" was cut off in narrow fields, so no field shows it) */
+.mc-acp .ta-combo:not(.ta-combo--open) .mc-acp__val + .ta-combo__in::placeholder { color: transparent; }
+.mc-acp__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ac, var(--ta-line-2)); }   /* a narrow field: the tag fills it, the chevron says it opens */
+.mc-acp .ta-combo__in:focus-visible { outline: 0; }   /* the box shows the focus (ta-base only says so inside .ta-page; a dialog is outside it) */
+@media (min-width: 769px) { .mc-acp__menu { min-width: 340px; } }   /* a narrow toolbar field still gets a list wide enough for its key hints */
+.mc-acp__opt[aria-selected="true"] .ta-combo__t { color: var(--ta-accent); }
+.mc-acp__opt--off, .mc-acp__opt--lock { cursor: default; }
+.mc-acp__opt--off:hover, .mc-acp__opt--lock:hover { background: transparent; }
+.mc-acp__opt--lock .ta-combo__on { color: var(--ta-faint); }
+.mc-acp__with { flex: none; font-size: 11.5px; font-weight: 600; color: var(--ta-muted); white-space: nowrap; }
+.mc-acp__done { margin-left: auto; }
+.mc-acp__all { justify-content: space-between; }
+.mc-acp__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mc-acp__chips:empty { display: none; }
+.mc-acp__chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 3px 2px 8px; border: 1px solid var(--ta-line); border-left: 4px solid var(--ac, var(--ta-line-2)); border-radius: var(--ta-r-sm); background: var(--ta-paper); font-size: 12.5px; font-weight: 700; color: var(--ta-ink); }
+.mc-acp__chip small { font-size: 11.5px; font-weight: 600; color: var(--ta-faint); }
+.mc-acp__chip--plain { border-left-width: 1px; }
+.mc-acp__pic { flex: none; width: 40px; height: 32px; border-radius: var(--ta-r-sm); overflow: hidden; display: block; }
+.mc-acp__pic > * { display: block; width: 100%; height: 100%; }
+.ta-combo__pv .mc-acp__pic { width: 30px; height: 24px; }
+/* tight: a picker in a table row or a narrow column */
+.mc-acp--tight { max-width: none; }
+.mc-acp--tight .ta-combo__box { min-height: 40px; padding: 0 2px 0 10px; gap: 6px; }
+.mc-acp--tight .ta-combo__in { height: 38px; flex-basis: 20px; }
+.mc-acp--tight .ta-combo__ic, .mc-acp--tight .ta-combo__x { display: none; }
+.mc-acp--tight .ta-combo__chev { width: 22px; }
+.mc-acp--tight .mc-acp__val { max-width: calc(100% - 30px); }
+.mc-acp--tight .ta-combo:not(.ta-combo--open) .mc-acp__val + .ta-combo__in::placeholder { color: transparent; }
+.mc-acp--tight .ta-combo--open .ta-combo__ic { display: none; }
+.mc-acp__cs { flex: none; font-size: 12px; font-weight: 600; color: var(--ta-muted); }
+.mc-acp:not(.mc-acp--multi) .ta-combo--open .mc-acp__val { display: none; }   /* while it is open the field is for typing: the chosen item is ticked in the list */
+.mc-acp__opt--pin { border-top: 1px solid var(--ta-paper-3); border-radius: 0 0 8px 8px; }
+.mc-acp--gen .ta-combo__pv .ta-combo__av { width: 26px; height: 26px; }
+.mc-acp__more { border-top: 1px solid var(--ta-paper-3); }
+.mc-acp__chip--type { border-left-width: 1px; border-color: var(--ta-brand-line); background: var(--ta-tint-2); color: var(--ta-brand); }
+.mc-acp__chip--type > i { font-size: 11px; }
+.mc-acp__chip button { flex: none; width: 24px; height: 24px; border: 0; border-radius: var(--ta-r-sm); background: transparent; color: var(--ta-muted); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.mc-acp__chip button:hover { background: var(--ta-paper-3); color: var(--ta-ink); }
+.mc-acp--error .ta-combo__box { border-color: var(--ta-bad); box-shadow: 0 0 0 3px var(--ta-bad-wash); }
+@media (max-width: 768px) { .mc-acp, .mc-acp--bar { max-width: none; } .mc-acp__chip { min-height: 36px; } .mc-acp__chip button { width: 32px; height: 32px; } .mc-acp__with { display: none; } }
+
+/* skeleton rows for a list that is loading (MC.skel), with MC.float beside them */
+.mc-skelrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 110px; gap: 14px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--ta-paper-3); }
+.mc-skelrow:last-child { border-bottom: 0; }
+.mc-skelrow .ta-skel { min-height: 0; height: 14px; border-radius: var(--ta-r-sm); }
+.mc-skelrow__a { height: 36px !important; border-radius: var(--ta-r-control) !important; }
+.mc-skelrow__b { max-width: 62%; }
+@media (max-width: 768px) { .mc-skelrow { grid-template-columns: 36px minmax(0, 1fr); } .mc-skelrow__c { display: none; } }
+
+/* a figure tile that is also a button (MC.tiles with act): a filter, or a way into a list */
+button.ta-tile.mc-tile--act { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+button.ta-tile.mc-tile--act:hover { border-color: var(--ta-line-2); box-shadow: var(--ta-shadow-1); }
+.ta-tile.mc-tile--on { border-color: var(--ta-brand-2); box-shadow: var(--ta-focus); }
+@media (min-width: 769px) { .ta-tiles.mc-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ta-tiles.mc-tiles--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ta-tiles.mc-tiles--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* The headline row of a page (MC.tiles(items, 'mc-tiles--4 mc-tiles--lead')): the few figures the page is about, on paper, large.
+   Ordinary tiles (figures inside a card) stay as .ta-tile draws them. */
+.ta-tiles.mc-tiles--lead { gap: 10px; }
+.ta-tiles.mc-tiles--lead > .ta-tile { gap: 3px; padding: 14px 14px 12px; border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); }
+.ta-tiles.mc-tiles--lead > .ta-tile .ta-tile__k { gap: 7px; }
+.ta-tiles.mc-tiles--lead > .ta-tile .ta-tile__k i { color: var(--ta-zone-ink); font-size: 12px; }
+.ta-tiles.mc-tiles--lead > .ta-tile .ta-tile__v { font-size: 28px; letter-spacing: -0.03em; line-height: 1.12; overflow: visible; }
+.ta-tiles.mc-tiles--lead > .ta-tile .ta-tile__v small { font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--ta-muted); }
+.ta-tiles.mc-tiles--lead > .ta-tile .ta-tile__s { line-height: 1.4; }
+@media (min-width: 769px) { .ta-tiles.mc-tiles--lead { gap: 14px; } .ta-tiles.mc-tiles--lead > .ta-tile { padding: 16px 18px 14px; } .ta-tiles.mc-tiles--lead > .ta-tile .ta-tile__v { font-size: 34px; } }
+@media (max-width: 380px) { .ta-tiles.mc-tiles--lead > .ta-tile .ta-tile__v { font-size: 24px; } }
+
+/* A view switch in a card's or a list's header (MC.view): the same thing shown another way (Chart | Table, Hours | Income).
+   Smaller and quieter than .ta-seg, which is for an answer in a form. */
+.mc-view { display: inline-flex; flex: none; padding: 3px; gap: 2px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); }
+.mc-view button { min-height: 30px; padding: 4px 12px; border: 0; border-radius: var(--ta-r-pill); background: transparent; font-size: 12.5px; font-weight: 700; color: var(--ta-muted); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mc-view button:hover { color: var(--ta-ink); }
+.mc-view button[aria-pressed="true"] { background: var(--ta-paper); color: var(--ta-ink); box-shadow: var(--ta-shadow-1); }
+@media (max-width: 768px) { .mc-view button { min-height: 36px; } }
+
+/* ═════ 7. the app's own (19 Nov 2026) — not in the mockup's club.css ═════ */
+/* the directive hosts (js/v2/mc_core) draw no box of their own: their content IS the mockup's markup, so a page's grid / flex
+   rules and the .ta-tiles > .ta-tile, .mc-skelrow:last-child … selectors see exactly what the mockups draw */
+mc-bar, mc-tag, mc-needs, mc-who, mc-ac-pick, mc-pick, mc-tiles, mc-view, mc-steps, mc-delta, mc-effects, mc-skel, mc-empty { display: contents; }
+.mc-steps__i { display: contents; }                       /* <mc-steps>: one repeated wrapper per step, invisible to the flex row */
+.mc-acp__pvlead { display: inline-flex; flex: none; }     /* the chosen person's / place's picture in a closed <mc-pick> */
+/* the pieces page (dashboard.v2.mc_pieces): the cards that exist only in the app (the sample-fleet switch, the live reads) */
+.mc-pieces__app { border-style: dashed; }
+
+/* ═════ 8. McPay: Take payment and the card machine (js/v2/mc_core/mc_pay.js, views/v2/mc_core/take_payment.html +
+   card_machine.html; 20 Nov 2026). The mockup's member-money.js styles (club-members.css "take payment" + "the card machine",
+   mbr-pay* / mbr-pos* there) under mc- names, because every Manage Club page that takes money uses this one dialog. ═════ */
+/* The card reader is a drawing of a thing: its colours are its own, named once here (like the mockup's --mbr-pos-*). */
+:root {
+  --mc-pos-hi: rgba(255, 255, 255, 0.18);
+  --mc-pos-dim: rgba(255, 255, 255, 0.55);
+  --mc-pos-key: rgba(255, 255, 255, 0.2);
+  --mc-pos-slot: rgba(0, 0, 0, 0.45);
+}
+mc-take-payment, mc-card-machine { display: contents; }
+/* the header's edge (the mockup sets --edge inline): amber = to pay, red = a refused direct debit in the list, green = done */
+.mc-pay__hd--warn { --edge: var(--ta-warn); } .mc-pay__hd--bad { --edge: var(--ta-bad); } .mc-pay__hd--good { --edge: var(--ta-good); } .mc-pay__hd--brand { --edge: var(--ta-brand-2); }
+/* waiting for the member's invoices / the card form */
+.mc-pay__wait { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ta-muted); }
+.mc-pay__skel { height: 56px; border-radius: var(--ta-r-tile); }
+/* "What for": one row per invoice to pay, ticked */
+.mc-payfor { display: grid; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); overflow: hidden; }
+.mc-payfor__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; margin: 0; padding: 10px 12px; min-height: 52px; border-bottom: 1px solid var(--ta-paper-3); background: var(--ta-paper); cursor: pointer; font-weight: 400; }
+.mc-payfor__row:last-child { border-bottom: 0; }
+.mc-payfor__row input { width: 18px; height: 18px; margin: 0; accent-color: var(--ta-brand-2); }
+.mc-payfor__row--on { background: var(--ta-tint-2); }
+.mc-payfor__txt { min-width: 0; }
+.mc-payfor__txt b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.mc-payfor__txt span { display: block; font-size: 12px; line-height: 1.35; color: var(--ta-muted); }
+.mc-payfor__txt span span { display: inline; }
+@media (max-width: 480px) { .mc-payfor__row { grid-template-columns: auto minmax(0, 1fr) auto; } .mc-payfor__row > .ta-pill { grid-column: 2; justify-self: start; grid-row: 2; } .mc-payfor__row > .ta-money { grid-row: 1; grid-column: 3; } }
+/* "How": a way that can't be used now is grey and says why (the reader offline / being asked) */
+.mc-opt__tag { display: inline-flex; margin-left: 6px; vertical-align: 1px; }
+.ta-opt.mc-opt--off { opacity: 0.7; cursor: default; background: var(--ta-paper-2); }
+/* "Another card": Stripe's Payment Element is mounted in the panel */
+.mc-cardel { gap: 8px; }
+.mc-cardel__mount:empty { display: none; }
+.mc-cardel__mount { min-height: 44px; }
+
+/* the card machine: the reader beside the three moments */
+.mc-pay__stage { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.mc-pay__side { display: grid; gap: 14px; min-width: 0; }
+/* the loader's own step list (.ta-runway__steps) without its runway: the reader is the picture here. A refused card is a step the
+   shared list does not have, so it is added: */
+.mc-pay__steps { gap: 10px; }
+.mc-pay__stepbad { color: var(--ta-bad-ink); font-weight: 700; }
+.mc-pay__stepbad i { border-color: var(--ta-bad); background: var(--ta-bad); color: var(--mc-on); }
+.mc-pos { --s: var(--ta-brand-2); position: relative; width: 148px; padding: 34px 12px 16px; border-radius: 22px; background: var(--ta-zone-grad); box-shadow: var(--ta-shadow-2), inset 0 1px 0 var(--mc-pos-hi); display: grid; gap: 12px; justify-items: center; }
+.mc-pos--ok { --s: var(--ta-good); } .mc-pos--bad { --s: var(--ta-bad); }
+.mc-pos__nfc { position: absolute; top: 9px; left: 50%; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; color: var(--mc-pos-dim); font-size: 12px; transform: rotate(90deg); }
+.mc-pos--wait .mc-pos__nfc { color: var(--mc-on); }
+.mc-pos--wait .mc-pos__nfc::before, .mc-pos--wait .mc-pos__nfc::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--mc-pos-dim); animation: mc-pos-ping 1.8s ease-out infinite backwards; }
+.mc-pos--wait .mc-pos__nfc::after { animation-delay: 0.9s; }
+/* own keyframe: a ring that grows and fades from the contactless mark while the reader waits (none of ta-base's does this); off under reduced motion */
+@keyframes mc-pos-ping { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(2.1); opacity: 0; } }
+.mc-pos__screen { width: 100%; min-height: 96px; padding: 10px 8px; border-radius: 10px; border: 2px solid var(--s); background: var(--ta-paper); color: var(--ta-ink); display: grid; align-content: center; justify-items: center; gap: 4px; text-align: center; transition: border-color 0.2s ease; }
+.mc-pos__amt { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mc-pos__msg { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--ta-muted); }
+.mc-pos__big { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--s); color: var(--mc-on); font-size: 18px; animation: ta-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
+.mc-pos--ok .mc-pos__msg { color: var(--ta-good-ink); } .mc-pos--bad .mc-pos__msg { color: var(--ta-bad-ink); }
+.mc-pos__keys { display: grid; grid-template-columns: repeat(3, 22px); gap: 7px 9px; }
+.mc-pos__keys i { height: 11px; border-radius: 4px; background: var(--mc-pos-key); }
+.mc-pos__keys i:nth-child(10) { background: var(--ta-bad); opacity: 0.85; } .mc-pos__keys i:nth-child(12) { background: var(--ta-good); opacity: 0.9; }
+.mc-pos__slot { width: 64%; height: 4px; border-radius: 2px; background: var(--mc-pos-slot); }
+@media (max-width: 480px) { .mc-pay__stage { grid-template-columns: minmax(0, 1fr); justify-items: center; } .mc-pay__side { width: 100%; } .mc-pos { width: 136px; } }
+@media (prefers-reduced-motion: reduce) { .mc-pos--wait .mc-pos__nfc::before, .mc-pos--wait .mc-pos__nfc::after { animation: none; opacity: 0.5; } .mc-pos__big { animation: none; } }
+
+/* ═════ 9. <mc-staff-club>: the ToAviate staff club chooser (22 Nov 2026; js/v2/mc_core/mc_core.js). Staff only: in every
+   <mc-bar> (a strip under the title row) and on the home (under the hero). Blue = looking at a club as ToAviate staff, not as a
+   member; quiet grey = one of their own clubs; amber = no club chosen yet. ═════ */
+mc-staff-club { display: contents; }
+.mc-staffclub { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; padding: 8px 10px; border: 1px solid var(--ta-info-line); border-radius: var(--ta-r-tile); background: var(--ta-info-bg); color: var(--ta-info-ink); }
+.mc-staffclub--own { border-color: var(--ta-line); background: var(--ta-paper-2); color: var(--ta-ink-2); }
+.mc-staffclub--none { border-color: var(--ta-warn-line); background: var(--ta-warn-wash); color: var(--ta-warn-ink); }
+.mc-staffclub__ic { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 13px; }
+.mc-staffclub__txt { flex: 1 1 220px; min-width: 0; display: grid; gap: 1px; }
+.mc-staffclub__txt b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 800; color: inherit; }
+.mc-staffclub__txt span { font-size: 12px; line-height: 1.35; color: inherit; opacity: 0.9; }
+.mc-staffclub__btn { flex: none; }
+/* compact: the pill after the "Manage Club" tag on a page with no <mc-bar> (one aircraft, one member, a lesson …) */
+.mc-staffpill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; margin: 0 0 3px 6px; padding: 2px 9px; border: 1px solid var(--ta-info-line); border-radius: var(--ta-r-pill); background: var(--ta-info-bg); color: var(--ta-info-ink); font: inherit; font-size: 11.5px; font-weight: 700; line-height: 1.5; cursor: pointer; vertical-align: middle; }
+.mc-staffpill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-staffpill i { flex: none; font-size: 10.5px; }
+.mc-staffpill:hover, .mc-staffpill:focus { border-color: var(--ta-info-ink); color: var(--ta-info-ink); }
+.ta-hero .mc-staffpill { background: color-mix(in srgb, var(--mc-on) 14%, transparent); border-color: color-mix(in srgb, var(--mc-on) 34%, transparent); color: var(--mc-on); }
+.ta-hero .mc-staffpill:hover, .ta-hero .mc-staffpill:focus { border-color: var(--mc-on); color: var(--mc-on); }
+@media (max-width: 480px) { .mc-staffpill { margin-left: 0; } }
+@media (max-width: 480px) { .mc-staffclub__btn { flex: 1 1 100%; justify-content: center; } }

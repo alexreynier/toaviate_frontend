@@ -1,0 +1,77 @@
+<!-- All receipts (mockup vAll / row): four figures (buttons that filter), by aircraft, then every record — paged on the server
+     (GET manage_club/v2/fuel/{club}/receipts). Included by fuel_oil.html. -->
+<section class="ta-list" ng-if="vm.all.loading && !vm.all.loaded" aria-busy="true" aria-label="Loading"><mc-skel n="6"></mc-skel></section>
+<section class="ta-card" ng-if="vm.all.err" data-e2e="lub-all-err"><mc-empty icon="{{ vm.all.err.icon }}" title="{{ vm.all.err.title }}" text="{{ vm.all.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.all.err.retry" ng-click="vm.reset()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+
+<section class="ta-card" ng-if="vm.all.loaded && !vm.all.err && !vm.counts.all" data-e2e="lub-all-new">
+  <mc-empty icon="fa-list" title="No receipts yet" text="Every fuel and oil record, checked or not, is kept here."></mc-empty>
+</section>
+
+<div class="lub-allwrap" ng-if="vm.all.loaded && !vm.all.err && vm.counts.all" ng-class="{'lub-busy': vm.all.loading}" data-e2e="lub-all">
+  <mc-tiles items="vm.all.tiles" cls="mc-tiles--4 lub-tiles" on-act="vm.tile(item)"></mc-tiles>
+
+  <!-- by aircraft: oil matters to the engineer -->
+  <section class="ta-card" aria-label="By aircraft" data-e2e="lub-by">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>By aircraft</h3><p>What went into each one in this period. Declined records are left out.</p></div>
+      <span class="ta-card__right lub-period"><mc-pick ng-model="vm.all.period" list="vm.periods" icon="fa-calendar-alt" noun="period" label="Period" pick-id="lub-period" search-sub="false" bar on-change="vm.setPeriod(value)"></mc-pick></span></div>
+    <div class="ta-table-wrap" ng-if="vm.all.by.length"><table class="ta-table lub-by"><thead><tr><th>Aircraft</th><th class="ta-r">Fuel</th><th>Oil</th><th class="ta-r">Records</th></tr></thead><tbody>
+      <tr ng-repeat="x in vm.all.by track by x.plane_id"><td><span class="ta-ac" ng-attr-style="{{ vm.acOf(x.registration).c ? '--ac:' + vm.acOf(x.registration).c : undefined }}" title="{{ x.registration }}">{{ x.registration }}<span ng-if="vm.acOf(x.registration).type">{{ vm.acOf(x.registration).type }}</span></span></td>
+        <td class="ta-r">{{ x.fuel ? vm.K.num(x.fuel) + ' L' : '—' }}</td>
+        <td><div class="lub-by__bar"><div class="ta-meter ta-meter--warn"><div class="ta-meter__bar" style="--v: {{ (x.oil / vm.all.maxOil * 100) | number:0 }}%"></div></div><b>{{ x.oil ? vm.K.num(x.oil) + ' qt' : '—' }}</b></div></td>
+        <td class="ta-r">{{ x.records }}</td></tr>
+    </tbody></table></div>
+    <div class="ta-note" ng-if="!vm.all.by.length"><i class="fas fa-info-circle"></i><div>Nothing went into an aircraft in this period. <button type="button" class="ta-link" ng-if="vm.all.period !== 'all'" ng-click="vm.showAllTime()" no-busy-guard>Show all time</button></div></div>
+  </section>
+
+  <section class="ta-list lub-all" aria-label="All receipts" data-e2e="lub-list">
+    <div class="ta-list__tools"><div class="lub-tools">
+      <div class="ta-chips">
+        <button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-show="vm.chipShown(c)" ng-class="{'ta-chip--attn': c[0] === 'check', 'ta-chip--on': vm.all.status === c[0]}" ng-click="vm.setChip(c[0])" aria-pressed="{{ vm.all.status === c[0] ? 'true' : 'false' }}" no-busy-guard data-e2e="lub-chip" data-f="{{ c[0] }}">{{ c[1] }}<span class="ta-chip__n">{{ vm.all.counts[c[0]] || 0 }}</span></button>
+        <button type="button" class="ta-chip ta-chip--on" ng-if="vm.all.item" ng-click="vm.setType(vm.all.item)" title="Show fuel and oil" no-busy-guard><i class="fas fa-times"></i>{{ vm.all.item }} only</button>
+      </div>
+      <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="lub-q" placeholder="Pilot, aircraft or receipt number" ng-model="vm.all.q" ng-change="vm.search()" aria-label="Search receipts" autocomplete="off" data-e2e="lub-q-search"></label>
+    </div></div>
+    <div class="ta-list__cols"><span></span><span>Who and what</span><span>Aircraft</span><span>Filed</span><span>Status</span><span class="ta-r">Pays back</span><span></span></div>
+
+    <div class="ta-row" ng-repeat="r in vm.all.rows track by r.id" ng-class="{'ta-row--open': vm.all.openId === r.id}" id="lub-r-{{ r.id }}" data-e2e="lub-row" data-rid="{{ r.id }}" data-st="{{ r.status }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggleRow(r)" aria-expanded="{{ vm.all.openId === r.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic lub-q__ic" ng-class="r.item === 'Oil' ? 'ta-ic--warn' : 'ta-ic--group'"><i class="fas" ng-class="r.item === 'Oil' ? 'fa-oil-can' : 'fa-gas-pump'"></i><span class="lub-q__flag" ng-if="r.flag && r._pending" title="Look at this one first"><i class="fas fa-flag"></i></span></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ r._name }}</span><span class="ta-row__sub">{{ vm.K.item(r.item) }} · {{ vm.K.qn(r.quantity, r.item) }}{{ r.corrected && r.corrected.quantity != null ? ' (corrected)' : '' }}</span></span>
+        <span class="ta-row__meta"><span class="ta-ac" ng-attr-style="{{ vm.acOf(r.registration).c ? '--ac:' + vm.acOf(r.registration).c : undefined }}" title="{{ r.registration }}">{{ r.registration }}<span ng-if="vm.acOf(r.registration).type">{{ vm.acOf(r.registration).type }}</span></span><span class="ta-row__date">{{ r.filed_at | mcDate }}</span><span class="ta-pill ta-pill--{{ r._st[0] }}"><i class="fas {{ r._st[2] }}"></i>{{ r.status_words || r._st[1] }}</span></span>
+        <span class="ta-row__end ta-money" ng-class="{'lub-noclaim': !r.claim}">{{ r.claim ? vm.K.money(r.pays_back, vm.rules.currency) : 'No claim' }}</span>
+        <span class="ta-row__acts"><i class="fas fa-chevron-down lub-chev" aria-hidden="true"></i></span>
+        <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.all.openId === r.id" data-e2e="lub-detail">
+        <div class="ta-note ta-note--{{ vm.rowNote(r).tone }}"><i class="fas {{ vm.rowNote(r).ic }}"></i><div ng-bind-html="vm.rowNote(r).h"></div></div>
+        <div class="lub-dgrid">
+          <button type="button" class="lub-thumb" ng-if="r.photo && vm.all.thumbs[r.id].state === 'ready'" ng-click="vm.full(r)" aria-label="Open the receipt full screen" no-busy-guard><img ng-src="{{ vm.all.thumbs[r.id].url }}" alt="The receipt"></button>
+          <div class="lub-thumb lub-thumb--none" ng-if="r.photo && vm.all.thumbs[r.id].state !== 'ready'"><span class="ta-spin ta-spin--dark" ng-if="vm.all.thumbs[r.id].state === 'loading'"></span><span ng-if="vm.all.thumbs[r.id].state === 'none'"><i class="fas fa-image"></i> Couldn’t load the photo</span></div>
+          <div class="lub-thumb lub-thumb--none" ng-if="!r.photo"><i class="fas fa-receipt"></i><span>No photo</span></div>
+          <div class="ta-panel ta-panel--white"><dl class="ta-facts lub-fixed">
+            <div class="ta-fact"><dt>Quantity</dt><dd><s ng-if="r.corrected && r.corrected.quantity != null">{{ vm.K.qn(r.entered.quantity, r.item) }}</s>{{ vm.K.qn(r.quantity, r.item) }}</dd></div>
+            <div class="ta-fact"><dt>Price paid</dt><dd><span ng-if="!(r.price > 0)">Not given</span><span ng-if="r.price > 0"><s ng-if="r.corrected && (r.corrected.price != null || r.corrected.currency)">{{ vm.K.money(r.entered.price, r.entered.currency) }}</s>{{ vm.K.money(r.price, r.currency) }}</span></dd></div>
+            <div class="ta-fact"><dt>{{ vm.paidBackK(r) }}</dt><dd ng-bind-html="vm.html(vm.paidBackV(r))"></dd></div>
+            <div class="ta-fact"><dt>Seller’s receipt number</dt><dd><span class="ta-ref" ng-if="r.seller_receipt_number">{{ r.seller_receipt_number }}</span><span ng-if="!r.seller_receipt_number">Not added</span></dd></div>
+            <div class="ta-fact"><dt>Bought on</dt><dd><s ng-if="r.corrected && r.corrected.bought_on && r.entered.bought_on">{{ r.entered.bought_on | mcDate }}</s>{{ r.bought_on | mcDayLong }}</dd></div>
+            <div class="ta-fact"><dt>Flight</dt><dd><span ng-if="r.flight">{{ r.flight.date | mcDay }} · {{ vm.flightWords(r.flight) }} <small ng-if="r.flight.invoice_number">{{ r.flight.invoice_number }}</small></span><span ng-if="!r.flight">Not on a flight</span></dd></div>
+            <div class="ta-fact"><dt>Filed</dt><dd>{{ r.filed_at | mcDay }}, {{ vm.F.time(r.filed_at) }} <small>{{ r.source === 'aircraft' ? 'from the aircraft’s page' : 'when booking in' }}</small></dd></div>
+          </dl></div>
+        </div>
+        <div class="ta-detail__foot">
+          <button type="button" class="ta-btn" ng-if="r.flight" ng-click="vm.goFlight(r)" no-busy-guard><i class="fas fa-paper-plane"></i>The flight</button>
+          <button type="button" class="ta-btn" ng-if="vm.canInvoices() && (r.flight.invoice_id || r.credited.invoice)" ng-click="vm.goInvoice(r)" no-busy-guard><i class="fas fa-file-invoice-dollar"></i>The invoice</button>
+          <button type="button" class="ta-btn" ng-if="r.photo" ng-click="vm.full(r)" no-busy-guard data-e2e="lub-row-full"><i class="fas fa-expand"></i>The receipt</button>
+          <span class="ta-sp"></span>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="r._pending" ng-click="vm.checkNow(r)" no-busy-guard data-e2e="lub-checknow"><i class="fas fa-clipboard-check"></i>Check it now</button>
+        </div>
+      </div>
+    </div>
+
+    <mc-empty ng-if="!vm.all.rows.length && !vm.all.loading" icon="fa-search" title="Nothing matches" text="Search looks at the pilot’s name, the aircraft, fuel or oil, the seller’s receipt number and the flight’s invoice, in this period.">
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show all receipts</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.all.period !== 'all'" ng-click="vm.showAllTime()" no-busy-guard>All time</button>
+    </mc-empty>
+    <div class="lub-more" ng-if="vm.all.rows.length < vm.all.total"><span>{{ vm.all.rows.length }} of {{ vm.all.total }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.loadMore()" ng-disabled="vm.all.more" no-busy-guard data-e2e="lub-more"><span class="ta-spin ta-spin--dark" ng-if="vm.all.more"></span>Show {{ vm.all.total - vm.all.rows.length > 50 ? 50 : vm.all.total - vm.all.rows.length }} more</button></div>
+  </section>
+</div>

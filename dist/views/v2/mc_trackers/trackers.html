@@ -1,0 +1,120 @@
+<!-- Manage Club v2 — Trackers (Ops) · McTrackersController as vm (js/v2/mc_trackers/mc_trackers.js) · css/v2/mc-trackers.css (mtk-)
+     The mockup's stage v2 "now" (mockups/manage-club/trackers.html): one page, no tabs; ToAviate staff also get the staff strip,
+     the Support · trackers card and fit / move / take out. Dialogs: _dialogs.html. -->
+<main class="ta-page mtk-page" data-e2e="mtk-page">
+
+  <mc-bar icon="fa-satellite-dish" area="ops" title="Trackers" sub="The Fox boxes in your aircraft that record each flight by themselves">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools ta-desk-only" ng-if="vm.load === 'done' && (vm.hasTrackers || vm.staff)">
+      <span></span>
+      <span class="mc-baracts">
+        <button type="button" class="ta-btn" ng-if="vm.can.move && vm.hasTrackers" ng-click="vm.openMove()" no-busy-guard data-e2e="mtk-fit"><i class="fas fa-user-shield"></i>Fit or move a tracker</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.tell && vm.hasTrackers" ng-click="vm.openTell()" no-busy-guard data-e2e="mtk-tell"><i class="fas fa-comment-medical"></i>Tell ToAviate</button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.load === 'done' && vm.hasTrackers"><mc-needs items="vm.needs" ok-text="Nothing waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+
+  <!-- loading: four grey tiles and grey rows (the slow-wait runway floats by itself) -->
+  <div ng-if="vm.load === 'loading'">
+    <div class="ta-tiles mc-tiles--4 mc-tiles--lead" aria-hidden="true"><span class="ta-skel mtk-skeltile"></span><span class="ta-skel mtk-skeltile"></span><span class="ta-skel mtk-skeltile"></span><span class="ta-skel mtk-skeltile"></span></div>
+    <section class="ta-list" aria-busy="true" aria-label="Loading your trackers"><mc-skel n="5"></mc-skel></section>
+  </div>
+
+  <!-- not loading -->
+  <section class="ta-card" ng-if="vm.load === 'failed'">
+    <mc-empty icon="fa-plug" title="Your trackers could not be loaded" text="{{ vm.failWhy || 'ToAviate did not answer. Nothing has been changed, and your trackers carry on recording whether this page opens or not.' }}">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.reload()" ng-if="!vm.failWhy" no-busy-guard><i class="fas fa-redo"></i>Try again</button>
+    </mc-empty>
+  </section>
+
+  <div ng-if="vm.load === 'done'" class="mtk-body">
+    <mc-who rows="vm.who"></mc-who>
+    <div class="ta-note ta-note--warn" ng-if="vm.staff"><i class="fas fa-user-shield"></i><div><b>ToAviate staff only: clubs do not see this.</b> You can fit, move, swap and take out a tracker from its row or from “Fit or move a tracker”. A club sees the same page without those buttons.</div></div>
+    <div class="ta-note ta-note--warn" ng-if="vm.data.messages_ready === false"><i class="fas fa-info-circle"></i><div><b>“Tell ToAviate” is not switched on here yet.</b> Everything else on this page works. Ring or e-mail ToAviate in the meantime.</div></div>
+
+    <!-- ToAviate staff: this club's open messages (the real list: ToAviate Admin → Support · trackers) -->
+    <section class="ta-card mtk-support" ng-if="vm.staff && vm.support" aria-label="Support: trackers" data-e2e="mtk-support">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-headset"></i></span>
+        <div class="ta-card__ttl"><h3>Support · trackers <span class="ta-tag mtk-stafftag"><i class="fas fa-user-shield"></i>ToAviate staff only</span></h3>
+          <p>What {{ vm.clubTitle() || 'this club' }} has told ToAviate and is still open. Each also arrived by e-mail. <a class="ta-link" ui-sref="dashboard.super_admin.tracker_support">Every club’s messages</a></p></div>
+        <span class="ta-card__right"><span class="ta-pill" ng-class="vm.support.length ? 'ta-pill--warn' : 'ta-pill--good'">{{ vm.support.length ? vm.support.length + ' open' : 'None open' }}</span></span></div>
+      <div class="mtk-sup" ng-repeat="r in vm.support track by r.x.id" id="mtk-sup-{{ r.x.id }}">
+        <div class="mtk-sup__hd"><span class="ta-ic ta-ic--sm ta-ic--warn"><i class="fas {{ r.ic }}"></i></span>
+          <span class="mtk-sup__ttl"><b>{{ r.about }}</b><span>{{ r.meta }}</span></span></div>
+        <div class="mtk-msg mtk-msg--club" ng-if="r.x.text">{{ r.x.text }}</div>
+        <dl class="ta-facts ta-facts--3" ng-if="r.facts.length"><div class="ta-fact" ng-repeat="f in r.facts"><dt>{{ f[0] }}</dt><dd ng-bind-html="f[1]"></dd></div></dl>
+        <div class="mtk-btnrow">
+          <a class="ta-btn ta-btn--sm" ng-if="r.mail" ng-href="{{ r.mail }}"><i class="fas fa-reply"></i>Reply by e-mail</a>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="r.t && vm.can.move" ng-click="vm.openMove(r.t.id)" no-busy-guard><i class="fas fa-exchange-alt"></i>{{ r.t.plane_id ? 'Fit or move it' : 'Set it to an aircraft' }}</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.openStaffClose(r.x)" no-busy-guard><i class="fas fa-check"></i>Close it</button>
+        </div>
+      </div>
+      <span class="mc-saved" ng-if="!vm.support.length"><i class="fas fa-check-circle"></i>Nothing open from this club</span>
+    </section>
+
+    <!-- ══ a club with no tracker yet ══ -->
+    <div class="mtk-stackwrap" ng-if="!vm.hasTrackers" ng-include="'views/v2/mc_trackers/_why.html'"></div>
+
+    <div class="mtk-stackwrap" ng-if="vm.hasTrackers">
+      <mc-tiles items="vm.tiles" cls="mc-tiles--4 mc-tiles--lead mtk-figs" on-act="vm.tile(item)"></mc-tiles>
+
+      <section class="ta-list mtk-fleet" aria-label="Your aircraft and their trackers" data-e2e="mtk-fleet">
+        <div class="ta-list__tools"><div class="mtk-tools">
+          <div class="ta-chips">
+            <button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-class="{'ta-chip--attn': c[0] === 'needs', 'ta-chip--on': vm.f === c[0]}" ng-click="vm.setF(c[0])" no-busy-guard data-e2e="mtk-chip-{{ c[0] }}">{{ c[1] }}<span class="ta-chip__n">{{ vm.counts[c[0]] }}</span></button>
+          </div>
+          <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="mtk-q" placeholder="An aircraft or a tracker" ng-model="vm.q" ng-change="vm.search()" aria-label="Search aircraft and trackers"></label>
+        </div></div>
+        <div class="ta-list__cols"><span></span><span>Aircraft</span><span>Tracker</span><span>Last heard from</span><span>Flights · 14 days</span><span>Status</span><span></span></div>
+
+        <div ng-repeat="g in vm.groups track by g.k">
+          <div class="mtk-grp">{{ g.title }}<span>{{ g.sub }}</span></div>
+          <div class="ta-row mtk-in" ng-repeat="it in g.rows track by it.key" ng-class="{'ta-row--open': vm.row === it.key, 'mtk-flash': vm.fx.flash === it.key}" style="--i: {{ $index }}" id="mtk-{{ it.key }}" data-e2e="mtk-row">
+            <button type="button" class="ta-row__main" ng-click="vm.toggle(it)" aria-expanded="{{ vm.row === it.key ? 'true' : 'false' }}" no-busy-guard>
+              <span class="ta-row__lead">
+                <span ng-if="it.t" class="mtk-sig mtk-sig--{{ it.pill.tone }}" ng-class="{'mtk-sig--live': it.s.k === 'ok'}"><i class="fas {{ it.s.k === 'ok' ? 'fa-satellite-dish' : it.s.ic }}"></i></span>
+                <span ng-if="!it.t" class="mtk-sig mtk-sig--none"><i class="fas fa-plane-slash"></i></span>
+              </span>
+              <span class="ta-row__txt">
+                <span class="ta-row__title mtk-row__name">
+                  <span ng-if="it.p" class="ta-ac" style="--ac: {{ vm.colour[it.reg] || 'var(--ta-faint)' }}">{{ it.reg }}<span>{{ it.p.type }}</span></span>
+                  <span ng-if="!it.p" class="mtk-lbl">{{ it.t._label }}</span>
+                  <span class="ta-tag" ng-if="it.offline"><i class="fas fa-wrench"></i>Offline</span>
+                </span>
+                <span class="ta-row__sub"><span class="ta-desk-only">{{ it.deskSub }}</span><span class="ta-phone-only">{{ it.sub }}</span></span>
+                <span class="mtk-told" ng-if="it.told"><i class="fas fa-paper-plane"></i>Told ToAviate on {{ it.told.at | mcDay }} · {{ it.toldBy }} · {{ it.told.ref }}</span>
+                <span class="mtk-told mtk-told--done" ng-if="!it.told && it.t._closedLine"><i class="fas fa-check"></i>ToAviate closed this on {{ it.t._closedLine.at | mcDay }}: “{{ it.t._closedLine.line }}”</span>
+              </span>
+              <span class="ta-row__meta">
+                <span class="ta-desk-only"><span class="mtk-lbl" ng-if="it.t && it.p">{{ it.t._label }}</span><span class="mtk-quietline" ng-if="!(it.t && it.p)">{{ it.t ? it.t.version : 'None' }}</span></span>
+                <span class="ta-desk-only">
+                  <span class="mtk-quietline" ng-if="!it.t">Nothing to hear from</span>
+                  <span class="mtk-quietline" ng-if="it.t && !it.t.heard">Not yet</span>
+                  <span class="mtk-heard" ng-if="it.t && it.t.heard" ng-class="{'mtk-heard--bad': it.pill.tone === 'bad'}"><b>{{ it.t._ago }}</b>{{ it.t._when }}</span>
+                </span>
+                <span class="ta-desk-only">
+                  <span class="mtk-quietline" ng-if="!it.t">Typed in by hand</span>
+                  <span class="mtk-sparkcell" ng-if="it.t"><span class="mtk-spark" role="img" aria-label="{{ it.t._sum }} flights recorded in the last 14 days"><span class="mtk-spark__d" ng-repeat="b in it.t._bars track by $index" title="{{ b.title }}"><i ng-class="{'mtk-spark__0': b.zero}" style="--h: {{ b.h }}%"></i></span></span><span>{{ it.t._sum }} {{ it.t._sum === 1 ? 'flight' : 'flights' }}</span></span>
+                </span>
+                <span class="ta-pill ta-pill--{{ it.pill.tone }}"><i class="fas {{ it.pill.ic }}"></i>{{ it.pill.label }}</span>
+              </span>
+              <span class="mtk-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+            </button>
+            <div ng-if="vm.row === it.key" ng-include="'views/v2/mc_trackers/_detail.html'"></div>
+          </div>
+        </div>
+
+        <mc-empty ng-if="!vm.groups.length" icon="fa-search" title="Nothing matches" text="Search looks at the registration, the aircraft type and the tracker’s name and serial number.">
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show everything</button>
+        </mc-empty>
+      </section>
+
+      <div class="ta-actionbar ta-phone-only" ng-if="vm.can.tell">
+        <button type="button" class="ta-btn" ng-if="vm.can.move" ng-click="vm.openMove()" aria-label="Fit or move a tracker (ToAviate staff)" no-busy-guard><i class="fas fa-user-shield"></i></button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.openTell()" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate</button>
+      </div>
+    </div>
+  </div>
+
+  <div ng-include="'views/v2/mc_trackers/_dialogs.html'"></div>
+</main>

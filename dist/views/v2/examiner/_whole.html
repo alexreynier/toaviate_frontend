@@ -1,0 +1,120 @@
+<!-- the student's WHOLE training record (owner, 28 Nov: "examiner sees all"): what an instructor sees in Student records, in
+     Student records' own drawing (stu-, css/v2/instructor-students.css), read only — no Edit, Confirm or File anywhere.
+     vm.X from buildRecord() (TrnV2Data.progress over skill_tests/v2/{id}/record); vm.W = the tab, filter, search, what is open. -->
+<div class="cff-in" ng-if="vm.X.st === 'loading'"><section class="ta-card cff-skel" aria-busy="true"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section></div>
+<div class="ta-note ta-note--warn" ng-if="vm.X.st === 'error' || vm.X.st === 'closed'"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.X.msg || ('The whole record could not be read. Reload the page to try again.') }}</div></div>
+
+<div class="cff-in" ng-if="vm.X.st === 'ready'">
+  <div class="ta-sh" id="exm-whole"><div><h3>{{ vm.sf }}’s whole training record</h3><p>What an instructor sees in Student records, read only: {{ vm.D.plural(vm.X.flights.length, 'flight') }} on the {{ vm.X.course }} course{{ vm.X.since ? ' since ' + vm.X.since : '' }}. Open a flight for its grades, tags and the debrief.</p></div></div>
+  <div class="stu-tabsrow"><div class="ta-tabs" role="tablist" aria-label="{{ vm.sn }}’s whole record">
+    <button type="button" class="ta-tab" role="tab" ng-class="{'ta-tab--on': vm.W.tab === 'flights'}" aria-selected="{{ vm.W.tab === 'flights' }}" ng-click="vm.wrTab('flights')" no-busy-guard><i class="fas fa-plane" aria-hidden="true"></i>Flights<span class="ta-tab__n">{{ vm.X.flights.length }}</span></button>
+    <button type="button" class="ta-tab" role="tab" ng-class="{'ta-tab--on': vm.W.tab === 'lessons'}" aria-selected="{{ vm.W.tab === 'lessons' }}" ng-click="vm.wrTab('lessons')" no-busy-guard><i class="fas fa-tasks" aria-hidden="true"></i>Lessons<span class="ta-tab__n">{{ vm.X.lessons.length }}</span></button>
+    <button type="button" class="ta-tab" role="tab" ng-class="{'ta-tab--on': vm.W.tab === 'checks'}" aria-selected="{{ vm.W.tab === 'checks' }}" ng-click="vm.wrTab('checks')" no-busy-guard><i class="fas fa-user-check" aria-hidden="true"></i>Pre-solo</button>
+    <button type="button" class="ta-tab" role="tab" ng-class="{'ta-tab--on': vm.W.tab === 'exams'}" aria-selected="{{ vm.W.tab === 'exams' }}" ng-click="vm.wrTab('exams')" no-busy-guard><i class="fas fa-graduation-cap" aria-hidden="true"></i>Exams &amp; forms</button>
+  </div></div>
+
+  <!-- Flights -->
+  <section class="ta-list" ng-if="vm.W.tab === 'flights'">
+    <div class="ta-list__tools"><div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="c in vm.X.chips track by c.k" ng-class="{'ta-chip--on': vm.W.f === c.k}" aria-pressed="{{ vm.W.f === c.k }}" ng-click="vm.wrF(c.k)" no-busy-guard>{{ c.t }}<span class="ta-chip__n">{{ c.n }}</span></button></div>
+      <label class="ta-search"><i class="fas fa-search"></i><input type="search" placeholder="Search lesson, date, aircraft, instructor" ng-model="vm.W.q" ng-change="vm.wrQ()" ng-model-options="{ debounce: 120 }" aria-label="Search the flights" autocomplete="off"></label></div>
+    <div class="stu-legend"><b class="ta-sec-k">Grades</b><span class="stu-legend__i" ng-repeat="g in vm.X.legend track by g.t"><span class="ta-pill" ng-class="'ta-pill--' + g.tone"><i class="fas" ng-class="g.ic" aria-hidden="true"></i>{{ g.t }}</span><span>{{ g.help }}</span></span></div>
+    <div ng-repeat="x in vm.X.items track by x.key" ng-class="x.grp ? 'ta-group' : ('ta-row stu-rec' + (vm.W.open === x.f.id ? ' ta-row--open stu-rec--open' : ''))">
+      <span ng-if="x.grp">{{ x.t }}</span><span ng-if="x.grp">{{ x.r }}</span>
+      <button type="button" class="stu-rec__main" ng-if="!x.grp" ng-click="vm.wrRec(x.f)" aria-expanded="{{ vm.W.open === x.f.id }}" no-busy-guard>
+        <span><span class="ta-kind" ng-class="'ta-kind--' + x.f.kind" title="{{ x.f.kind === 'solo' ? 'Solo' : 'Dual lesson' }}"><i class="fas" ng-class="x.f.kind === 'solo' ? 'fa-user' : 'fa-user-friends'"></i></span></span>
+        <span class="stu-rec__body">
+          <span class="stu-rec__top"><span class="stu-rec__title">{{ x.f.title }}</span><span class="ta-pill" ng-repeat="p in x.f.pills track by $index" ng-class="'ta-pill--' + p.tone"><i class="fas" ng-class="p.ic"></i>{{ p.t }}</span></span>
+          <span class="stu-rec__sub"><span>{{ x.f.dayLong }}</span><span class="ta-ac" ng-if="x.f.reg" ng-attr-style="{{ x.f.acColour ? '--ac:' + x.f.acColour : undefined }}">{{ x.f.reg }}<span ng-if="x.f.type">{{ x.f.type }}</span></span><span ng-if="x.f.from">{{ x.f.from }}–{{ x.f.to }}</span><span class="stu-who"><span class="ta-av ta-av--sm" ng-if="x.f.insAv" ng-attr-style="--av:{{ x.f.insAv.colour }}" title="{{ x.f.insAv.t }}">{{ x.f.insAv.code }}</span><span class="stu-who__n" title="{{ x.f.insName }}">{{ x.f.insName }}</span></span></span>
+          <span class="stu-rec__grades" ng-if="x.f.counts.length"><span class="ta-pill" ng-repeat="p in x.f.counts track by $index" ng-class="'ta-pill--' + p.tone"><i class="fas" ng-class="p.ic"></i>{{ p.t }}</span><span class="stu-rec__work" ng-if="x.f.work"><i class="fas fa-redo"></i>Work on: {{ x.f.work }}</span></span>
+          <span class="stu-tagsrow" ng-if="x.f.tags.length"><span class="ta-tag" ng-repeat="t in x.f.tags track by $index"><i class="fas fa-tag"></i>{{ t.title }}{{ t.mins != null ? ' · ' + vm.D.hmMin(t.mins) : '' }}</span></span>
+          <span class="stu-rec__quote" ng-if="x.f.remarks">{{ x.f.remarks }}</span>
+        </span>
+        <span class="stu-rec__end"><span class="stu-rec__h">{{ x.f.hm }}</span><span class="stu-rec__hk">{{ x.f.kind === 'solo' ? 'Solo' : 'Dual' }}</span><i class="fas fa-chevron-down stu-rec__chev" aria-hidden="true"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="!x.grp && vm.W.open === x.f.id">
+        <div class="ta-panel ta-panel--white"><span class="ta-sec-k">Flight</span>
+          <dl class="ta-facts ta-facts--3">
+            <div class="ta-fact"><dt>Date</dt><dd>{{ x.f.dayLong }}</dd></div>
+            <div class="ta-fact"><dt>Aircraft</dt><dd>{{ x.f.reg }} <small ng-if="x.f.model">{{ x.f.model }}</small></dd></div>
+            <div class="ta-fact" ng-if="x.f.from"><dt>Brakes off – on</dt><dd>{{ x.f.from }}–{{ x.f.to }}</dd></div>
+            <div class="ta-fact"><dt>Counts towards the course</dt><dd>{{ x.f.hm }} <small>{{ x.f.kind === 'solo' ? 'solo, in command' : 'dual, under training' }}</small></dd></div>
+            <div class="ta-fact"><dt>{{ x.f.kind === 'solo' ? 'Pilot in command · authorised by' : 'Pilot in command · student' }}</dt><dd>{{ x.f.kind === 'solo' ? vm.sf + ' · ' + x.f.insName : x.f.insName + ' · ' + vm.sf }}</dd></div>
+            <div class="ta-fact" ng-if="x.f.route"><dt>Route</dt><dd>{{ x.f.route }}</dd></div>
+          </dl></div>
+        <div class="ta-panel ta-panel--white" ng-if="x.f.grades.length"><span class="ta-sec-k">Objectives graded on this flight · {{ x.f.grades.length }}{{ x.f.lesson ? ' of ' + (x.f.lesson.items.length || x.f.grades.length) : '' }}</span>
+          <div class="stu-objs"><div class="stu-obj" ng-repeat="g in x.f.grades track by $index"><span class="stu-obj__t">{{ g.title }}</span><span class="ta-pill" ng-class="'ta-pill--' + g.g.tone"><i class="fas" ng-class="g.g.ic"></i>{{ g.g.name }}</span><span class="stu-obj__r" ng-if="g.rem"><i class="fas fa-comment-alt"></i> {{ g.rem }}</span></div></div></div>
+        <div class="ta-panel ta-panel--white" ng-if="x.f.remarks"><span class="ta-sec-k">Instructor’s remarks</span><div class="stu-remark"><span class="ta-av" ng-if="x.f.insAv" ng-attr-style="--av:{{ x.f.insAv.colour }}">{{ x.f.insAv.code }}</span><div><p>{{ x.f.remarks }}</p><small>{{ x.f.insName }}</small></div></div></div>
+        <div class="stu-trail" ng-if="x.f.recAt"><span>Recorded by <b>{{ x.f.recIns }}</b> · {{ vm.D.date(x.f.recAt) }}</span></div>
+        <div class="ta-detail__foot"><span class="ta-hint">Read only: the record is {{ vm.X.mainIns }}’s and the club’s.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--quiet" ng-if="x.f.lesson" ng-click="vm.wrLessonGo(x.f.lesson)" no-busy-guard>{{ x.f.lesson.code ? x.f.lesson.code + ' progress' : 'The lesson’s progress' }} <i class="fas fa-arrow-right"></i></button></div>
+      </div>
+    </div>
+    <div class="ta-empty" ng-if="!vm.X.flights.length"><span class="ta-empty__ic"><i class="fas fa-plane"></i></span><h4>No flights on the course yet</h4><p>{{ vm.club.name || 'The club' }} keeps {{ vm.sf }}’s training records: they show here once the club has them in ToAviate.</p></div>
+    <div class="ta-empty" ng-if="vm.X.empty && vm.X.flights.length"><span class="ta-empty__ic"><i class="fas fa-search"></i></span><h4>No flights match</h4><p>Try another word, or show all the flights.</p><button type="button" class="ta-btn" ng-click="vm.wrClear()" no-busy-guard>Show all the flights</button></div>
+    <div class="ins-more" ng-if="vm.X.more"><span>Showing the newest {{ vm.X.more.shown }} of {{ vm.X.more.total }} flights</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.wrMore()" no-busy-guard>Show the other {{ vm.X.more.rest }}</button></div>
+  </section>
+
+  <!-- Lessons -->
+  <section class="ta-list stu-lessons" ng-if="vm.W.tab === 'lessons'">
+    <div class="ta-list__tools"><span class="ta-hint"><b>{{ vm.X.signed }} of {{ vm.X.lessons.length }} lessons signed off</b><span ng-if="vm.X.objs"> · {{ vm.X.comp }} of {{ vm.X.objs }} objectives competent</span></span>
+      <label class="ta-search"><i class="fas fa-search"></i><input type="search" placeholder="Search lessons and objectives" ng-model="vm.W.lq" ng-change="vm.wrLq()" ng-model-options="{ debounce: 120 }" aria-label="Search the lessons" autocomplete="off"></label></div>
+    <div class="stu-legend"><b class="ta-sec-k">Grades</b><span class="stu-legend__i" ng-repeat="g in vm.X.legend track by g.t"><span class="ta-pill" ng-class="'ta-pill--' + g.tone"><i class="fas" ng-class="g.ic" aria-hidden="true"></i>{{ g.t }}</span><span>{{ g.help }}</span></span></div>
+    <div ng-repeat="x in vm.X.litems track by x.key" ng-class="x.grp ? 'ta-group' : ('ta-row' + (vm.W.lopen === x.l.id ? ' ta-row--open' : ''))" ng-attr-id="{{ x.grp ? undefined : 'exm-l' + x.l.id }}">
+      <span ng-if="x.grp">{{ x.t }}</span><span ng-if="x.grp">{{ x.r }}</span>
+      <button type="button" class="ta-row__main" ng-if="!x.grp" ng-click="vm.wrLesson(x.l)" aria-expanded="{{ vm.W.lopen === x.l.id }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="stu-mark stu-mark--done" ng-if="x.l.done" title="Signed off"><i class="fas fa-check"></i></span><span class="stu-mark" ng-if="!x.l.done" ng-class="{'stu-mark--solo': x.l.solo}">{{ x.l.n }}</span></span>
+        <span class="ta-row__txt"><span class="ta-row__title"><span class="stu-code">{{ x.l.code }}</span> {{ x.l.title }}</span><span class="ta-row__sub">{{ x.l.sub }}</span></span>
+        <span class="ta-row__meta"><span class="stu-tags"><span class="ta-pill ta-pill--solo" ng-if="x.l.solo"><i class="fas fa-user"></i>Solo</span><span class="ta-pill ta-pill--muted" ng-if="x.l.cp"><i class="fas fa-flag"></i>Check point</span></span><span class="stu-who" ng-if="x.l.who"><span class="ta-av ta-av--sm" ng-if="x.l.who.av" ng-attr-style="--av:{{ x.l.who.av.colour }}">{{ x.l.who.av.code }}</span>{{ x.l.who.t }}</span><span class="ta-phone-only stu-ph-fig">{{ x.l.n ? x.l.cc + ' / ' + x.l.n + ' competent' : 'No objectives' }}</span></span>
+        <span class="ta-row__end"><span class="stu-graded" ng-if="x.l.n">{{ x.l.cc }} / {{ x.l.n }} competent<span class="ta-meter ta-meter--good"><span class="ta-meter__bar" ng-attr-style="--v:{{ x.l.pct }}%"></span></span></span><span class="stu-graded stu-graded--none" ng-if="!x.l.n">No objectives</span></span>
+        <span class="ta-row__chev"><i class="fas fa-chevron-down" aria-hidden="true"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="!x.grp && vm.W.lopen === x.l.id">
+        <div class="ta-panel ta-panel--white" ng-if="x.l.n"><span class="ta-sec-k">Latest grade on each objective · {{ x.l.graded }} of {{ x.l.n }} graded</span>
+          <div class="stu-objs"><div class="stu-obj" ng-repeat="o in x.l.objs track by $index"><span class="stu-obj__t">{{ o.t }}</span><span class="stu-obj__n" ng-if="o.none">Not graded yet</span><span class="ta-pill" ng-if="!o.none" ng-class="'ta-pill--' + o.pill.tone"><i class="fas" ng-class="o.pill.ic"></i>{{ o.pill.t }}</span><span class="stu-obj__d" ng-if="!o.none"><span>{{ o.day }}</span><span class="stu-who" ng-if="o.by">{{ o.by }}</span></span></div></div></div>
+        <div class="ta-note" ng-if="!x.l.n"><i class="fas fa-info-circle"></i><div>{{ x.l.code || 'This lesson' }} has no objectives to grade: signing it off records it.</div></div>
+        <div class="ta-detail__foot" ng-if="x.l.aim"><span class="ta-hint">{{ x.l.aim }}</span></div>
+      </div>
+    </div>
+    <div class="ta-empty" ng-if="vm.X.lempty"><span class="ta-empty__ic"><i class="fas fa-search"></i></span><h4>No lessons match</h4><p>Try another word.</p><button type="button" class="ta-btn" ng-click="vm.wrLclear()" no-busy-guard>Show all the lessons</button></div>
+  </section>
+
+  <!-- Pre-solo -->
+  <section class="ta-card" ng-if="vm.W.tab === 'checks'">
+    <!-- the rows in the shared first-solo drawing's words and look (prs-r, css/v2/presolo.css; PrsWords in the controller) -->
+    <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.X.reqs.length && vm.X.reqDone === vm.X.reqs.length}"><i class="fas fa-user-check"></i></span><div class="ta-card__ttl"><h3>Before {{ vm.sf }}’s first solo</h3><p>{{ vm.X.firstSolo ? 'The first solo was on ' + vm.D.dayLong(vm.X.firstSolo) : 'No solo flown on the course yet' }}</p></div>
+      <span class="ta-card__right" ng-if="vm.X.reqs.length"><span class="ta-pill prs-n" ng-class="vm.X.reqDone === vm.X.reqs.length ? 'ta-pill--good' : 'ta-pill--warn'" title="Requirements met"><b>{{ vm.X.reqDone }}</b> of {{ vm.X.reqs.length }} met</span></span></div>
+    <div class="ta-meter" ng-class="{'ta-meter--good': vm.X.reqDone === vm.X.reqs.length}" role="img" aria-label="{{ vm.X.reqDone }} of {{ vm.X.reqs.length }} requirements met" ng-if="vm.X.reqs.length"><div class="ta-meter__bar" ng-attr-style="--v:{{ (100 * vm.X.reqDone / vm.X.reqs.length) | number:0 }}%"></div></div>
+    <div class="prs-g" ng-if="vm.X.reqs.length">
+      <div class="prs-r" ng-repeat="r in vm.X.reqs track by $index">
+        <span class="ta-ic" ng-class="'ta-ic--' + r.w[0]"><i class="fas {{ r.ic }}" aria-hidden="true"></i></span>
+        <div class="prs-r__t">
+          <span class="prs-r__st"><span class="ta-pill" ng-class="'ta-pill--' + r.w[0]"><i class="fas {{ r.w[2] }}" aria-hidden="true"></i>{{ r.w[1] }}</span><b class="prs-r__nm">{{ r.t }}</b></span>
+          <p class="prs-r__s" ng-if="r.d">{{ r.d }}</p>
+        </div>
+      </div>
+    </div>
+    <p class="ta-hint" ng-if="!vm.X.reqs.length">The club sets no checks before the first solo on this course.</p>
+    <span class="ta-hint" ng-if="vm.X.reqs.length">{{ vm.X.firstSolo ? 'Set by the club for the course: the book-out checked them before the first solo. This is how they stand today.' : 'Set by the club for the course: the book-out checks them before the first solo.' }}</span>
+  </section>
+
+  <!-- Exams & forms -->
+  <div class="cff-in" ng-if="vm.W.tab === 'exams'">
+    <section class="ta-list"><div class="stu-listhd"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span><div class="ta-card__ttl"><h3>Ground exams</h3><p>{{ vm.X.examSub }}</p></div></div></div>
+      <div class="ta-row" ng-repeat="e in vm.X.exams track by e.id"><div class="ta-row__main"><span class="ta-row__lead"><span class="ta-kind ta-kind--exam"><i class="fas fa-graduation-cap"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ e.title }}</span><span class="ta-row__sub">Sitting {{ e.sitting }}{{ e.set ? ' · set ' + e.set : '' }}{{ e.examiner ? ' · ' + e.examiner : '' }}</span></span>
+        <span class="ta-row__meta"><span class="ta-row__date">{{ vm.D.date(e.date) }}</span><span class="stu-score" ng-if="e.result !== null">{{ e.result }}%</span><span class="ta-pill" ng-class="e.pill.cls"><i class="fas" ng-class="e.pill.ic" ng-if="e.pill.ic"></i>{{ e.pill.label }}</span></span></div></div>
+      <div class="stu-listfoot" ng-if="!vm.X.exams.length"><span class="ta-hint">No exam results yet.</span></div>
+    </section>
+    <section class="ta-list"><div class="stu-listhd"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-list"></i></span><div class="ta-card__ttl"><h3>Questionnaires on the course</h3><p>The latest attempt at each, reviewed by an instructor</p></div></div></div>
+      <div class="ta-row" ng-repeat="q in vm.X.quiz track by q.id"><button type="button" class="ta-row__main" ng-click="vm.openAnswers(q)" no-busy-guard><span class="ta-row__lead"><span class="ta-ic ta-ic--brand"><i class="fas fa-clipboard-check"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ q.title }}</span><span class="ta-row__sub">{{ q.when }}{{ q.raw.question_count ? ' · ' + vm.D.plural(+q.raw.question_count, 'question') : '' }}</span></span>
+        <span class="ta-row__meta"><span class="ta-row__date" ng-if="q.at">{{ vm.D.date(q.at) }}</span><span class="ta-pill" ng-class="q.pill.cls"><i class="fas" ng-class="q.pill.ic" ng-if="q.pill.ic"></i>{{ q.pill.label }}</span></span>
+        <span class="ta-row__end"><span class="stu-score" ng-if="q.score">{{ q.score.a }}<small>/{{ q.score.b }}</small></span></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span></button></div>
+      <div class="stu-listfoot" ng-if="!vm.X.quiz.length"><span class="ta-hint">No questionnaires on the course yet.</span></div>
+    </section>
+    <section class="ta-list"><div class="stu-listhd"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file-contract"></i></span><div class="ta-card__ttl"><h3>CAA forms</h3><p>{{ vm.sf }}’s completed CAA forms at the club</p></div></div></div>
+      <div class="ta-row" ng-repeat="d in vm.X.caa track by d.id"><button type="button" class="ta-row__main" ng-click="vm.openDoc('caa', {ref: d.ref, t: d.t, s: d.sub})" no-busy-guard><span class="ta-row__lead"><span class="ta-ic"><i class="fas fa-file-contract"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ d.t }}</span><span class="ta-row__sub">{{ d.sub }}</span></span><span class="ta-row__meta"><span class="ta-pill ta-pill--good"><i class="fas fa-check"></i>Completed</span></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span></button></div>
+      <div class="stu-listfoot" ng-if="!vm.X.caa.length"><span class="ta-hint">None yet: the form of this skill test will be the first.</span></div>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,58 @@
+<!-- One course › Lessons (course-lessons.js tLessons): by phase, with time, what is graded, the brief, before and after; Reorder. -->
+<section class="ta-card" ng-if="!vm.lessons.length">
+  <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-list-ol"></i></span><h4>No lessons in {{ vm.c.short }} yet</h4>
+    <p>A lesson is what a student flies or sits in one go: its aim, what the instructor grades, and the brief. Students and instructors see them in the order you put them in.</p>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.m" ng-click="vm.openDlg('les')" no-busy-guard><i class="fas fa-plus"></i>Add the first lesson</button></div>
+</section>
+<div class="ta-note" ng-if="!vm.lessons.length && vm.m"><i class="fas fa-info-circle"></i><div>Starting from a course ToAviate already wrote is quicker: <a class="ta-link" ui-sref="dashboard.v2.mc_course_add">see the course library <i class="fas fa-arrow-right"></i></a></div></div>
+
+<section class="ta-list crs-lessons" ng-class="{'crs-list--sort': vm.reorder}" aria-label="Lessons" ng-if="vm.lessons.length" crs-sort="vm.lMove(from, to)">
+  <div class="ta-list__tools"><div class="crs-tools">
+    <span class="crs-tools__t" ng-if="vm.reorder"><b>Reordering {{ vm.lessons.length }} lessons</b></span>
+    <div class="ta-chips" role="group" aria-label="Show" ng-if="!vm.reorder"><button type="button" class="ta-chip" ng-repeat="x in vm.lchips() track by x[0]" ng-class="{'ta-chip--on': vm.lf === x[0], 'ta-chip--attn': x[0] === 'gap'}" ng-click="vm.setLf(x[0])" no-busy-guard>{{ x[1] }}<span class="ta-chip__n">{{ x[2] }}</span></button></div>
+    <label class="ta-search crs-find" ng-if="!vm.reorder && vm.lessons.length > 8"><i class="fas fa-search"></i><input type="search" id="crs-lq" placeholder="Code or title" ng-model="vm.lq" aria-label="Find a lesson"></label>
+    <span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': vm.reorder}" ng-if="vm.m && vm.lessons.length > 1" ng-click="vm.toggleLReorder()" ng-disabled="vm.busy"><i class="fas" ng-class="vm.reorder ? 'fa-check' : 'fa-sort'"></i>{{ vm.reorder ? 'Done' : 'Reorder' }}</button>
+    <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.m && !vm.reorder" ng-click="vm.openDlg('les')" no-busy-guard><i class="fas fa-plus"></i>Add a lesson</button>
+  </div></div>
+  <div class="ta-note ta-note--warn mc-flush" ng-if="vm.reorder"><i class="fas fa-exclamation-triangle"></i><div><b>The order is what students are told to fly next.</b> “Up next” on the student’s page, the lesson suggested on a booking and “Lesson 13 of 38” all follow it. {{ vm.K.plural(vm.c.bookings_ahead, 'future booking') }} on this course keep the lesson they were booked for. Drag a lesson by its handle or use the arrows; dropping it in another phase moves it into that phase.</div></div>
+  <div class="ta-list__cols" ng-if="!vm.reorder"><span></span><span>Lesson</span><span>Time</span><span>Graded</span><span class="crs-mid">The brief</span><span>Before and after</span><span></span></div>
+
+  <!-- reordering: the working copy -->
+  <div class="crs-contents" ng-if="vm.reorder"><div class="crs-contents" ng-repeat="l in vm.rl track by l.id">
+    <div class="ta-group crs-ph" ng-if="vm.phHead(l, $index)"><span>{{ l.phase || 'No phase' }}</span><span>{{ vm.phCount(l.phase) }}</span></div>
+    <div class="ta-row crs-sortrow"><div class="ta-row__main"><span class="ta-row__lead crs-sortlead"><button type="button" class="crs-grip" aria-label="Drag {{ l.name }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button><span class="crs-mark" ng-class="{'crs-mark--solo': l.kind === 'solo', 'crs-mark--ground': l.kind === 'ground'}">{{ $index + 1 }}</span></span>
+      <span class="ta-row__txt crs-nm"><b><span class="crs-code" ng-if="l.code">{{ l.code }}</span>{{ l.title }}</b><span ng-if="vm.K.kindPill(l)"><span class="ta-pill ta-pill--{{ vm.K.kindPill(l)[0] }}"><i class="fas {{ vm.K.kindPill(l)[2] }}"></i>{{ vm.K.kindPill(l)[1] }}</span></span></span>
+      <span class="ta-row__end crs-move"><button type="button" class="ta-ib" ng-click="vm.lMove($index, $index - 1)" ng-disabled="$first" aria-label="Move {{ l.code || l.title }} up" no-busy-guard><i class="fas fa-arrow-up"></i></button><button type="button" class="ta-ib" ng-click="vm.lMove($index, $index + 1)" ng-disabled="$last" aria-label="Move {{ l.code || l.title }} down" no-busy-guard><i class="fas fa-arrow-down"></i></button></span></div></div>
+  </div></div>
+
+  <!-- the lessons -->
+  <div class="crs-contents" ng-if="!vm.reorder"><div class="crs-contents" ng-repeat="l in vm.lessons track by l.id">
+    <div class="ta-group crs-ph" ng-if="vm.phHeadF(l, $index)">
+      <span ng-if="vm.ph === null || vm.ph !== (l.phase || '')">{{ l.phase || 'No phase' }}<button type="button" class="ta-link crs-ph__ren" ng-if="vm.m" ng-click="vm.phEdit(l.phase || '')"><i class="fas fa-pen"></i>Rename</button></span>
+      <span class="crs-ph__edit" ng-if="vm.ph !== null && vm.ph === (l.phase || '')"><input class="ta-input" id="crs-ph" ng-model="vm.phv" aria-label="Phase name" maxlength="48"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.phSave()" ng-disabled="vm.busy">Save</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.phEdit(null)" no-busy-guard>Cancel</button></span>
+      <span>{{ vm.phCount(l.phase) }}</span></div>
+    <!-- 28 Nov 2026 (package solo; course-presolo.js gate): the strip right above the first solo lesson -->
+    <div class="crs-ps__gate" role="note" ng-if="vm.d.first_solo && l.id === vm.d.first_solo.id" ng-show="vm.lshown(l)"><span class="ta-ic ta-ic--solo"><i class="fas fa-user-check" aria-hidden="true"></i></span>
+      <span class="crs-ps__gatet"><b>Before the first solo</b><span>{{ vm.psNames() ? vm.psNames() + ', then the instructor’s authorisation' : 'Nothing is required: only the instructor’s authorisation' }}</span></span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.toPresolo()" no-busy-guard>{{ vm.psNames() ? 'Change' : 'Set it' }}</button></div>
+    <div class="ta-row" ng-show="vm.lshown(l)"><button type="button" class="ta-row__main" ng-click="vm.openLesson(l)" ng-disabled="!vm.m" aria-label="{{ l.name }}" no-busy-guard>
+      <span class="ta-row__lead"><span class="crs-mark" ng-class="{'crs-mark--solo': l.kind === 'solo', 'crs-mark--ground': l.kind === 'ground'}">{{ $index + 1 }}</span></span>
+      <span class="ta-row__txt crs-nm"><b><span class="crs-code" ng-if="l.code">{{ l.code }}</span>{{ l.title }}</b>
+        <span ng-if="vm.K.kindPill(l) || l.gaps.length || vm.psTag(l)"><span class="ta-pill ta-pill--{{ vm.K.kindPill(l)[0] }}" ng-if="vm.K.kindPill(l)"><i class="fas {{ vm.K.kindPill(l)[2] }}"></i>{{ vm.K.kindPill(l)[1] }}</span><span class="ta-pill ta-pill--info ta-pill--wrap" ng-if="vm.psTag(l)"><i class="fas {{ vm.psTag(l)[1] }}"></i>{{ vm.psTag(l)[0] }}</span><span class="ta-pill ta-pill--warn" ng-repeat="g in l.gaps"><i class="fas fa-exclamation-circle"></i>{{ g }}</span></span></span>
+      <span class="ta-row__meta">
+        <span class="crs-cell"><b ng-if="vm.K.dur(l)">{{ vm.K.dur(l) }}</b><span class="crs-quiet" ng-if="!vm.K.dur(l)">—</span></span>
+        <span class="crs-cell"><b>{{ vm.objWord(l) }}</b></span>
+        <span class="crs-cell crs-cell--ic" ng-switch="vm.briefIs(l)">
+          <span ng-switch-when="none" class="crs-quiet">No brief</span>
+          <span ng-switch-when="file" title="Briefed from an uploaded document"><i class="fas fa-file-image"></i>{{ vm.K.plural(l.brief.files, 'file') }}</span>
+          <span ng-switch-when="written" class="crs-contents"><span title="Brief points"><i class="fas fa-list-ul"></i>{{ l.brief.points }}</span><span ng-if="l.brief.tem" title="Threats and errors"><i class="fas fa-exclamation-triangle"></i>{{ l.brief.tem }}</span></span>
+        </span>
+        <span class="crs-cell"><span class="ta-tag" ng-if="l.before.length">{{ l.before.length }} before</span><span class="ta-tag" ng-if="l.after.length">{{ l.after.length }} after</span><span class="crs-quiet" ng-if="!l.before.length && !l.after.length">—</span></span>
+      </span>
+      <span class="ta-row__end"><i class="fas fa-chevron-right ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span>
+    </button></div>
+  </div></div>
+  <div class="crs-nomatch" ng-if="!vm.reorder && vm.lnone()">No lesson matches<span ng-if="vm.lq"> “{{ vm.lq }}”</span>. <button type="button" class="ta-link" ng-click="vm.setLf('all')">Show them all</button></div>
+</section>
+<div class="ta-note" ng-if="vm.lessons.length && !vm.reorder"><i class="fas fa-info-circle"></i><div><b>{{ vm.lessons.length }} lessons, {{ vm.K.plural(vm.nObj(), 'objective') }}<span ng-if="vm.totalMins()">, {{ vm.K.hm(vm.totalMins()) }} of planned time</span>.</b> A phase is a heading over a run of lessons; students see “You are in phase 2”. Set a lesson’s phase on the lesson, or drag it there in Reorder.</div></div>

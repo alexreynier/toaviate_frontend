@@ -1,0 +1,253 @@
+<!-- One voucher's dialogs (mockups/manage-club/vouchers.html overlay()). ta-base dialogs: a sheet on phones. -->
+
+<!-- ═════ Book a date / Move it ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'book'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-calendar-alt"></i>{{ vm.x.moving ? 'Move the flight' : 'Book a date' }}</div>
+      <div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">{{ vm.v.flight.title }}<span ng-if="vm.v.flight.slot_minutes"> · {{ vm.M.mins(vm.v.flight.slot_minutes) }} at the airfield</span><span ng-if="vm.v.flight.types.length"> · {{ vm.v.flight.types.join(' or ') }}</span></div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>Free times for an aircraft that can fly this and an instructor who teaches it, inside their hours and their daily limit of voucher flights. A voucher flight is always flown with an instructor. A time you book here is confirmed straight away.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+      <div class="ta-note ta-note--warn" ng-if="vm.x.short" id="vch-book-short"><i class="fas fa-clock"></i><div>None of the club’s booking times is as long as this flight’s {{ vm.M.mins(vm.x.short) }} at the airfield, so these times start on the hour. Online, {{ vm.w }} is asked to ring the club.</div></div>
+      <div class="vch-days">
+        <div ng-repeat="day in vm.x.days track by day.date"><span class="vch-day__k">{{ day.label }}</span>
+          <div class="vch-slots">
+            <button type="button" class="vch-slot" ng-repeat="s in day.slots track by s.key" ng-class="{'vch-slot--on': vm.x.sel === s}" aria-pressed="{{ vm.x.sel === s ? 'true' : 'false' }}" ng-click="vm.pickSlot(s)" no-busy-guard>
+              <b>{{ s.time }}</b><span>{{ s.o.reg }} · {{ s.o.instructor }}<em ng-if="s.n > 1"> · +{{ s.n - 1 }} more</em></span></button>
+          </div>
+        </div>
+      </div>
+      <mc-skel n="3" ng-if="vm.x.loading"></mc-skel>
+      <div class="ta-note" ng-if="vm.x.none && !vm.x.days.length && !vm.x.loading"><i class="fas fa-calendar-times"></i><div>{{ vm.x.none }}</div></div>
+      <div class="ta-field" ng-if="vm.x.sel && vm.x.opts.length > 1"><label class="ta-label" for="vch-bopt">With</label>
+        <mc-pick ng-model="vm.x.optV" list="vm.x.opts" pick-id="vch-bopt" noun="aircraft and instructor" icon="fa-plane" on-change="vm.pickOpt(value)" wide></mc-pick></div>
+      <button type="button" class="ta-link" ng-click="vm.laterSlots()" ng-disabled="vm.x.loading" no-busy-guard>Later dates <i class="fas fa-arrow-right"></i></button>
+    </div>
+    <div class="ta-dlg__ft">
+      <button type="button" class="ta-btn" ng-if="vm.v.who.email && vm.st.k !== 'booked'" ng-click="vm.sendLink()" ng-disabled="vm.busy"><i class="fas fa-paper-plane"></i>Let {{ vm.w }} choose</button>
+      <button type="button" class="ta-btn" ng-if="!(vm.v.who.email && vm.st.k !== 'booked')" ng-click="vm.close()" no-busy-guard>Cancel</button>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.bookGo()" ng-disabled="!vm.x.sel || vm.busy || !(vm.x.opt && vm.x.opt.instructor_id > 0)"><i class="fas fa-check"></i>{{ vm.x.sel ? (vm.x.moving ? 'Move to ' : 'Book ') + vm.F.day(vm.x.sel.start) + ' at ' + vm.x.sel.time : 'Choose a time' }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═════ At the desk: scan a code · hand over this screen · on paper ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'desk'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-file-signature"></i>Details and agreement at the desk</div>
+      <div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">{{ vm.w }} has not agreed to the terms yet. Three ways, the same questions.</div></div>
+    <div class="ta-dlg__body">
+      <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.x.way === 'qr'}" aria-pressed="{{ vm.x.way === 'qr' ? 'true' : 'false' }}" ng-disabled="vm.deskBusy() && vm.x.way !== 'qr'" ng-click="vm.deskWay('qr')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-qrcode"></i></span><span><span class="ta-opt__t">Scan a code</span><span class="ta-opt__s">With the club’s iPad or {{ vm.w }}’s own phone. It opens the form straight away: nothing to type.</span></span><span class="ta-opt__dot"></span></button>
+      <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.x.way === 'ipad'}" aria-pressed="{{ vm.x.way === 'ipad' ? 'true' : 'false' }}" ng-disabled="vm.deskBusy() && vm.x.way !== 'ipad'" ng-click="vm.deskWay('ipad')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-tablet-alt"></i></span><span><span class="ta-opt__t">Hand over this screen</span><span class="ta-opt__s">When you are working on the iPad yourself. It shows only {{ vm.w }}’s form; you sign back in when it comes back.</span></span><span class="ta-opt__dot"></span></button>
+      <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.x.way === 'paper'}" aria-pressed="{{ vm.x.way === 'paper' ? 'true' : 'false' }}" ng-disabled="vm.deskBusy() && vm.x.way !== 'paper'" ng-click="vm.deskWay('paper')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-print"></i></span><span><span class="ta-opt__t">On paper</span><span class="ta-opt__s">Print the form. Tick it off when it is signed.</span></span><span class="ta-opt__dot"></span></button>
+
+      <!-- scan a code -->
+      <div ng-if="vm.x.way === 'qr'" class="vch-deskpanel">
+        <div class="ta-note ta-note--good" ng-if="vm.x.qs === 'done'"><i class="fas fa-check-circle"></i><div><b>{{ vm.w }} has finished.</b> The details and the signed agreement are on the voucher.</div></div>
+        <div ng-if="vm.x.qs === 'open'">
+          <div class="vch-deskqr vch-deskqr--used" id="vch-deskqr"><span class="vch-deskqr__ic"><i class="fas fa-tablet-alt"></i></span><b>{{ vm.x.openKind === 'kiosk' ? 'Screen handed over' : 'Scanned' }}<span ng-if="vm.x.openedAt"> {{ vm.deskOpenedWhen() }}</span></b><span ng-if="vm.x.openKind !== 'kiosk'">{{ vm.w }} is filling it in. The code has been used: it opens nothing for anyone else.</span><span ng-if="vm.x.openKind === 'kiosk'">{{ vm.w }}’s form is on the screen that was handed over. It opens nothing for anyone else.</span></div>
+          <div class="vch-deskwait" role="status"><span class="ta-spin"></span><span>Waiting for {{ vm.w }} to finish. This updates by itself.</span></div>
+          <div class="vch-deskagain"><span>Not coming back to it? Start again: anything {{ vm.w }} typed on the other device is lost.</span><button type="button" class="ta-link" ng-click="vm.deskNew()" id="vch-desk-again" no-busy-guard><i class="fas fa-redo"></i> Start again</button></div>
+        </div>
+        <div class="vch-deskqr vch-deskqr--used" id="vch-deskqr" ng-if="vm.x.qs === 'old'"><span class="vch-deskqr__ic"><i class="fas fa-hourglass-end"></i></span><b>This code has run out</b><span>It was not scanned within 15 minutes.</span>
+          <button type="button" class="ta-link" ng-click="vm.deskNew()" id="vch-desk-new" no-busy-guard><i class="fas fa-sync-alt"></i> Make a new code</button></div>
+        <div ng-if="vm.x.qs === 'wait'">
+          <div class="vch-deskqr" id="vch-deskqr"><vch-qr text="{{ vm.x.url }}" label="Desk code for this voucher"></vch-qr><b>Scan with the club’s iPad, or {{ vm.w }}’s own phone</b>
+            <span class="vch-deskqr__rules"><span><i class="fas fa-clock"></i>Good for 15 minutes</span><span><i class="fas fa-fingerprint"></i>Works once</span></span></div>
+          <div class="vch-deskwait" role="status"><span class="ta-spin"></span><span>Waiting for it to be scanned. This updates by itself.</span><span class="ta-sp"></span><button type="button" class="ta-link" ng-click="vm.deskNew()" id="vch-desk-new" no-busy-guard><i class="fas fa-sync-alt"></i> Make a new code</button></div>
+          <span class="ta-hint">Can’t scan? {{ vm.w }} can go to <b>toaviate.com/voucher</b> and type the code on the voucher: <b class="vch-code">{{ vm.v.code_display }}</b>.</span>
+        </div>
+        <mc-skel n="2" ng-if="vm.x.qs === null"></mc-skel>
+        <div class="ta-note ta-note--bad" ng-if="vm.x.qs === 'none'"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+      </div>
+
+      <!-- hand over this screen -->
+      <div ng-if="vm.x.way === 'ipad'" class="vch-deskpanel"><mc-effects items="vm.x.kfx"></mc-effects>
+        <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div></div>
+
+      <!-- on paper -->
+      <div ng-if="vm.x.way === 'paper'" class="vch-deskpanel">
+        <div class="ta-note"><i class="fas fa-print"></i><div>The form asks for the same things as the screen: their details, an emergency contact (or the parent or guardian), the weight line, and the three agreements with a signature.</div></div>
+        <span class="ta-sec-k">Once it is signed</span>
+        <div ng-include="'views/v2/mc_vouchers/_scan.html'"></div>
+        <span class="ta-hint">Kept on the voucher. No scanner to hand? Record it as signed now and add the scan later.</span>
+        <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+      </div>
+    </div>
+    <div class="ta-dlg__ft">
+      <button type="button" class="ta-btn" ng-if="vm.x.qs !== 'done'" ng-click="vm.close()" no-busy-guard>Cancel</button><span ng-if="vm.x.qs === 'done'"></span>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.x.way === 'ipad'" ng-click="vm.kioskStart()" ng-disabled="vm.busy" id="vch-k-start"><i class="fas fa-tablet-alt"></i>Hand it over</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.x.way === 'qr' && vm.x.qs === 'done'" ng-click="vm.close()" no-busy-guard>Done</button>
+      <button type="button" class="ta-btn" ng-if="vm.x.way === 'paper'" ng-click="vm.printForm()" no-busy-guard><i class="fas fa-print"></i>Print the form</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.x.way === 'paper'" ng-click="vm.paperGo()" ng-disabled="vm.busy" id="vch-paper-ok"><i class="fas fa-signature"></i>{{ vm.x.file ? 'Save it with the scan' : 'It is signed' }}</button>
+    </div>
+  </div>
+  <div ng-include="'views/v2/mc_vouchers/_paper_form.html'"></div>
+</div>
+
+<!-- ═════ the certificate ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'cert'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--good"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-award"></i>The certificate</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">One A4 page, landscape, ready to print</div></div>
+    <div class="ta-dlg__body"><div class="vcf-stage vch-dlgprint"><vch-cert c="vm.v.cert" look="vm.v.cert_look" club="vm.v.club" club-time="true"></vch-cert></div>
+      <div class="ta-note" ng-if="!vm.v.cert.off"><i class="fas fa-info-circle"></i><div>This flight was marked flown by hand, so there are no times on file and the logbook details are left out.</div></div></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.certPrint()" no-busy-guard><i class="fas fa-print"></i>Print it</button></div>
+  </div>
+</div>
+
+<!-- ═════ Add the signed form ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'scan'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-file-upload"></i>Add the signed form</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div><div class="ta-dlg__sub">A scan or a photo of the paper form</div></div>
+    <div class="ta-dlg__body"><div ng-include="'views/v2/mc_vouchers/_scan.html'"></div>
+      <div class="ta-note"><i class="fas fa-folder-open"></i><div>It is kept on this voucher, where the office can open it.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.scanGo()" ng-disabled="!vm.x.file || vm.busy" id="vch-scan-go"><i class="fas fa-check"></i>{{ vm.x.file ? 'Add it to the voucher' : 'Choose the file first' }}</button></div>
+  </div>
+</div>
+
+<!-- ═════ Did it fly? → Yes ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'flew'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--good"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-check"></i>Mark it as flown</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">Booked for {{ vm.v.booking.date | mcDayLong }} at {{ vm.v.booking.time }}</div></div>
+    <div class="ta-dlg__body">
+      <mc-effects items="[['fa-check-circle', 'ok', 'The voucher becomes <b>Flown</b> and can’t be booked again.'], ['fa-plane', 'quiet', vm.M.esc(vm.v.booking.reg) + (vm.v.booking.instructor ? ' with ' + vm.M.esc(vm.v.booking.instructor) : '') + (vm.v.flight.air_minutes ? ', ' + vm.M.mins(vm.v.flight.air_minutes) + ' in the aircraft' : '') + ', taken from the booking.'], ['fa-envelope', 'quiet', (vm.so.other ? vm.M.esc(vm.so.t) + ' now owes you ' + vm.F.money(vm.v.paid) + '.' : 'A thank-you email goes to ' + vm.M.esc(vm.w) + ' when the club has it on.')]]"></mc-effects>
+      <div class="ta-note ta-note--warn" ng-if="!vm.v.agreement"><i class="fas fa-file-signature"></i><div><b>{{ vm.w }} never agreed to the terms and consent online.</b> Only mark it flown if the paper form was signed at the desk.</div></div>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>Booking the flight in does this by itself. Use this when the flight was flown but never booked in against the voucher.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--good" ng-click="vm.flewGo()" ng-disabled="vm.busy"><i class="fas fa-check"></i>Yes, it flew</button></div>
+  </div>
+</div>
+
+<!-- ═════ No, rebook it · Cancel the flight ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'notflown'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--warn"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-redo"></i>{{ vm.x.gone ? 'It did not fly' : 'Cancel the flight' }}</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">{{ vm.v.booking.date | mcDayLong }} at {{ vm.v.booking.time }} · {{ vm.v.booking.reg }}<span ng-if="vm.v.booking.instructor"> with {{ vm.v.booking.instructor }}</span></div></div>
+    <div class="ta-dlg__body">
+      <span class="ta-sec-k">Why</span>
+      <div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="r in vm.REASONS track by $index" ng-class="{'ta-chip--on': vm.x.why === r}" ng-click="vm.why(r)" no-busy-guard>{{ r }}</button></div>
+      <span class="ta-field__msg" ng-if="vm.x.errWhy">Choose a reason: {{ vm.w }} is told why</span>
+      <label class="ta-toggle" ng-if="vm.x.why === 'They did not turn up'"><input type="checkbox" class="ta-toggle__input" ng-model="vm.x.used" ng-change="vm.notFx()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Count the voucher as used</span><span class="ta-toggle__s">{{ vm.x.used ? 'It can’t be booked again.' : 'Off: ' + vm.w + ' can book again.' }}</span></span><span class="ta-switch"></span></label>
+      <mc-effects items="vm.x.fx"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.notGo()" ng-disabled="vm.busy"><i class="fas fa-check"></i>{{ vm.x.used ? 'Mark it used' : 'Cancel it and let ' + vm.w + ' rebook' }}</button></div>
+  </div>
+</div>
+
+<!-- ═════ Send the voucher again ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'resend'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-paper-plane"></i>Send the voucher again</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">{{ vm.v.bounced ? 'The last email came back' : vm.v.sent_at ? 'Last sent on ' + vm.F.date(vm.v.sent_at) : 'Not emailed yet' }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.x.errEmail}"><label class="ta-label" for="vch-re">Send it to</label>
+        <input class="ta-input" id="vch-re" ng-model="vm.x.email" ng-change="vm.x.errEmail = false" placeholder="name@example.com" inputmode="email" autocomplete="off">
+        <span class="ta-field__msg" ng-if="vm.x.errEmail">An email address</span>
+        <span class="ta-hint" ng-if="!vm.x.errEmail">{{ vm.v.bounced ? 'The address it bounced from. Correct it here: it is saved on the voucher.' : 'Change it if they have a new address: it is saved on the voucher.' }}</span></div>
+      <label class="ta-check" ng-if="vm.v.buyer.email && vm.v.buyer.email !== vm.v.who.email && !vm.so.other"><input type="checkbox" ng-model="vm.x.copy"><span>Send a copy to {{ vm.v.buyer.name }}, who bought it</span></label>
+      <mc-effects items="[['fa-envelope', 'ok', 'The same voucher: code ' + vm.M.esc(vm.v.code_display) + ' and the button to choose a date.'], ['fa-history', 'quiet', 'Kept on the voucher: who sent it again, and when.']]"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.dlg = 'print'" no-busy-guard><i class="fas fa-print"></i>Print it instead</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.resendGo()" ng-disabled="vm.busy"><i class="fas fa-paper-plane"></i>Send it</button></div>
+  </div>
+</div>
+
+<!-- ═════ The voucher on paper ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'print'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--zone"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-print"></i>The voucher on paper</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">One page, ready to hand over or put in a card</div></div>
+    <div class="ta-dlg__body"><div class="vtk-stage vch-dlgprint"><vch-ticket v="vm.v" look="vm.v.look" club="vm.v.club"></vch-ticket></div>
+      <div class="ta-note"><i class="fas fa-qrcode"></i><div><b>The square opens the booking page with the code already in it.</b> The three lines under it are for anyone who would rather type the code or get in touch. How it looks is set in Admin → Voucher setup → The voucher.</div></div></div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.printGo()" no-busy-guard><i class="fas fa-print"></i>Print</button></div>
+  </div>
+</div>
+
+<!-- ═════ Give more time ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'extend'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-hourglass-start"></i>Give more time</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div>
+      <div class="ta-dlg__sub">Use it by {{ vm.v.expiry | mcDate }}<span ng-if="vm.v.days_left < 0"> (it has run out)</span></div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-seg vch-seg3" role="radiogroup" aria-label="How much longer"><button type="button" class="ta-seg__opt" ng-repeat="o in vm.MORE track by o[0]" ng-class="{'ta-seg__opt--on': (vm.x.add || 90) === o[0]}" role="radio" aria-checked="{{ (vm.x.add || 90) === o[0] ? 'true' : 'false' }}" ng-click="vm.setAdd(o[0])" no-busy-guard>{{ o[1] }}</button></div>
+      <mc-delta rows="vm.x.delta"></mc-delta>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.extendGo()" ng-disabled="vm.busy"><i class="fas fa-check"></i>Give it until {{ vm.extendTo() | mcDate }}</button></div>
+  </div>
+</div>
+
+<!-- ═════ Change who it is for ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'who'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--brand"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-user-edit"></i>Change who it is for</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div><div class="ta-dlg__sub">The voucher passes to someone else</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.name}"><label class="ta-label" for="vch-n2">Name</label><input class="ta-input" id="vch-n2" ng-model="vm.x.name" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.x.err.name">Their name</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.email}"><label class="ta-label" for="vch-e2">Email <em>(optional)</em></label><input class="ta-input" id="vch-e2" ng-model="vm.x.email" placeholder="name@example.com" inputmode="email" autocomplete="off"><span class="ta-field__msg" ng-if="vm.x.err.email">That email address doesn’t look right</span></div>
+      </div>
+      <mc-effects items="vm.x.fx"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.errCode && vm.x.errCode !== 'VALIDATION_ERROR'"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.whoGo()" ng-disabled="vm.busy"><i class="fas fa-check"></i>Save</button></div>
+  </div>
+</div>
+
+<!-- ═════ Refund and cancel ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'refund'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--bad"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-undo"></i>Refund and cancel</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div><div class="ta-dlg__sub">{{ vm.v.paid | mcMoney }} · {{ vm.so.t }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': vm.x.errWhy}"><label class="ta-label" for="vch-rw">Why <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="vch-rw" ng-model="vm.x.why" ng-change="vm.x.errWhy = false; vm.x.sure = null" placeholder="For example: bought twice by mistake" maxlength="200" autocomplete="off" ng-disabled="vm.busy">
+        <span class="ta-field__msg" ng-if="vm.x.errWhy">Say why</span><span class="ta-hint" ng-if="!vm.x.errWhy">Kept on the voucher with your name.</span></div>
+      <mc-effects items="vm.x.fx"></mc-effects>
+      <div class="ta-confirm" ng-if="vm.x.sure"><span><b>{{ vm.x.sure }}</b> It can’t be undone.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.refundKeep()" ng-disabled="vm.busy" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.refundGo()" ng-disabled="vm.busy">Refund and cancel</button></div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="!vm.x.sure"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.refundAsk()" ng-disabled="vm.busy"><i class="fas fa-undo"></i>Refund {{ vm.v.paid | mcMoney }}…</button></div>
+  </div>
+</div>
+
+<!-- ═════ Cancel an unpaid sale ═════ -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'cancelsale'" ng-click="$event.target === $event.currentTarget && vm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="vch-dlg-t">
+    <div class="ta-dlg__hd vch-hd--warn"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-ban"></i>Cancel the sale</div><div class="ta-dlg__title" id="vch-dlg-t">{{ vm.head() }}</div><div class="ta-dlg__sub">{{ vm.v.paid | mcMoney }} not paid yet</div></div>
+    <div class="ta-dlg__body">
+      <mc-effects items="[['fa-ban', 'no', 'The voucher never works: <b>the code is dead</b>.'], ['fa-file-invoice', 'careful', 'Its invoice is voided.'], ['fa-tag', 'quiet', 'A discount code used on it is given back.']]"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="vm.x.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.x.err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Keep it</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.cancelSaleGo()" ng-disabled="vm.busy"><i class="fas fa-ban"></i>Cancel the sale</button></div>
+  </div>
+</div>

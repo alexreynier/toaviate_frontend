@@ -59,11 +59,18 @@
  * fits), adds it to the row label's tooltip, a "Time off" swatch to the legend when any row has some, and a `.tas-ph__off` line
  * under the instructor's group on the phone list for the viewed day. Purely informative: the host's booking rules decide.
  * ToAviate: an instructor's own BookedScheduler "not available" block is their time off, no longer a booking on an aircraft.
+ *
+ * 1.3.9 (2026-12-01): an aircraft hidden from the scheduler. `resources.aircraft[].hidden` (optional; true = the host hid it and
+ * sends its row only because it has a booking in the range) adds "Hidden from the scheduler: shown because it has a booking" to
+ * the row label's tooltip, and offers nothing new on it: no drag-select there (no `can-create`, no create hint), no free gaps on
+ * its phone group (left out on a day with nothing on it), and a move of ANOTHER aircraft's booking onto it (or its waiting list) is
+ * refused like a taken slot (`tas-ghost--blocked`, "Hidden from the scheduler"; reverts, the host is never called). Its own
+ * bookings still move, resize and open as before.
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.3.8';
+    var VERSION = '1.3.9';
     var ROOT = 'tas';
     var STORAGE_KEY = 'tas.groups';
     var LIST_BREAKPOINT = 700;
@@ -128,6 +135,8 @@
         waitingAuto: 'Waiting list · {reg}',
         slotTaken: 'Slot taken',
         waitingNotAllowed: 'Waiting list not allowed',
+        hiddenAircraft: 'Hidden from the scheduler',
+        hiddenAircraftTip: 'Hidden from the scheduler: shown because it has a booking',
         moveTo: '→ {name}',
         outsideHours: 'Outside opening hours',
         timeOff: 'Time off',
@@ -824,13 +833,15 @@
         if (+ac.dual_only) { badges += '<span class="tas__ac-badge tas__ac-badge--dual" data-tip="' + esc(L.dualTip) + '">' + esc(L.dualBadge) + '</span>'; }
         var pill = waitN > 0 ? '<span class="tas__wait-pill" data-tip="' + esc(L.waitingListTip) + '">' + esc(waitN === 1 ? L.waitingPillOne : fmt(L.waitingPill, { n: waitN })) + '</span>' : '';
         var closedTip = this._closedTip(ac.club_id);     // "Closed on Sundays" when a day of the range is closed at this aircraft's club
+        if (ac.hidden) { closedTip = [L.hiddenAircraftTip, closedTip].filter(function (x) { return !!x; }).join(' · '); }   // 1.3.9
+        var create = this.o.canCreate && !ac.hidden;     // 1.3.9: nothing new is made on a hidden aircraft's row
         var label = '<div class="tas__label tas__row-ac"' + (col ? ' style="--tas-ic:' + col + '"' : '') + ' data-res="a:' + esc(ac.id) + '"' + (closedTip ? ' data-tip="' + esc(closedTip) + '"' : '') + '>' +
             '<span class="tas__nm">' + esc(ac.reg) + (ac.model ? '<span class="tas__sub">' + esc(ac.model) + '</span>' : '') + '</span>' +
             '<span class="tas__right">' + pill + badges + (ac.type ? '<span class="tas__ac-tag" data-tip="' + esc(fmt(L.icaoTip, { t: ac.type })) + '">' + esc(ac.type) + '</span>' : '') + '</span></div>';
         // has-wzone: no visible sub-row, so a move drag gets a slim "Waiting list" drop zone along the row's bottom (CSS ::after, drag only).
         // `can_wait === false` (this viewer may not double book on this aircraft) → no zone at all.
         var canWait = ac.can_wait !== false;
-        return label + '<div class="tas-row tas-row--ac tas__row-ac' + (this.o.canCreate ? ' can-create' : '') + (waitN > 0 || !canWait ? '' : ' has-wzone') + (canWait ? '' : ' no-wait') + '" data-res="a:' + esc(ac.id) + '" data-kind="a" data-id-res="' + esc(ac.id) + '" data-wlabel="' + esc(L.waitingDrop) + '"' + (this.o.canCreate ? ' data-tip="' + esc(L.createHint) + '"' : '') + '>' + this._nowHtml + this._closedHtml(ac.club_id) + this._chips(bookings, 'ac', false) + '</div>';
+        return label + '<div class="tas-row tas-row--ac tas__row-ac' + (create ? ' can-create' : '') + (waitN > 0 || !canWait ? '' : ' has-wzone') + (canWait ? '' : ' no-wait') + '" data-res="a:' + esc(ac.id) + '" data-kind="a" data-id-res="' + esc(ac.id) + '" data-wlabel="' + esc(L.waitingDrop) + '"' + (create ? ' data-tip="' + esc(L.createHint) + '"' : '') + '>' + this._nowHtml + this._closedHtml(ac.club_id) + this._chips(bookings, 'ac', false) + '</div>';
     };
     Scheduler.prototype._waitRow = function (ac, bookings) {
         var L = this.L, col = safeColour(ac.colour, '');
@@ -1006,8 +1017,8 @@
         if (this.list.groupBy === 'aircraft') {
             for (i = 0; i < ac.length; i++) {
                 var a = ac[i], items = list.filter(function (b) { return +b.plane_id === +a.id; });
-                if (this.list.mine && !items.length) { continue; }
-                html += this._phoneGroup('a:' + a.id, a.reg, a.type, safeColour(a.colour, ''), items, a, !this.list.mine && this.o.canCreate, 'aircraft');
+                if ((this.list.mine || a.hidden) && !items.length) { continue; }   // 1.3.9: a hidden aircraft only on a day it has a booking
+                html += this._phoneGroup('a:' + a.id, a.reg, a.type, safeColour(a.colour, ''), items, a, !this.list.mine && this.o.canCreate && !a.hidden, 'aircraft');
             }
         } else {
             for (i = 0; i < ins.length; i++) {
@@ -1277,6 +1288,8 @@
             // drag-select on the empty cells of an aircraft OR an instructor row
             var rk = row.getAttribute('data-kind');
             if ((rk !== 'a' && rk !== 'i') || !this.o.canCreate) { return; }
+            var selAc = rk === 'a' ? this.index.planes[row.getAttribute('data-id-res')] : null;
+            if (selAc && selAc.hidden) { return; }   // 1.3.9: a hidden aircraft's row offers no new booking
             type = 'select';
         }
         var self = this;
@@ -1430,6 +1443,10 @@
                     dr.tKind = 'w';
                     if (!canWait) { dr.blocked = true; dr.blockedLabel = this.L.waitingNotAllowed; }
                 } else { dr.tKind = 'i'; }
+                // 1.3.9: another aircraft's booking never lands on (or on the waiting list of) an aircraft hidden from the scheduler
+                if (hitAc && hitAc.hidden && +hit.resId !== +dr.booking.plane_id) {
+                    dr.blocked = true; dr.blockedLabel = this.L.hiddenAircraft; dr.inZone = false; dr.autoWait = false;
+                }
                 dr.tRes = hit.resId;
             }
             this._markTarget(hit || { el: target, kind: target.getAttribute('data-kind') });

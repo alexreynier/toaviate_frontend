@@ -34,6 +34,8 @@
       </label>
     </div>
   </section>
+  <!-- My Account → Fuel and oil claims (book-in-fuel-oil.html "Afterwards", reached from Invoices; js/v2/mc_fuel) -->
+  <a class="ta-link bkr-invlink" ui-sref="dashboard.v2.fuel_claims" data-e2e="bkr-invlink"><i class="fas fa-gas-pump"></i>Fuel and oil claims: what you asked to be paid back, and what the club decided<i class="fas fa-arrow-right"></i></a>
 
   <!-- ═════ loading ═════ -->
   <div class="ta-stack" ng-if="vm.loading" aria-busy="true">
@@ -141,7 +143,7 @@
         </div>
       </div>
       <div class="bil-pkgs" ng-if="c.packages.length">
-        <span class="ta-sec-k">Flying packages</span>
+        <span class="ta-sec-k pkg-bilk">Flying packages <a class="ta-link" ui-sref="dashboard.v2.packages" data-e2e="bil-pkg-link">What is left, and every flight <i class="fas fa-arrow-right"></i></a></span>
         <div class="ta-panel bil-pkg" ng-repeat="p in c.packages">
           <span class="bil-pkg__ic" aria-hidden="true"><i class="fas fa-box-open"></i></span>
           <span class="bil-pkg__name">{{ p.title }}<span class="bil-pkg__hrs"><span class="ta-pill" title="Dual hours remaining">Dual <b>{{ p.dual }}</b> left</span><span class="ta-pill" title="Solo hours remaining">Solo <b>{{ p.solo }}</b> left</span></span></span>
@@ -290,6 +292,8 @@
         </ul>
         <span class="ta-hint" ng-if="vm.pay.inv.more"><i class="fas fa-info-circle"></i> The {{ vm.pay.inv.n }} oldest — {{ vm.pay.inv.more }} more can be paid afterwards.</span>
       </div>
+      <!-- account credit first (owner, 21 Nov 2026, Q26): the server's words, e.g. "£25.00 from your credit, £75.00 to pay" -->
+      <div class="ta-note ta-note--info" ng-if="vm.pay.credit.card.words" data-e2e="bil-credit"><i class="fas fa-wallet"></i><div>{{ vm.pay.credit.card.words }}</div></div>
       <span class="ta-sec-k">How would you like to pay?</span>
       <button class="ta-opt" ng-repeat-start="o in vm.pay.opts track by o.id" ng-class="{'ta-opt--on': vm.pay.method === o.id}" ng-click="vm.pickPay(o.id)" aria-pressed="{{ vm.pay.method === o.id }}" ng-disabled="vm.pay.stage === 'busy'" no-busy-guard data-e2e="bil-opt"><span class="ta-opt__ic"><i class="{{ o.ic }}"></i></span><span><span class="ta-opt__t">{{ o.t }}<span class="ta-pill ta-pill--{{ o.tag.t }} bil-opt-tag" ng-if="o.tag">{{ o.tag.l }}</span></span><span class="ta-opt__s">{{ o.s }}</span></span><span class="ta-opt__dot"></span></button>
       <div class="ta-panel bil-cardel" ng-repeat-end ng-show="o.id === 'new' && vm.pay.method === 'new'">

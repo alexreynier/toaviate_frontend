@@ -1,0 +1,58 @@
+<!-- Manage Club v2 › Accounting › Club statistics (dashboard.v2.mc_statistics). Design: mockups/manage-club/statistics.html — five pages
+     drawn as five tabs of one page: At a glance · Aircraft · Instructors · Money · More to look at. McStatisticsController (js/v2/mc_statistics).
+     Prefix stt-. The scope strip and its menus are _scope.html / _menu_*.html, each tab a partial, every dialog in _dialogs.html. -->
+<main class="ta-page stt">
+  <mc-bar icon="fa-chart-line" area="accounting" title="Club statistics" sub="{{ vm.V ? vm.V.sub : (vm.clubTitle ? vm.clubTitle + ' in figures: the aircraft, the instructors, the money' : 'In figures: the aircraft, the instructors, the money') }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Club statistics">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.W.TABS" ng-class="{'ta-tab--on': t[0] === vm.tab}" role="tab" aria-selected="{{ t[0] === vm.tab ? 'true' : 'false' }}" ng-click="vm.go(t[0])" no-busy-guard><i class="fas {{ t[0] === 'money' && vm.V && !vm.V.money ? 'fa-lock' : t[1] }}"></i>{{ t[2] }}</button>
+      </div>
+      <span class="mc-baracts" ng-if="!vm.phone">
+        <button type="button" class="ta-btn" ng-click="vm.means()" ng-disabled="!vm.V" no-busy-guard><i class="fas fa-question-circle"></i><span>What counts</span></button>
+        <button type="button" class="ta-btn" ng-click="vm.exportDlg()" ng-disabled="!vm.V" no-busy-guard><i class="fas fa-file-export"></i><span>Export</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.V && !vm.err"><mc-needs items="vm.V.needs" ok-text="{{ vm.V.needsOk }}" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- the first load: this page's own shape in grey, and the runway -->
+  <div class="stt-grid" aria-busy="true" ng-if="vm.first && !vm.err">
+    <div class="ta-tiles mc-tiles--4 stt-kpis"><div class="ta-skel stt-skel-kpi"></div><div class="ta-skel stt-skel-kpi"></div><div class="ta-skel stt-skel-kpi"></div><div class="ta-skel stt-skel-kpi"></div></div>
+    <div class="stt-grid stt-grid--2"><div class="ta-skel stt-skel-card"></div><div class="ta-skel stt-skel-card"></div></div>
+    <section class="ta-list" aria-label="Loading the statistics"><mc-skel n="5"></mc-skel></section>
+  </div>
+  <div class="ta-runway-float" ng-if="vm.first && !vm.err"><ta-runway text="Adding up the club’s flying…" compact="true" float="true"></ta-runway></div>
+
+  <!-- the statistics did not load / not one of their pages -->
+  <section class="ta-card stt-err" ng-if="vm.err && vm.err.retry">
+    <div class="ta-note ta-note--bad"><i class="fas fa-exclamation-triangle"></i><div><b>{{ vm.err.title }}.</b> {{ vm.err.text }}</div></div>
+    <div class="ta-detail__foot"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back to Manage Club</button></div>
+  </section>
+  <section class="ta-card" ng-if="vm.err && !vm.err.retry"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Back to Manage Club</button></mc-empty></section>
+
+  <!-- the page -->
+  <div class="stt-inc" ng-if="vm.V && !vm.err">
+    <div class="stt-inc" ng-include="'views/v2/mc_statistics/_scope.html'"></div>
+    <div class="ta-note ta-note--info" ng-if="vm.V.roleNote === 'hours'"><i class="fas fa-eye-slash"></i><div><b>You see hours, not money.</b> Income, costs and what members spent are for Accounting staff, admins and super admins. Every hour, flight, booking and cancellation is here.</div></div>
+    <div class="ta-note ta-note--info" ng-if="vm.V.roleNote === 'income'"><i class="fas fa-eye-slash"></i><div><b>You see hours and income.</b> Costs and “what it made” are for Accounting staff, admins and super admins.</div></div>
+    <div class="stt-grid" id="stt-body" ng-class="{'stt-hold': vm.busy, 'stt-anim': vm.anim}" aria-busy="{{ vm.busy ? 'true' : 'false' }}">
+      <div class="stt-inc" ng-if="vm.tab === 'glance'" ng-include="'views/v2/mc_statistics/_glance.html'"></div>
+      <div class="stt-inc" ng-if="vm.tab === 'aircraft'" ng-include="'views/v2/mc_statistics/_aircraft.html'"></div>
+      <div class="stt-inc" ng-if="vm.tab === 'instructors'" ng-include="'views/v2/mc_statistics/_instructors.html'"></div>
+      <div class="stt-inc" ng-if="vm.tab === 'money'" ng-include="'views/v2/mc_statistics/_money.html'"></div>
+      <div class="stt-inc" ng-if="vm.tab === 'more'" ng-include="'views/v2/mc_statistics/_more.html'"></div>
+    </div>
+    <div class="stt-phonefoot" ng-if="vm.phone">
+      <button type="button" class="ta-btn" ng-click="vm.means()" no-busy-guard><i class="fas fa-question-circle"></i>What counts</button>
+      <button type="button" class="ta-btn" ng-click="vm.exportDlg()" no-busy-guard><i class="fas fa-file-export"></i>Export</button>
+    </div>
+    <div class="ta-runway-float" ng-if="vm.busy"><ta-runway text="Adding it up…" compact="true" float="true"></ta-runway></div>
+    <div class="ta-actionbar" ng-if="vm.phone">
+      <button type="button" class="ta-btn stt-bar-period" ng-click="vm.toggleMenu('period')" aria-expanded="{{ vm.menu === 'period' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-calendar-alt"></i><span>{{ vm.pickPeriod().nm }} · {{ vm.pickPeriod().sub }}</span></button>
+      <button type="button" class="ta-btn" ng-click="vm.toggleMenu('cmp')" aria-label="Compare with" aria-expanded="{{ vm.menu === 'cmp' ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-exchange-alt"></i></button>
+    </div>
+  </div>
+
+  <div class="stt-inc" ng-if="vm.dlg" ng-include="'views/v2/mc_statistics/_dialogs.html'"></div>
+</main>

@@ -1,0 +1,53 @@
+<!-- Settings › Opening hours and booking slots (settings-pages.js vWeek): the week as a picture, a day per row, the slots -->
+<section class="ta-list" ng-if="vm.loading" aria-busy="true"><mc-skel n="6"></mc-skel></section>
+
+<div class="cst-inc" ng-if="vm.wk && !vm.loading">
+  <div class="ta-note" ng-if="!vm.wk.can"><i class="fas fa-lock"></i><div><b>You can read these.</b> {{ vm.wk.who }} change the opening hours and the booking slots.</div></div>
+
+  <!-- the club's week -->
+  <section class="ta-card cst-wkcard"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-week"></i></span><div class="ta-card__ttl"><h3>The club’s week</h3><p>{{ vm.wk.sub }}</p></div></div>
+    <div class="cst-wk" role="img" aria-label="{{ vm.wk.picLabel }}">
+      <div class="cst-wk__axis"><span></span><div class="cst-wk__ticks"><span ng-repeat="t in vm.wk.ticks" ng-attr-style="--l:{{ t.l }}%">{{ t.h }}</span></div></div>
+      <div class="cst-wk__row" ng-repeat="d in vm.wk.pic" ng-class="{'cst-wk__row--closed': d.closed, 'cst-wk__row--unset': d.unset}"><span class="cst-wk__day" ng-class="{'cst-wk__day--today': d.today}">{{ d.short }}</span><div class="cst-wk__track"><span class="cst-wk__open" ng-if="d.band" ng-attr-style="--l:{{ d.band.l }}%;--w:{{ d.band.w }}%"></span><span class="cst-wk__slot" ng-repeat="s in d.slots" ng-class="{'cst-wk__slot--out': s.out}" ng-attr-style="--l:{{ s.l }}%;--w:{{ s.w }}%" title="{{ s.title }}"></span><span class="cst-wk__word" ng-if="d.closed">Closed</span><span class="cst-wk__word" ng-if="d.unset">Hours not set</span></div><span class="cst-wk__t">{{ d.t }}</span></div>
+      <div class="cst-wk__legend"><span><i class="cst-wk__k cst-wk__k--open"></i>Open</span><span><i class="cst-wk__k cst-wk__k--shut"></i>Shut: shaded on the scheduler</span><span><i class="cst-wk__k cst-wk__k--slot"></i>A booking slot</span><span><i class="cst-wk__k cst-wk__k--out"></i>A slot outside the hours</span></div>
+    </div>
+  </section>
+
+  <div class="cst-two cst-two--wide">
+    <!-- opening hours: each day by itself -->
+    <section class="ta-card" id="set-opening-hours"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-door-open"></i></span><div class="ta-card__ttl"><h3>Opening hours</h3><p>Each day by itself. Switch a day off for “closed all day”.</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--{{ vm.wk.pill.tone }}">{{ vm.wk.pill.t }}</span></span></div>
+      <div class="cst-oh">
+        <div class="cst-oh__row" ng-repeat="d in vm.wk.days track by d.k" ng-class="{'cst-oh__row--closed': !d.r.on, 'cst-oh__row--bad': d.bad || d.half, 'cst-oh__row--ch': d.changed}">
+          <span class="cst-oh__day"><b>{{ d.name }}</b><small ng-if="d.changed">Changed</small></span>
+          <button type="button" class="cst-swbtn cst-oh__sw" role="switch" aria-checked="{{ d.r.on ? 'true' : 'false' }}" aria-label="{{ d.name }}: open" ng-click="vm.ohOn(d)" ng-disabled="!vm.wk.can" no-busy-guard><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': d.r.on, 'cst-sw--dis': !vm.wk.can}"></span><span>{{ d.r.on ? 'Open' : 'Closed' }}</span></button>
+          <span class="cst-oh__times" ng-if="d.r.on"><mc-pick pick-id="cst-oh-o{{ d.k }}" ng-model="d.r.open" list="vm.T_FROM" noun="time" icon="fa-clock" none="Not set" placeholder="Not set" bar label="{{ d.name }} opens" disabled="!vm.wk.can" on-change="vm.ohT()"></mc-pick><span class="cst-oh__to">to</span><mc-pick pick-id="cst-oh-c{{ d.k }}" ng-model="d.r.close" list="vm.T_TO" noun="time" icon="fa-clock" none="Not set" placeholder="Not set" bar label="{{ d.name }} closes" disabled="!vm.wk.can" on-change="vm.ohT()"></mc-pick></span>
+          <span class="cst-oh__shut" ng-if="!d.r.on">Closed all day</span>
+          <span class="cst-oh__msg" ng-if="d.bad">It closes before it opens. For midnight, choose “Midnight”.</span><span class="cst-oh__msg" ng-if="!d.bad && d.half">Give both times, or neither.</span><span class="cst-oh__note" ng-if="!d.bad && !d.half && d.unset">Not set: nothing is shaded that day</span>
+        </div>
+      </div>
+      <div class="cst-oh__tools" ng-if="vm.wk.can"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ohCopy(false)" no-busy-guard><i class="fas fa-copy"></i>Copy Monday to Tue–Fri</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ohCopy(true)" no-busy-guard><i class="fas fa-calendar-week"></i>Copy Monday to every day</button><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.ohClear()" ng-disabled="!vm.wk.now" no-busy-guard><i class="fas fa-eraser"></i>Clear them all</button></div>
+      <div class="mc-rule"><i class="fas fa-info-circle"></i><span><b>Soft, on purpose.</b> The scheduler shades the time the club is shut and the booking form warns, but nobody is ever refused a booking by the opening hours.</span></div>
+    </section>
+
+    <!-- booking slots: the same every day -->
+    <section class="ta-card" id="set-booking-slots"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-th-large"></i></span><div class="ta-card__ttl"><h3>Booking slots</h3><p>The same every day. Members without free booking pick one; Find a slot shows a column for each.</p></div><span class="ta-card__right" ng-if="vm.wk.slots.length"><span class="ta-muted">{{ vm.wk.offered }} offered</span></span></div>
+      <div class="cst-slots" ng-if="vm.wk.slots.length">
+        <div class="cst-slot" ng-repeat="x in vm.wk.slotRows track by x.s.id" ng-class="{'cst-slot--off': !x.s.on, 'cst-slot--in': vm.slFlash === x.s.id}">
+          <span class="cst-ckrow__ord" ng-if="vm.wk.can"><button type="button" class="cst-arrow" ng-click="vm.slMove(x.s, -1)" ng-disabled="x.first" aria-label="Move {{ x.s.label }} up"><i class="fas fa-chevron-up"></i></button><button type="button" class="cst-arrow" ng-click="vm.slMove(x.s, 1)" ng-disabled="x.last" aria-label="Move {{ x.s.label }} down"><i class="fas fa-chevron-down"></i></button></span>
+          <span class="cst-slot__t"><b>{{ x.s.label }}</b><span class="cst-slot__h">{{ x.s.from }} – {{ x.s.to === '00:00' ? 'midnight' : x.s.to }}<small>{{ x.len }}</small></span><small class="cst-slot__warn" ng-if="x.warn"><i class="fas fa-exclamation-triangle"></i>{{ x.warn }}</small><small ng-if="!x.warn && !x.s.on">Not offered to members</small></span>
+          <span class="cst-ckrow__acts"><button type="button" class="cst-swbtn" role="switch" aria-checked="{{ x.s.on ? 'true' : 'false' }}" aria-label="{{ x.s.label }} offered" ng-click="vm.slOn(x.s)" ng-disabled="!vm.wk.can"><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': x.s.on, 'cst-sw--dis': !vm.wk.can}"></span></button><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.wk.can" ng-click="vm.slEdit(x.s)" no-busy-guard><i class="fas fa-pen"></i><span>Edit</span></button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.wk.can" ng-click="vm.slDel(x.s)" aria-label="Delete {{ x.s.label }}" no-busy-guard><i class="fas fa-trash"></i></button></span>
+        </div>
+      </div>
+      <mc-empty ng-if="!vm.wk.slots.length" cls="ta-empty--box" icon="fa-th-large" title="No booking slots" text="Without slots every member books any time they like. With them, members who don’t have free booking pick one of the club’s fixed times."><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.wk.can" ng-click="vm.slSeed()"><i class="fas fa-magic"></i>Start with the usual four</button></mc-empty>
+      <div class="ta-detail__foot cst-foot" ng-if="vm.wk.can && vm.wk.slots.length"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.slEdit(null)" no-busy-guard><i class="fas fa-plus"></i>Add a slot</button></div>
+      <div class="mc-rule"><i class="fas fa-info-circle"></i><span>Instructors, admins and members with <b>free booking</b> (given on a membership type or on the member) book any time, slots or not.</span></div>
+    </section>
+  </div>
+
+  <!-- the rules that go with slots: settings of their own (the search finds them too) -->
+  <div class="ta-sh" ng-if="vm.view.rules.length"><div><h3>Rules that go with slots</h3><p>Each is a setting of its own: the search finds them too.</p></div></div>
+  <section class="ta-list cst-list" ng-if="vm.view.rules.length"><div class="ta-row cst-set" ng-repeat="R in vm.view.rules track by R.id" ng-class="vm.rowCls(R)" id="set-{{ R.id }}" ng-include="'views/v2/mc_settings/_row.html'"></div></section>
+
+  <!-- the save bar: once a day is changed -->
+  <div class="ta-actionbar cst-savebar" ng-if="vm.wk.changed.length && vm.wk.can"><span class="ta-actionbar__hint"><i class="fas fa-pen"></i>{{ vm.wk.barHint }}</span><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.ohDiscard()" no-busy-guard>Discard</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ohSave()" ng-disabled="vm.wk.anyBad" no-busy-guard><i class="fas fa-check"></i>Save the opening hours</button></div>
+</div>

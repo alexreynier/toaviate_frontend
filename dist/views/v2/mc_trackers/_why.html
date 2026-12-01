@@ -1,0 +1,53 @@
+<!-- A club with no tracker yet (the mockup's vWhy, stage v2): what a tracker does and "Tell ToAviate you would like trackers" -->
+<section class="ta-card mtk-why" data-e2e="mtk-why">
+  <div class="mtk-why__top">
+    <div>
+      <h3>Flights that write themselves down</h3>
+      <p class="mtk-why__lead">A Fox tracker is a small box fitted in the aircraft. From then on it records every flight by itself (when the brakes came off, the take-off, each landing, where it went) and sends it to ToAviate. Nobody types a time again.</p>
+      <div class="mtk-why__cta" ng-if="!vm.data.told_club && vm.can.tell">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.openTell(null, 'new')" no-busy-guard data-e2e="mtk-want"><i class="fas fa-comment-medical"></i>Tell ToAviate you would like trackers</button>
+        <span class="mtk-why__price">ToAviate replies by e-mail with what happens next.</span>
+      </div>
+      <div class="ta-note ta-note--info" ng-if="vm.data.told_club"><i class="fas fa-paper-plane"></i><div>
+        <b>Told ToAviate on {{ vm.data.told_club.at | mcDay }} at {{ vm.data.told_club.at.substr(11, 5) }}</b> ({{ vm.data.told_club.by.name }}, reference {{ vm.data.told_club.ref }}) that you would like trackers.
+        <div class="mc-gap-t"><b>Reported, waiting for ToAviate.</b> They will reply by e-mail.</div>
+      </div></div>
+    </div>
+    <div class="mtk-demo" aria-label="What a tracker records, as it happens">
+      <div class="mtk-demo__hd"><span class="mtk-sig mtk-sig--good mtk-sig--live"><i class="fas fa-satellite-dish"></i></span><span>An aircraft this morning, nobody touching anything</span></div>
+      <div class="mtk-demo__row mtk-demo__row--in" style="--i: 0"><span class="ta-ic ta-ic--sm ta-ic--brand"><i class="fas fa-plane-departure"></i></span><span><b>Brakes off at your airfield</b><small>The tracker noticed the aircraft move</small></span><span class="mtk-date">10:02</span></div>
+      <div class="mtk-demo__row mtk-demo__row--in" style="--i: 1"><span class="ta-ic ta-ic--sm ta-ic--brand"><i class="fas fa-plane"></i></span><span><b>Airborne, 4 landings counted</b><small>Take-off, each touch and go, the last landing</small></span><span class="mtk-date">10:09 to 10:58</span></div>
+      <div class="mtk-demo__row mtk-demo__row--in" style="--i: 2"><span class="ta-ic ta-ic--sm ta-ic--brand"><i class="fas fa-plane-arrival"></i></span><span><b>Brakes on: sent in</b><small>The flight is waiting in Claim a Flight before the pilot reaches the desk</small></span><span class="mtk-date">11:04</span></div>
+    </div>
+  </div>
+  <div class="mtk-gains">
+    <div class="mtk-gain"><span class="ta-ic ta-ic--sm ta-ic--brand"><i class="fas fa-stopwatch"></i></span><b>Times to the minute</b>Book-in arrives filled in. The pilot checks it and pays.</div>
+    <div class="mtk-gain"><span class="ta-ic ta-ic--sm ta-ic--brand"><i class="fas fa-hand-paper"></i></span><b>No flight forgotten</b>Every flight waits in Claim a Flight until somebody owns it, so none goes unbilled.</div>
+    <div class="mtk-gain"><span class="ta-ic ta-ic--sm ta-ic--brand"><i class="fas fa-route"></i></span><b>Every flight replayed</b>The track of each flight, with its landings, for the pilot and the instructor.</div>
+    <div class="mtk-gain"><span class="ta-ic ta-ic--sm ta-ic--brand"><i class="fas fa-book"></i></span><b>Logbooks kept</b>Journey log, airframe, engine and propeller hours, added up by themselves.</div>
+  </div>
+  <div><span class="ta-sec-k">How to get one</span>
+    <ol class="mtk-how mc-gap-t">
+      <li><span><b>Tell ToAviate</b>Say how many aircraft. They reply by e-mail with what happens next.</span></li>
+      <li><span><b>Your engineer fits it</b>ToAviate sends the fitting instructions with the tracker.</span></li>
+      <li><span><b>ToAviate sets which aircraft it is in</b>Tell them where it went. From that moment its flights appear by themselves.</span></li>
+    </ol>
+  </div>
+</section>
+<section class="ta-list mtk-fleet" aria-label="Your aircraft" ng-if="vm.items.length">
+  <div class="mtk-grp">Your aircraft<span>{{ vm.items.length }}, none with a tracker yet</span></div>
+  <div class="ta-row" ng-repeat="it in vm.items track by it.key" ng-class="{'ta-row--open': vm.row === it.key}" id="mtk-{{ it.key }}">
+    <button type="button" class="ta-row__main" ng-click="vm.toggle(it)" aria-expanded="{{ vm.row === it.key ? 'true' : 'false' }}" no-busy-guard>
+      <span class="ta-row__lead"><span class="mtk-sig mtk-sig--none"><i class="fas fa-plane-slash"></i></span></span>
+      <span class="ta-row__txt"><span class="ta-row__title mtk-row__name"><span class="ta-ac" style="--ac: {{ vm.colour[it.reg] || 'var(--ta-faint)' }}">{{ it.reg }}<span>{{ it.p.type }}</span></span></span>
+        <span class="ta-row__sub"><span class="ta-desk-only">{{ it.deskSub }}</span><span class="ta-phone-only">{{ it.sub }}</span></span></span>
+      <span class="ta-row__meta"><span class="ta-desk-only"><span class="mtk-quietline">None</span></span><span class="ta-desk-only"><span class="mtk-quietline">Nothing to hear from</span></span><span class="ta-desk-only"><span class="mtk-quietline">Typed in by hand</span></span>
+        <span class="ta-pill ta-pill--muted"><i class="fas fa-plane-slash"></i>No tracker</span></span>
+      <span class="mtk-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div ng-if="vm.row === it.key" ng-include="'views/v2/mc_trackers/_detail.html'"></div>
+  </div>
+</section>
+<div class="ta-actionbar ta-phone-only" ng-if="!vm.data.told_club && vm.can.tell">
+  <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.openTell(null, 'new')" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate you would like trackers</button>
+</div>

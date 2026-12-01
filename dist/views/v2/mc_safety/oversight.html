@@ -1,0 +1,78 @@
+<!-- ═══ Manage Club v2 › Safety › Instructors & students (dashboard.v2.mc_safety_oversight ?ov&open, McSafetyOversightController) ═══
+     Design: safety.html page "Instructors & students" (safety-assurance.js SA.vOversight): one row per instructor with the paper that runs out
+     first (papers the club has checked, checks flown); students: notes for the safety team only, "needs extra supervision". -->
+<main class="ta-page sfy-page" data-e2e="sfy-oversight">
+  <mc-bar icon="fa-chalkboard-teacher" area="safety" title="Instructors & students" sub="Papers that run out, checks, concerns" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.tab === 'inst'" ng-click="vm.newCheck()" no-busy-guard><i class="fas fa-plus"></i>Record a check</button><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.tab === 'stud'" ng-click="vm.newStu()" no-busy-guard><i class="fas fa-plus"></i>Add a note about a student</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.d && vm.st.loading && !vm.st.locked"><mc-skel n="3"></mc-skel></section>
+
+  <div class="sfy-contents" ng-if="vm.d && !vm.st.locked">
+    <div class="sfy-segrow"><div class="ta-seg ta-seg--row sfy-scope" style="--seg-n:2" role="radiogroup" aria-label="Who">
+      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.tab === 'inst'}" role="radio" aria-checked="{{ vm.tab === 'inst' ? 'true' : 'false' }}" ng-click="vm.setTab('inst')" no-busy-guard><i class="fas fa-chalkboard-teacher"></i>Instructors</button>
+      <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.tab === 'stud'}" role="radio" aria-checked="{{ vm.tab === 'stud' ? 'true' : 'false' }}" ng-click="vm.setTab('stud')" no-busy-guard data-e2e="sfy-ov-stud"><i class="fas fa-user-graduate"></i>Students · {{ vm.studOpen }}</button>
+    </div></div>
+
+    <!-- instructors -->
+    <section class="ta-card" ng-if="vm.tab === 'inst' && !vm.ins.length"><mc-empty icon="fa-id-card" title="No instructor papers on record" text="A licence, an instructor certificate, a medical: each with the day it runs out, so nobody teaches on a lapsed one. And the checks each instructor has flown."></mc-empty></section>
+    <section class="ta-list sfy-instl" aria-label="Instructors" ng-if="vm.tab === 'inst' && vm.ins.length" data-e2e="sfy-inslist">
+      <div class="ta-list__cols"><span></span><span>Instructor</span><span>Last check</span><span>Papers</span><span></span></div>
+      <div class="ta-row sfy-row" ng-repeat="i in vm.ins track by i.user.id" ng-class="{'ta-row--open': vm.open === i.user.id}" data-e2e="sfy-ins">
+        <button type="button" class="ta-row__main" ng-click="vm.toggle(i)" aria-expanded="{{ vm.open === i.user.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-av">{{ vm.M.initials(i.user.name) }}</span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ i.user.name }}</span><span class="ta-row__sub">{{ vm.postsOf(i.user) || 'Instructor' }} · {{ vm.plural(i.papers.length, 'paper') }}</span></span>
+          <span class="ta-row__meta"><span class="ta-row__date">{{ vm.lastCheck(i) }}</span><span class="ta-pill {{ vm.first(i).cls }}"><i class="fas {{ vm.first(i).ic }}"></i>{{ vm.first(i).label }}</span></span>
+          <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+        <div class="ta-detail" ng-if="vm.open === i.user.id">
+          <div class="sfy-dgrid">
+            <div><span class="ta-sec-k">Papers the club has checked</span>
+              <div class="sfy-pm__r" ng-repeat="p in i.papers track by p.id"><span><b>{{ p.label || p.type }}</b> <span class="ta-ref" ng-if="p.number">{{ p.number }}</span><br><small>Runs out {{ vm.date(p.expiry) }}</small></span>
+                <span><span class="ta-pill {{ vm.pill(p.st).cls }}"><i class="fas {{ vm.pill(p.st).ic }}"></i>{{ vm.pill(p.st).label }}</span>
+                  <button type="button" class="ta-link" ng-if="vm.can.manage && vm.confirm !== 'p' + p.id" ng-click="vm.ask('p' + p.id)" no-busy-guard>Take off</button>
+                  <span ng-if="vm.confirm === 'p' + p.id"><button type="button" class="ta-link" ng-click="vm.dropPaper(i, p)">Yes, take it off</button> · <button type="button" class="ta-link" ng-click="vm.confirm = null" no-busy-guard>Keep it</button></span></span></div>
+              <p class="ta-hint" ng-if="!i.papers.length">None on record.</p></div>
+            <div><span class="ta-sec-k">Checks flown</span>
+              <div class="sfy-pm__r" ng-repeat="c in i.checks track by c.id"><span><b>{{ c.type }}</b><br><small>{{ vm.date(c.at) }}{{ c.by ? ' · with ' + c.by.name : '' }}{{ c.next ? ' · next by ' + vm.date(c.next) : '' }}<span ng-if="c.notes"><br>{{ c.notes }}</span></small></span><span class="ta-pill {{ vm.chk(c).cls }}"><i class="fas {{ vm.chk(c).ic }}"></i>{{ vm.chk(c).label }}</span></div>
+              <p class="ta-hint" ng-if="!i.checks.length">None on record.</p></div>
+          </div>
+          <div class="ta-detail__foot" ng-if="vm.can.manage"><button type="button" class="ta-btn" ng-click="vm.ins4(i.user.id)" no-busy-guard><i class="fas fa-chalkboard-teacher"></i>Their instructor page</button><span class="ta-sp"></span>
+            <button type="button" class="ta-btn" ng-click="vm.newPaper(i)" no-busy-guard data-e2e="sfy-ov-paper"><i class="fas fa-id-card"></i>Add a paper</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newCheck(i.user.id)" no-busy-guard><i class="fas fa-plus"></i>Record a check</button></div>
+        </div>
+      </div>
+    </section>
+    <div class="ta-note" ng-if="vm.tab === 'inst'"><i class="fas fa-info-circle"></i><div><b>One status per instructor: the paper that runs out first.</b> Amber from 90 days, red from 30. What an instructor can teach, their hours and their availability are under Manage Club → Instructors.</div></div>
+
+    <!-- students -->
+    <section class="ta-card" ng-if="vm.tab === 'stud' && !vm.studs.length"><mc-empty icon="fa-user-graduate" title="No notes about students" text="A concern, extra supervision, extra training: written down so the next instructor knows, and closed when it is over.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newStu()" no-busy-guard><i class="fas fa-plus"></i>Add a note about a student</button></mc-empty></section>
+    <section class="ta-list sfy-stul" aria-label="Students" ng-if="vm.tab === 'stud' && vm.studs.length" data-e2e="sfy-stulist">
+      <div class="ta-list__cols"><span></span><span>Student</span><span>Raised by</span><span>Status</span><span></span></div>
+      <div class="ta-row sfy-row" ng-repeat="s in vm.studs track by s.id" ng-class="{'ta-row--open': vm.openS === s.id}" data-e2e="sfy-stu">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleS(s)" aria-expanded="{{ vm.openS === s.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-av ta-av--member"><i class="fas fa-user"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ s.student ? s.student.name : 'A student' }} · {{ s.title }}</span><span class="ta-row__sub">{{ vm.STU_T[s.type] || 'Note' }} · {{ vm.date(s.at) }}{{ s.supervision ? ' · extra supervision' : '' }}</span></span>
+          <span class="ta-row__meta"><span class="sfy-col-who"><sfy-who p="s.by"></sfy-who></span><span class="ta-pill {{ vm.stu(s).cls }}"><i class="fas {{ vm.stu(s).ic }}"></i>{{ vm.stu(s).label }}</span></span>
+          <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+        </button>
+        <div class="ta-detail" ng-if="vm.openS === s.id">
+          <p class="sfy-p" ng-if="s.details">{{ s.details }}</p>
+          <div class="ta-note ta-note--warn" ng-if="s.supervision"><i class="fas fa-user-shield"></i><div><b>Needs extra supervision.</b> The flag is kept with the note; showing it to instructors on a booking (without the reason) is not built yet.</div></div>
+          <div class="ta-detail__foot" ng-if="vm.can.manage && s.status !== 'closed'"><span class="ta-sp"></span>
+            <button type="button" class="ta-btn" ng-if="s.status === 'open'" ng-click="vm.stuSt(s, 'monitoring')"><i class="fas fa-eye"></i>Keep watching</button>
+            <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.stuSt(s, 'closed')"><i class="fas fa-check"></i>It is over: close it</button></div>
+        </div>
+      </div>
+    </section>
+    <div class="ta-note" ng-if="vm.tab === 'stud'"><i class="fas fa-user-lock"></i><div><b>These notes are for the safety team only.</b> The student doesn’t see them, other members never do, and they are left out of the auditor’s view by name.</div></div>
+  </div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.tab === 'inst'" ng-click="vm.newCheck()" no-busy-guard><i class="fas fa-plus"></i>Record a check</button><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.tab === 'stud'" ng-click="vm.newStu()" no-busy-guard><i class="fas fa-plus"></i>Add a note about a student</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

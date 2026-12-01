@@ -236,7 +236,8 @@
                   <h4 class="snazzy-table__detail-title">Billing Summary</h4>
 
                   <div class="repeat_invoices" ng-repeat="flight in invoice.flights">
-                    <div ng-if="invoice.membership_id == 0">
+                    <!-- !(> 0), not == 0: invoices since Aug 2025 store membership_id NULL (owner, Q30, 21 Nov 2026) -->
+                    <div ng-if="!(invoice.membership_id > 0)">
                       <h5 ng-if="invoice.legs >= 1 && invoice.plane_id > 0" class="snazzy-table__detail-subtitle">
                         Flight From {{ flight.from }} To {{ flight.to }}
                         <br />
@@ -291,7 +292,7 @@
                           </td>
                         </tr>
                         <tr class="snazzy-table__total-row">
-                          <td colspan="3"><span ng-if="invoice.membership_id == 0">FLIGHT</span> TOTAL</td>
+                          <td colspan="3"><span ng-if="!(invoice.membership_id > 0)">FLIGHT</span> TOTAL</td>
                           <td style="text-align:right;"><b>{{ invoice.currency }} {{ flight.total | number:2 }}</b></td>
                         </tr>
                       </tbody>

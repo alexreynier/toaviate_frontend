@@ -1,0 +1,221 @@
+<!-- Manage Club v2 › Ops › Today (dashboard.v2.mc_today). Design: mockups/manage-club/booked-out.html.
+     McTodayController (js/v2/mc_today). Prefix bko-. Partials: _flight.html (an opened flight), _adsbacts.html, _dialogs.html. -->
+<main class="ta-page bko" ng-class="{'bko--bar': vm.phone && vm.top && vm.d && !vm.isNew}">
+  <mc-bar icon="fa-plane-departure" area="ops" title="Today" sub="{{ vm.barSub() }}" back-state="{{ vm.backTo() }}" back-label="{{ vm.backLabel() }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="bko-tools">
+        <span class="bko-live bko-live--wait" role="status" ng-if="!vm.d"><i class="bko-live__dot"></i>Loading today…</span>
+        <span class="bko-live bko-live--lost" role="status" ng-if="vm.d && vm.lost"><i class="bko-live__dot"></i>Not updating since <b>{{ vm.lost.since }}</b></span>
+        <span class="bko-live" id="bko-live" role="status" ng-if="vm.d && !vm.lost" ng-class="{'bko-live--busy': vm.checking}"><i class="bko-live__dot"></i><b>{{ vm.nowHM }}</b> club time · <span id="bko-ago">{{ vm.checking ? 'checking…' : vm.sec < 2 ? 'updated just now' : 'updated ' + vm.sec + ' s ago' }}</span></span>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet ta-desk-only" ng-if="vm.d && !vm.lost" ng-click="vm.refresh()" no-busy-guard><i class="fas fa-sync-alt"></i>Refresh</button>
+        <nav class="bko-jump" aria-label="On this page" ng-if="vm.d && !vm.isNew">
+          <a href="" ng-click="vm.jump('bko-out')" no-busy-guard>Out now<b ng-class="vm.jumpOut">{{ vm.outs.length }}</b></a>
+          <a href="" ng-click="vm.jump('bko-next')" no-busy-guard>Next<b ng-class="{'is-warn': vm.nextNeeds}">{{ vm.d.next.length }}</b></a>
+          <a href="" ng-click="vm.jump('bko-done')" no-busy-guard>Today so far<b ng-class="{'is-warn': vm.chase.length}">{{ vm.d.done.length + vm.chase.length }}</b></a>
+        </nav>
+      </div>
+      <span class="mc-baracts" ng-if="vm.d && !vm.phone">
+        <button type="button" class="ta-btn" ng-if="vm.d.can.chime" ng-class="{'bko-chime--on': vm.d.settings.chime}" ng-click="vm.chime()" ng-disabled="vm.lost" aria-pressed="{{ vm.d.settings.chime ? 'true' : 'false' }}" aria-label="Chime when a flight becomes overdue"><i class="fas" ng-class="vm.d.settings.chime ? 'fa-bell' : 'fa-bell-slash'"></i><span>{{ vm.d.settings.chime ? 'Chime is on' : 'Chime is off' }}</span></button>
+        <button type="button" class="ta-btn" ng-click="vm.go('scheduler')" aria-label="Open the scheduler" no-busy-guard><i class="fas fa-calendar-alt"></i><span>Scheduler</span></button>
+      </span>
+    </div>
+    <mc-needs ng-if="vm.d && !vm.isNew" items="vm.needs" ok-text="{{ vm.okText }}" on-go="vm.needGo(item)"></mc-needs>
+  </mc-bar>
+
+  <!-- the connection: lost, or just back -->
+  <div class="bko-lost" role="alert" ng-if="vm.d && vm.lost">
+    <span class="ta-ic ta-ic--warn"><i class="fas fa-wifi"></i></span>
+    <div><b>This screen has lost its connection</b><span>You are looking at what it knew at {{ vm.lost.since }}, {{ vm.lostAgo() }} ago. Due-back times keep counting on this screen’s own clock; anything booked out or in since then is missing. Phone numbers still work. It tries again every 10 seconds.</span></div>
+    <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.tryNow()" ng-disabled="vm.trying" no-busy-guard><i class="fas fa-sync-alt"></i>{{ vm.trying ? 'Trying…' : 'Try now' }}</button>
+  </div>
+  <div class="bko-lost bko-lost--back bko-lost--in" role="status" ng-if="vm.d && !vm.lost && vm.backOnline">
+    <span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span>
+    <div><b>Back online</b><span>Caught up at {{ vm.backOnline }}. Nothing was missed: everything below is current again.</span></div>
+  </div>
+
+  <mc-who rows="vm.who" ng-if="vm.d"></mc-who>
+
+  <!-- loading -->
+  <section class="ta-card" aria-busy="true" ng-if="vm.loading"><div class="bko-fleet"><span class="ta-skel bko-skelac" ng-repeat="i in [1, 2, 3, 4, 5, 6] track by $index"></span></div></section>
+  <section class="ta-list" aria-busy="true" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+
+  <!-- could not load / not one of your pages -->
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.reload()" no-busy-guard><i class="fas fa-sync-alt"></i>Try again</button></mc-empty>
+  </section>
+  <div class="ta-note" ng-if="!vm.loading && vm.err && vm.err.retry"><i class="fas fa-phone"></i><div><b>If you need to know now:</b> the aircraft that are out are also on the tower’s board. <button type="button" class="ta-link" ng-click="vm.go('scheduler')" no-busy-guard>Open the scheduler</button></div></div>
+
+  <!-- a brand-new club -->
+  <section class="ta-card" ng-if="vm.d && vm.isNew">
+    <mc-empty icon="fa-plane-departure" title="Nothing to watch yet" text="This is the screen for the ops desk: it shows every aircraft that is out, who is on board and when it is due back. It fills by itself as soon as members book out.">
+      <div class="bko-first">
+        <div><i class="fas fa-plane"></i><b>1 · Add your aircraft</b>Each one gets a tile here: on the ground, out, or not fit to go.</div>
+        <div><i class="fas fa-calendar-alt"></i><b>2 · Members book and book out</b>Booking out is what puts a flight on this page, with its crew and passengers.</div>
+        <div><i class="fas fa-satellite-dish"></i><b>3 · A tracker, if you have one</b>When a flight ends, the tracker tells the page where the aircraft shut down. While it is out, the page shows what the pilot entered, and says so.</div>
+      </div>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.d.can.office" ng-click="vm.go('add_plane')" no-busy-guard><i class="fas fa-plus"></i>Add an aircraft</button>
+    </mc-empty>
+  </section>
+
+  <!-- ═══ the day ═══ -->
+  <div class="ta-note" ng-if="vm.d && !vm.isNew && !vm.d.can.office"><i class="fas fa-chalkboard-teacher"></i><div><b>You see everything the ops desk sees.</b> You can ring anyone and look an aircraft up, and book in or cancel the book-out of any flight. Changing a due-back time is yours on the flights you are on; the office does the rest, and only the office can mark an aircraft as not returned.</div></div>
+
+  <!-- THE OVERDUE ACTIONS — only after two presses -->
+  <section class="bko-alarm bko-anchor" ng-repeat="f in vm.alarms track by f.id" ng-class="{'bko-alarm--in': vm.alarmIn}" id="bko-alarm-{{ f.id }}" role="alert" aria-label="{{ f.plane.reg }} has not returned">
+    <div class="bko-alarm__hd">
+      <span class="bko-alarm__ic"><i class="fas fa-exclamation-triangle"></i></span>
+      <div><div class="bko-alarm__k">Not returned · the overdue actions, in this order</div><h3 class="bko-alarm__t">{{ f.plane.reg }} is <em>{{ f._lateW }}</em> overdue</h3>
+        <p class="bko-alarm__s">{{ f.crew_line }} · <b>{{ f.pob }} on board</b> · {{ f._routeLc }} · booked out {{ f._bookedOut }} · due back <b>{{ f._dueHM }}</b></p></div>
+      <div class="bko-alarm__acts">
+        <button type="button" class="ta-btn" ng-if="f.can.change" ng-click="vm.openDue(f)" ng-disabled="vm.lost"><i class="fas fa-clock"></i>They rang: change the due-back time</button>
+        <button type="button" class="ta-btn" ng-if="f.can.press" ng-click="vm.press(f, 'stand_down')" ng-disabled="vm.lost"><i class="fas fa-undo"></i>Stand down</button>
+      </div>
+    </div>
+    <ol class="bko-alarm__steps">
+      <li class="bko-step"><span class="bko-step__t">Ring the crew again</span>
+        <div class="bko-tel" ng-repeat="a in f._ab track by $index"><span class="bko-tel__who">{{ a.name }} <small>{{ a.roleLc }}</small></span><span class="bko-tel__n" ng-if="a.phone">{{ a.phone }}</span><a class="ta-ib" ng-if="a.phone" ng-href="{{ vm.tel(a.phone) }}" aria-label="Ring {{ a.name }}"><i class="fas fa-phone"></i></a><span class="bko-tel__n bko-tel__n--none" ng-if="!a.phone">No number on file</span></div>
+      </li>
+      <li class="bko-step"><span class="bko-step__t">Ring where they were going</span>
+        <div class="bko-tel bko-tel--place" ng-if="!f._loc"><span class="bko-tel__who">{{ f._destS }} <small>did it land there?</small></span><span class="bko-tel__n" ng-if="vm.destTel(f)">{{ vm.destTel(f) }}</span><a class="ta-ib" ng-if="vm.destTel(f)" ng-href="{{ vm.tel(vm.destTel(f)) }}" aria-label="Ring {{ f._destS }}"><i class="fas fa-phone"></i></a><span class="bko-tel__n bko-tel__n--none" ng-if="!vm.destTel(f)">No number on file here</span></div>
+        <div class="bko-tel bko-tel--place"><span class="bko-tel__who">{{ vm.homeTower() }} <small>heard from {{ f.plane.reg }}?</small></span><span class="bko-tel__n" ng-if="vm.homeTel(f)">{{ vm.homeTel(f) }}</span><a class="ta-ib" ng-if="vm.homeTel(f)" ng-href="{{ vm.tel(vm.homeTel(f)) }}" aria-label="Ring {{ vm.homeTower() }}"><i class="fas fa-phone"></i></a><span class="bko-tel__n bko-tel__n--none" ng-if="!vm.homeTel(f)">No number on file here</span></div>
+      </li>
+      <li class="bko-step"><span class="bko-step__t">Still nothing</span><span class="bko-step__s">Follow the club’s emergency response plan. The next of kin of everyone on board:</span>
+        <div ng-repeat="a in f._ab track by $index">
+          <div class="bko-tel" ng-repeat="n in vm.kinOf(f, a) track by $index"><span class="bko-tel__who">{{ n.name }} <small>{{ n.rel ? (n.rel | lowercase) + ' of ' : 'for ' }}{{ a.first }}</small></span><span class="bko-tel__n" ng-if="n.phone">{{ n.phone }}</span><a class="ta-ib" ng-if="n.phone" ng-href="{{ vm.tel(n.phone) }}" aria-label="Ring {{ n.name }}"><i class="fas fa-phone"></i></a><span class="bko-tel__n bko-tel__n--none" ng-if="!n.phone">No number on file</span></div>
+          <div class="bko-tel" ng-if="!vm.kinCount(f, a)"><span class="bko-tel__who">{{ a.name }}</span><span class="bko-tel__n bko-tel__n--none">No next of kin on file</span></div>
+        </div>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.canSafety()" ng-click="vm.go('erp')" no-busy-guard><i class="fas fa-life-ring"></i>Open the emergency plan</button>
+      </li>
+    </ol>
+    <div class="bko-alarm__src"><i class="fas {{ f._where.ic }}"></i><div><b>Last known: {{ f._whereLc }}.</b> {{ f._where.s }}.
+      <span ng-if="f._fuel.src === 'typed' || f._fuel.src === 'est'">Fuel until about <b>{{ f._fuel.until }}</b> at the earliest{{ f._fuel.src === 'est' ? ' (an estimate)' : '' }}: {{ f._fuel.hm }} of flying from {{ f._bookedOut }}. {{ f._fuel.how }}</span>
+      <span ng-if="f._fuel.src !== 'typed' && f._fuel.src !== 'est'">Fuel: not known. {{ f._fuel.how }} <button type="button" class="ta-link" ng-if="f._fuel.src === 'noburn' && vm.d.can.office" ng-click="vm.go('aircraft', f.plane.id, 'details')" no-busy-guard>Enter it on the aircraft’s page <i class="fas fa-arrow-right"></i></button></span>
+    </div></div>
+  </section>
+
+  <!-- the fleet right now -->
+  <section class="ta-card bko-fleetcard" ng-if="vm.d && !vm.isNew && vm.d.fleet.length">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>The fleet right now</h3><p>One tile per aircraft. The ones that are booked out are lifted off the ground.</p></div>
+      <div class="ta-card__right bko-fleet__sum"><span><b>{{ vm.nOut }}</b> out</span><span><b>{{ vm.onBoard }}</b> {{ vm.onBoard === 1 ? 'person' : 'people' }} on board</span><span><b>{{ vm.d.fleet.length - vm.nOut - vm.nCant }}</b> on the ground</span><span ng-if="vm.nCant"><b>{{ vm.nCant }}</b> can’t go</span></div></div>
+    <div class="bko-fleet">
+      <button type="button" class="bko-ac {{ p._cls }}" ng-repeat="p in vm.d.fleet track by p.plane_id" ng-attr-style="{{ p._ac }}" ng-click="vm.acOpen(p)" aria-label="{{ p.reg }}: {{ p.now.w }}" no-busy-guard><span class="bko-ac__reg">{{ p.reg }}<small>{{ p.type }}</small></span><span class="bko-ac__st"><i class="fas {{ p.now.ic }}"></i>{{ p.now.w }}</span><span class="bko-ac__s">{{ p.now.s }}</span></button>
+    </div>
+  </section>
+
+  <!-- out now -->
+  <section class="ta-list bko-outlist bko-anchor" id="bko-out" ng-if="vm.d && !vm.isNew" ng-class="{'bko-stale': vm.lost, 'bko-busy': vm.busy}">
+    <div class="ta-list__tools"><span class="ta-card__icon"><i class="fas fa-plane-departure"></i></span><div class="ta-card__ttl"><h3>Out now</h3><p>{{ vm.outWords }}</p></div>
+      <div class="bko-legend"><span class="bko-src bko-src--trk"><i class="fas fa-satellite-dish"></i>Tracker: once a flight has ended</span><span class="bko-src bko-src--adsb"><i class="fas fa-rss"></i>ADS-B: when you ask, if it is heard</span><span class="bko-src bko-src--typed"><i class="fas fa-keyboard"></i>Only what the pilot entered</span></div></div>
+    <mc-empty ng-if="!vm.outs.length" icon="fa-parking" title="Every aircraft is on the ground" text="{{ vm.emptyOut }}"></mc-empty>
+    <div class="ta-list__cols" ng-if="vm.outs.length"><span>Due back</span><span>Aircraft and crew</span><span>Where to</span><span>Last known</span><span>Status</span><span></span></div>
+    <div ng-repeat="f in vm.outs track by f.id" class="{{ vm.rowCls(f) }}" id="bko-f-{{ f.id }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggleRow(f)" aria-expanded="{{ vm.row === f.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="bko-due {{ f._dueTone ? 'bko-due--' + f._dueTone : '' }}"><span class="bko-due__t">{{ f._dueHM }}</span><span class="bko-due__s">{{ f._dueS }}</span><span class="ta-meter bko-due__bar" ng-class="{'ta-meter--bad': f._dueTone === 'bad', 'ta-meter--warn': f._dueTone === 'warn'}"><span class="ta-meter__bar" ng-attr-style="{{ f._pv }}"></span></span></span>
+        <span class="bko-who"><span class="bko-who__top"><span class="bko-reg" ng-attr-style="{{ f._ac }}"><i></i>{{ f.plane.reg }}<small>{{ f.plane.type }}</small></span><span class="ta-pill bko-pob" title="{{ f.pob }} people on board"><i class="fas fa-user-friends"></i>{{ f.pob }}<span class="ta-phone-only">&nbsp;on board</span></span></span><span class="bko-who__crew"><em>{{ f.kind_word }}</em> · {{ f.crew_line }}</span></span>
+        <span class="bko-route"><span class="bko-route__end"><b>{{ f._from }}</b></span><span class="bko-route__line" aria-hidden="true"><i class="fas {{ f._routeIc }}"></i></span><span class="bko-route__end"><b>{{ f._destB }}</b><span>{{ f._destS }}</span></span></span>
+        <span class="bko-where"><span class="bko-where__t">{{ f._where.t }}</span><span class="bko-src bko-src--{{ f._where.src }} bko-src--wrap"><i class="fas {{ f._where.ic }}"></i>{{ f._where.s }}</span></span>
+        <span class="ta-pill {{ f._pillCls }}"><i class="fas {{ f.state.ic }}"></i>{{ f.state.w }}</span>
+        <i class="fas fa-chevron-down bko-chev"></i>
+      </button>
+      <div ng-if="vm.row === f.id" ng-include="'views/v2/mc_today/_flight.html'"></div>
+    </div>
+  </section>
+
+  <div class="bko-cols" ng-if="vm.d && !vm.isNew">
+    <!-- next -->
+    <section class="ta-list bko-mini bko-anchor" id="bko-next" ng-class="{'bko-stale': vm.lost}">
+      <div class="ta-list__tools"><span class="ta-card__icon"><i class="fas fa-hourglass-start"></i></span><div class="ta-card__ttl"><h3>Next</h3><p>Booked for today and not booked out yet{{ vm.nextNeeds ? ' · ' + vm.nextNeeds + ' with a problem' : '' }}</p></div></div>
+      <div ng-repeat="b in vm.d.next track by b.id" id="bko-n-{{ b.id }}" class="ta-row bko-anchor" ng-class="{'ta-row--open': vm.nrow === b.id, 'bko-row--bad': b.state.tone === 'bad'}">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleNrow(b)" aria-expanded="{{ vm.nrow === b.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="bko-when">{{ b._start }}<small>to {{ b._end }}</small></span>
+          <span class="bko-who"><span class="bko-who__top"><span class="bko-reg" ng-attr-style="{{ b._ac }}"><i></i>{{ b.plane.reg }}<small>{{ b.plane.type }}</small></span></span><span class="bko-who__crew">{{ b.crew_line }} · {{ b.kind_word }}</span></span>
+          <span class="ta-pill {{ b._pillCls }}"><i class="fas {{ b.state.ic }}"></i>{{ b.state.w }}</span>
+          <i class="fas fa-chevron-down bko-chev"></i>
+        </button>
+        <div class="ta-detail" ng-if="vm.nrow === b.id">
+          <div class="bko-say"><i class="fas {{ b.state.ic }}"></i><div><b>{{ b.state.w }}.</b> {{ b.state.say }}</div></div>
+          <div class="ta-panel">
+            <div class="bko-tel" ng-if="b.pilot"><span class="bko-tel__who">{{ b.pilot.name }} <small>{{ b.instructor ? 'student' : 'pilot' }}</small></span><span class="bko-tel__n" ng-if="b.pilot.phone">{{ b.pilot.phone }}</span><a class="ta-ib" ng-if="b.pilot.phone" ng-href="{{ vm.tel(b.pilot.phone) }}" aria-label="Ring {{ b.pilot.name }}"><i class="fas fa-phone"></i></a><span class="bko-tel__n bko-tel__n--none" ng-if="!b.pilot.phone">No number on file</span></div>
+            <div class="bko-tel" ng-if="b.instructor"><span class="bko-tel__who">{{ b.instructor.name }} <small>instructor</small></span><span class="bko-tel__n" ng-if="b.instructor.phone">{{ b.instructor.phone }}</span><a class="ta-ib" ng-if="b.instructor.phone" ng-href="{{ vm.tel(b.instructor.phone) }}" aria-label="Ring {{ b.instructor.name }}"><i class="fas fa-phone"></i></a><span class="bko-tel__n bko-tel__n--none" ng-if="!b.instructor.phone">No number on file</span></div>
+          </div>
+          <div class="ta-detail__foot">
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="b.can.open_booking" ng-click="vm.go('booking', b.id)" no-busy-guard><i class="fas fa-calendar-alt"></i>Open the booking</button>
+            <!-- an older backend without the Q11 rule (21 Nov 2026): the scheduler's edit panel would refuse Ops staff -->
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="!b.can.open_booking && vm.d.can.office" ng-click="vm.go('scheduler')" no-busy-guard data-e2e="bko-open-sched"><i class="fas fa-calendar-alt"></i>Open the scheduler</button>
+            <button type="button" class="ta-btn" ng-if="(b.state.k === 'cant' || b.state.k === 'check') && vm.d.can.office" ng-click="vm.go('aircraft', b.plane.id)" no-busy-guard><i class="fas fa-plane"></i>Open {{ b.plane.reg }}</button>
+            <span class="ta-hint bko-foothint" ng-if="!vm.d.can.office && !b.can.mine"><i class="fas fa-lock"></i> Not your booking: the office moves or cancels it.</span>
+            <span class="ta-hint bko-foothint" ng-if="!b.can.open_booking && vm.d.can.office" data-e2e="bko-sched-hint"><i class="fas fa-lock"></i> Only the club’s admins, super admins and Ops staff can move or cancel a booking.</span>
+          </div>
+        </div>
+      </div>
+      <div class="bko-none" ng-if="!vm.d.next.length"><i class="fas fa-check-circle"></i>Nothing else is booked today.</div>
+      <div class="bko-foot"><span>What is booked is on the scheduler. This list is only what has not gone.</span></div>
+    </section>
+
+    <!-- today so far -->
+    <section class="ta-list bko-mini bko-anchor" id="bko-done" ng-class="{'bko-stale': vm.lost}">
+      <div class="ta-list__tools"><span class="ta-card__icon"><i class="fas fa-plane-arrival"></i></span><div class="ta-card__ttl"><h3>Today so far</h3><p>{{ vm.doneWords }}</p></div>
+        <div class="ta-chips bko-chips">
+          <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.df === 'all'}" ng-click="vm.setDf('all')" no-busy-guard>All<span class="ta-chip__n">{{ vm.fin.length + vm.chase.length + vm.cans.length }}</span></button>
+          <button type="button" class="ta-chip ta-chip--attn" ng-if="vm.chase.length" ng-class="{'ta-chip--on': vm.df === 'chase'}" ng-click="vm.setDf('chase')" no-busy-guard>To book in<span class="ta-chip__n">{{ vm.chase.length }}</span></button>
+          <button type="button" class="ta-chip" ng-if="vm.fin.length" ng-class="{'ta-chip--on': vm.df === 'in'}" ng-click="vm.setDf('in')" no-busy-guard>Booked in<span class="ta-chip__n">{{ vm.fin.length }}</span></button>
+          <button type="button" class="ta-chip" ng-if="vm.cans.length" ng-class="{'ta-chip--on': vm.df === 'can'}" ng-click="vm.setDf('can')" no-busy-guard>Cancelled<span class="ta-chip__n">{{ vm.cans.length }}</span></button>
+        </div></div>
+      <!-- the chase: back, not booked in -->
+      <div class="ta-group ta-group--attn bko-group" ng-if="(vm.df === 'all' || vm.df === 'chase') && vm.chase.length">Back, not booked in<span>The next pilot can’t take it until it is</span></div>
+      <div ng-repeat="f in vm.chase track by f.id" ng-show="vm.df === 'all' || vm.df === 'chase'" class="ta-row bko-anchor bko-row--warn" id="bko-c-{{ f.id }}" ng-class="{'ta-row--open': vm.row === f.id, 'bko-row--flash': vm.flash === f.id}">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleRow(f)" aria-expanded="{{ vm.row === f.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="bko-when">{{ f._since }}<small>back</small></span>
+          <span class="bko-who"><span class="bko-who__top"><span class="bko-reg" ng-attr-style="{{ f._ac }}"><i></i>{{ f.plane.reg }}<small>{{ f.plane.type }}</small></span></span><span class="bko-who__crew">{{ f.crew_line }}{{ f._nudged ? ' · nudged ' + f._nudged : '' }}</span></span>
+          <span class="ta-pill {{ f._pillCls }}"><i class="fas {{ f.state.ic }}"></i>{{ f.state.w }}</span>
+          <i class="fas fa-chevron-down bko-chev"></i>
+        </button>
+        <div ng-if="vm.row === f.id" ng-include="'views/v2/mc_today/_flight.html'"></div>
+      </div>
+      <!-- booked in -->
+      <div class="ta-group bko-group" ng-if="(vm.df === 'all' || vm.df === 'in') && vm.fin.length">Booked in<span>{{ vm.finWords }}</span></div>
+      <div ng-repeat="x in vm.fin track by x._key" ng-show="vm.df === 'all' || vm.df === 'in'" class="ta-row" id="bko-d-{{ x._key }}" ng-class="{'ta-row--open': vm.drow === x._key, 'bko-row--flash': vm.flash === x._key}">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleDrow(x)" aria-expanded="{{ vm.drow === x._key ? 'true' : 'false' }}" no-busy-guard>
+          <span class="bko-when">{{ x._when }}<small>back</small></span>
+          <span class="bko-who"><span class="bko-who__top"><span class="bko-reg" ng-attr-style="{{ x._ac }}"><i></i>{{ x.plane.reg }}<small>{{ x.plane.type }}</small></span></span><span class="bko-who__crew">{{ x.crew_line }} · {{ x._flown }}</span></span>
+          <span class="ta-pill ta-pill--good"><i class="fas fa-check-circle"></i>Booked in</span>
+          <i class="fas fa-chevron-down bko-chev"></i>
+        </button>
+        <div class="ta-detail" ng-if="vm.drow === x._key">
+          <dl class="ta-facts ta-facts--3">
+            <div class="ta-fact"><dt>Off and on blocks</dt><dd>{{ x._off }} → {{ x._when }}</dd></div>
+            <div class="ta-fact"><dt>The flight</dt><dd>{{ x.kind_word }} · {{ x.route.words }}</dd></div>
+            <div class="ta-fact"><dt>Flown</dt><dd>{{ x._flown }} <small>{{ x._ldg }}</small></dd></div>
+            <div class="ta-fact"><dt>Booked in</dt><dd>{{ x._inAt }} <small>by {{ x._by }}</small></dd></div>
+          </dl>
+          <div class="ta-detail__foot" ng-if="vm.d.can.office"><button type="button" class="ta-btn" ng-click="vm.go('flights')" no-busy-guard><i class="fas fa-paper-plane"></i>Open it under Flights</button></div>
+        </div>
+      </div>
+      <!-- booked out, then cancelled -->
+      <div class="ta-group bko-group" ng-if="(vm.df === 'all' || vm.df === 'can') && vm.cans.length">Booked out, then cancelled</div>
+      <div ng-repeat="x in vm.cans track by x._key" ng-show="vm.df === 'all' || vm.df === 'can'" class="ta-row" id="bko-d-{{ x._key }}" ng-class="{'ta-row--open': vm.drow === x._key, 'bko-row--flash': vm.flash === x._key}">
+        <button type="button" class="ta-row__main" ng-click="vm.toggleDrow(x)" aria-expanded="{{ vm.drow === x._key ? 'true' : 'false' }}" no-busy-guard>
+          <span class="bko-when">{{ x._when }}<small>cancelled</small></span>
+          <span class="bko-who"><span class="bko-who__top"><span class="bko-reg" ng-attr-style="{{ x._ac }}"><i></i>{{ x.plane.reg }}<small>{{ x.plane.type }}</small></span></span><span class="bko-who__crew">{{ x.crew_line }}</span></span>
+          <span class="ta-pill ta-pill--muted"><i class="fas fa-ban"></i>Book-out cancelled</span>
+          <i class="fas fa-chevron-down bko-chev"></i>
+        </button>
+        <div class="ta-detail" ng-if="vm.drow === x._key">
+          <div class="bko-say"><i class="fas fa-ban"></i><div><b>It never flew.</b> Booked out at {{ x._out }}, cancelled at {{ x._when }} by {{ x._by }}: “{{ x.why }}”. The booking went back to “ready to book out”.</div></div>
+        </div>
+      </div>
+      <div class="bko-none" ng-if="!vm.fin.length && !vm.chase.length && !vm.cans.length"><i class="fas fa-check-circle"></i>Nothing here yet today.</div>
+      <div class="bko-foot" ng-if="vm.d.left_open && vm.d.left_open.count"><span><b>{{ vm.d.left_open.count }}</b> {{ vm.d.left_open.count === 1 ? 'book-out from an earlier day was' : 'book-outs from earlier days were' }} never booked in.</span><button type="button" class="ta-link" ng-if="vm.d.can.office" ng-click="vm.go('flights')" no-busy-guard>See them under Flights <i class="fas fa-arrow-right"></i></button></div>
+    </section>
+  </div>
+
+  <!-- a phone: the thing that most needs you, fixed at the bottom -->
+  <div class="ta-actionbar bko-actionbar" ng-if="vm.phone && vm.top && vm.d && !vm.isNew">
+    <span class="ta-actionbar__hint">{{ vm.top.hint }}</span>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.top.act === 'nudge'" ng-click="vm.openMsg(vm.top.f, 'bookin')" ng-disabled="vm.lost || !vm.top.f._canMsg" no-busy-guard><i class="fas fa-bell"></i>Nudge {{ vm.top.f._cap.first }}</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.top.act === 'look'" ng-click="vm.needGo({ flight_id: vm.top.f.id })" no-busy-guard><i class="fas fa-search-location"></i>Look into {{ vm.top.f.plane.reg }}</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.top.act === 'ring'" ng-click="vm.openMsg(vm.top.f)" no-busy-guard><i class="fas fa-phone"></i>Ring {{ vm.top.f._cap.first }}</button>
+  </div>
+
+  <div ng-if="vm.dlg" ng-include="'views/v2/mc_today/_dialogs.html'"></div>
+</main>

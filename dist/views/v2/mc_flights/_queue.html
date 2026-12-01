@@ -1,0 +1,179 @@
+<!-- one row of "Needs a look" (it): a split the recording disagrees with · impossible times · recorded twice · a split not quite right.
+     It opens in place, shows the evidence and the fix, and turns green ("done") until Done. -->
+<div class="ta-row fl-row" ng-class="{'ta-row--open': vm.open === it.key, 'fl-row--attn': it.waiting, 'fl-row--done': it.done, 'fl-row--kept': !it.done && !it.waiting}" data-row="{{ it.key }}" data-kind="{{ it.kind }}">
+  <button type="button" class="ta-row__main" ng-click="vm.toggle(it.key, it)" aria-expanded="{{ vm.open === it.key }}" no-busy-guard>
+    <span class="ta-row__lead">
+      <span class="ta-ic ta-ic--good" ng-if="it.done"><i class="fas fa-check"></i></span>
+      <span class="ta-ic" ng-if="!it.done" ng-class="{'ta-ic--warn': it.waiting && it.kind !== 'times', 'ta-ic--bad': it.kind === 'times', 'fl-ic--quiet': !it.waiting}"><i class="fas" ng-class="{'fa-cut': it.kind === 'split', 'fa-stopwatch': it.kind === 'times', 'fa-clone': it.kind === 'twin', 'fa-puzzle-piece': it.kind === 'half'}"></i></span>
+    </span>
+    <span class="ta-row__txt">
+      <span class="ta-row__title" ng-if="!it.done">{{ it.title }}</span>
+      <span class="ta-row__title" ng-if="it.done">{{ it.kind === 'split' ? 'It is one flight again' : it.kind === 'twin' ? 'Two records made one' : it.done.solo ? 'The second half is ' + it.done.who + '’s solo' : 'The split is put right' }}</span>
+      <span class="ta-row__sub" ng-if="!it.done">{{ it.sub }}</span>
+      <span class="ta-row__sub" ng-if="it.done">{{ it.a._crew }} · {{ it.done.one || (it.when.a + ' → ' + it.when.b) }}</span>
+    </span>
+    <span class="ta-row__meta">
+      <span class="ta-ac" style="{{ vm.colour(it.plane) ? '--ac: ' + vm.colour(it.plane) : '' }}" title="{{ it.reg }}">{{ it.reg }}<span ng-if="vm.acType(it.plane, it.a.type)">{{ vm.acType(it.plane, it.a.type) }}</span></span>
+      <span class="ta-row__date">{{ it.date | mcDay }}</span>
+      <span class="fl-row__pills">
+        <span class="ta-pill ta-pill--good" ng-if="it.done"><i class="fas" ng-class="{'fa-compress-alt': it.kind === 'split', 'fa-clone': it.kind === 'twin', 'fa-puzzle-piece': it.kind === 'half'}"></i>{{ it.kind === 'split' ? 'Split undone' : it.kind === 'twin' ? 'Merged' : 'Put right' }}</span>
+        <span ng-if="!it.done && it.kind === 'split'">
+          <span class="ta-pill ta-pill--muted" ng-if="it.x.dismissed"><i class="fas fa-bookmark"></i>Kept</span>
+          <span class="ta-pill ta-pill--warn" ng-if="!it.x.dismissed && it.x.review && it.x.review.action === 'flagged'"><i class="fas fa-flag"></i>Split past a warning</span>
+          <span class="ta-pill ta-pill--bad" ng-if="!it.x.dismissed && !it.x.can_unsplit"><i class="fas fa-lock"></i>Needs a hand edit</span>
+        </span>
+        <span class="ta-pill ta-pill--bad" ng-if="!it.done && it.kind === 'times'"><i class="fas fa-exclamation-circle"></i>Times can’t be right</span>
+        <span class="ta-pill ta-pill--{{ it.conf[0] }}" ng-if="!it.done && it.kind === 'twin'"><i class="fas fa-equals"></i>{{ it.conf[1] }}</span>
+        <span class="ta-pill ta-pill--warn" ng-if="!it.done && it.kind === 'half'"><i class="fas" ng-class="it.solo ? 'fa-user-friends' : 'fa-puzzle-piece'"></i>{{ it.solo ? 'Crew to check' : 'To put right' }}</span>
+      </span>
+    </span>
+    <span class="ta-row__end"><span class="fl-row__when" ng-class="{'fl-row__when--bad': it.when.bad}">{{ it.when.a }} → {{ it.when.b }}<small>{{ it.when.s }}</small></span></span>
+    <span class="ta-row__acts"><span class="fl-row__cta" ng-if="it.waiting">{{ it.kind === 'split' ? 'Review' : it.kind === 'times' ? 'Fix' : it.kind === 'twin' ? 'Compare' : 'Look' }}<i class="fas fa-chevron-down fl-row__go"></i></span><i class="fas fa-chevron-down fl-row__go" ng-if="!it.waiting"></i></span>
+    <i class="fas fa-chevron-down ta-row__chev"></i>
+  </button>
+
+  <div class="ta-detail fl-detail-wide" ng-if="vm.open === it.key">
+
+    <!-- ══ a split, done: the two halves close into one ══ -->
+    <div ng-if="it.done && it.kind === 'split'" class="ta-stack">
+      <div class="fl-join" aria-hidden="true"><span class="fl-join__half fl-join__half--a" style="--w: {{ it.done.w }}"></span><span class="fl-join__half fl-join__half--b"></span><span class="fl-join__label"><i class="fas fa-plane"></i>One flight · {{ it.done.one }}</span></div>
+      <dl class="ta-facts fl-facts"><div class="ta-fact"><dt>The whole flight</dt><dd>{{ it.done.one }} <small>take-off {{ it.done.tko }}, landing {{ it.done.ldg }}</small></dd></div><div class="ta-fact"><dt>The second half</dt><dd>Gone from every list <small>kept in the records<span ng-if="it.done.merge"> · merge <span class="ta-ref">#{{ it.done.merge }}</span></span></small></dd></div></dl>
+      <mc-effects items="it.done.fx"></mc-effects>
+      <div class="ta-note ta-note--warn" ng-repeat="w in it.done.warnings track by $index"><i class="fas fa-exclamation-triangle"></i><div>{{ w }}</div></div>
+      <div class="ta-detail__foot"><button type="button" class="ta-btn" ng-click="vm.replay(it.x.leg1_id)" no-busy-guard><i class="fas fa-play-circle"></i>Replay the whole flight</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.clear(it)" no-busy-guard><i class="fas fa-check"></i>Done</button></div>
+    </div>
+
+    <!-- ══ a split the recording disagrees with ══ -->
+    <div ng-if="!it.done && it.kind === 'split'" class="ta-stack">
+      <div class="fl-cmp" ng-if="it.cmp">
+        <div class="fl-cmp__lane"><span class="fl-cmp__k">Booked in as<small>two flights</small></span><div class="fl-cmp__track"><span class="fl-cmp__bar fl-cmp__bar--a" style="--w: {{ it.cmp.w1 }}">First half <small>{{ it.cmp.a }}</small></span><span class="fl-cmp__cut" style="--at: {{ it.cmp.w1 }}"><i class="fas fa-cut"></i></span><span class="fl-cmp__bar fl-cmp__bar--b">Second half <small>{{ it.cmp.b }}</small></span></div></div>
+        <div class="fl-cmp__lane"><span class="fl-cmp__k">The recording shows<small>{{ it.cmp.k }}</small></span><div class="fl-cmp__track">
+          <span class="fl-cmp__bar fl-cmp__bar--one fl-cmp__bar--{{ it.cmp.side }}" ng-if="it.cmp.v === 'phantom_airborne'"><i class="fas fa-plane"></i>One flight <small>{{ it.cmp.one }}</small></span><span class="fl-cmp__pin" ng-if="it.cmp.v === 'phantom_airborne'" style="--at: {{ it.cmp.at }}"></span>
+          <span class="fl-cmp__bar fl-cmp__bar--a fl-cmp__bar--one" ng-if="it.cmp.v === 'phantom_taxi' || it.cmp.v === 'hop_emitted'" style="--w: {{ it.cmp.w1 }}"><i class="fas fa-plane"></i>One flight <small>{{ it.cmp.a }}</small></span><span class="fl-cmp__bar fl-cmp__bar--ground" ng-if="it.cmp.v === 'phantom_taxi' || it.cmp.v === 'hop_emitted'"><i class="fas fa-road"></i>On the ground</span>
+          <span class="fl-cmp__bar fl-cmp__bar--ghost" ng-if="it.cmp.ghost"><i class="fas fa-question-circle"></i>{{ it.cmp.ghost }}</span>
+        </div></div>
+        <div class="fl-cmp__lane"><div class="fl-cmp__say"><i class="fas fa-satellite-dish"></i><span ng-bind-html="it.cmp.say"></span></div></div>
+      </div>
+      <div class="fl-two">
+        <div class="ta-panel" ng-repeat="L in it.legs track by $index" ng-init="f = L[0]">
+          <div class="ta-panel__hd">{{ L[1] }} <span class="ta-ref" ng-if="f">#{{ f.id }}</span><span class="ta-sp"></span><button type="button" class="ta-link" ng-if="f && f.recording" ng-click="vm.replay(f.id)" no-busy-guard>Replay <i class="fas fa-play-circle"></i></button></div>
+          <div class="fl-row__when" ng-if="f">{{ vm.W.hm(f._t.off) }} → {{ vm.W.hm(f._t.on) }}<small>{{ vm.legAir(f) }}</small></div>
+          <div class="fl-chips" ng-if="f"><span class="ta-pill ta-pill--{{ vm.legState(f)[0] }}"><i class="fas {{ vm.legState(f)[2] }}"></i>{{ vm.legState(f)[1] }}</span><span class="ta-pill ta-pill--{{ f._inv[0] }}" ng-if="f.invoice"><i class="fas {{ f._inv[2] }}"></i>{{ f.invoice.number }} · {{ f._inv[1] }}</span><span class="ta-pill ta-pill--solo" ng-if="f.training_records"><i class="fas fa-graduation-cap"></i>{{ f.training_records }} training record{{ f.training_records === 1 ? '' : 's' }}</span></div>
+          <div class="ta-muted" ng-if="f">{{ f._crew }}</div>
+        </div>
+      </div>
+      <div class="ta-note" ng-class="{'ta-note--warn': it.x.review.action === 'flagged'}" ng-if="it.x.review"><i class="fas" ng-class="it.x.review.action === 'flagged' ? 'fa-flag' : 'fa-bookmark'"></i><div ng-bind-html="vm.reviewNote(it.x)"></div></div>
+      <div class="ta-panel" data-slot="blockers" ng-if="!it.x.can_unsplit">
+        <div class="ta-panel__hd"><i class="fas fa-lock"></i>It can’t be put back together from here</div>
+        <ul class="fl-blockers"><li ng-repeat="k in it.x.blockers track by $index">{{ vm.blocker(k) }}</li></ul>
+        <p class="fl-say">Change the two flights by hand instead, and raise a credit note for what was paid.</p>
+        <div class="ta-detail__foot"><button type="button" class="ta-btn" ng-click="vm.edit(it.x.leg1_id)" no-busy-guard><i class="fas fa-pen"></i>Change the first half</button><button type="button" class="ta-btn" ng-click="vm.edit(it.x.leg2_id)" no-busy-guard><i class="fas fa-pen"></i>Change the second half</button></div>
+      </div>
+      <!-- the step in progress -->
+      <div class="fl-step" data-step="keep" ng-if="vm.act.key === it.key && vm.act.k === 'keep'">
+        <div class="fl-step__hd"><i class="fas fa-bookmark"></i>Keep it as two flights</div>
+        <p class="fl-say">Nothing changes on either flight. The pair leaves this list, and “Show the splits we kept” brings it back.</p>
+        <div class="ta-field"><label class="ta-label" for="fl-note-{{ it.key }}">A note for the record <em>(optional)</em></label><input class="ta-input" id="fl-note-{{ it.key }}" maxlength="500" ng-model="vm.act.note" placeholder="For example: checked with the instructor, it really was two flights"></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.act.msg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.act.msg }}</div></div>
+        <div class="fl-busy" ng-if="vm.act.step === 'busy'"><span class="ta-spin ta-spin--dark"></span>Saving…</div>
+        <div class="ta-detail__foot" ng-if="vm.act.step !== 'busy'"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.keepGo(it)" id="fl-keep-yes"><i class="fas fa-check"></i>Yes, keep it as two</button><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.actOff()" no-busy-guard>Not now</button></div>
+      </div>
+      <div class="fl-step" ng-if="vm.act.key === it.key && vm.act.k === 'undo' && vm.act.step === 'load'"><div class="fl-busy"><span class="ta-spin ta-spin--dark"></span>Working out what would change…</div></div>
+      <div class="fl-step" ng-if="vm.act.key === it.key && vm.act.k === 'undo' && vm.act.step === 'error'"><div class="ta-note ta-note--bad"><i class="fas fa-exclamation-circle"></i><div>{{ vm.act.msg }}</div></div><div class="ta-detail__foot"><button type="button" class="ta-btn" ng-click="vm.undo(it)" no-busy-guard><i class="fas fa-sync-alt"></i>Try again</button><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.actOff()" no-busy-guard>Not now</button></div></div>
+      <div class="fl-step" data-step="undo" ng-if="vm.act.key === it.key && vm.act.k === 'undo' && vm.act.step !== 'load' && vm.act.step !== 'error'">
+        <div class="fl-step__hd"><i class="fas fa-compress-alt"></i>Make it one flight again</div>
+        <div class="fl-delta" ng-if="vm.act.rows.length"><div class="fl-delta__row fl-delta__row--hd"><span>On the first half</span><span>Now</span><span></span><span>After</span></div><div class="fl-delta__row" ng-repeat="r in vm.act.rows track by $index" ng-class="{'fl-delta__row--same': r[1] === r[2]}"><span>{{ r[0] }}</span><s>{{ r[1] }}</s><i class="fas fa-arrow-right"></i><b>{{ r[2] }}</b></div></div>
+        <mc-effects items="vm.act.fx"></mc-effects>
+        <div class="ta-note ta-note--warn" ng-repeat="w in vm.act.warnings track by $index"><i class="fas fa-exclamation-triangle"></i><div>{{ w }}</div></div>
+        <div class="ta-field"><label class="ta-label" for="fl-unote-{{ it.key }}">A note for the record <em>(optional)</em></label><input class="ta-input" id="fl-unote-{{ it.key }}" maxlength="500" ng-model="vm.act.note" placeholder="For example: GPS glitch on the downwind leg"></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.act.msg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.act.msg }}</div></div>
+        <div class="fl-busy" ng-if="vm.act.step === 'busy'"><span class="ta-spin ta-spin--dark"></span>Putting the two halves together…</div>
+        <div class="ta-confirm" ng-if="vm.act.step === 'confirm'"><span><b>The first half becomes the whole flight, {{ it.cmp ? it.cmp.one : '' }},</b> and the second half is retired. This is saved straight away.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.undoBack()" no-busy-guard>Back</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.undoGo(it)" id="fl-undo-yes"><i class="fas fa-check"></i>Yes, make it one flight</button></div></div>
+        <div class="ta-detail__foot" ng-if="vm.act.step === 'preview'"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.undoAsk()" no-busy-guard><i class="fas fa-compress-alt"></i>Make it one flight</button><button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.actOff()" no-busy-guard>Not now</button></div>
+      </div>
+      <div class="ta-detail__foot" ng-if="vm.act.key !== it.key && (it.x.can_unsplit || !it.x.dismissed)">
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="it.x.can_unsplit" ng-click="vm.undo(it)" no-busy-guard><i class="fas fa-compress-alt"></i>Make it one flight again</button>
+        <button type="button" class="ta-btn" ng-if="!it.x.dismissed" ng-click="vm.keep(it)" no-busy-guard><i class="fas fa-bookmark"></i>Keep it as two flights</button>
+      </div>
+    </div>
+
+    <!-- ══ times that can't be right ══ -->
+    <div ng-if="it.kind === 'times'" class="ta-stack">
+      <div class="fl-strip" role="img" aria-label="The times as recorded">
+        <div class="fl-strip__bar"><span class="fl-strip__seg fl-strip__seg--bad"></span></div>
+        <div class="fl-strip__marks"><span class="fl-mark" ng-repeat="k in it.marks track by k.k" ng-class="{'fl-mark--bad': k.bad}"><span class="fl-mark__k">{{ k.t }}</span><span class="fl-mark__v">{{ k.v.a }}<small>{{ k.v.b }}</small></span></span></div>
+      </div>
+      <mc-effects items="it.fx"></mc-effects>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>These are the times exactly as they were recorded, to the second. ToAviate can’t tell which one is wrong, so it has not charged for this flight. It leaves this list by itself once the times agree; there is nothing to dismiss, so a broken record can never be hidden.</div></div>
+      <div class="ta-detail__foot"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.edit(it.x.plane_log_sheet_id)" no-busy-guard><i class="fas fa-wrench"></i>Fix the times</button><button type="button" class="ta-btn" ng-if="it.recording" ng-click="vm.replay(it.x.plane_log_sheet_id)" no-busy-guard><i class="fas fa-play-circle"></i>Read them off the recording</button></div>
+    </div>
+
+    <!-- ══ recorded twice, done ══ -->
+    <div ng-if="it.done && it.kind === 'twin'" class="ta-stack">
+      <div class="fl-join" aria-hidden="true"><span class="fl-join__half fl-join__half--a" style="--w: 50%"></span><span class="fl-join__half fl-join__half--b"></span><span class="fl-join__label"><i class="fas fa-plane"></i>One record · {{ it.done.one }}</span></div>
+      <mc-effects items="it.done.fx"></mc-effects>
+      <div class="ta-detail__foot"><span class="ta-muted"><span ng-if="it.done.merge">Merge <span class="ta-ref">#{{ it.done.merge }}</span> · </span>it is in “Changes made”.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.clear(it)" no-busy-guard><i class="fas fa-check"></i>Done</button></div>
+    </div>
+
+    <!-- ══ one flight, recorded twice ══ -->
+    <div ng-if="!it.done && it.kind === 'twin'" class="ta-stack">
+      <p class="fl-say"><b>{{ it.whoName }} booked this flight out and in by hand,</b> and the tracker made its own record of the same flight, which nobody claimed. They start {{ vm.W.gap(it.x.time_difference_seconds) }} apart on the same aircraft. Choose whose times and landings to believe.</p>
+      <div class="fl-vs" role="radiogroup" aria-label="Whose times to keep">
+        <button type="button" class="fl-vs__card" ng-class="{'fl-vs__card--on': vm.twinOf(it).src === 'manual'}" role="radio" aria-checked="{{ vm.twinOf(it).src === 'manual' }}" ng-click="vm.twinSrc(it, 'manual')" no-busy-guard><span class="fl-vs__dot"></span><span class="fl-vs__k"><i class="fas fa-user-edit"></i>{{ it.whoName }}’s record</span><span class="fl-vs__t">{{ vm.W.hm(it.a._t.off) }} → {{ vm.W.hm(it.a._t.on) }} · {{ it.a._block }}</span><span class="fl-vs__s">Typed at book-in · {{ it.a.recording ? 'recording on file' : 'no recording' }}</span></button>
+        <button type="button" class="fl-vs__card" ng-class="{'fl-vs__card--on': vm.twinOf(it).src === 'tracker'}" role="radio" aria-checked="{{ vm.twinOf(it).src === 'tracker' }}" ng-click="vm.twinSrc(it, 'tracker')" no-busy-guard><span class="fl-vs__dot"></span><span class="fl-vs__k"><i class="fas fa-satellite-dish"></i>The tracker’s record</span><span class="fl-vs__t">{{ vm.W.hm(it.b._t.off) }} → {{ vm.W.hm(it.b._t.on) }} · {{ it.b._block }}</span><span class="fl-vs__s">From GPS, to the second{{ it.x.has_flight_data_file ? ' · recording on file' : '' }}</span></button>
+      </div>
+      <div class="fl-delta"><div class="fl-delta__row fl-delta__row--hd"><span></span><span>{{ it.first }}’s</span><span></span><span>Tracker’s</span></div>
+        <div class="fl-delta__row" ng-repeat="r in vm.twinRows(it) track by r.l" ng-class="{'fl-delta__row--same': r.same}"><span>{{ r.l }}</span><b ng-if="r.kept === 'a'">{{ r.a }}</b><s ng-if="r.kept !== 'a'">{{ r.a }}</s><i class="fas" ng-class="r.same ? 'fa-equals' : 'fa-not-equal'"></i><b ng-if="r.kept === 'b'">{{ r.b }}</b><s ng-if="r.kept !== 'b'">{{ r.b }}</s></div>
+      </div>
+      <div class="ta-note"><i class="fas fa-info-circle"></i><div>What is in bold is kept. The pilot and the booking always come from the member’s record, and the recording always stays with the flight. A blank on one side is filled from the other.</div></div>
+      <div class="fl-busy" ng-if="vm.twinOf(it).loading"><span class="ta-spin ta-spin--dark"></span>Working out the money…</div>
+      <div class="ta-note ta-note--bad" ng-if="vm.twinOf(it).msg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.twinOf(it).msg }}</div></div>
+      <div ng-if="vm.twinOf(it).p && !vm.twinOf(it).loading" class="ta-stack">
+        <div class="fl-money"><div class="fl-money__row"><span>Charged for this flight now</span><b>{{ vm.twinOf(it).p.now | mcMoney }}</b></div><div class="fl-money__row"><span>With the {{ vm.twinOf(it).src === 'tracker' ? 'tracker’s' : 'member’s' }} times</span><b>{{ vm.twinOf(it).p.after | mcMoney }}</b></div><div class="fl-money__row fl-money__row--sum"><span>{{ vm.twinOf(it).p.diff > 0 ? it.whoName + ' owes' : vm.twinOf(it).p.diff < 0 ? it.whoName + ' was overcharged by' : 'Difference' }}</span><b>{{ vm.twinOf(it).p.abs ? (vm.twinOf(it).p.abs | mcMoney) : 'None' }}</b></div></div>
+        <label class="ta-toggle" ng-if="vm.twinOf(it).p.diff && !vm.twinOf(it).p.paid && vm.twinOf(it).p.inv"><input type="checkbox" class="ta-toggle__input" ng-model="vm.twin[it.key].upd"><span class="ta-toggle__txt"><span class="ta-toggle__t">Change the unpaid invoice to match</span><span class="ta-toggle__s">{{ vm.twinOf(it).p.inv.invoice_number || 'The invoice' }} becomes {{ vm.twinOf(it).p.after | mcMoney }}.</span></span><span class="ta-switch"></span></label>
+        <div class="ta-field" ng-if="vm.twinOf(it).p.diff && vm.twinOf(it).p.paid"><span class="ta-label">{{ vm.twinOf(it).p.inv.invoice_number || 'The invoice' }} is already paid. What about the {{ vm.twinOf(it).p.abs | mcMoney }}?</span>
+          <div class="ta-seg fl-seg2" role="radiogroup">
+            <button type="button" class="ta-seg__opt" ng-if="vm.twinOf(it).p.diff > 0" ng-class="{'ta-seg__opt--on': vm.twinOf(it).fin === 'new_invoice'}" role="radio" aria-checked="{{ vm.twinOf(it).fin === 'new_invoice' }}" ng-click="vm.twinFin(it, 'new_invoice')" no-busy-guard><i class="fas fa-file-invoice"></i>Send a new invoice</button>
+            <button type="button" class="ta-seg__opt" ng-if="vm.twinOf(it).p.diff < 0" ng-class="{'ta-seg__opt--on': vm.twinOf(it).fin === 'credit_account'}" role="radio" aria-checked="{{ vm.twinOf(it).fin === 'credit_account' }}" ng-click="vm.twinFin(it, 'credit_account')" no-busy-guard><i class="fas fa-piggy-bank"></i>Credit their account</button>
+            <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.twinOf(it).fin === 'waive'}" role="radio" aria-checked="{{ vm.twinOf(it).fin === 'waive' }}" ng-click="vm.twinFin(it, 'waive')" no-busy-guard><i class="fas fa-hand-holding-heart"></i>{{ vm.twinOf(it).p.diff > 0 ? 'Leave it uncharged' : 'Leave it' }}</button>
+          </div>
+        </div>
+        <div class="ta-note ta-note--warn" ng-repeat="w in vm.twinOf(it).p.warnings track by $index"><i class="fas fa-exclamation-triangle"></i><div>{{ w }}</div></div>
+      </div>
+      <div class="ta-field"><label class="ta-label" for="fl-tnote-{{ it.key }}">A note for the record <em>(optional)</em></label><input class="ta-input" id="fl-tnote-{{ it.key }}" maxlength="500" ng-model="vm.twin[it.key].note" placeholder="For example: the pilot logged the wrong landing time"></div>
+      <div class="fl-busy" ng-if="vm.act.key === it.key && vm.act.step === 'busy'"><span class="ta-spin ta-spin--dark"></span>Merging the two records…</div>
+      <div class="ta-confirm" ng-if="vm.act.key === it.key && vm.act.step === 'confirm'"><span><b>{{ vm.twinOf(it).src === 'tracker' ? 'The tracker’s times replace the member’s' : 'The member’s times are kept' }}, and one record is retired.</b> A merge can’t be taken back from here.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.twinBack()" no-busy-guard>Back</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.twinGo(it)" id="fl-twin-yes"><i class="fas fa-check"></i>Yes, merge them</button></div></div>
+      <div class="ta-detail__foot" ng-if="vm.act.key !== it.key"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.twinAsk(it)" ng-disabled="vm.twinOf(it).loading" no-busy-guard><i class="fas fa-clone"></i>Merge into one flight</button><button type="button" class="ta-btn" ng-click="vm.twinNo(it)" id="fl-twin-no"><i class="fas fa-not-equal"></i>They are two different flights</button></div>
+    </div>
+
+    <!-- ══ a split that is not quite right, done ══ -->
+    <div ng-if="it.done && it.kind === 'half'" class="ta-stack">
+      <mc-effects items="it.done.fx"></mc-effects>
+      <div class="ta-detail__foot"><button type="button" class="ta-btn" ng-if="it.b" ng-click="vm.edit(it.b.id)" no-busy-guard><i class="fas fa-pen"></i>Change this flight</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.clear(it)" no-busy-guard><i class="fas fa-check"></i>Done</button></div>
+    </div>
+
+    <!-- ══ a split that is not quite right ══ -->
+    <div ng-if="!it.done && it.kind === 'half'" class="ta-stack">
+      <p class="fl-say">{{ it.say }}</p>
+      <div class="fl-two">
+        <div class="ta-panel" ng-repeat="L in it.legs track by $index" ng-init="f = L[0]">
+          <div class="ta-panel__hd">{{ L[1] }} <span class="ta-ref" ng-if="f">#{{ f.id }}</span><span class="ta-sp"></span><button type="button" class="ta-link" ng-if="f && f.recording" ng-click="vm.replay(f.id)" no-busy-guard>Replay <i class="fas fa-play-circle"></i></button></div>
+          <div class="fl-row__when" ng-if="f">{{ vm.W.hm(f._t.off) }} → {{ vm.W.hm(f._t.on) }}<small>{{ vm.legAir(f) }}</small></div>
+          <div class="fl-chips" ng-if="f"><span class="ta-pill ta-pill--{{ vm.legState(f)[0] }}"><i class="fas {{ vm.legState(f)[2] }}"></i>{{ vm.legState(f)[1] }}</span><span class="ta-pill ta-pill--{{ f._inv[0] }}" ng-if="f.invoice"><i class="fas {{ f._inv[2] }}"></i>{{ f.invoice.number }} · {{ f._inv[1] }}</span></div>
+          <div class="ta-muted" ng-if="f">{{ f._crew }}</div>
+        </div>
+      </div>
+      <div class="fl-delta" ng-if="it.solo && it.b"><div class="fl-delta__row fl-delta__row--hd"><span>On the second half</span><span>Now</span><span></span><span>After</span></div>
+        <div class="fl-delta__row"><span>Crew</span><s>{{ it.b._crew }}</s><i class="fas fa-arrow-right"></i><b>{{ it.whoName }}, solo</b></div>
+        <div class="fl-delta__row"><span>Pilot in command</span><s>{{ it.b.crew.pic ? it.b.crew.pic.name : 'Nobody' }}</s><i class="fas fa-arrow-right"></i><b>{{ it.whoName }}</b></div>
+        <div class="fl-delta__row"><span>Training record</span><s>Not linked</s><i class="fas fa-arrow-right"></i><b>Linked to this half</b></div>
+      </div>
+      <div class="ta-note" ng-if="it.solo"><i class="fas fa-info-circle"></i><div>ToAviate puts most half-finished splits right by itself within 15 minutes: a missing second half, landing counts left on the wrong half. This kind is left to you because it says who was flying.</div></div>
+      <div class="ta-note" ng-if="!it.solo"><i class="fas fa-info-circle"></i><div>ToAviate puts this kind right by itself within 15 minutes or so. It is still here, so you can put it right now: it changes nothing about who flew or what was charged.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.act.key === it.key && vm.act.msg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.act.msg }}</div></div>
+      <div class="fl-busy" ng-if="vm.act.key === it.key && vm.act.step === 'busy'"><span class="ta-spin ta-spin--dark"></span>{{ it.solo ? 'Setting the crew…' : 'Putting it right…' }}</div>
+      <div class="ta-confirm" ng-if="vm.act.key === it.key && vm.act.step === 'confirm'"><span><b>{{ it.solo ? 'The second half becomes ' + it.whoName + ', solo.' : 'The split is put right as described above.' }}</b> It decides who flew, so ToAviate never does this by itself.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.actOff()" no-busy-guard>Back</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.halfGo(it)" id="fl-half-yes"><i class="fas fa-check"></i>{{ it.solo ? 'Yes, it was solo' : 'Yes, put it right' }}</button></div></div>
+      <div class="ta-detail__foot" ng-if="vm.act.key !== it.key"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.halfAsk(it)" no-busy-guard><i class="fas fa-user"></i>{{ it.solo ? 'Make the second half solo' : 'Put it right' }}</button><button type="button" class="ta-btn" ng-if="it.b" ng-click="vm.edit(it.b.id)" no-busy-guard><i class="fas fa-pen"></i>Change it by hand instead</button></div>
+    </div>
+  </div>
+</div>

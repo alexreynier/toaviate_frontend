@@ -1,0 +1,56 @@
+<!-- ═══ Manage Club v2 › Safety › People & posts (dashboard.v2.mc_safety_posts ?post, McSafetyPostsController) ═══
+     Design: safety.html page "People & posts" (safety-assurance.js SA.vPosts): a card per post (who holds it, since when, what it can do, what
+     is in their name today); Change asks first and shows what moves; "Who is told" switches; the organisation. -->
+<main class="ta-page sfy-page" data-e2e="sfy-posts">
+  <mc-bar icon="fa-user-shield" area="safety" title="People & posts" sub="Who holds which post, what each can do, and who is told" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div></div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.d && vm.st.loading && !vm.st.locked"><mc-skel n="3"></mc-skel></section>
+
+  <div class="sfy-contents" ng-if="vm.d && !vm.st.locked">
+    <div class="ta-note" ng-if="!vm.canChange"><i class="fas fa-lock"></i><div><b>Only the club’s admins choose who holds a post.</b> You can see who holds each one and what it can do.</div></div>
+    <div class="ta-note ta-note--warn" ng-if="vm.empty === 5"><i class="fas fa-user-shield"></i><div><b>Nobody holds a safety post yet.</b> Start with the safety manager: new reports go to them. One person can hold more than one post.</div></div>
+    <div class="sfy-posts">
+      <section class="ta-card sfy-post" ng-repeat="c in vm.cards track by c.key" ng-class="{'sfy-post--none': !c.h, 'sfy-flashbox': vm.flash === c.key}" id="sfy-post-{{ c.key }}" data-e2e="sfy-post-{{ c.key }}">
+        <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--warn': !c.h}"><i class="fas {{ c.ic }}"></i></span><div class="ta-card__ttl"><h3>{{ c.t }}</h3><p>{{ c.does }}</p></div></div>
+        <div class="sfy-post__who" ng-if="c.h"><span class="ta-av ta-av--member"><i class="fas fa-user"></i></span><div><b>{{ c.h.user.name }}</b><span>{{ c.h.since ? 'Since ' + vm.date(c.h.since) : 'Holds the post' }}{{ c.also ? ' · also ' + c.also : '' }}</span></div>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.canChange" ng-click="vm.hand(c)" no-busy-guard data-e2e="sfy-post-change"><i class="fas fa-exchange-alt"></i>Change</button></div>
+        <div class="sfy-post__who sfy-post__who--none" ng-if="!c.h"><span class="ta-av ta-av--member"><i class="fas fa-question"></i></span><div><b>Nobody</b><span>{{ c.gone ? c.gone.user.name + ' held it and has left the club. ' : '' }}{{ c.none }}</span></div>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.canChange" ng-click="vm.hand(c)" no-busy-guard><i class="fas fa-user-plus"></i>Choose</button></div>
+        <ul class="sfy-post__can"><li ng-repeat="x in c.can track by $index"><i class="fas fa-check"></i>{{ x }}</li></ul>
+        <div class="sfy-post__held" ng-if="c.h"><span class="ta-sec-k">In {{ c.h.user.name.split(' ')[0] }}’s name today</span><span class="ta-tag" ng-repeat="t in c.held track by $index"><i class="fas {{ t.ic }}"></i>{{ t.w }}</span><span class="ta-hint" ng-if="!c.held.length">Nothing open.</span></div>
+      </section>
+      <section class="ta-card" data-e2e="sfy-tell">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-bell"></i></span><div class="ta-card__ttl"><h3>Who is told</h3><p>Each switch saves as you flip it</p></div></div>
+        <div class="mc-switches" ng-if="vm.d.tell_ready !== false">
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.tell.sm" ng-change="vm.setTell('sm')" ng-disabled="!vm.canChange"><span class="ta-toggle__txt"><span class="ta-toggle__t">A new report: tell the safety manager</span><span class="ta-toggle__s">{{ vm.tell.sm ? (vm.smEmpty ? 'On, but nobody is the safety manager: nobody is emailed until somebody is. It waits on the worklist.' : 'By email, the moment a report is sent. An anonymous one names nobody.') : 'Off: it waits on the worklist until somebody looks.' }}</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.tell.am" ng-change="vm.setTell('am')" ng-disabled="!vm.canChange"><span class="ta-toggle__txt"><span class="ta-toggle__t">A risk scored high or extreme: tell the accountable manager</span><span class="ta-toggle__s">{{ vm.tell.am ? 'By email, when the score is saved.' : 'Off: they see it on the risk register.' }}</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.tell.owner" ng-change="vm.setTell('owner')" ng-disabled="!vm.canChange"><span class="ta-toggle__txt"><span class="ta-toggle__t">Remind the owner of an action</span><span class="ta-toggle__s">{{ vm.tell.owner ? 'A week before it is due, on the day, and each week it is late.' : 'Off: only the worklist shows it.' }}</span></span><span class="ta-switch"></span></label>
+        </div>
+        <p class="ta-hint" ng-if="vm.d.tell_ready === false">These switches arrive with the next update of the system.</p>
+      </section>
+    </div>
+
+    <section class="ta-card" data-e2e="sfy-org">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-building"></i></span><div class="ta-card__ttl"><h3>The organisation</h3><p>What the club is, in the CAA’s eyes</p></div></div>
+      <div class="sfy-two">
+        <div class="ta-field"><span class="ta-label">A training organisation?</span>
+          <div class="ta-seg" style="--seg-n:3" role="radiogroup" aria-label="Kind of organisation"><button type="button" class="ta-seg__opt" ng-repeat="o in vm.ORG track by o[0]" ng-class="{'ta-seg__opt--on': vm.org.type === o[0]}" role="radio" aria-checked="{{ vm.org.type === o[0] ? 'true' : 'false' }}" ng-click="vm.setOrg(o[0])" ng-disabled="!vm.canChange">{{ o[1] }}</button></div>
+          <span class="ta-hint">{{ vm.orgWords() }} It saves as you choose.</span></div>
+        <div class="ta-field" ng-if="vm.org.type !== 'none'"><label class="ta-label" for="sfy-org-ref">The CAA’s reference</label>
+          <div class="sfy-inline"><input class="ta-input" id="sfy-org-ref" ng-model="vm.orgRef" placeholder="For example: GBR.ATO.0412" ng-disabled="!vm.canChange" maxlength="100" autocomplete="off"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.canChange && vm.orgRef !== (vm.org.ref || '')" ng-click="vm.saveRef()"><i class="fas fa-check"></i>Save</button></div>
+          <span class="ta-hint">Printed at the top of the auditor’s view.</span></div>
+      </div>
+    </section>
+
+    <section class="ta-card" ng-if="vm.history.length" data-e2e="sfy-posthist">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>Changes of post holder</h3><p>Kept for good, with who made each change</p></div></div>
+      <div class="sfy-hist"><div class="sfy-pm__r" ng-repeat="h in vm.history track by $index"><span><b>{{ h.title }}</b>: {{ vm.nm(h.user) || 'Nobody' }}<small ng-if="h.by"> · chosen by {{ vm.nm(h.by) }}</small></span><span>{{ h.from ? vm.date(h.from) : '' }} → {{ h.to ? vm.date(h.to) : 'today' }}</span></div></div>
+    </section>
+    <div class="ta-note"><i class="fas fa-user-lock"></i><div><b>A post gives its holder the Safety pages and nothing else of Manage Club.</b> They don’t need to be a club admin. When somebody leaves a post they keep Safety only if they hold another post or are a club admin, and somebody whose membership has ended loses it.</div></div>
+  </div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

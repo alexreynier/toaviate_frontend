@@ -14,7 +14,7 @@
         <a ui-sref="dashboard.slot_search" class="sv2-btn sv2-btn--outline" title="Let the slot finder look for a free slot that suits you">
           <i class="fas fa-search"></i> Find a slot
         </a>
-        <button type="button" class="sv2-btn sv2-btn--waiting" ng-click="vm.openWaitingList()" no-busy-guard
+        <button type="button" class="sv2-btn sv2-btn--waiting" ng-show="!vm.noClub" ng-click="vm.openWaitingList()" no-busy-guard
                 title="{{ vm.isStaff ? 'Members waiting for a slot' : 'Ask to be called when a slot comes up' }}">
           <i class="fas fa-user-clock"></i> Waiting list
           <span class="sv2-badge" ng-show="vm.waitingBadge > 0">{{ vm.waitingBadge }}</span>
@@ -30,11 +30,12 @@
       </div>
     </div>
     <div class="sv2-bar__row sv2-bar__row--filters">
-      <div class="sv2-bar__filter" ng-show="vm.clubs.length > 1">
+      <div class="sv2-bar__filter" ng-show="vm.clubs.length > 1 || vm.staffClub">
         <span class="sv2-bar__label">Showing</span>
         <div class="sv2-clubs" role="group" aria-label="Clubs shown">
-          <button type="button" class="sv2-clubs__btn" ng-class="{'sv2-clubs__btn--on': !vm.clubFilter}" ng-click="vm.setClub(0)" no-busy-guard title="Every club you belong to">All clubs</button>
-          <button type="button" class="sv2-clubs__btn" ng-repeat="c in vm.clubs" ng-class="{'sv2-clubs__btn--on': vm.clubFilter === c.id}" ng-click="vm.setClub(c.id)" no-busy-guard title="Only {{ c.title }}">{{ c.title }}</button>
+          <button type="button" class="sv2-clubs__btn" ng-show="vm.clubs.length > 1" ng-class="{'sv2-clubs__btn--on': !vm.clubFilter}" ng-click="vm.setClub(0)" no-busy-guard title="Every club you belong to">{{ vm.staffClub ? 'Your clubs' : 'All clubs' }}</button>
+          <button type="button" class="sv2-clubs__btn" ng-repeat="c in vm.clubs" ng-class="{'sv2-clubs__btn--on': vm.clubFilter === c.id, 'sv2-clubs__btn--staff': c.staff}" ng-click="vm.setClub(c.id)" no-busy-guard
+                  title="{{ c.staff ? 'The club you chose in Manage Club. You work it as its super admin, as ToAviate staff.' : 'Only ' + c.title }}">{{ c.title }}<span class="sv2-clubs__staff" ng-if="c.staff"><i class="fas fa-shield-alt" aria-hidden="true"></i> as ToAviate staff</span></button>
         </div>
       </div>
       <span class="sv2-bar__tz" title="Booking times are shown and saved as the club's local time, whatever timezone your device is in."><i class="far fa-clock"></i> Times are club local time</span>
@@ -52,6 +53,16 @@
     <button type="button" class="sv2-match__x" ng-click="vm.dismissMatch()" no-busy-guard aria-label="Dismiss">×</button>
   </div>
 
+  <!-- ── ToAviate staff with no club of their own and none chosen yet ── -->
+  <div class="sv2-noclub" ng-if="vm.noClub" data-e2e="sv2-noclub">
+    <span class="sv2-noclub__icon"><i class="fas fa-shield-alt" aria-hidden="true"></i></span>
+    <div class="sv2-noclub__text">
+      <strong>Choose a club first</strong>
+      <span>You are not a member of any club. As ToAviate staff you can open any club: choose one on the Manage Club page and its scheduler opens here.</span>
+    </div>
+    <a class="sv2-btn sv2-btn--primary" ui-sref="dashboard.v2.mc_home">Choose a club</a>
+  </div>
+
   <!-- ── Load error ── -->
   <div class="sv2-error" ng-show="vm.error">
     <i class="fas fa-exclamation-triangle"></i>
@@ -64,7 +75,7 @@
   <div class="sv2-boot" ng-if="vm.booting" data-e2e="sv2-boot">
     <ta-runway text="Opening the scheduler…" steps="vm.bootSteps" step="vm.bootStep"></ta-runway>
   </div>
-  <div class="sv2-board" ng-class="{'sv2-board--loading': vm.loading}" ng-show="!vm.booting">
+  <div class="sv2-board" ng-class="{'sv2-board--loading': vm.loading}" ng-show="!vm.booting && !vm.noClub">
     <ta-scheduler data="vm.day" date="vm.date" days="vm.days" hide-on="vm.hideUnavailable" show-all="vm.showAll" mode="auto" api="vm.scheduler"
                   get-busy="vm.busyFor(date)"
                   on-date-change="vm.onDateChange(date)"

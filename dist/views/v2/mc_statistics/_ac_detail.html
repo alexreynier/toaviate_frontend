@@ -1,0 +1,34 @@
+<!-- An aircraft (or a type) opened in place (the mockup's acDetail): how its time went, what kind of flying, who flew it / its aircraft,
+     what it earned or made (by role) with "Enter the bill", then See the flights · Export · Open the aircraft. Inside .ta-detail. -->
+<div class="stt-in stt-in--2">
+  <div class="ta-panel"><div class="ta-panel__hd"><i class="fas fa-hourglass-half"></i>How its time went</div>
+    <div class="ta-note ta-note--info" ng-if="vm.D.usedNull"><i class="fas fa-clock"></i><div>How much of its time it flew needs the club’s opening hours. <button type="button" class="ta-link" ng-if="vm.canGo('dashboard.v2.mc_settings_hours')" ng-click="vm.openHours()" no-busy-guard>Set them</button></div></div>
+    <div class="stt-inc" ng-if="!vm.D.usedNull"><stt-kv rows="vm.D.time"></stt-kv></div>
+  </div>
+  <div class="ta-panel"><div class="ta-panel__hd"><i class="fas fa-layer-group"></i>What kind of flying</div>
+    <stt-split static="true" parts="vm.D.kinds" sm="true" label="Hours by kind"></stt-split>
+    <stt-ranks rows="vm.D.kindRanks"></stt-ranks>
+  </div>
+  <div class="ta-panel" ng-if="!vm.D.type"><div class="ta-panel__hd"><i class="fas fa-user-friends"></i>Who flew it<span class="ta-muted"> · {{ vm.plural(vm.D.pilotsN, 'member') }}</span></div>
+    <div class="stt-inc" ng-if="vm.D.pilots.length"><stt-ranks rows="vm.D.pilots"></stt-ranks></div>
+    <span class="ta-muted" ng-if="vm.D.pilotsMore">and {{ vm.D.pilotsMore }} more in the list of flights</span>
+    <span class="ta-muted" ng-if="!vm.D.pilots.length">Nobody yet.</span>
+    <div class="stt-inc" ng-if="vm.D.instr.length"><div class="ta-sec-k">Instructors on it</div><stt-ranks rows="vm.D.instr"></stt-ranks></div>
+  </div>
+  <div class="ta-panel" ng-if="vm.D.type"><div class="ta-panel__hd"><i class="fas fa-plane"></i>The {{ vm.D.regCount }} of this type</div>
+    <stt-ranks rows="vm.D.regs"></stt-ranks>
+    <button type="button" class="ta-link" ng-click="vm.setAcGroup('each')" no-busy-guard>Show each aircraft on its own <i class="fas fa-arrow-right"></i></button>
+  </div>
+  <div class="ta-panel" ng-if="vm.V.money"><div class="ta-panel__hd"><i class="fas fa-coins"></i>{{ vm.V.costs ? 'What it made' : 'What it earned' }}</div>
+    <stt-kv rows="vm.D.money"></stt-kv>
+    <div class="ta-note ta-note--warn" ng-if="vm.V.costs && vm.D.noBill"><i class="fas fa-file-invoice"></i><div>{{ vm.plural(vm.D.noBill, 'maintenance visit') }} in these days {{ vm.D.noBill === 1 ? 'has' : 'have' }} no bill entered, so “what it made” is too high.
+      <span class="stt-billed" ng-if="vm.V.bill"><button type="button" class="ta-link" ng-repeat="u in vm.D.unbilled" ng-click="vm.billAsk(u.visit, u.plane_id)" no-busy-guard>{{ u.t }}</button></span></div></div>
+    <div class="stt-inc" ng-if="vm.V.bill && vm.D.billed.length"><div class="ta-sec-k">Bills entered</div><span class="stt-billed"><button type="button" class="ta-link" ng-repeat="b in vm.D.billed" ng-click="vm.billAsk(b.visit, b.plane_id)" title="Change this bill" no-busy-guard>{{ b.t }}</button></span></div>
+    <p class="stt-means" ng-if="vm.V.costs">Before insurance, hangarage, finance and staff: ToAviate does not hold those. Fuel is only what pilots recorded at book-in.</p>
+  </div>
+</div>
+<div class="ta-detail__foot">
+  <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.behind(vm.D.key)" no-busy-guard><i class="fas fa-list"></i>See the {{ vm.plural(vm.D.n, 'flight') }}</button>
+  <button type="button" class="ta-btn" ng-click="vm.exportOne('behind', vm.D.key)" ng-disabled="vm.exporting" no-busy-guard><i class="fas" ng-class="vm.isExporting('behind', vm.D.key) ? 'fa-spinner fa-spin' : 'fa-download'"></i>Export {{ vm.D.type ? 'this type' : 'this aircraft' }}</button>
+  <button type="button" class="ta-btn ta-btn--quiet" ng-if="!vm.D.type && vm.canGo('dashboard.v2.mc_aircraft')" ng-click="vm.openAircraft(vm.D.a.plane_id)" no-busy-guard>Open {{ vm.D.ac.reg }}<i class="fas fa-arrow-right"></i></button>
+</div>

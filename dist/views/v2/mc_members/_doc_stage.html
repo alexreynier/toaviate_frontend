@@ -1,0 +1,114 @@
+<!-- one document: the scans, what was typed, the decision (member-docs.js docStage). Inside .mbr-doc2 (a card on a computer,
+     the sheet on a phone). Scope: dv (McMemberDocsController), vm (McMemberController). -->
+<div class="mbr-doc2__hd" ng-if="!vm.phone">
+  <span class="ta-ic ta-ic--lg" ng-class="{'ta-ic--warn': dv.q.state === 'check', 'ta-ic--good': dv.q.state === 'verified'}"><i class="fas {{ dv.q.ic }}"></i></span>
+  <div class="mbr-doc2__ttl"><h3>{{ dv.mode === 'add' ? 'Add ' + dv.what(dv.q.k) + ' for ' + vm.first : dv.q.name + (dv.q.em ? ' · ' + dv.q.em : '') }}</h3><p>{{ dv.mode === 'add' ? 'From the original ' + vm.first + ' handed you, or a copy they sent' : dv.q.has ? dv.line : 'Nothing uploaded' }}</p></div>
+  <span class="ta-pill ta-pill--{{ dv.q.st[0] }}" ng-if="dv.q.has"><i class="fas {{ dv.q.st[2] }}"></i>{{ dv.q.st[1] }}</span>
+  <span class="mbr-doc2__nav" ng-if="dv.nav && dv.q.has"><span>{{ dv.nav.at }} of {{ dv.nav.n }}</span><button type="button" class="ta-ib" ng-click="dv.open(dv.nav.prev)" title="Previous document" aria-label="Previous document" no-busy-guard><i class="fas fa-chevron-left"></i></button><button type="button" class="ta-ib" ng-click="dv.open(dv.nav.next)" title="Next document" aria-label="Next document" no-busy-guard><i class="fas fa-chevron-right"></i></button></span>
+</div>
+
+<!-- ═══ nothing uploaded: remind the member, or add it for them ═══ -->
+<div ng-if="!dv.q.has && dv.mode !== 'add'" class="ta-empty mbr-doc2__none"><span class="ta-empty__ic"><i class="fas {{ dv.q.ic }}"></i></span>
+  <h4>{{ dv.q.opt ? 'No differences training recorded' : vm.temp ? 'Nobody has added ' + dv.what(dv.q.k) + ' for ' + vm.first + ' yet' : vm.first + ' hasn’t added ' + dv.what(dv.q.k) + ' yet' }}</h4>
+  <p>{{ dv.q.opt ? 'It is only needed for aircraft that ask for it (tailwheel, retractable gear and the like). ' + vm.first + ' adds it in My Account, or you add it here.' : vm.temp ? vm.first + ' has no account yet, so they can’t add it themselves. When you have the original in front of you, add it for them: a photo or a PDF.' : 'Members add their own in My Account, with photos or a PDF of it. If ' + vm.first + ' is at the desk with the original, add it yourself.' }}</p>
+  <div class="mbr-doc2__nonebtns" ng-if="dv.can.write">
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="!dv.q.opt && !vm.temp" ng-click="vm.remind()"><i class="fas fa-paper-plane"></i>Remind {{ vm.first }}</button>
+    <button type="button" class="ta-btn" ng-if="dv.writes(dv.q.k)" ng-class="{'ta-btn--primary': vm.temp}" ng-click="dv.addOn()" no-busy-guard><i class="fas fa-upload"></i>Add it for {{ vm.first }}</button>
+  </div>
+</div>
+
+<!-- ═══ adding a document: the image first, then its details ═══ -->
+<div class="mbr-doc2__grid" ng-if="dv.mode === 'add'">
+  <div class="mbr-doc2__view" flow-init="{target: '/upload.php'}" flow-files-submitted="$flow.upload()" flow-file-success="$file.file_return = $message" flow-file-error="$file.file_return = $message || '{"success":false}'" flow-complete="dv.upDone($flow)">
+    <button type="button" class="ta-drop ta-drop--lg" flow-btn flow-drop ng-if="!dv.addImgs.length"><span class="ta-drop__ic"><i class="fas" ng-class="$flow.isUploading() ? 'fa-circle-notch fa-spin' : 'fa-cloud-upload-alt'"></i></span><h4>Drop a photo or a PDF here</h4><p>Or choose a file · JPG, PNG, HEIC or PDF · each page of a PDF becomes an image</p></button>
+    <div class="ta-note ta-note--good" ng-if="dv.addImgs.length"><i class="fas fa-check-circle"></i><div><b>{{ dv.addImgs.length === 1 ? '1 image' : dv.addImgs.length + ' images' }} ready.</b> {{ dv.addNames() }} <button type="button" class="ta-link" flow-btn>Add another</button></div></div>
+  </div>
+  <div class="mbr-doc2__side">
+    <div class="ta-note ta-note--info" ng-if="!dv.addImgs.length && dv.q.k !== 'differences'"><i class="fas fa-info-circle"></i><div>First the image, then its details. {{ vm.first }} is told by email that the club added it, and can still replace it in My Account.</div></div>
+    <div class="mbr-doc2__facts" ng-if="dv.addImgs.length || dv.q.k === 'differences'"><span class="ta-sec-k">The details, as on the document</span>
+      <div class="mbr-edit2" ng-include="'views/v2/mc_members/_doc_fields.html'"></div></div>
+    <div class="ta-note ta-note--bad" ng-if="dv.err"><i class="fas fa-exclamation-triangle"></i><div>{{ dv.err }}</div></div>
+    <div class="mbr-decide">
+      <button type="button" class="ta-btn ta-btn--primary mbr-decide__yes" ng-if="dv.addImgs.length || dv.q.k === 'differences'" ng-click="dv.addSave(true)"><span class="ta-cta__main"><i class="fas fa-check"></i>Save it as checked</span><span class="ta-cta__sub">You have the original in front of you</span></button>
+      <button type="button" class="ta-btn mbr-decide__no" ng-if="dv.addImgs.length || dv.q.k === 'differences'" ng-click="dv.addSave(false)">Save it, check it later</button>
+      <button type="button" class="ta-btn ta-btn--quiet" ng-click="dv.cancel()" no-busy-guard>Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ a document: the scans · the details · the decision ═══ -->
+<div class="mbr-doc2__grid" ng-if="dv.q.has && dv.mode !== 'add'">
+  <div class="mbr-doc2__view">
+    <div class="ta-docview__wait" ng-if="!dv.im() || dv.im().st === 'loading'"><i class="fas fa-spinner fa-spin"></i><span>Loading…</span></div>
+    <div class="mbr-unlock" ng-if="dv.im().st === 'pw'"><span class="ta-ic"><i class="fas fa-user-lock"></i></span><b>Your password, please</b><span>Personal documents ask for it again if you have been away from the screen for a while.</span>
+      <form class="mbr-unlock__f" ng-submit="dv.unlock()"><input class="ta-input" type="password" ng-model="dv.pw.v" placeholder="Your password" autocomplete="current-password" aria-label="Your password"><button type="submit" class="ta-btn ta-btn--primary" ng-disabled="dv.pw.busy" no-busy-guard>Show the scans</button></form>
+      <span class="ta-field__msg" ng-if="dv.pw.err">{{ dv.pw.err }}</span></div>
+    <div class="ta-note ta-note--bad" ng-if="dv.im().st === 'fail'"><i class="fas" ng-class="dv.im().locked ? 'fa-lock' : 'fa-exclamation-triangle'"></i><div>{{ dv.im().why }} <button type="button" class="ta-link" ng-if="!dv.im().locked" ng-click="dv.retry()" no-busy-guard>Try again</button></div></div>
+    <div ng-if="dv.im().st === 'ok'">
+      <div class="ta-empty" ng-if="!dv.im().list.length"><span class="ta-empty__ic"><i class="far fa-image"></i></span><h4>No image with it</h4><p ng-if="dv.writes(dv.q.k)">Add one from your side if you have the original.</p></div>
+      <div class="mbr-doc2__tools" ng-if="dv.im().list.length > 1"><span class="mbr-doc2__count"><i class="far fa-images"></i>{{ dv.im().list.length }} images</span>
+        <div class="ta-seg ta-seg--row mbr-doc2__mode" style="--seg-n:2" role="group" aria-label="How to show the images"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !dv.all}" ng-click="dv.all = false" aria-pressed="{{ !dv.all }}" no-busy-guard><i class="far fa-image"></i>One at a time</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': dv.all}" ng-click="dv.all = true" aria-pressed="{{ dv.all }}" no-busy-guard><i class="fas fa-th-large"></i>Side by side</button></div></div>
+      <div class="mbr-doc2__all" ng-if="dv.all && dv.im().list.length > 1"><button type="button" class="mbr-doc2__img mbr-doc2__img--sm" ng-repeat="p in dv.im().list" ng-click="dv.full($index)" title="View image {{ $index + 1 }} full screen" no-busy-guard><img ng-src="{{ p.url }}" alt="{{ dv.q.name }}, image {{ $index + 1 }}"><span class="mbr-doc2__n">{{ $index + 1 }} of {{ dv.im().list.length }}</span><span class="mbr-doc2__club" ng-if="p.club" title="Added by the club"><i class="fas fa-building"></i>Club</span></button></div>
+      <div class="mbr-doc2__frame" ng-if="!(dv.all && dv.im().list.length > 1) && dv.im().list.length">
+        <button type="button" class="mbr-doc2__img" ng-click="dv.full()" title="View full screen" aria-label="View the {{ vm.M.lc(dv.q.name) }} full screen" no-busy-guard><img ng-src="{{ dv.im().list[dv.page].url }}" alt="{{ dv.q.name }}"><span class="mbr-doc2__n" ng-if="dv.im().list.length > 1">{{ dv.page + 1 }} of {{ dv.im().list.length }}</span><span class="mbr-doc2__club" ng-if="dv.im().list[dv.page].club"><i class="fas fa-building"></i>Club</span><span class="mbr-doc2__zoom"><i class="fas fa-search-plus"></i><span class="ta-desk-only">Click to zoom</span><span class="ta-phone-only">Tap to zoom</span></span></button>
+        <button type="button" class="mbr-doc2__arrow mbr-doc2__arrow--l" ng-if="dv.im().list.length > 1" ng-click="dv.step(-1)" ng-disabled="dv.page <= 0" aria-label="Previous image" no-busy-guard><i class="fas fa-chevron-left"></i></button>
+        <button type="button" class="mbr-doc2__arrow mbr-doc2__arrow--r" ng-if="dv.im().list.length > 1" ng-click="dv.step(1)" ng-disabled="dv.page >= dv.im().list.length - 1" aria-label="Next image" no-busy-guard><i class="fas fa-chevron-right"></i></button>
+      </div>
+      <div class="mbr-doc2__bar">
+        <span class="mbr-doc2__pages" role="tablist" aria-label="Images" ng-if="dv.im().list.length > 1 && !dv.all"><button type="button" class="mbr-doc2__pg" ng-repeat="p in dv.im().list" ng-class="{'mbr-doc2__pg--on': $index === dv.page, 'mbr-doc2__pg--club': p.club}" ng-click="dv.page = $index" role="tab" aria-selected="{{ $index === dv.page }}" aria-label="Image {{ $index + 1 }}" no-busy-guard><img ng-src="{{ p.url }}" alt=""><span>{{ $index + 1 }}</span></button></span>
+        <span class="mbr-doc2__meta" ng-if="dv.im().list.length <= 1 || dv.all">Encrypted · shown here only</span>
+        <span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="dv.writes(dv.q.k)" ng-class="{'ta-btn--primary': dv.mode === 'up'}" ng-click="dv.upOn()" no-busy-guard><i class="fas fa-upload"></i>Add or replace</button>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="dv.im().list.length" ng-click="dv.full()" no-busy-guard><i class="fas fa-expand"></i>Full screen</button>
+      </div>
+      <span class="mbr-line mbr-doc2__prov" ng-if="dv.clubN"><i class="fas fa-building"></i> The club changed this document: {{ dv.doc.club_changes[0].by.name || 'the club' }} on {{ dv.doc.club_changes[0].at | mcDate }}. {{ vm.first }} was told.</span>
+    </div>
+    <!-- add an image from the club's side -->
+    <div class="mbr-up" ng-if="dv.mode === 'up'" flow-init="{target: '/upload.php'}" flow-files-submitted="$flow.upload()" flow-file-success="$file.file_return = $message" flow-file-error="$file.file_return = $message || '{"success":false}'" flow-complete="dv.upDone($flow)">
+      <div class="mbr-up__hd"><b>Add an image from your side</b><span>When {{ vm.first }} hands you the original, or sent a better copy by email.</span></div>
+      <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="What to do with it"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': dv.upMode !== 'repl'}" ng-click="dv.upMode = 'add'" role="radio" aria-checked="{{ dv.upMode !== 'repl' }}" no-busy-guard><i class="fas fa-plus"></i>Add to the {{ dv.q.n }} here</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': dv.upMode === 'repl'}" ng-click="dv.upMode = 'repl'" role="radio" aria-checked="{{ dv.upMode === 'repl' }}" no-busy-guard><i class="fas fa-exchange-alt"></i>Replace {{ dv.q.n > 1 ? 'all ' + dv.q.n : 'it' }}</button></div>
+      <button type="button" class="ta-drop ta-drop--row" flow-btn flow-drop><span class="ta-drop__ic"><i class="fas" ng-class="$flow.isUploading() || dv.busy ? 'fa-circle-notch fa-spin' : 'fa-cloud-upload-alt'"></i></span><span class="ta-drop__txt"><b>Drop a photo or a PDF here, or choose a file</b><small>JPG, PNG, HEIC or PDF · each page of a PDF becomes an image</small></span></button>
+      <span class="ta-hint">{{ dv.upMode === 'repl' ? vm.first + '’s images are kept with the document’s history, not deleted. ' : '' }}{{ vm.first }} is told by email that the club added to their {{ vm.M.lc(dv.q.name) }}.{{ dv.q.state === 'verified' ? ' The document goes back to “To check”.' : '' }}</span>
+      <div class="ta-note ta-note--bad" ng-if="dv.err"><i class="fas fa-exclamation-triangle"></i><div>{{ dv.err }}</div></div>
+      <div class="mbr-decide__btns"><button type="button" class="ta-btn" ng-click="dv.mode = null" no-busy-guard>Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="mbr-doc2__side">
+    <!-- what was typed, or correcting it -->
+    <div class="mbr-doc2__facts" ng-if="dv.mode !== 'edit'">
+      <div class="mbr-doc2__factshd"><span class="ta-sec-k">{{ dv.clubN && dv.doc.club_changes[dv.clubN - 1].action === 'club_added' ? 'The details' : 'What ' + vm.first + ' entered' }}</span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="dv.writes(dv.q.k)" ng-click="dv.editOn()" no-busy-guard><i class="fas fa-pen"></i>Correct</button></div>
+      <dl class="mbr-cmp"><div><dt>Name on the account</dt><dd>{{ vm.m._name }}</dd></div>
+        <div ng-repeat="r in dv.rows" ng-class="{'mbr-cmp--ov': r.was}"><dt>{{ r.t }}</dt><dd>{{ r.v }}</dd><span class="mbr-cmp__was" ng-if="r.was"><i class="fas fa-pen"></i>Corrected by {{ r.by || 'the club' }} · {{ vm.first }} entered <s>{{ r.was }}</s></span></div></dl>
+      <span class="ta-sec-k" ng-if="dv.q.state === 'check' && dv.can.check && dv.mode !== 'ask' && dv.seen()">It matches when</span>
+      <ul class="mbr-four" ng-if="dv.q.state === 'check' && dv.can.check && dv.mode !== 'ask' && dv.seen()"><li><i class="far fa-check-circle"></i><span>the name on it is <b>{{ vm.m._name }}</b></span></li><li><i class="far fa-check-circle"></i><span>its dates are the dates above</span></li><li><i class="far fa-check-circle"></i><span>it looks like the {{ dv.kindWord(dv.q.k) }} you have seen before</span></li><li><i class="far fa-check-circle"></i><span>you have seen the original</span></li></ul>
+    </div>
+    <div class="mbr-doc2__facts" ng-if="dv.mode === 'edit'"><span class="ta-sec-k">Correct the details</span>
+      <div class="mbr-edit2" ng-include="'views/v2/mc_members/_doc_fields.html'"></div>
+      <span class="ta-hint">Change only what is wrong, so the details say what the document says. {{ vm.first }} sees the change and is told by email; the earlier value and your name stay on the line.{{ dv.q.state === 'verified' ? ' The document goes back to “To check”.' : '' }}</span>
+      <div class="ta-note ta-note--bad" ng-if="dv.err"><i class="fas fa-exclamation-triangle"></i><div>{{ dv.err }}</div></div>
+      <div class="mbr-decide__btns"><button type="button" class="ta-btn" ng-click="dv.cancel()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="dv.save()"><i class="fas fa-check"></i>Save the correction</button></div>
+    </div>
+
+    <!-- the decision: only once the scans are on the screen (never beside a scan that could not be shown) -->
+    <div ng-if="dv.mode !== 'edit' && dv.can.check && dv.seen()">
+      <div class="mbr-decide mbr-decide--back" ng-if="dv.mode === 'ask'"><span class="ta-sec-k">What should {{ vm.first }} fix?</span>
+        <div class="ta-chips mbr-decide__why" role="radiogroup"><button type="button" class="ta-chip" ng-repeat="w in vm.docsD.reasons" ng-class="{'ta-chip--on': dv.reason === w.k}" ng-click="dv.reason = w.k" role="radio" aria-checked="{{ dv.reason === w.k }}" no-busy-guard>{{ w.t }}</button></div>
+        <div class="ta-field"><label class="ta-label" for="rev-note">A line for {{ vm.first }} <em>(optional)</em></label><textarea class="ta-textarea" id="rev-note" rows="2" maxlength="1000" placeholder="The expiry date is cut off in the photo" ng-model="dv.note"></textarea><span class="ta-hint">{{ vm.first }} gets an email saying what to fix and where to do it. It stays unchecked until then.</span></div>
+        <div class="mbr-decide__btns"><button type="button" class="ta-btn" ng-click="dv.mode = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="dv.ask()"><i class="fas fa-paper-plane"></i>Ask {{ vm.first }} to fix it</button></div>
+      </div>
+      <div class="mbr-decide mbr-decide--done" ng-if="dv.mode !== 'ask' && dv.q.state === 'verified'"><div class="mbr-decide__state"><span class="ta-ic ta-ic--good"><i class="fas fa-check"></i></span><div><b>Checked{{ dv.doc.checked.by.name ? ' by ' + dv.doc.checked.by.name : '' }}{{ dv.doc.checked.at ? ' on ' + (dv.doc.checked.at | mcDate) : '' }}</b><span>{{ dv.exp ? 'Valid until ' + dv.exp + '. ' + vm.first + ' is reminded before it runs out.' : 'Nothing on it expires.' }}</span></div></div>
+        <div class="mbr-decide__btns"><button type="button" class="ta-btn ta-btn--quiet" ng-click="dv.check(false)">Undo the check</button><button type="button" class="ta-btn" ng-click="dv.askOn()" no-busy-guard><i class="fas fa-reply"></i>Ask for a new one</button></div></div>
+      <div class="mbr-decide mbr-decide--wait" ng-if="dv.mode !== 'ask' && dv.q.state === 'asked'"><div class="mbr-decide__state"><span class="ta-ic"><i class="fas fa-reply"></i></span><div><b>You asked {{ vm.first }} to fix it on {{ dv.doc.asked.at | mcDate }}: {{ vm.M.lc(dv.reasonWord(dv.doc.asked.reason)) }}</b><span><span ng-if="dv.doc.asked.message">“{{ dv.doc.asked.message }}” </span>Waiting for {{ vm.first }} to upload a new one. You can also correct it or add the image yourself.</span></div></div>
+        <div class="mbr-decide__btns"><button type="button" class="ta-btn" ng-if="!vm.temp" ng-click="vm.remind()"><i class="fas fa-paper-plane"></i>Remind {{ vm.first }}</button><button type="button" class="ta-btn ta-btn--quiet" ng-click="dv.check(true)">It’s fine after all: mark as checked</button></div></div>
+      <div class="mbr-decide" ng-if="dv.mode !== 'ask' && dv.q.state === 'check'">
+        <button type="button" class="ta-btn ta-btn--primary mbr-decide__yes" ng-click="dv.check(true)"><span class="ta-cta__main"><i class="fas fa-check"></i>It matches: mark it checked</span><span class="ta-cta__sub">{{ dv.nextName ? 'Then the ' + dv.nextName + ' opens' : 'The last one to check' }}</span></button>
+        <button type="button" class="ta-btn mbr-decide__no" ng-click="dv.askOn()" no-busy-guard><i class="fas fa-reply"></i>Something’s different</button>
+        <span class="mbr-line mbr-decide__or" ng-if="dv.writes(dv.q.k)">A typo in the details? <b>Correct</b> it yourself. A poor photo and {{ vm.first }} is here? <b>Add or replace</b> the image.</span>
+      </div>
+    </div>
+    <span class="mc-rule" ng-if="!dv.can.check"><i class="fas fa-info-circle"></i>{{ dv.can.own ? 'These are your own documents: another admin checks them (only a club super admin may check their own).' : 'Admins and super admins check documents.' }}</span>
+  </div>
+</div>
+<span class="mc-rule mbr-doc2__lock" ng-if="!vm.phone && dv.q.has"><i class="fas fa-user-lock"></i>Personal documents ask for your password again if you have been away from the screen for a while.</span>

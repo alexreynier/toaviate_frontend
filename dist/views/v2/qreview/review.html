@@ -1,0 +1,116 @@
+<!-- ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+     The questionnaire review, v2 — mockups/manage-club/questionnaire-review.html (page "review"). QrvReviewController
+     (js/v2/qreview/qreview.js) · css/v2/questionnaire-review.css (qrv-) on ta-base + mc-core. The answers are _answers.html,
+     the rail _rail.html, the decision _decide.html (the card on a computer, the sheet on a phone), the dialogs _dialogs.html.
+     ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ -->
+<main class="ta-page qrv" ng-class="{'ta-page--has-bar': vm.load === 'ok'}" data-e2e="qrv">
+
+  <!-- ══════════ the bar (Manage Club's when opened from Courses, else the Instructor Dashboard's) ══════════ -->
+  <mc-bar ng-if="vm.club" icon="fa-clipboard-check" area="admin" title="{{ vm.barTitle() }}" sub="{{ vm.barSub() }}" back-label="{{ vm.backLabel() }}" on-back="vm.back()">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.load === 'ok'"><span class="mc-baracts"><button type="button" class="ta-btn" ng-click="vm.preview()" no-busy-guard><i class="fas fa-user-graduate" aria-hidden="true"></i><span>See it as {{ vm.r.student.first }} will</span></button></span></div>
+    <mc-needs ng-if="vm.load === 'ok' && vm.needs !== undefined" items="vm.needs" ok-text="{{ vm.needsOk() }}" on-go="vm.needGo(item)"></mc-needs>
+  </mc-bar>
+  <section class="ta-bar mc-bar" ng-if="!vm.club">
+    <div class="ta-bar__row">
+      <div class="ta-bar__title"><span class="ta-bar__icon"><i class="fas fa-clipboard-check" aria-hidden="true"></i></span><div><ins-tag text="Instructor Dashboard"></ins-tag><h2>{{ vm.barTitle() }}</h2><p ng-if="vm.barSub()">{{ vm.barSub() }}</p></div></div>
+      <a class="ta-back" href="" ng-click="$event.preventDefault(); vm.back()" aria-label="Back to {{ vm.backLabel() }}"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="ta-back__txt">{{ vm.backLabel() }}</span></a>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.load === 'ok'"><span class="mc-baracts"><button type="button" class="ta-btn" ng-click="vm.preview()" no-busy-guard><i class="fas fa-user-graduate" aria-hidden="true"></i><span>See it as {{ vm.r.student.first }} will</span></button></span></div>
+    <mc-needs ng-if="vm.load === 'ok' && vm.needs !== undefined" items="vm.needs" ok-text="{{ vm.needsOk() }}" on-go="vm.needGo(item)"></mc-needs>
+  </section>
+
+  <!-- ══════════ not the desk: loading, could not load, not yours ══════════ -->
+  <div class="ta-cols ta-cols--rail qrv-desk" ng-if="vm.load === 'loading'" aria-busy="true">
+    <div class="ta-stack"><section class="ta-card"><span class="ta-skel qrv-skel-h"></span><span class="ta-skel qrv-skel-l"></span></section><section class="ta-card"><mc-skel n="5"></mc-skel></section></div>
+    <aside class="ta-rail"><section class="ta-card"><mc-skel n="2"></mc-skel></section></aside>
+  </div>
+  <section class="ta-card" ng-if="vm.load === 'error'">
+    <mc-empty icon="fa-plug" title="The answers didn’t load" text="The connection dropped while the attempt was being read. Nothing you marked is lost: marks save one by one as you make them.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo" aria-hidden="true"></i>Try again</button></mc-empty>
+  </section>
+  <section class="ta-card" ng-if="vm.load === 'forbidden'">
+    <mc-empty icon="fa-user-lock" title="{{ vm.forbidTitle() }}" text="{{ vm.forbidText() }}">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.backToList()" no-busy-guard><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to Questionnaires</button></mc-empty>
+  </section>
+  <section class="ta-card" ng-if="vm.load === 'notfound' || vm.load === 'notsubmitted'">
+    <mc-empty icon="fa-inbox" title="{{ vm.load === 'notfound' ? 'This attempt isn’t here' : 'It hasn’t been sent in yet' }}" text="{{ vm.load === 'notfound' ? 'It may have been taken back or removed. Every attempt waiting for a review is on Questionnaires.' : 'It comes to the review list as soon as it is sent in.' }}">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.backToList()" no-busy-guard><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to Questionnaires</button></mc-empty>
+  </section>
+
+  <!-- ══════════ the desk ══════════ -->
+  <div class="ta-stack qrv-pg" ng-if="vm.load === 'ok'">
+    <mc-who rows="vm.who"></mc-who>
+
+    <!-- notes above the desk, when they apply -->
+    <div class="ta-note qrv-bo" ng-if="vm.bon" ng-class="vm.bon.ok ? 'ta-note--good' : 'ta-note--info'" role="region" aria-label="Back to the book-out">
+      <i class="fas" ng-class="vm.bon.ok ? 'fa-check-double' : 'fa-plane-departure'" aria-hidden="true"></i>
+      <div ng-if="!vm.bon.ok"><b>{{ vm.bon.b }}</b> Mark the written answers, then decide: only <b>Passed</b> clears the pre-solo questionnaire. The book-out form is kept as you left it.</div>
+      <div ng-if="vm.bon.ok"><b>{{ vm.bon.b }}</b> {{ vm.bon.t }}</div>
+      <button type="button" class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': vm.bon.ok}" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to the book-out</button>
+    </div>
+    <div class="ta-note ta-note--info" ng-if="vm.viewer() === 'other'"><i class="fas fa-info-circle" aria-hidden="true"></i><div>{{ vm.r.student.first }}’s own instructor is {{ vm.r.student.instructor.name }}. You can mark and decide: it is recorded under your name, and {{ vm.insFirst() }} sees it on {{ vm.r.student.first }}’s questionnaires.</div></div>
+    <div class="ta-note" ng-if="vm.viewer() === 'admin'"><i class="fas fa-eye" aria-hidden="true"></i><div><b>You are looking as an admin.</b> Marking and the decision are for the club’s instructors. An admin who is also an instructor does it as an instructor.</div></div>
+    <div class="ta-note" ng-if="vm.viewer() === 'staff'"><i class="fas fa-headset" aria-hidden="true"></i><div><b>You are looking as ToAviate staff</b>, to help the club. Marking and the decision stay with its instructors.</div></div>
+    <div class="ta-note" ng-if="vm.viewer() === 'self'"><i class="fas fa-user" aria-hidden="true"></i><div><b>This is your own attempt.</b> Another instructor of the club marks it and decides.</div></div>
+    <div class="ta-note" ng-if="vm.r.attempt.status === 'reviewed' && !vm.d.done && !vm.d.changing"><i class="fas fa-lock" aria-hidden="true"></i><div><b>Decided {{ vm.whenWord(vm.r.attempt.on) }} by {{ vm.r.attempt.by.name || 'an instructor' }}.</b> This is how the answers were marked; {{ vm.r.student.first }} has {{ vm.r.attempt.released ? 'had the result since then.' : 'not had the result yet.' }}</div></div>
+    <div class="ta-note ta-note--warn" ng-if="vm.d.changing"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div><b>You are changing a decision {{ vm.r.student.first }} has already seen.</b> Marks you change and the new decision reach them as soon as you record them. The history keeps both.</div></div>
+
+    <div class="ta-cols ta-cols--rail qrv-desk">
+      <div class="ta-stack">
+        <!-- ══════════ who and what, and why they were asked ══════════ -->
+        <section class="ta-card qrv-head">
+          <div class="qrv-head__who"><span class="ta-av ta-av--member ta-av--lg" title="Member"><i class="fas fa-user" aria-hidden="true"></i></span>
+            <div class="qrv-head__nm"><h3>{{ vm.r.student.name }}</h3><p>{{ vm.whatLine() }}</p></div>
+            <span class="qrv-head__st"><span class="ta-pill" ng-class="'ta-pill--' + vm.headPill().tone"><i class="fas {{ vm.headPill().icon }}" aria-hidden="true"></i>{{ vm.headPill().label }}</span></span></div>
+          <div class="qrv-head__q"><span class="ta-ic ta-ic--sm"><i class="fas fa-clipboard-list" aria-hidden="true"></i></span><b>{{ vm.r.questionnaire.title }}</b></div>
+          <div class="ta-panel qrv-why">
+            <div class="qrv-why__r"><i class="fas" ng-class="vm.r.why.timing === 'post' ? 'fa-flag-checkered' : 'fa-sign-in-alt'" aria-hidden="true"></i><span><b>{{ vm.whySlot() }}</b><span ng-if="vm.r.why.course && vm.r.why.attach.type !== 'course'"> · {{ vm.r.why.course.short || vm.r.why.course.title }}</span></span></div>
+            <div class="qrv-why__r qrv-why__r--key" ng-if="vm.pre()"><i class="fas fa-user-shield" aria-hidden="true"></i><span><b>A check before their first solo.</b> The book-out waits for an instructor’s Passed.</span></div>
+            <div class="qrv-why__r" ng-if="vm.r.why.set"><i class="fas" ng-class="vm.r.why.set.retake ? 'fa-redo' : 'fa-paper-plane'" aria-hidden="true"></i><span>{{ vm.whySet() }}<span ng-if="vm.r.why.set.message">: <q>{{ vm.r.why.set.message }}</q></span>{{ vm.whyDue() }}</span></div>
+            <div class="qrv-why__r" ng-if="vm.r.why.next"><i class="far fa-calendar-alt" aria-hidden="true"></i><span>{{ vm.whyNext() }}</span></div>
+          </div>
+          <dl class="ta-facts ta-facts--5">
+            <div class="ta-fact"><dt>Attempt</dt><dd>{{ vm.attNo() }} <small>· {{ vm.attNo() === 1 ? 'the first' : 'a retake' }}</small></dd></div>
+            <div class="ta-fact"><dt>Sent in</dt><dd>{{ vm.whenWord(vm.r.attempt.submitted_at) }}</dd></div>
+            <div class="ta-fact"><dt>Time taken</dt><dd>{{ vm.secsWord(vm.r.attempt.secs) }}<small ng-if="vm.r.questionnaire.time_guide"> · guide about {{ vm.r.questionnaire.time_guide }} min</small></dd></div>
+            <div class="ta-fact"><dt>Questions</dt><dd>{{ vm.sc.n }} <small>· {{ vm.sc.max ? vm.W.plural(vm.sc.max, 'point') : 'no points' }}</small></dd></div>
+            <div class="ta-fact"><dt>Pass mark</dt><dd><span ng-if="vm.r.questionnaire.pass_mark">{{ vm.r.questionnaire.pass_mark }}%</span><small ng-if="!vm.r.questionnaire.pass_mark && vm.noPts()">nothing to pass</small><span ng-if="!vm.r.questionnaire.pass_mark && !vm.noPts()">None <small>· your call</small></span></dd></div>
+          </dl>
+          <div class="qrv-prev" ng-if="vm.r.previous">
+            <div class="qrv-prev__r"><span class="ta-ic ta-ic--sm"><i class="fas fa-history" aria-hidden="true"></i></span>
+              <!-- its true state (final fix, 29 Nov 2026): one still waiting for review says so, never "Reviewed"; its number as its own review shows it -->
+              <span class="qrv-prev__t"><b>Attempt {{ vm.prevNo() }} · {{ vm.prevScore() }}</b><small>Sent in {{ vm.dayWord(vm.r.previous.submitted_at) }} · {{ vm.prevState() }}<span ng-if="vm.prevBy()"> by {{ vm.prevBy() }}</span><span ng-if="vm.r.previous.on"> {{ vm.dayWord(vm.r.previous.on) }}</span></small></span>
+              <span class="ta-pill" ng-class="vm.prevPill().tone" data-e2e="qrv-prev-pill"><i class="fas" ng-class="vm.prevPill().icon" aria-hidden="true"></i>{{ vm.prevPill().t }}</span></div>
+            <div class="bkg-quote" ng-if="vm.r.previous.notes">{{ vm.r.previous.notes }}<small>{{ vm.prevBy() || 'The instructor' }}’s notes to {{ vm.r.student.first }}</small></div>
+            <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.cmp" ng-change="vm.cmpSet()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Show last time’s answers beside these</span><span class="ta-toggle__s">Under each answer that was wrong last time, or has changed</span></span><span class="ta-switch"></span></label></div>
+          </div>
+        </section>
+
+        <!-- ══════════ before <first>'s first solo (the shared drawing) ══════════ -->
+        <prs-view ng-if="vm.pre() && vm.psRows" status="vm.ps" rows="vm.psRows" student="vm.r.student" course="{{ vm.r.why.course.short }}" acts="vm.psActs(row)" on-act="vm.psAct(row, act)" auth="vm.psAuth" flash="vm.psIn" data-e2e="qrv-ps">
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.brief && vm.opensStudent()" ng-click="vm.goBrief()" no-busy-guard><i class="fas fa-chalkboard" aria-hidden="true"></i>{{ vm.brief.t }}</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.opensStudent()" ng-click="vm.goRecord()" no-busy-guard><i class="fas fa-user-graduate" aria-hidden="true"></i>{{ vm.r.student.first }}’s record · Pre-solo</button>
+        </prs-view>
+        <prs-unset ng-if="vm.psUnset" mode="card" course="{{ vm.r.why.course.short }}" course-id="vm.r.why.course.id" student="vm.r.student" by="{{ vm.r.student.instructor.name }}" you="vm.viewer() === 'own'" can-set="vm.canSetReqs()"></prs-unset>
+
+        <!-- ══════════ the answers ══════════ -->
+        <div ng-include="'views/v2/qreview/_answers.html'"></div>
+      </div>
+      <aside class="ta-rail ta-rail--fit"><div class="ta-stack" ng-include="'views/v2/qreview/_rail.html'"></div></aside>
+    </div>
+
+    <!-- ══════════ phones: the score and the next step in the bar ══════════ -->
+    <div class="ta-actionbar ta-phone-only qrv-bar">
+      <span class="qrv-bar__sc" ng-if="!vm.noPts()"><span><b>{{ vm.numWord(vm.sc.got) }}</b> of {{ vm.numWord(vm.sc.max) }}</span><small>{{ vm.barWord() }}</small></span>
+      <span class="qrv-bar__sc" ng-if="vm.noPts()"><span><b>{{ vm.sc.n }}</b> answers</span><small>{{ vm.barWord() }}</small></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.canMark() && !vm.decided() && vm.sc.tomark" ng-click="vm.nextMark()" no-busy-guard><i class="fas fa-pen" aria-hidden="true"></i>Next to mark</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.canMark() && !vm.decided() && !vm.sc.tomark && !vm.d.saving && vm.noPts()" ng-click="vm.sheetOpen('read')" no-busy-guard><i class="fas fa-check" aria-hidden="true"></i>Mark it read</button>
+      <button type="button" class="ta-btn" ng-if="vm.canMark() && !vm.decided() && !vm.sc.tomark && !vm.d.saving && !vm.noPts()" ng-click="vm.sheetOpen('not_passed')" no-busy-guard><i class="fas fa-times" aria-hidden="true"></i>Not passed</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.canMark() && !vm.decided() && !vm.sc.tomark && !vm.d.saving && !vm.noPts()" ng-click="vm.sheetOpen('passed')" no-busy-guard><i class="fas fa-check-double" aria-hidden="true"></i>Passed</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.d.changing" ng-click="vm.sheet = true" no-busy-guard><i class="fas fa-gavel" aria-hidden="true"></i>Change the decision</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.d.changing && !(vm.deciding() && !vm.decided())" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ vm.from === 'brief' || vm.from === 'ready' ? 'Back' : vm.backLong() }}</button>
+    </div>
+  </div>
+
+  <div ng-include="'views/v2/qreview/_dialogs.html'" ng-if="vm.load === 'ok'"></div>
+</main>

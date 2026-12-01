@@ -1505,6 +1505,30 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   anyone. Code that MEASURES time off (minute-precise booking checks, vouchers, waiting list, Statistics' offered minutes, the Time off
   page's whole-day counts, the drawn segments) is not under it, so where an instructor's weekly hours reach past the club's opening
   hours a lesson in that edge can still be booked on a day that reads "not working".
+- **An aircraft hidden from the scheduler** (`club_planes.hidden_from_booking`; owner, 1 Dec 2026, final fix 10: the filter of
+  18 Feb was lost in a 6 Mar clean-up, so the switch saved and nothing read it). THE rule is `Bookings::shown_plane_sql($alias,
+  $from, $to, $keep_plane_id)` (returns `[sql, params]`; NULL = shown): a hidden aircraft is no scheduler row and is not offered
+  when choosing an aircraft, in both designs, EXCEPT it keeps its row for a period in which it has a booking (waiting list
+  included; no booking is ever invisible) and the form of a booking already on it still lists it. Never hand-write the
+  comparison. `Bookings::get_planes(…, $hidden_rule)`: `'rows'` (the feeds: `get_all_fast` and so `scheduler/v2/day`), `'pick'`
+  (`GET bookings/planes`, keeps `rented_id` = the edited booking's aircraft), null (`Bookings::add`'s own checks, unchanged).
+  Also under it: the classic slot search, `get_instructor_planes`, `SchedulerV2::club_planes($ids, $from, $to)`,
+  `Vouchers::find_available_slots`, `BookingOffers::suggestions`. The v2 day adds `aircraft[].hidden` (a row kept for its
+  booking: library `toaviate-scheduler.js` 1.3.9 says so on the row's tooltip and offers nothing new on it: no drag-select, no
+  drop of another aircraft's booking, no phone gaps) and `hidden_aircraft[]` (details only, never drawn, for the pages that read
+  the day for an aircraft's colour / model). The month's busy dots still count every booking. Both switch paths and McFleet's
+  card save / add bump `clubs.schedule_version` (`ScheduleDisplayTokens::increment_schedule_version`). The SERVER still accepts
+  a booking onto a hidden aircraft (the club's airworthiness policy decides, `aircraft_unavailable`): an open owner question.
+  Staff lists (fleet, maintenance, trackers, statistics, flights) keep every aircraft, marked hidden.
+- **An aircraft's display colour = `\DisplayColours::plane($row)`** (final fix 10b, 1 Dec 2026): its own SOLID colour,
+  `planes.colour` first, else `bg_colour`, alpha removed, as `#rrggbb` (`DisplayColours::hex`). It preferred `bg_colour`, the
+  25 % wash the v2 aircraft page stores beside the colour, so every colour chosen on v2 was drawn almost invisibly. Every v2
+  read goes through it (no hand copy of "bg_colour, else colour"); the classic calendar keeps reading its raw pair. A PERSON's
+  colour is `DisplayColours::person($row)` / `people()`: as stored, never through `plane()`. The v2 aircraft page takes any
+  colour: eight presets, a swatch holding the device's `<input type="color">` (directive `flt-colour-pick`, saved on `change`
+  only) and a hex field (Enter / leaving); stored as before (`colour` rgba 0.75, `bg_colour` rgba 0.25); McFleet refuses a
+  non-colour (`DisplayColours::storable`, `VALIDATION_ERROR` field `colour`); a quiet hint under 1.5 : 1 against the light or
+  night card.
 - **A solo still to record** (`Models\SoloToRecord`, no table): Send solo pressed, then the dual part booked in on its own. Read by
   `bookings/for_bookout` (`solo_to_record`, `can_record`), `bookings/v2/upcoming` (`solos_to_record`, after `declined`),
   `scheduler/v2/booking/{id}`, `instructor_dashboard/v2/summary` (`today[].solo_to_record`). Its v2 book-out opens set up as that solo

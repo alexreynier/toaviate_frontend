@@ -1,0 +1,48 @@
+<!-- PrsSheets (js/v2/presolo/presolo.js): the read-only medical and "Enter the result" (review-presolo.js medDlg / examDlg). Scope: the sheet's own (k, o, first). -->
+<div class="ta-dlg-scrim" ng-click="done()" ta-esc="done()">
+  <!-- ═══ the medical, read only ═══ -->
+  <div class="ta-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="prs-md-t" ng-if="k === 'medical'" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="done()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-heartbeat" aria-hidden="true"></i>Medical · read only</div>
+      <div class="ta-dlg__title" id="prs-md-t">{{ o.name || first }}</div><div class="ta-dlg__sub">From their medical records, as the pre-solo list shows it</div></div>
+    <div class="ta-dlg__body">
+      <mc-skel n="3" ng-if="loading"></mc-skel>
+      <div class="ta-note ta-note--warn" ng-if="!loading && err"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div>{{ err }}</div></div>
+      <dl class="ta-facts ta-facts--3" ng-if="m">
+        <div class="ta-fact"><dt>Class</dt><dd>{{ m.cls }} <small ng-if="m.auth">· {{ m.auth }}</small></dd></div>
+        <div class="ta-fact"><dt>Examined</dt><dd>{{ m.examined }}</dd></div>
+        <div class="ta-fact"><dt>Valid until</dt><dd>{{ m.until }} <span class="ta-pill" ng-class="m.expired ? 'ta-pill--bad' : 'ta-pill--good'"><i class="fas" ng-class="m.expired ? 'fa-times' : 'fa-check'" aria-hidden="true"></i>{{ m.expired ? 'Expired' : 'Valid' }}</span></dd></div>
+        <div class="ta-fact"><dt>Limitations</dt><dd>{{ m.lim }}</dd></div>
+      </dl>
+      <div class="ta-note ta-note--bad" ng-if="m && m.expired"><i class="fas fa-ban" aria-hidden="true"></i><div><b>It ran out on {{ m.ran | mcDay }}.</b> {{ first }} can fly with an instructor; they can’t fly solo until a new medical is on file. They are asked to add one from their Licences &amp; medical page.</div></div>
+      <p class="crs-line"><i class="fas fa-user-shield" aria-hidden="true"></i> Who can see this: {{ first }}, and the club’s instructors, admins and Head of Training. Opening the certificate itself asks for your password again, and every opening is written on their medical file.</p>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="done()" no-busy-guard>Close</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-click="cert()" ng-if="m" no-busy-guard><i class="fas fa-file-medical" aria-hidden="true"></i>Open the certificate</button></div>
+  </div>
+
+  <!-- ═══ Enter the result (admins) ═══ -->
+  <div class="ta-dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="prs-ex-t" ng-if="k === 'exam'" ng-click="$event.stopPropagation()">
+    <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="done()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-graduation-cap" aria-hidden="true"></i>Enter the result</div>
+      <div class="ta-dlg__title" id="prs-ex-t">{{ first }}’s {{ o.exam }} exam</div><div class="ta-dlg__sub">Recorded on their record, Exams &amp; forms: admins enter exam results</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-grid-2">
+        <div class="ta-field"><label class="ta-label" for="prs-pct">Result</label>
+          <div class="prs-pct"><input class="ta-input" id="prs-pct" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="e.g. 82" ng-model="x.pct" ng-model-options="{ allowInvalid: true }"><span aria-hidden="true">%</span></div>
+          <span class="ta-hint" ng-if="o.pass != null">The pass mark is {{ o.pass }}%</span></div>
+        <div class="ta-field"><span class="ta-label" id="prs-day-l">Sat on</span>
+          <div class="ta-chips" role="group" aria-labelledby="prs-day-l"><button type="button" class="ta-chip" ng-repeat="d in days" ng-class="{'ta-chip--on': x.day === d[0] && !x.other}" aria-pressed="{{ x.day === d[0] && !x.other ? 'true' : 'false' }}" ng-click="pickDay(d[0])" no-busy-guard>{{ d[1] }}</button></div>
+          <ta-date-picker ng-model="x.other" ng-change="otherDay()" options="dayOpts" block="true" format="short" placeholder="Another day"></ta-date-picker></div>
+      </div>
+      <div class="ta-note ta-note--warn" ng-if="x.pct !== '' && x.pct != null && !okPct()"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div>A result is a percentage from 0 to 100.</div></div>
+      <div class="ta-note ta-note--good" ng-if="okPct() && isPass()"><i class="fas fa-check-circle" aria-hidden="true"></i><div><b>{{ num() }}%: a pass.</b><span ng-if="o.pass != null"> The pass mark is {{ o.pass }}%.</span></div></div>
+      <div class="ta-note ta-note--bad" ng-if="okPct() && !isPass()"><i class="fas fa-times-circle" aria-hidden="true"></i><div><b>{{ num() }}%: below the {{ o.pass }}% pass mark.</b> It is recorded, and the requirement stays not met.</div></div>
+      <mc-delta rows="delta()" mod="stack" title="What this does" ng-if="okPct()"></mc-delta>
+      <mc-effects items="fx" ng-if="okPct()"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="err"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div>{{ err }}</div></div>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="done()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="save()" ng-disabled="!okPct() || busy"><i class="fas fa-check" aria-hidden="true"></i>Save the result</button></div>
+  </div>
+</div>

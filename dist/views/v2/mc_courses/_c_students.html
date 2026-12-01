@@ -1,0 +1,115 @@
+<!-- One course › Students (course-students.js tStudents): enrolment, an instructor per student, fees, finish / leave; how students get on it. -->
+<section class="ta-card" ng-if="!vm.st && !vm.stErr"><mc-skel n="4"></mc-skel></section>
+<section class="ta-card" ng-if="vm.stErr"><mc-empty icon="fa-exclamation-triangle" title="The students could not be read" text="{{ vm.stErr }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.loadStudents()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+<section class="ta-card" ng-if="vm.st && !vm.st.ready"><mc-empty icon="fa-user-graduate" title="Enrolment is not set up yet" text="Students on a course arrive with the update that brings enrolment. Until then a student is on a course because a booking or a record names it."></mc-empty></section>
+
+<div class="crs-contents" ng-if="vm.st && vm.st.ready">
+  <div class="ta-note" ng-if="vm.c.checkout_type"><i class="fas fa-plane"></i><div><b>Finishing this course checks a pilot out on the {{ vm.c.checkout_type }}.</b> Their instructor finishes it in the debrief of the last lesson; “Mark as finished” here is for putting a record right. From then they can hire it on their own while a dual flight still in date counts for it. <a class="ta-link" ui-sref="dashboard.v2.mc_courses({ tab: 'solo_hirers' })">Solo hirers <i class="fas fa-arrow-right"></i></a></div></div>
+  <mc-tiles items="vm.stiles" cls="crs-stiles"></mc-tiles>
+
+  <!-- have a record on it, not enrolled -->
+  <section class="ta-card crs-loose" aria-label="Have a record on it, not enrolled" ng-if="vm.st.loose.length">
+    <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--warn"><i class="fas fa-user-clock"></i></span><div class="ta-card__ttl"><h3>Have a record on it, not enrolled</h3><p>A lesson was filed on {{ vm.c.short }} for them without a booking on the course, which would have enrolled them.</p></div>
+      <span class="ta-card__right" ng-if="vm.m && vm.c.offered"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.enrolLoose(vm.st.loose)" ng-disabled="vm.busy"><i class="fas fa-user-plus"></i>Enrol {{ vm.st.loose.length > 1 ? 'all ' + vm.st.loose.length : 'them' }}</button></span></div>
+    <div class="crs-chks"><div class="crs-chk" ng-repeat="r in vm.st.loose"><span class="ta-ic ta-ic--warn"><i class="fas fa-user"></i></span>
+      <span class="crs-chk__txt"><b>{{ r.name }}</b><span>{{ vm.K.plural(r.records, 'lesson') }} filed<span ng-if="r.last"> · last flown {{ r.last | mcDay }}</span><span ng-if="r.by"> with {{ r.by.name || r.by }}</span></span></span>
+      <span class="crs-chk__acts" ng-if="vm.m && vm.c.offered"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.enrolLoose([r])" ng-disabled="vm.busy">Enrol</button></span><span ng-if="!(vm.m && vm.c.offered)"></span></div></div>
+  </section>
+
+  <section class="ta-list crs-students" aria-label="Students on the course">
+    <div class="ta-list__tools"><div class="crs-tools">
+      <div class="ta-chips" role="group" aria-label="Show"><button type="button" class="ta-chip" ng-repeat="k in vm.schips() track by k[0]" ng-class="{'ta-chip--on': vm.sf === k[0], 'ta-chip--attn': k[0] === 'noins'}" ng-click="vm.sf = k[0]; vm.stu = null" no-busy-guard>{{ k[1] }}<span class="ta-chip__n">{{ vm.scnt(k[0]) }}</span></button></div>
+      <label class="ta-search crs-find" ng-if="vm.roster.length > 8"><i class="fas fa-search"></i><input type="search" id="crs-sq" placeholder="Find a student" ng-model="vm.sq" aria-label="Find a student"></label>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.m && vm.c.offered" ng-click="vm.openDlg('enrol')" no-busy-guard><i class="fas fa-user-plus"></i>Enrol students</button></div></div>
+    <div class="ta-note ta-note--warn mc-flush" ng-if="!vm.c.offered"><i class="fas fa-pause-circle"></i><div><b>{{ vm.c.short }} is no longer offered</b>, so nobody new can be enrolled. The students on it carry on.</div></div>
+    <div class="ta-list__cols"><span></span><span>Student</span><span>Instructor</span><span>Lessons signed off</span><span>Course hours</span><span>Before the course</span><span class="crs-late">Last flown</span><span></span></div>
+    <div class="ta-row" ng-repeat="r in vm.sshown() track by r.enrolment_id" ng-class="{'ta-row--open': vm.stu === r.enrolment_id}">
+      <button type="button" class="ta-row__main" ng-click="vm.stuToggle(r)" aria-expanded="{{ vm.stu === r.enrolment_id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic"><i class="fas fa-user"></i></span></span>
+        <span class="ta-row__txt crs-nm"><b>{{ r.name }}</b><span class="crs-sub">{{ vm.stuSub(r) }}</span></span>
+        <span class="ta-row__meta">
+          <span class="crs-cell" data-l="Instructor"><span class="crs-ins" ng-if="r.instructor"><span class="ta-av ta-av--sm" ng-attr-style="{{ r.instructor.colour ? '--av:' + r.instructor.colour : undefined }}">{{ r.instructor.initials }}</span>{{ r.instructor.name.split(' ')[0] }}</span><span class="crs-quiet" ng-if="!r.instructor">Nobody yet</span></span>
+          <span class="crs-cell crs-cell--bar" data-l="Signed off"><b>{{ r.signed }} of {{ r.of }}</b><span class="ta-meter" ng-class="{'ta-meter--good': r.status === 'finished'}"><span class="ta-meter__bar" ng-attr-style="--v:{{ vm.pct(r) }}%"></span></span></span>
+          <span class="crs-cell" data-l="Hours"><b>{{ vm.K.hm(r.minutes) }}</b><span ng-if="vm.c.minimum_hours">of {{ vm.c.minimum_hours }} h</span></span>
+          <span class="crs-cell" data-l="Before the course"><span class="crs-quiet" ng-if="!r.pre || !r.pre.of">—</span><span class="ta-pill ta-pill--good" ng-if="r.pre.of && r.pre.done >= r.pre.of"><i class="fas fa-check"></i>Done</span><span class="ta-pill ta-pill--warn" ng-if="r.pre.of && r.pre.done < r.pre.of"><i class="fas fa-hourglass-half"></i>{{ r.pre.done }} of {{ r.pre.of }}</span></span>
+          <span class="crs-cell crs-late" data-l="Last flown"><b>{{ r.last_flown ? (r.last_flown | mcDay) : '—' }}</b></span>
+        </span>
+        <span class="ta-row__end"><i class="fas fa-chevron-down ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.stu === r.enrolment_id">
+        <div class="crs-sfacts"><span><span class="ta-pill ta-pill--good" ng-if="r.status === 'finished' && r.finished_skill_test_id > 0"><i class="fas fa-flag-checkered"></i>Completed by the skill test</span><span class="ta-pill ta-pill--{{ vm.K.STU[r.status][0] }}" ng-if="!(r.status === 'finished' && r.finished_skill_test_id > 0)"><i class="fas {{ vm.K.STU[r.status][2] }}"></i>{{ vm.K.STU[r.status][1] }}</span></span><span>{{ vm.sinceLine(r) }}</span>
+          <span ng-if="r.pre.of && r.status === 'on'">Before the course: {{ r.pre.done >= r.pre.of ? 'everything done' : (r.pre.of - r.pre.done) + ' still to do' }}</span></div>
+        <div class="ta-field" ng-if="r.status === 'on' && vm.m"><label class="ta-label" for="crs-sins-{{ r.enrolment_id }}">Their instructor</label>
+          <mc-pick ng-model="vm.stuIns[r.enrolment_id]" list="vm.teachers" pick-id="crs-sins-{{ r.enrolment_id }}" none="Nobody yet" placeholder="Nobody yet" noun="instructor" icon="fa-user" on-change="vm.setIns(r, value)"></mc-pick>
+          <span class="ta-hint">Their bookings start with this instructor, who sees them under My students. Any instructor who teaches {{ vm.c.short }} can still fly with them.</span></div>
+        <div class="crs-feeline crs-examline" ng-if="vm.d.exams.length && r.status === 'on' && vm.m"><span class="ta-ic" ng-class="{'ta-ic--good': r._ex.all}"><i class="fas fa-file-signature"></i></span>
+          <span class="crs-chk__txt"><b>{{ r._ex ? r._ex.t : 'Written exams' }}</b><span>{{ r._ex ? r._ex.s : 'A result is entered on the student, when they sit it here or bring proof of one sat elsewhere. A pass ticks the course’s exam requirements.' }}</span></span>
+          <span class="crs-chk__acts"><mct-exam-result user-id="{{ r.user_id }}" course-id="{{ vm.cid }}" club-id="{{ vm.club }}" first="{{ r.name }}" label="Enter an exam result" on-saved="vm.loadStudents()"></mct-exam-result></span></div>
+        <!-- the student's skill test line (28 Nov 2026 build, package skilltests; mounted by the foundation, CONTRACT §7.3-13) — draws
+             nothing until the directive exists -->
+        <crs-st-line class="crs-contents" club-id="vm.club" course-id="vm.cid" student="r" mode="course" on-see="vm.setTab('req')" on-changed="vm.loadStudents()"></crs-st-line>
+        <div class="crs-feeline" ng-repeat="f in r.fees track by f.id"><span class="ta-ic" ng-class="{'ta-ic--good': f.status === 'charged', 'ta-ic--info': f.status === 'pending'}"><i class="fas" ng-class="f.status === 'pending' ? 'fa-hourglass-half' : 'fa-receipt'"></i></span>
+          <span class="crs-chk__txt"><b>Enrolment fee · {{ f.title }} {{ vm.K.money(f.amount) }}</b><span>{{ vm.feeWords(f) }}</span></span>
+          <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-if="f.invoice && vm.canInvoice()" ng-click="vm.invoice(f)" no-busy-guard>Invoice</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.refund_fee && f.status === 'charged'" ng-click="vm.refund(r, f)" no-busy-guard>Refund…</button></span>
+          <div class="crs-confirm" ng-if="vm.ask === 'fee:' + f.id"><div class="ta-confirm ta-confirm--inline"><span>Refund {{ vm.K.money(f.amount) }} to {{ r.name }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.refund(r, f)" ng-disabled="vm.busy">Refund it</button></div>
+            <span class="crs-line" ng-if="vm.feePlan && vm.feePlanFor === f.id" data-e2e="crs-refund-plan">{{ vm.feePlan.words }}</span>
+            <span class="crs-line" ng-if="!(vm.feePlan && vm.feePlanFor === f.id)">It goes back the way it was paid: to the card, to their account credit, or as a credit against invoice {{ f.invoice ? f.invoice.number : '' }}.</span>
+            <span class="crs-line">An admin, a super admin or Accounting staff can refund it, once their instructor and management have agreed.</span></div>
+        </div>
+        <div class="ta-detail__foot">
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.records(r)" no-busy-guard><i class="fas fa-folder-open"></i>Student records</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.m && r.status === 'on'" ng-click="vm.finish(r)" ng-disabled="vm.busy"><i class="fas fa-flag-checkered"></i>Mark as finished</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.m && r.status === 'on'" ng-click="vm.leave(r)" no-busy-guard><i class="fas fa-sign-out-alt"></i>Take off the course</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.m && r.status !== 'on'" ng-click="vm.backOn(r)"><i class="fas fa-undo"></i>Put back on the course</button></div>
+        <div class="crs-confirm" ng-if="vm.ask === 'fin:' + r.enrolment_id"><div class="ta-confirm ta-confirm--inline"><span>{{ vm.finMsg || 'Some of the finishing requirements are still open.' }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.finish(r, true)" ng-disabled="vm.busy">Mark as finished anyway</button></div>
+          <span class="crs-line"><span ng-repeat="o in vm.finOpen">{{ o.name }}{{ $last ? '' : ' · ' }}</span>. Finishing is your call: it is recorded with your name.</span></div>
+        <div class="crs-confirm" ng-if="vm.ask === 'stu:' + r.enrolment_id"><div class="ta-confirm ta-confirm--inline"><span>Take {{ r.name }} off {{ vm.c.short }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.leave(r)">Take them off</button></div>
+          <span class="crs-line">Their records stay. The course leaves “Your courses” on their Training page<span ng-if="vm.st.syllabus_readers === 'enrolled'">, they can no longer read its syllabus,</span> and bookings stop suggesting its next lesson.<span ng-if="vm.hasCharged(r)"> The enrolment fee is not refunded by this: refund it above if that is agreed.</span></span></div>
+      </div>
+    </div>
+    <div class="crs-nomatch" ng-if="!vm.sshown().length"><span ng-if="vm.roster.length">{{ vm.sq ? 'No student matches “' + vm.sq + '”.' : 'Nobody here.' }}</span><span ng-if="!vm.roster.length"><b>Nobody is enrolled yet.</b> Booking someone’s first lesson on {{ vm.c.short }} enrols them, or enrol them here ahead of it.</span></div>
+  </section>
+
+  <div class="crs-three">
+    <section class="ta-card" data-card="means">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-check-double"></i></span><div class="ta-card__ttl"><h3>What being enrolled does</h3><p>For the student and for their instructors</p></div></div>
+      <ul class="crs-means">
+        <li><i class="fas fa-graduation-cap"></i><span>{{ vm.c.short }} is under <b>Your courses</b> on their Training page from the first day.</span></li>
+        <li><i class="fas fa-book-open"></i><span ng-if="vm.st.syllabus_readers === 'everyone'">They <b>read the syllabus</b>, as every member can.</span><span ng-if="vm.st.syllabus_readers !== 'everyone'">They can <b>read the syllabus</b>: its lessons, briefs and reading. Members who are not enrolled see only its name and description.</span></li>
+        <li ng-if="vm.d.pre.length"><i class="fas fa-sign-in-alt"></i><span>What comes <b>before the course</b> ({{ vm.K.plural(vm.d.pre.length, 'item') }}) lands in their To do, and their instructor sees whether it is done.</span></li>
+        <li><i class="fas fa-calendar-check"></i><span>A booking for them <b>starts on this course</b>, with their instructor, and suggests the next lesson.</span></li>
+        <li><i class="fas fa-user-shield"></i><span>The course’s <b>requirements</b> apply to them: before the first solo, and before finishing.</span></li>
+        <li ng-if="vm.st.fees_on_course.length"><i class="fas fa-pound-sign"></i><span><b>{{ vm.feeList() }}</b> is raised as an invoice on their account, once: at once when an admin or an instructor enrols them, after their first flight on the course when a booking enrols them or they start it themselves.</span></li>
+        <li><i class="fas fa-flag-checkered"></i><span><b>Finished</b> closes it with a date, which the course-completion certificate uses.</span></li>
+      </ul>
+    </section>
+    <section class="ta-card" data-card="join">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-door-open"></i></span><div class="ta-card__ttl"><h3>How students get on it</h3><p>Nobody flies a lesson on it without being enrolled</p></div></div>
+      <div class="crs-ways">
+        <div class="crs-way2"><span class="ta-ic"><i class="fas fa-calendar-plus"></i></span><div><b>With their first booking</b><span>Booking a lesson on {{ vm.c.short }} for someone who is not on it enrols them, with that lesson’s instructor as theirs. The booking says so before it is saved.<span ng-if="vm.st.booking_rule.enrolled_only"> Only instructors and admins can do this now: a member can’t book it for themselves until they are enrolled.</span></span></div></div>
+        <div class="crs-way2"><span class="ta-ic"><i class="fas fa-user-shield"></i></span><div><b>By an admin</b><span>Here, or on the member’s page, ahead of the first lesson</span></div></div>
+        <div class="crs-way2"><span class="ta-ic"><i class="fas fa-chalkboard-teacher"></i></span><div><b>By an instructor</b><span>In the Instructor Dashboard’s Student records, “Enrol on a course”: any member of the club, on a course that instructor teaches here. They become the student’s instructor on it.</span></div></div>
+        <div class="crs-way2" ng-if="vm.st.open_join"><span class="ta-ic"><i class="fas fa-door-open"></i></span><div><b>By themselves</b><span>“Start this course” in their Training. The club is told by e-mail, and any fee is invoiced after their first flight on it.</span></div></div>
+      </div>
+      <!-- the club's booking rule (Q64, 21 Nov 2026): a Settings switch for every course, said here with a way to it -->
+      <div class="ta-note" ng-class="{'ta-note--info': vm.st.booking_rule.enrolled_only}" ng-if="vm.st.booking_rule && vm.st.booking_rule.ready" data-e2e="crs-booking-rule">
+        <i class="fas" ng-class="vm.st.booking_rule.enrolled_only ? 'fa-user-graduate' : 'fa-calendar-check'"></i>
+        <div><b>{{ vm.st.booking_rule.enrolled_only ? 'Members book only courses they are enrolled on' : 'Members can book any course' }}</b>
+          <span>{{ vm.st.booking_rule.enrolled_only ? ' A member booking their own lesson chooses only from their courses; for this one, they ask the club to enrol them.' : ' A member booking their own lesson can choose this course, and that enrols them.' }}</span>
+          <button type="button" class="ta-link" ng-click="vm.toBookingRule()" no-busy-guard data-e2e="crs-booking-rule-go">{{ vm.m ? 'Change the rule' : 'See the rule' }}</button></div>
+      </div>
+      <div class="mc-switches"><label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.st.open_join" ng-change="vm.setJoin()" ng-disabled="!vm.m || !vm.c.offered"><span class="ta-toggle__txt"><span class="ta-toggle__t">Members can enrol themselves</span>
+        <span class="ta-toggle__s">{{ vm.st.open_join ? 'A member sees “Start this course” in Training. Starting it enrols them; they can then book its lessons' : 'Members don’t see “Start this course” in Training' }}</span></span><span class="ta-switch"></span></label></div>
+    </section>
+    <section class="ta-card" data-card="read">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book-open"></i></span><div class="ta-card__ttl"><h3>Who can read the syllabus</h3><p>The lessons, briefs, reading and questionnaires</p></div></div>
+      <div class="crs-pick" role="radiogroup">
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.st.syllabus_readers !== 'everyone'}" role="radio" aria-checked="{{ vm.st.syllabus_readers !== 'everyone' ? 'true' : 'false' }}" ng-click="vm.setRead('enrolled')" ng-disabled="!vm.m"><span class="ta-opt__ic"><i class="fas fa-user-graduate"></i></span><span><span class="ta-opt__t">Students enrolled on it</span><span class="ta-opt__s">And the club’s instructors and admins. Other members see its name and description only.</span></span><span class="ta-opt__dot"></span></button>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.st.syllabus_readers === 'everyone'}" role="radio" aria-checked="{{ vm.st.syllabus_readers === 'everyone' ? 'true' : 'false' }}" ng-click="vm.setRead('everyone')" ng-disabled="!vm.m"><span class="ta-opt__ic"><i class="fas fa-users"></i></span><span><span class="ta-opt__t">Every member</span><span class="ta-opt__s">Anyone at the club can open its lessons and briefs, for example to see what the course involves.</span></span><span class="ta-opt__dot"></span></button>
+      </div>
+      <span class="crs-line">A student who has finished keeps reading it. One who has left keeps their own records and no more.</span>
+    </section>
+  </div>
+</div>

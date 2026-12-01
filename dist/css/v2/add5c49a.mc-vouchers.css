@@ -1,0 +1,544 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   Manage Club v2 — Vouchers (Ops) + Voucher setup, and the SHARED voucher pieces (package `vouchers_office`, 20 Nov 2026).
+   From mockups/manage-club/css/club-vouchers.css (everything above the "IN THE APP" section is the mockup's, verbatim but for: the customer-only
+   vcu- rules left to css/v2/vouchers-public.css; the agreement block / "read it" pieces the customer pages share renamed
+   vcu- → vch- (vch-agree, vch-agrees, vch-read, vch-check--bad, vch-howlist); the kit's logo image → .vch-tavlogo).
+   The last section ("in the app") is the app's own: directive hosts, the signature pad, a club with no logo, printing, the
+   handed-over screen. Prefixes: vch- (pages), vtk- (the printed voucher), vcf- (the certificate), tav- (the widget).
+   COLOURS. The pages are on tokens. Four things are not app chrome and keep a palette of their own, each in ONE block of
+   custom properties: paper (--vp-*: the voucher, the certificate, an email, the club's own website, a code to scan: paper has
+   no night mode), a flight's picture (--pic-*, --p1…), the certificate's four looks (--vcf-*) and the widget (--tav-*).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+/* PAPER AND INK: fixed in both themes */
+.vtk, .vcf, .vch-mail, .vch-site, .vch-deskqr, .vch-scan__img, .vch-embed, .vch-signwrap {
+  --vp-paper: #fff; --vp-ink: #0f172a; --vp-ink-2: #334155; --vp-muted: #64748b; --vp-faint: #94a3b8;
+  --vp-line: #e2e8f0; --vp-line-2: #cbd5e1; --vp-soft: #f8fafc; --vp-soft-2: #f1f5f9;
+  --vp-brand: #1e3a5f; --vp-sky: #60a5fa; --vp-code-1: #7dd3fc; --vp-code-2: #fde68a;
+  --vp-r: 10px;
+  --vp-serif: Georgia, "Times New Roman", serif;
+  --vp-hand: "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive;
+}
+/* A FLIGHT'S PICTURE: a drawn sky in the mockups (the club's photo in the app). --p1 --p2 --p3 --sun come from the flight. */
+.vch-pic, .vch-photo {
+  --p1: #7dd3fc; --p2: #38bdf8; --p3: #fef3c7; --sun: 70% 30%;
+  --pic-ink: #fff; --pic-cloud: rgba(255, 255, 255, 0.3); --pic-cloud-2: rgba(255, 255, 255, 0.22);
+  --pic-shade: rgba(15, 23, 42, 0.3); --pic-tag: rgba(15, 23, 42, 0.7);
+}
+/* THE CERTIFICATE'S LOOKS: --club is the club's colour (set on the certificate itself) */
+.vcf {
+  --club: #1e3a5f;
+  --rule: color-mix(in srgb, var(--club) 30%, transparent);
+  --vcf-log: rgba(255, 255, 255, 0.82); --vcf-shade: rgba(15, 23, 42, 0.18);
+  --vcf-cream: #fbf6ea; --vcf-sepia: #2b2418; --vcf-cream-log: rgba(255, 252, 244, 0.9);
+  --vcf-night-1: #0a1228; --vcf-night-2: #101d3f; --vcf-night-glow: #1b3160; --vcf-night-ink: #e6ecfa;
+  --vcf-night-rule: rgba(255, 255, 255, 0.22); --vcf-night-log: rgba(255, 255, 255, 0.06);
+  --vcf-gold: #f8d27a; --vcf-gold-glow: rgba(248, 210, 122, 0.55); --vcf-star: rgba(255, 255, 255, 0.7); --vcf-star-2: rgba(255, 255, 255, 0.45);
+  --vcf-sky-1: #38bdf8; --vcf-sky-2: #7dd3fc; --vcf-sky-3: #bae6fd; --vcf-sun: #fef9c3;
+  --vcf-cloud: rgba(255, 255, 255, 0.55); --vcf-sky-shade: rgba(3, 80, 140, 0.5);
+}
+
+/* a picture for a voucher flight (a drawn sky in the mockups; the club's photo in the app) */
+.vch-pic { position: relative; display: block; overflow: hidden; color: var(--pic-ink); background: radial-gradient(18% 26% at var(--sun), var(--p3) 0 38%, transparent 72%), linear-gradient(180deg, var(--p1) 0%, var(--p2) 100%); }
+.vch-pic::before { content: ""; position: absolute; left: -12%; right: -12%; bottom: -34%; height: 62%; border-radius: 50%; background: var(--pic-cloud); filter: blur(7px); }
+.vch-pic::after { content: ""; position: absolute; left: 30%; right: -30%; bottom: -44%; height: 62%; border-radius: 50%; background: var(--pic-cloud-2); filter: blur(5px); }
+.vch-pic > i.fas { position: absolute; left: 42%; top: 34%; z-index: 1; font-size: 28px; color: var(--pic-ink); transform: rotate(-16deg); text-shadow: 0 6px 14px var(--pic-shade); }
+.vch-thumb { flex: none; width: 44px; height: 44px; border-radius: var(--ta-r-tile); }
+.vch-thumb > i.fas { font-size: 15px; left: 34%; top: 30%; }
+
+/* ═════ THE PRINTED VOUCHER ═════ */
+.vtk { container-type: inline-size; width: 100%; max-width: 860px; margin-inline: auto; background: var(--vp-paper); color: var(--vp-ink); border-radius: var(--ta-r-card); overflow: hidden; box-shadow: var(--ta-shadow-2); font-family: var(--ta-font); text-align: left; }
+.vtk * { box-sizing: border-box; }
+.vtk__top { display: flex; align-items: center; gap: 2cqw; padding: 2.6cqw 3.4cqw; background: linear-gradient(135deg, var(--club) 0%, color-mix(in srgb, var(--club) 72%, var(--vp-sky)) 100%); color: var(--vp-paper); }
+.vtk__logo { flex: none; width: 7cqw; height: 7cqw; border-radius: 1.6cqw; display: grid; place-items: center; background: var(--vp-paper); color: var(--club); font-size: 2.3cqw; font-weight: 900; letter-spacing: 0.04em; }
+.vtk__club { flex: 1 1 auto; min-width: 0; display: grid; gap: 0.2cqw; }
+.vtk__club b { font-size: 2.7cqw; font-weight: 800; letter-spacing: -0.01em; }
+.vtk__club span { font-size: 1.55cqw; opacity: 0.85; }
+.vtk__kind { flex: none; display: inline-flex; align-items: center; gap: 0.9cqw; padding: 0.8cqw 1.8cqw; border-radius: 999px; border: 0.16cqw solid color-mix(in srgb, var(--vp-paper) 50%, transparent); font-size: 1.45cqw; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.vtk__body { display: grid; grid-template-columns: minmax(0, 1fr) 25cqw; gap: 3cqw; padding: 3.4cqw 3.4cqw 2.6cqw; align-items: start; }
+.vtk__eyebrow { font-size: 1.35cqw; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--vp-muted); }
+.vtk__title { margin-top: 0.5cqw; font-size: 4.7cqw; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; color: var(--club); }
+.vtk__sub { margin: 1.3cqw 0 0; font-size: 1.75cqw; line-height: 1.45; color: var(--vp-ink-2); }
+.vtk__who { display: flex; gap: 3.4cqw; margin-top: 2.2cqw; padding-top: 1.8cqw; border-top: 0.16cqw solid var(--vp-line); }
+.vtk__who small { display: block; font-size: 1.2cqw; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--vp-faint); }
+.vtk__who b { display: block; margin-top: 0.3cqw; font-size: 2.15cqw; font-weight: 800; }
+.vtk__msg { margin: 1.8cqw 0 0; padding-left: 1.6cqw; border-left: 0.5cqw solid color-mix(in srgb, var(--club) 30%, var(--vp-paper)); font-size: 1.9cqw; line-height: 1.4; font-style: italic; color: var(--vp-ink-2); }
+.vtk__side { display: grid; justify-items: center; gap: 0.7cqw; padding: 1.8cqw 1.6cqw 1.6cqw; border-radius: 2cqw; border: 0.2cqw dashed var(--vp-line-2); background: var(--vp-soft); text-align: center; }
+.vtk__qrimg { display: block; width: 100%; height: auto; border-radius: 0.8cqw; }
+.vtk__side small { margin-top: 0.6cqw; font-size: 1.15cqw; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--vp-muted); }
+.vtk__code { font-family: var(--ta-mono); font-size: 3cqw; font-weight: 800; letter-spacing: 0.06em; color: var(--vp-ink); white-space: nowrap; }
+.vtk__how { margin: 0 3.4cqw; padding: 2cqw 2.4cqw; border-radius: 2cqw; background: color-mix(in srgb, var(--club) 7%, var(--vp-paper)); }
+.vtk__how > b { display: block; font-size: 1.9cqw; font-weight: 800; color: var(--club); }
+.vtk__how ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2cqw; margin: 1.2cqw 0 0; padding: 0; list-style: none; }
+.vtk__how li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1cqw; align-items: start; font-size: 1.5cqw; line-height: 1.4; color: var(--vp-ink-2); cursor: default; }
+.vtk__how li > span { width: 3cqw; height: 3cqw; border-radius: 50%; display: grid; place-items: center; background: var(--club); color: var(--vp-paper); font-size: 1.45cqw; font-weight: 800; }
+.vtk__how li em { font-style: normal; min-width: 0; }
+.vtk__how li b { color: var(--vp-ink); white-space: nowrap; }
+.vtk__foot { display: flex; align-items: center; justify-content: space-between; gap: 3cqw; padding: 1.8cqw 3.4cqw 2.4cqw; font-size: 1.2cqw; line-height: 1.4; color: var(--vp-muted); }
+.vtk__foot > span:first-child { min-width: 0; }
+.vtk__tav { flex: none; display: inline-flex; align-items: center; gap: 0.8cqw; font-size: 1.15cqw; font-weight: 700; color: var(--vp-faint); white-space: nowrap; }
+.vtk__tavlogo { display: inline-flex; align-items: center; gap: 0.6cqw; font-size: 1.6cqw; font-weight: 800; color: var(--vp-brand); }
+.vtk__tavlogo svg { width: 3.4cqw; height: auto; }
+/* the quieter style: a frame, the club's colour only as an accent */
+.vtk--frame { border: 6px solid var(--club); }
+.vtk--frame .vtk__top { background: var(--vp-paper); color: var(--vp-ink); border-bottom: 0.2cqw solid var(--vp-line); }
+.vtk--frame .vtk__logo { background: var(--club); color: var(--vp-paper); }
+.vtk--frame .vtk__kind { border-color: var(--club); color: var(--club); }
+.vtk-stage { padding: 22px; border-radius: var(--ta-r-card); background: radial-gradient(120% 90% at 50% 0%, var(--ta-line) 0%, var(--ta-line-2) 100%); }   /* the desk the paper lies on: app chrome, so tokens (and night) */
+@media (max-width: 768px) { .vtk-stage { padding: 12px; } .vtk { border-radius: var(--ta-r-control); } }
+
+/* ═════ THE WEBSITE WIDGET ═════  its palette: the two blocks below (a club re-points --tav-accent, --tav-r, --tav-font) */
+.tav {
+  --tav-accent: #1e3a5f; --tav-go: var(--tav-accent); --tav-go-ink: #fff;
+  --tav-r: 14px; --tav-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --tav-bg: #ffffff; --tav-card: #ffffff; --tav-ink: #0f172a; --tav-muted: #64748b; --tav-line: #e2e8f0; --tav-soft: #f8fafc;
+  --tav-bar: #0f172a; --tav-bar-ink: #fff; --tav-ok: #16a34a; --tav-ok-bg: #dcfce7; --tav-plate: #fff;
+  --tav-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+  font-family: var(--tav-font); color: var(--tav-ink); background: var(--tav-bg); text-align: left; line-height: 1.45; }
+/* on a dark page the club's colour is lightened and takes dark lettering, so any colour stays readable */
+.tav--dark {
+  --tav-go: color-mix(in oklab, var(--tav-accent) 48%, #fff); --tav-go-ink: #0f172a;
+  --tav-bg: #0f172a; --tav-card: #1e293b; --tav-ink: #f1f5f9; --tav-muted: #94a3b8; --tav-line: #334155; --tav-soft: #172033;
+}
+.tav * { box-sizing: border-box; }
+.tav-head { display: grid; gap: 4px; margin-bottom: 16px; }
+.tav-head h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--tav-ink); }
+.tav-head p { margin: 0; font-size: 14px; color: var(--tav-muted); max-width: 60ch; }
+.tav-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.tav-card { display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--tav-line); border-radius: var(--tav-r); background: var(--tav-card); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+.tav-card:hover { transform: translateY(-3px); box-shadow: var(--tav-shadow); border-color: color-mix(in srgb, var(--tav-go) 40%, var(--tav-line)); }
+.tav-card__pic { height: 132px; }
+.tav-card__body { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 14px 15px 15px; }
+.tav-card__t { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+.tav-card__s { font-size: 13px; color: var(--tav-muted); }
+.tav-card__tags { display: flex; flex-wrap: wrap; gap: 5px 6px; }
+.tav-card__tags span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: var(--tav-soft); border: 1px solid var(--tav-line); font-size: 11.5px; font-weight: 600; color: var(--tav-muted); }
+.tav-card__tags i { font-size: 10px; }
+.tav-card__ft { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; margin-top: auto; padding-top: 8px; }
+.tav-card__p { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tav-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; border: 0; border-radius: calc(var(--tav-r) * 0.7); background: var(--tav-go); color: var(--tav-go-ink); font: inherit; font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: filter 0.15s ease, transform 0.15s ease; }
+.tav-btn:hover { filter: brightness(1.12); }
+.tav-btn i { font-size: 11px; }
+.tav-btn--lg { min-height: 50px; padding-inline: 22px; font-size: 15.5px; width: 100%; }
+.tav-btn--quiet { background: transparent; color: var(--tav-muted); border: 1px solid var(--tav-line); }
+.tav-btn[disabled] { opacity: 0.55; cursor: default; filter: none; }
+.tav-grid--list { grid-template-columns: minmax(0, 1fr); }
+.tav-grid--list .tav-card { grid-template-rows: none; grid-template-columns: 150px minmax(0, 1fr); }
+.tav-grid--list .tav-card__pic { height: 100%; min-height: 120px; }
+.tav-none { margin: 0; padding: 30px 12px; text-align: center; color: var(--tav-muted); font-size: 14px; }
+.tav-by { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: 11.5px; color: var(--tav-muted); }
+.tav-by svg { width: 22px; height: auto; }
+   doesn't plate it here; only the widget's own dark look does */
+.tav-by span { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; color: var(--tav-ink); }
+/* inside the widget, the shared form pieces take the club's accent */
+.tav .ta-btn--primary { background: var(--tav-go); }
+.tav .ta-input:focus, .tav .ta-select:focus, .tav .ta-textarea:focus { border-color: var(--tav-go); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tav-go) 18%, transparent); }
+.tav .ta-opt, .tav .ta-input, .tav .ta-select, .tav .ta-textarea { border-radius: calc(var(--tav-r) * 0.7); }
+@media (max-width: 560px) { .tav-grid--list .tav-card { grid-template-columns: 96px minmax(0, 1fr); } .tav-head h2 { font-size: 21px; } }
+
+/* ═════ MANAGE CLUB PAGES ═════ */
+.vch-code { font-family: var(--ta-mono); font-weight: 700; letter-spacing: 0.04em; color: var(--ta-ink); white-space: nowrap; }
+.vch-src { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ta-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vch-src i { font-size: 11px; color: var(--ta-faint); }
+.vch-list { --ta-row-cols: 52px minmax(0, 1.4fr) 150px 148px 186px 88px 150px; }
+@media (min-width: 769px) and (max-width: 1139px) { .vch-list { --ta-row-cols: 52px minmax(0, 1.4fr) 148px 186px 88px 150px; } .vch-list .ta-list__cols > :nth-child(3), .vch-list .ta-row__meta > :first-child { display: none; } }
+.vch-list .ta-row__main { cursor: pointer; }
+.vch-list .ta-row__acts { justify-content: flex-end; align-items: center; gap: 10px; }
+.vch-who b { display: block; font-size: 14px; font-weight: 700; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vch-who > span { display: block; font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vch-row--done .vch-who b, .vch-row--done .ta-row__end { color: var(--ta-muted); }
+.vch-tools { display: grid; gap: 10px; width: 100%; grid-template-columns: minmax(0, 1fr); }
+.vch-tools .ta-search { max-width: none; width: 100%; }
+@media (min-width: 769px) { .vch-tools { grid-template-columns: minmax(0, 1fr) minmax(240px, 330px); align-items: center; } }
+@media (max-width: 768px) { .vch-tools .ta-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; } .vch-tools .ta-chips::-webkit-scrollbar { display: none; } .vch-tools .ta-chip { flex: none; } }
+.vch-chev { font-size: 11px; color: var(--ta-faint); }
+/* a line of five moments: where one voucher stands. Its own, not .ta-steps: each moment carries a second line (when, how), and on a phone it stands up as a timeline */
+.vch-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.vch-line li { position: relative; display: grid; gap: 1px; padding-top: 22px; font-size: 12px; color: var(--ta-faint); cursor: default; }
+.vch-line li::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 3px; background: var(--ta-paper-3); }
+.vch-line li:last-child::before { right: 55%; }
+.vch-line li::after { content: ""; position: absolute; left: 0; top: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--ta-paper); border: 3px solid var(--ta-line-2); }
+.vch-line b { font-size: 13px; font-weight: 700; color: inherit; }
+.vch-line .vch-line--done { color: var(--ta-ink-2); } .vch-line .vch-line--done::before { background: var(--ta-good); } .vch-line .vch-line--done::after { background: var(--ta-good); border-color: var(--ta-good); }
+.vch-line .vch-line--now { color: var(--ta-ink); } .vch-line .vch-line--now::after { border-color: var(--ta-warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ta-warn) 20%, transparent); }
+@media (max-width: 640px) { .vch-line { grid-template-columns: minmax(0, 1fr); gap: 10px; } .vch-line li { padding: 0 0 0 28px; } .vch-line li::before { left: 7px; right: auto; top: 6px; bottom: -14px; width: 3px; height: auto; } .vch-line li:last-child::before { display: none; } }
+/* the next thing to do, large. Its own: a headline with its buttons, bigger than a .ta-note and one thing, not the .mc-needs list */
+.vch-next { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 16px; border-radius: var(--ta-r-card); border: 1px solid var(--ta-warn-line); background: var(--ta-warn-wash); }
+.vch-next--info { border-color: var(--ta-brand-line); background: var(--ta-tint-2); } .vch-next--good { border-color: var(--ta-good-line); background: var(--ta-good-wash); } .vch-next--quiet { border-color: var(--ta-line); background: var(--ta-paper-2); }
+.vch-next__txt { flex: 1 1 260px; min-width: 0; }
+.vch-next__k { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.vch-next__t { display: block; font-size: 16px; font-weight: 800; color: var(--ta-ink); }
+.vch-next__s { display: block; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); }
+.vch-next__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 768px) { .vch-next__btns { width: 100%; } .vch-next__btns .ta-btn { flex: 1 1 auto; } }
+.vch-cols { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .vch-cols { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); } }
+/* "More": rows that DO something (what, what it does, a chevron). Own: a .ta-opt is a choice with a radio dot, a .ta-row belongs to a list */
+.vch-acts { display: grid; gap: 8px; }
+.vch-act { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 11px; align-items: center; width: 100%; min-height: 52px; padding: 9px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vch-act:hover { border-color: var(--ta-line-2); background: var(--ta-paper-2); }
+.vch-act b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); } .vch-act span span { display: block; font-size: 12px; color: var(--ta-muted); }
+.vch-act > i { font-size: 10px; color: var(--ta-faint); }
+.vch-act--bad b { color: var(--ta-bad-ink); }
+.vch-act[disabled] { opacity: 0.55; cursor: default; }
+/* slots: a day, then its times (a diary grid: the page's own) */
+.vch-days { display: grid; gap: 12px; }
+.vch-day__k { font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.vch-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+.vch-slot { display: grid; gap: 1px; padding: 9px 11px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vch-slot:hover { border-color: var(--ta-brand-2); }
+.vch-slot b { font-size: 14.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ta-ink); } .vch-slot span { font-size: 12px; color: var(--ta-muted); }
+.vch-slot--on, .vch-slot--on:hover { border-color: var(--ta-brand-2); background: var(--ta-tint-2); box-shadow: var(--ta-focus); }
+.vch-slot[disabled] { opacity: 0.5; cursor: default; background: var(--ta-paper-2); }
+/* the sale's sums: lines, then a total (as the book-in's charges) */
+.vch-total { display: grid; gap: 6px; }
+.vch-total > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--ta-ink-2); }
+.vch-total b { font-variant-numeric: tabular-nums; color: var(--ta-ink); }
+.vch-total__sum { padding-top: 8px; border-top: 1px solid var(--ta-line); } .vch-total__sum b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+/* setup: a card per voucher flight */
+.vch-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.vch-flight { display: grid; grid-template-rows: auto 1fr; overflow: hidden; border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); background: var(--ta-paper); box-shadow: var(--ta-shadow-1); }
+.vch-flight__pic { height: 110px; }
+.vch-flight--off .vch-flight__pic { filter: grayscale(0.85); opacity: 0.7; }
+.vch-flight__body { display: grid; gap: 8px; align-content: start; padding: 13px 14px 14px; }
+.vch-flight__hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.vch-flight__t { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.vch-flight__p { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ta-ink); }
+.vch-flight__s { font-size: 12.5px; color: var(--ta-muted); }
+.vch-flight__ft { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--ta-paper-3); font-size: 12.5px; color: var(--ta-muted); }
+/* on sale: Website · Desk, two small switches in a card's foot. Own: a .ta-toggle is a full line with a sentence, a .ta-chip is a filter */
+.vch-sw { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--ta-line-2); border-radius: var(--ta-r-pill); background: var(--ta-paper); font: inherit; font-size: 12px; font-weight: 700; color: var(--ta-muted); cursor: pointer; }
+.vch-sw--on { border-color: var(--ta-good-line); background: var(--ta-good-wash); color: var(--ta-good-ink); }
+.vch-sw i { font-size: 10px; }
+.vch-codes { --ta-row-cols: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.1fr) 170px 150px 80px; }
+.vch-used { display: grid; gap: 4px; font-size: 12px; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+/* the widget page: controls beside a live preview */
+.vch-wcols { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .vch-wcols { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); } .vch-preview { position: sticky; top: 76px; } }
+.vch-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vch-swatch { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--ta-paper); box-shadow: 0 0 0 1px var(--ta-line-2); background: var(--c); cursor: pointer; padding: 0; }
+.vch-swatch--on { box-shadow: 0 0 0 2px var(--ta-brand-2), var(--ta-focus); }
+.vch-site { border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); overflow: hidden; background: var(--vp-paper); box-shadow: var(--ta-shadow-2); }
+.vch-site__bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--vp-line); }
+.vch-site__bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--vp-faint); }
+.vch-site__bar span { margin-left: 8px; flex: 1; padding: 3px 10px; border-radius: var(--ta-r-sm); background: var(--vp-paper); font-size: 11.5px; color: var(--vp-muted); font-family: var(--ta-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vch-site__nav { display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--vp-line); font-size: 13px; font-weight: 600; color: var(--vp-ink-2); font-family: var(--vp-serif); }
+.vch-site__nav b { margin-right: auto; font-size: 16px; color: var(--vp-ink); }
+.vch-site__body { padding: 20px 18px 18px; }
+.vch-site--phone { max-width: 390px; margin-inline: auto; } .vch-site--phone .vch-site__nav span { display: none; }
+.vch-site--dark { background: var(--vp-ink); } .vch-site--dark .vch-site__nav { border-color: var(--vp-ink-2); color: var(--vp-line-2); } .vch-site--dark .vch-site__nav b { color: var(--vp-soft-2); }
+.vch-embed { display: block; margin: 0; padding: 12px 14px; border-radius: var(--ta-r-tile); background: var(--vp-ink); color: var(--vp-line); font-family: var(--ta-mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vch-embed em { font-style: normal; color: var(--vp-code-1); } .vch-embed b { font-weight: 400; color: var(--vp-code-2); }
+/* an email, as it lands */
+.vch-mail { border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); overflow: hidden; background: var(--vp-paper); color: var(--vp-ink); box-shadow: var(--ta-shadow-1); }
+.vch-mail__hd { display: grid; gap: 2px; padding: 12px 16px; background: var(--vp-soft-2); border-bottom: 1px solid var(--vp-line); font-size: 12.5px; color: var(--vp-muted); }
+.vch-mail__hd b { font-size: 14.5px; color: var(--vp-ink); }
+.vch-mail__body { display: grid; gap: 12px; padding: 20px 18px 22px; font-size: 14px; line-height: 1.55; color: var(--vp-ink-2); }
+.vch-mail__body h4 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; color: var(--vp-ink); }
+.vch-mail__cta { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: var(--vp-r); background: var(--club, var(--vp-brand)); color: var(--vp-paper); font-weight: 800; font-size: 14.5px; }
+.vch-mail__code { justify-self: start; padding: 8px 14px; border-radius: var(--vp-r); border: 1.5px dashed var(--vp-line-2); font-family: var(--ta-mono); font-size: 18px; font-weight: 800; letter-spacing: 0.08em; color: var(--vp-ink); }
+.vch-mail__ft { font-size: 12px; color: var(--vp-faint); }
+.vch-tk { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--ta-r-card); }
+.vch-meter { min-width: 120px; }
+/* setup: small pieces */
+.vch-tags { display: flex; flex-wrap: wrap; gap: 5px 6px; }
+.vch-cardfoot { display: flex; justify-content: flex-end; }
+.vch-stepline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vch-unit { font-size: 13px; color: var(--ta-muted); }
+.vch-inrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.vch-pct { position: relative; display: block; } .vch-pct .ta-input { padding-right: 34px; } .vch-pct > b { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ta-muted); }
+.vch-gap { margin-top: 8px; }
+.vch-hex { width: 104px; font-family: var(--ta-mono); }
+.vch-worth { font-size: 14px; font-weight: 800; color: var(--ta-ink); white-space: nowrap; }
+.vch-who b.vch-plain { font-size: 13px; font-weight: 600; }
+.vch-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.vch-photo { position: relative; width: 104px; height: 72px; border-radius: var(--ta-r-tile); overflow: hidden; }
+.vch-photo > .vch-pic { width: 100%; height: 100%; } .vch-photo > .vch-pic > i.fas { font-size: 18px; }
+.vch-photo__tag { position: absolute; left: 6px; top: 6px; padding: 1px 7px; border-radius: 999px; background: var(--pic-tag); color: var(--pic-ink); font-size: 10.5px; font-weight: 800; }
+.vch-photo--add { display: grid; place-items: center; gap: 2px; min-height: 0; padding: 0; font-size: 12px; }
+@media (min-width: 769px) { .vch-cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .vch-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; } .vch-tabs::-webkit-scrollbar { display: none; } .vch-tabs .ta-tab { flex: none; padding-inline: 14px; } }
+@media (max-width: 768px) { .vch-codes .ta-row__end { display: none; } }
+/* ═════ the customer's side (voucher-customer.html): the club's website, and ToAviate's public pages ═════ */
+.tav-back { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 12px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--tav-muted); cursor: pointer; }
+/* the widget's own step bar (it can't use .ta-steps: ta-base is not on the club's website) */
+.tav-steps { display: flex; gap: 6px; margin-bottom: 16px; }
+.tav-steps span { flex: 1 1 0; display: grid; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--tav-muted); }
+.tav-steps span::before { content: ""; height: 4px; border-radius: 4px; background: var(--tav-line); }
+.tav-steps .tav-steps--on { color: var(--tav-ink); } .tav-steps .tav-steps--on::before { background: var(--tav-go); }
+.tav-cols { display: grid; gap: 18px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) { .tav-cols { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); } }
+.tav-box { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--tav-line); border-radius: var(--tav-r); background: var(--tav-card); }
+.tav-box h3 { margin: 0; font-size: 16px; font-weight: 800; color: var(--tav-ink); }
+.tav-sum { display: grid; gap: 7px; }
+.tav-sum > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--tav-muted); }
+.tav-sum b { color: var(--tav-ink); font-variant-numeric: tabular-nums; }
+.tav-sum__tot { padding-top: 9px; border-top: 1px solid var(--tav-line); } .tav-sum__tot b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.tav-flight { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: center; }
+.tav-flight .vch-pic { height: 70px; border-radius: calc(var(--tav-r) * 0.6); } .tav-flight .vch-pic > i.fas { font-size: 18px; }
+.tav-flight b { display: block; font-size: 15px; color: var(--tav-ink); } .tav-flight span { font-size: 12.5px; color: var(--tav-muted); }
+.tav-hold { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 14px; border-radius: var(--tav-r); background: var(--tav-bar); color: var(--tav-bar-ink); font-size: 13.5px; }
+.tav-hold b { font-variant-numeric: tabular-nums; font-size: 16px; }
+.tav-done { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 6px 0 4px; }
+.tav-done__ring { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--tav-ok-bg); color: var(--tav-ok); font-size: 30px; }
+.tav-done h3 { margin: 0; font-size: 22px; font-weight: 800; color: var(--tav-ink); } .tav-done p { margin: 0; max-width: 52ch; font-size: 14px; color: var(--tav-muted); }
+.tav-next { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.tav-next li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; font-size: 13.5px; color: var(--tav-muted); cursor: default; }
+.tav-next li i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--tav-soft); color: var(--tav-go); font-size: 11px; }
+.tav-next b { color: var(--tav-ink); }
+.tav .ta-label, .tav .ta-hint, .tav .ta-toggle__s, .tav .ta-opt__s { color: var(--tav-muted); } .tav .ta-toggle__t, .tav .ta-opt__t { color: var(--tav-ink); }
+.tav--dark .ta-input, .tav--dark .ta-select, .tav--dark .ta-textarea, .tav--dark .ta-opt, .tav--dark .ta-toggle, .tav--dark .vch-slot { background: var(--tav-card); border-color: var(--tav-line); color: var(--tav-ink); }
+.tav--dark .vch-slot b { color: var(--tav-ink); }
+/* the widget ships alone on the club's website, so its two entrances are its own keyframes (ta-pop / ta-fade are not there) */
+@keyframes tav-pop { from { opacity: 0; transform: scale(0.5); } }
+@keyframes tav-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .tav-card, .tav-btn, .vch-agree { transition: none; } }
+/* ToAviate's own public pages: slim header, one narrow column */
+.vch-check--bad { color: var(--ta-bad); }
+.vch-howlist { --tav-line: var(--ta-line); --tav-muted: var(--ta-muted); --tav-ink: var(--ta-ink); --tav-soft: var(--ta-tint-2); --tav-go: var(--ta-brand-2); padding-top: 4px; }
+/* the widget's own form controls take the club's colour */
+.tav .ta-opt--on { border-color: var(--tav-go); box-shadow: 0 0 0 1px var(--tav-go); }
+.tav .ta-opt--on .ta-opt__ic { background: var(--tav-go); color: var(--tav-go-ink); }
+.tav .ta-opt--on .ta-opt__dot { border-color: var(--tav-go); background: var(--tav-go); }
+.tav .vch-slot--on, .tav .vch-slot--on:hover { border-color: var(--tav-go); background: var(--tav-go); box-shadow: none; } .tav .vch-slot--on b { color: var(--tav-go-ink); }
+.tav-grid:not(.tav-grid--list) .tav-card { max-width: 460px; }
+.vch-pic.vch-pic > i.fas.fa-plane { color: var(--pic-ink); }   /* over the app's global plane-colour rule */
+/* the customer's times: short buttons, three or more to a row on a phone */
+.tav .vch-day__k { color: var(--tav-muted); } .tav .vch-slot:hover { border-color: var(--tav-go); }
+.vch-codes .ta-row__meta > * { min-width: 0; }
+.vch-codes .vch-who > b, .vch-codes .vch-who > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the customer's side, after the owner's decisions (16 Nov): one code per purchase, the three agreements, the guardian */
+/* a tick with its sentence and "Read it". Own: a .ta-check has no second line and no link */
+.vch-agrees { display: grid; gap: 8px; }
+.vch-agree { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px 12px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); transition: border-color 0.15s ease, background 0.15s ease; }
+.vch-agree > label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; cursor: pointer; }
+.vch-agree input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--ta-brand-2); }
+.vch-agree b { display: block; font-size: 14px; font-weight: 700; color: var(--ta-ink); } .vch-agree label span span { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.vch-agree--on { border-color: var(--ta-good); background: var(--ta-good-wash); }
+.vch-agrees--bad .vch-agree:not(.vch-agree--on) { border-color: var(--ta-bad); }
+.vch-read { display: grid; gap: 10px; } .vch-read p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ta-ink-2); }
+@media (max-width: 480px) { .vch-agree { grid-template-columns: minmax(0, 1fr); } .vch-agree > .ta-link { justify-self: start; margin-left: 32px; } }
+.vch-list .ta-row__meta > .vch-src { min-width: 0; max-width: 100%; } .vch-src > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vch-line li > span { padding-right: 10px; }
+.vch-read > div { display: grid; gap: 3px; } .vch-read h4 { margin: 0; font-size: 13.5px; font-weight: 800; color: var(--ta-ink); }
+.vch-wordread { max-height: 46vh; overflow: auto; padding: 14px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); } .vch-wordbox { min-height: 300px; font-size: 13.5px; }
+/* ═════ AT THE DESK: the handed-over iPad (only the form on screen), the QR to scan, the lock ═════ */
+.vch-kiosk { width: min(760px, 100%); margin-inline: auto; display: grid; gap: 14px; }
+.vch-kiosk__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 4px; }
+.vch-kiosk__club { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; color: var(--ta-ink); }
+.vch-kiosk__logo { width: 40px; height: 40px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }   /* on .ta-ic.ta-ic--brand */
+.vch-kiosk__staff { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-pill); background: transparent; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--ta-faint); cursor: pointer; }
+.vch-kiosk__hello h1 { margin: 6px 0 4px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: var(--ta-ink); }
+.vch-kiosk__hello p { margin: 0; font-size: 16px; color: var(--ta-muted); max-width: 60ch; }
+.vch-kiosk .ta-input { min-height: 52px; font-size: 17px; }
+.vch-kiosk .ta-check { font-size: 15.5px; }
+.vch-kiosk__go { min-height: 60px; font-size: 18px; }
+.vch-kiosk__thanks { padding-block: 34px; } .vch-kiosk__thanks h3 { font-size: 26px; } .vch-kiosk__thanks p { font-size: 17px; }
+.vch-kiosk__lock { width: min(440px, 100%); margin-inline: auto; } .vch-kiosk__lockic { background: var(--ta-paper-3); color: var(--ta-ink-2); }
+.vch-sig { display: grid; place-items: center; width: 100%; height: 150px; border: 2px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); color: var(--ta-muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.vch-sig svg { width: min(340px, 82%); height: 112px; color: var(--ta-ink); }
+.vch-sig--on { border-style: solid; border-color: var(--ta-good); background: var(--ta-paper); }
+.vch-sig--bad { border-color: var(--ta-bad); }
+.vch-deskqr { display: grid; justify-items: center; gap: 6px; padding: 18px 16px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-card); background: var(--vp-paper); color: var(--vp-ink-2); font-size: 13.5px; text-align: center; }
+.vch-deskqr svg { width: 230px; height: 230px; } .vch-deskqr > b { font-size: 16px; color: var(--vp-ink); } .vch-deskqr b { color: var(--vp-ink); }
+.vch-deskwait { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--ta-r-tile); background: var(--ta-tint-2); font-size: 13.5px; color: var(--ta-ink-2); }
+@media (max-width: 768px) { .vch-kiosk__hello h1 { font-size: 25px; } .vch-deskqr svg { width: 190px; height: 190px; } }
+.vch-deskwait .ta-spin { border-color: var(--ta-line-2); border-top-color: var(--ta-brand-2); }
+.vch-signwrap { display: grid; gap: 8px; } .vch-signlinks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.vch-signame { min-height: 60px; font-family: var(--vp-hand); font-size: 26px; }
+/* ═════ THE FLIGHT CERTIFICATE ═════  A4 landscape; every size in cqw so it is the same picture at any width.
+   One markup (VW.cert), four looks: modern · classic · night · sky. --club = the club's colour. */
+.vcf-stage { padding: 18px; border-radius: var(--ta-r-card); background: linear-gradient(160deg, var(--ta-line), var(--ta-line-2)); }
+.vcf { position: relative; container-type: inline-size; width: 100%; max-width: 940px; margin-inline: auto; aspect-ratio: 297 / 210; overflow: hidden; border-radius: var(--ta-r-control); background: var(--vp-paper); color: var(--vp-ink); box-shadow: var(--ta-shadow-2); font-family: var(--ta-font); text-align: left; }
+.vcf * { box-sizing: border-box; }
+.vcf__in { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 1.8cqw; padding: 4.4cqw 5cqw 3.2cqw; font-size: 1.5cqw; line-height: 1.4; }
+.vcf__art { position: absolute; z-index: 0; color: var(--club); }
+.vcf__art svg { display: block; width: 100%; height: 100%; }
+.vcf__head { display: flex; align-items: center; gap: 1.4cqw; }
+.vcf__logo { flex: none; width: 5.2cqw; height: 5.2cqw; border-radius: 1.3cqw; display: grid; place-items: center; background: var(--club); color: var(--vp-paper); font-size: 1.5cqw; font-weight: 800; letter-spacing: 0.04em; }
+.vcf__club b { display: block; font-size: 2cqw; font-weight: 800; letter-spacing: -0.01em; } .vcf__club span { font-size: 1.25cqw; opacity: 0.65; }
+.vcf__kind { margin-left: auto; font-size: 1.15cqw; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; color: var(--club); }
+.vcf__main { align-self: center; display: grid; gap: 0.9cqw; max-width: 54cqw; }
+.vcf__pre { font-size: 1.25cqw; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.6; }
+.vcf__name { font-size: 6.2cqw; font-weight: 800; letter-spacing: -0.025em; line-height: 1.02; color: var(--club); }
+.vcf__did { margin: 0; font-size: 1.75cqw; line-height: 1.45; } .vcf__did b { font-weight: 700; }
+.vcf__line { margin: 0; font-size: 1.45cqw; font-style: italic; opacity: 0.75; }
+.vcf__log { display: grid; grid-template-columns: 1.15fr 1.45fr 1.15fr 1.15fr 1fr 1fr 0.65fr 1.3fr 0.45fr; border: 0.12cqw solid var(--rule); border-radius: 1cqw; overflow: hidden; background: var(--vcf-log); }
+.vcf__log > div { display: grid; gap: 0.25cqw; align-content: start; padding: 0.85cqw 0.9cqw; border-left: 0.12cqw solid var(--rule); min-width: 0; } .vcf__log > div:first-child { border-left: 0; }
+.vcf__log small { font-size: 0.88cqw; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; white-space: nowrap; }
+.vcf__log b { font-size: 1.42cqw; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; } .vcf__log b i { font-style: normal; font-weight: 600; font-size: 1.05cqw; opacity: 0.55; white-space: nowrap; }
+.vcf__foot { display: flex; align-items: flex-end; gap: 2.4cqw; }
+.vcf__sign { flex: none; display: grid; gap: 0.2cqw; } .vcf__sign i { font-family: var(--vp-hand); font-style: normal; font-size: 3.1cqw; line-height: 1; padding: 0 2.4cqw 0.3cqw 0; border-bottom: 0.12cqw solid currentColor; } .vcf__sign span { font-size: 1.05cqw; opacity: 0.65; } .vcf__sigimg { display: block; width: 17cqw; height: auto; padding-bottom: 0.2cqw; border-bottom: 0.12cqw solid currentColor; }
+.vcf__note { flex: 1 1 auto; max-width: 36cqw; font-size: 1.05cqw; line-height: 1.4; opacity: 0.6; }
+.vcf__tav { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 0.6cqw; font-size: 0.9cqw; font-weight: 600; opacity: 0.6; white-space: nowrap; }
+/* modern: the track in a tinted panel on the right */
+.vcf--modern .vcf__art { top: 0; right: 0; bottom: 0; width: 40%; padding: 8cqw 1.5cqw 20cqw; background: linear-gradient(180deg, color-mix(in srgb, var(--club) 9%, var(--vp-paper)), color-mix(in srgb, var(--club) 3%, var(--vp-paper))); }
+.vcf--modern .vcf__kind { color: var(--club); } .vcf--modern .vcf__main { max-width: 50cqw; }
+.vcf--modern .vcf__log { background: var(--vp-paper); }
+/* classic: cream, a fine double border, serif, centred; the track is a watermark */
+.vcf--classic { background: var(--vcf-cream); color: var(--vcf-sepia); font-family: var(--vp-serif); }
+.vcf--classic::before { content: ""; position: absolute; inset: 1.7cqw; z-index: 1; border: 0.22cqw solid var(--club); outline: 0.08cqw solid var(--club); outline-offset: -0.75cqw; pointer-events: none; }
+.vcf--classic .vcf__in { padding: 5.4cqw 6.4cqw 4.4cqw; gap: 1.4cqw; }
+.vcf--classic .vcf__art { inset: 16% 26% 24%; opacity: 0.09; } .vcf--classic .vcf__art text { display: none; }
+.vcf--classic .vcf__head { flex-direction: column; gap: 0.5cqw; text-align: center; } .vcf--classic .vcf__logo { width: 4.4cqw; height: 4.4cqw; border-radius: 50%; font-family: inherit; }
+.vcf--classic .vcf__kind { margin: 0.5cqw 0 0; font-size: 1.3cqw; letter-spacing: 0.34em; }
+.vcf--classic .vcf__main { justify-items: center; text-align: center; max-width: none; } .vcf--classic .vcf__pre { font-style: italic; text-transform: none; letter-spacing: 0.02em; font-weight: 400; font-size: 1.6cqw; opacity: 0.75; }
+.vcf--classic .vcf__name { font-size: 5.6cqw; font-weight: 400; font-style: italic; letter-spacing: 0; } .vcf--classic .vcf__did { max-width: 60cqw; }
+.vcf--classic .vcf__log { background: var(--vcf-cream-log); border-radius: 0; } .vcf--classic .vcf__log small { font-family: var(--ta-font); }
+/* night: dark, the track glowing */
+.vcf--night { background: radial-gradient(60% 80% at 78% 30%, var(--vcf-night-glow) 0%, transparent 70%), linear-gradient(160deg, var(--vcf-night-1), var(--vcf-night-2)); color: var(--vcf-night-ink); --rule: var(--vcf-night-rule); }
+.vcf--night .vcf__art { top: 6%; right: 2%; width: 44%; height: 62%; color: var(--vcf-gold); filter: drop-shadow(0 0 1.2cqw var(--vcf-gold-glow)); }
+.vcf--night::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(var(--vcf-star) 0.09cqw, transparent 0.12cqw), radial-gradient(var(--vcf-star-2) 0.07cqw, transparent 0.1cqw); background-size: 11cqw 9cqw, 7cqw 13cqw; background-position: 2cqw 3cqw, 5cqw 1cqw; opacity: 0.5; pointer-events: none; }
+.vcf--night .vcf__logo { background: var(--vp-paper); color: var(--club); } .vcf--night .vcf__kind { color: var(--vcf-gold); } .vcf--night .vcf__name { color: var(--vp-paper); }
+.vcf--night .vcf__log { background: var(--vcf-night-log); } .vcf--night .vcf__main { max-width: 50cqw; }
+/* sky: a band of sky across the top with the track on it */
+.vcf--sky .vcf__art { top: 0; left: 0; right: 0; height: 41%; padding: 7cqw 6cqw 2.5cqw 58cqw; color: var(--vp-paper); background: radial-gradient(12% 28% at 46% 42%, var(--vcf-sun) 0 40%, transparent 75%), linear-gradient(180deg, var(--vcf-sky-1) 0%, var(--vcf-sky-2) 70%, var(--vcf-sky-3) 100%); }
+.vcf--sky .vcf__art::after { content: ""; position: absolute; left: -6%; right: -6%; bottom: -34%; height: 60%; border-radius: 50%; background: var(--vcf-cloud); filter: blur(1cqw); }
+.vcf--sky .vcf__in { grid-template-rows: 21cqw minmax(0, 1fr) auto auto; gap: 1.5cqw; }
+.vcf--sky .vcf__head { align-items: flex-start; color: var(--vp-paper); } .vcf--sky .vcf__logo { background: var(--vp-paper); color: var(--club); } .vcf--sky .vcf__kind { color: var(--vp-paper); } .vcf--sky .vcf__club span { opacity: 0.9; }
+.vcf--sky .vcf__name { font-size: 5.6cqw; } .vcf--sky .vcf__main { max-width: 70cqw; gap: 0.6cqw; } .vcf--sky .vcf__log { border-radius: 1.4cqw; }
+@media (max-width: 768px) { .vcf-stage { padding: 10px; } .vcf { border-radius: var(--ta-r-sm); } }
+/* choosing a look, in Setup */
+.vch-certpick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vch-certopt { display: grid; gap: 6px; padding: 8px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vch-certopt .vcf { box-shadow: 0 0 0 1px var(--ta-line); border-radius: 4px; pointer-events: none; }
+.vch-certopt > b { font-size: 13.5px; font-weight: 800; color: var(--ta-ink); } .vch-certopt > span { font-size: 12px; color: var(--ta-muted); }
+.vch-certopt--on { border-color: var(--ta-brand-2); background: var(--ta-tint-2); box-shadow: var(--ta-focus); }
+.vch-certbtn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--ta-r-control); }
+.vch-scan { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--ta-good-line); border-radius: var(--ta-r-tile); background: var(--ta-good-wash); }
+.vch-scan__img { padding: 0; border: 1px solid var(--ta-line); border-radius: var(--ta-r-sm); overflow: hidden; background: var(--vp-paper); cursor: zoom-in; } .vch-scan__img img { display: block; width: 100%; height: auto; }
+.vch-scan b { display: block; font-size: 13.5px; color: var(--ta-ink); } .vch-scan span { display: block; font-size: 12px; color: var(--ta-muted); }
+.vch-certwho { display: grid; gap: 8px; }
+.vcf__did b { white-space: nowrap; }
+.vch-deskqr__rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin-top: 2px; }
+.vch-deskqr__rules span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--ta-r-pill); background: var(--vp-soft-2); font-size: 12px; font-weight: 700; color: var(--vp-ink-2); } .vch-deskqr__rules i { font-size: 10px; }
+.vch-deskqr--used { padding-block: 26px; background: var(--ta-paper-2); color: var(--ta-muted); border-style: dashed; } .vch-deskqr--used > b { color: var(--ta-ink); }
+.vch-deskqr__ic { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--ta-tint-2); color: var(--ta-brand-2); font-size: 20px; }
+.vch-deskwait .ta-link { white-space: nowrap; }
+/* a desk code opened and never finished: the way out (review fix, 20 Nov) */
+.vch-deskagain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--ta-muted); }
+.vch-deskagain > span { flex: 1 1 220px; } .vch-deskagain .ta-link { white-space: nowrap; }
+/* the certificate with the REAL logos and a ONE-LINE logbook strip (owner, 16 Nov) */
+.vcf .vcf__logo { width: auto; height: 6.6cqw; border-radius: 0.9cqw; background: none; display: flex; align-items: center; }
+.vcf .vcf__logo img { display: block; height: 100%; width: auto; }
+.vcf.vcf--night .vcf__logo, .vcf.vcf--sky .vcf__logo { height: 7.2cqw; padding: 0.5cqw 1cqw; background: var(--vp-paper); box-shadow: 0 0.3cqw 1cqw var(--vcf-shade); }
+.vcf.vcf--classic .vcf__logo { width: auto; height: 7.4cqw; border-radius: 0; } .vcf.vcf--classic .vcf__logo img { mix-blend-mode: multiply; }
+.vcf .vcf__club span { font-size: 1.3cqw; font-weight: 600; }
+.vcf__tavimg { display: block; height: 1.55cqw; width: auto; }
+.vcf.vcf--night .vcf__tavimg { filter: brightness(0) invert(1); opacity: 0.9; }
+.vcf .vcf__log { grid-template-columns: auto auto auto minmax(0, 1fr) minmax(0, 1fr) auto auto auto minmax(0, 1.15fr) auto; }
+.vcf .vcf__log > div { padding: 0.85cqw 1.05cqw; }
+.vcf .vcf__log b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vcf--modern .vcf__art { padding: 9cqw 2cqw 21cqw; }
+.vcf--classic .vcf__in { background: var(--vcf-cream); } .vcf--classic .vcf__art { z-index: 2; pointer-events: none; } .vcf--classic::before { z-index: 3; }
+.vcf--sky .vcf__art svg { filter: drop-shadow(0 0.2cqw 0.5cqw var(--vcf-sky-shade)); } .vcf--sky .vcf__path { stroke-width: 3.6; }
+
+/* a voucher flight in the shared picker: its sky picture at 40 x 32, without the aeroplane mark (it is drawn for the card) */
+.mc-acp__pic .vch-pic > i { display: none; }
+.mc-acp__pic .vch-pic { border-radius: 0; }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   IN THE APP (not in the mockup's file): directive hosts, real pictures and logos, the signature pad, dialogs' edges,
+   small pieces the pages need, the handed-over screen without the app's header, and printing. Tokens only (paper = --vp-*).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+vch-pic, vch-qr, vch-ticket, vch-cert, vch-agree, vch-sign, vch-widget-frame { display: contents; }
+.vch-inc { display: contents; }
+/* Setup's "What your customers see": the real widget (its signed preview page, no money taken) in the site frame; the frame
+   takes the widget's height from it (vouchers_customer, Q5, 21 Nov 2026) */
+.vch-frame { position: relative; }
+.vch-frame__iframe { display: block; width: 100%; min-height: 200px; border: 0; background: transparent; }
+.vch-frame__wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--vp-paper); color: var(--vp-muted); font-size: 13px; }
+.vch-site--dark .vch-frame__wait { background: var(--vp-ink); color: var(--vp-line-2); }
+/* a flight's real photo over the drawn sky */
+.vch-pic > img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+.vch-pic--photo::before, .vch-pic--photo::after, .vch-pic.vch-pic--photo > i.fas { display: none; }
+/* the club's own logo on the voucher (an image), or its letters */
+.vtk__logo--img { padding: 0.5cqw; overflow: hidden; }
+.vtk__logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vtk__qrph { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 0.8cqw; border: 0.2cqw dashed var(--vp-line-2); background: var(--vp-paper); color: var(--vp-faint); font-size: 8cqw; }
+.vch-tavlogo { display: block; height: 1.4em; width: auto; max-width: none; }
+.vtk__tavlogo .vch-tavlogo { height: 2.3cqw; }
+.tav--dark .tav-by .vch-tavlogo { box-sizing: content-box; padding: 0.2em 0.42em; border-radius: 0.42em; background: var(--tav-plate); }
+.vcf .vcf__logo.vcf__logo--mono { width: 6.6cqw; justify-content: center; border-radius: 1.2cqw; background: var(--club); color: var(--vp-paper); font-size: 1.9cqw; font-weight: 800; letter-spacing: 0.04em; }
+.vcf__sigimg.vcf__sigimg--png { height: 4.6cqw; width: auto; max-width: 17cqw; object-fit: contain; object-position: left bottom; }
+.vcf--night .vcf__sigimg--png { filter: invert(1) brightness(1.6); }
+/* a dialog's coloured edge (the mockup's inline --edge) */
+.vch-hd--brand { --edge: var(--ta-brand-2); } .vch-hd--good { --edge: var(--ta-good); } .vch-hd--warn { --edge: var(--ta-warn); } .vch-hd--bad { --edge: var(--ta-bad); } .vch-hd--zone { --edge: var(--ta-zone); }
+.vch-seg2 { --seg-n: 2; } .vch-seg3 { --seg-n: 3; } .vch-seg4 { --seg-n: 4; }
+@media (max-width: 560px) { .vch-seg4 { --seg-n: 2; } }
+.vch-herocode { font-family: var(--ta-mono); letter-spacing: 0.04em; }
+.vch-codein { font-family: var(--ta-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.vch-more { display: flex; justify-content: center; padding: 12px; }
+.vch-more .ta-muted { font-weight: 600; }
+.vch-salerow { cursor: pointer; } .vch-salerow:hover td { background: var(--ta-paper-2); }
+.vch-sellers tbody tr { cursor: pointer; } .vch-sellers tbody tr:hover td { background: var(--ta-paper-2); }
+/* what has happened to a voucher */
+.vch-events { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.vch-events li { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px; font-size: 13px; color: var(--ta-ink-2); cursor: default; }
+.vch-events small { color: var(--ta-muted); font-size: 12px; }
+.vch-events__at { color: var(--ta-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 480px) { .vch-events li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+/* files: the input sits under its label (a drop zone or a button) */
+.vch-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.vch label.ta-drop { cursor: pointer; }
+.vch-drop--over { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
+span.vch-scan__img { display: grid; place-items: center; min-height: 64px; }
+.vch-scan__pdf { font-size: 30px; color: var(--ta-bad); }
+.vch-deskpanel { display: grid; gap: 10px; }
+.vch-deskqr vch-qr + b { margin-top: 2px; }
+.vch-deskqr svg { display: block; }
+/* the signature pad (sig-pad) as the mockup's box: dashed until signed, green once signed, red when missing. Paper colours. */
+.vch-signwrap .vch-sigbox .sigpad { margin: 0; }
+.vch-signwrap .vch-sigbox .sigpad__canvas { height: 150px; border: 2px dashed var(--vp-line-2); border-radius: var(--ta-r-tile); background: var(--vp-paper); }
+.vch-signwrap .vch-sigbox--on .sigpad__canvas { border-style: solid; border-color: var(--ta-good); }
+.vch-signwrap .vch-sigbox--bad .sigpad__canvas { border-color: var(--ta-bad); }
+.vch-signlinks .ta-hint { display: inline-flex; align-items: center; gap: 6px; }
+/* the agreement block's tick, red when missing */
+.ta-check.vch-check--bad { color: var(--ta-bad); }
+/* the sale's "waiting for its payment" circle */
+.ta-dlg__check.vch-check--wait { background: var(--ta-warn-wash); color: var(--ta-warn-ink); }
+.vch-donebtns { flex-wrap: wrap; gap: 8px; }
+.vch-sendon { margin: 8px 0 4px; }
+.vch-flight__off { display: inline-flex; align-items: center; gap: 6px; color: var(--ta-warn-ink); }
+.vch-saving { display: inline-flex; align-items: center; gap: 6px; }
+.vch-saving .ta-spin { width: 12px; height: 12px; border-width: 2px; }
+.vch-tavcard { padding: 10px; border-radius: var(--ta-r-tile); }
+.vch-photo__tools { position: absolute; right: 4px; bottom: 4px; z-index: 2; display: flex; gap: 3px; }
+.vch-photo__tools button { display: inline-flex; align-items: center; gap: 4px; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--pic-tag); color: var(--pic-ink); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.vch-photo__tools .vch-photo__x--sure { background: var(--ta-bad); }
+.vch-photo--busy { pointer-events: none; opacity: 0.7; }
+/* the paper form: only ever printed */
+.vch-paperform { display: none; }
+.vch-pf__hd { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #0f172a; font-size: 14px; }
+.vch-pf__hd b { font-size: 18px; }
+.vch-pf__for { margin: 10px 0; font-size: 13px; }
+.vch-pf__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin: 10px 0; }
+.vch-pf__grid small { display: block; font-size: 10.5px; color: #475569; }
+.vch-pf__line { display: block; min-height: 22px; border-bottom: 1px solid #94a3b8; font-size: 13px; }
+.vch-pf__line--tall { min-height: 44px; }
+.vch-pf__k { margin: 16px 0 4px; font-size: 12px; font-weight: 700; }
+.vch-pf__ticks { margin: 14px 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 12.5px; }
+.vch-pf__ticks li { display: flex; gap: 10px; align-items: flex-start; }
+.vch-pf__box { flex: none; width: 13px; height: 13px; margin-top: 2px; border: 1.5px solid #0f172a; }
+.vch-pf__words { break-before: page; page-break-before: always; font-size: 11.5px; line-height: 1.5; }
+.vch-pf__words h3 { font-size: 16px; margin: 0 0 8px; } .vch-pf__words h4 { font-size: 12px; margin: 8px 0 2px; } .vch-pf__words p { margin: 0; }
+/* the handed-over screen: a page of its own (no app header); the v2 ground keeps only a small top margin */
+body.ta-v2.vch-kiosk-on { padding-top: 14px; }
+.vch-kioskhost .ta-page { padding-top: 0; }
+.vch-kiosk__logo { overflow: hidden; }
+.vch-kiosk__logo--img { background: var(--ta-paper); padding: 3px; }
+.vch-kiosk__logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vch-k-code { font-family: var(--ta-mono); font-size: 22px; letter-spacing: 0.2em; text-align: center; }
+.vch-kiosk__lock .ta-form { margin-top: 6px; }
+.vch-kiosk__lock .ta-link { justify-self: center; }
+/* printing: only the copy in .vch-print-root (VchPrint); the certificate on an A4 landscape page */
+.vch-print-root { display: none; }
+@media print {
+  body.vch-printing { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body.vch-printing > *:not(.vch-print-root) { display: none !important; }
+  body.vch-printing > .vch-print-root { display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .vch-print-root .vtk, .vch-print-root .vcf { max-width: none; box-shadow: none; border-radius: 0; }
+  .vch-print-root .vch-paperform { display: block; color: #0f172a; font-family: Arial, sans-serif; }
+  .vch-print-root--cert { page: vchland; }
+  .vch-print-root--ticket .vtk { width: 100%; }
+}
+@page vchland { size: A4 landscape; margin: 8mm; }

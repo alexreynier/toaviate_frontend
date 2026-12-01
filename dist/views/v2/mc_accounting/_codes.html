@@ -1,0 +1,90 @@
+<!-- Accounting › Codes (the mockup's vCodes): how a line finds its code, what you sell (12 kinds, each opening to its own things),
+     where money lands, what payments cost, VAT, customer references, the chart of accounts. Edits collect in a bar and are saved
+     through a before → after dialog. -->
+<div class="ta-note" ng-if="!vm.full()"><i class="fas fa-user-lock"></i><div><b>You can read the codes.</b> Accounting staff, admins and super admins change them.</div></div>
+
+<section class="ta-card"><div class="acx-how">
+  <div class="acx-how__s"><span class="ta-ic ta-ic--brand"><i class="fas fa-tag"></i></span><b>1 · Its own code</b><span>If the aircraft, membership type or item has a code of its own, the line takes that.</span></div>
+  <div class="acx-how__s"><i class="fas fa-arrow-right acx-how__arr" aria-hidden="true"></i><span class="ta-ic"><i class="fas fa-layer-group"></i></span><b>2 · Else the code for its kind</b><span>Every line knows what kind of sale it is, from the thing that was sold. Its words are never read.</span></div>
+  <div class="acx-how__s"><i class="fas fa-arrow-right acx-how__arr" aria-hidden="true"></i><span class="ta-ic ta-ic--warn"><i class="fas fa-hand-paper"></i></span><b>3 · Else it waits for you</b><span>A line with no code is held back and shown under “Needs you”. It is never slipped into Other income.</span></div>
+</div></section>
+
+<div class="ta-note" ng-if="!vm.setUp()"><i class="fas fa-magic"></i><div><b>No codes yet.</b> Type your own below, or begin from ToAviate’s standard set and change what you need.
+  <div class="acx-fix mc-gap-t" ng-if="vm.full()"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.standard()"><i class="fas fa-magic"></i>Use the standard codes</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.chartAsk()" no-busy-guard><i class="fas fa-file-import"></i>Bring in a chart of accounts</button></div></div></div>
+
+<div class="ta-note ta-note--bad" ng-if="!vm.cd"><i class="fas fa-exclamation-circle"></i><div><b>The codes didn’t load.</b> Check your connection, then open this tab again.</div></div>
+
+<!-- ═══ what you sell ═══ -->
+<section class="ta-list acx-kinds" aria-label="What you sell" ng-if="vm.cd">
+  <div class="ta-list__tools"><div class="acx-list__hd"><h3>What you sell</h3><span>One code for each kind of sale. Open a kind to give one aircraft, membership type or item a code of its own.</span></div></div>
+  <div class="ta-row" ng-repeat="k in vm.K track by k.k" ng-class="{'ta-row--open': vm.kopen === k.k}" id="acx-k-{{ k.k }}">
+    <div class="acx-krow" ng-class="{'acx-krow--unc': vm.kindUnc(k)}">
+      <span class="ta-ic" ng-class="{'ta-ic--warn': vm.kindUnc(k)}"><i class="fas {{ k.ic }}"></i></span>
+      <span class="acx-two"><b>{{ k.t }}</b><span>{{ k.s }}{{ k.lines ? ' · ' + k.lines + (k.lines === 1 ? ' line' : ' lines') + ' in the last 30 days' : '' }}</span></span>
+      <acx-code-field vm="vm" k="k:{{ k.k }}"></acx-code-field>
+      <span class="acx-krow__open">
+        <button type="button" class="ta-ib ta-desk-only" ng-if="(k.ownItems && k.ownItems.length) || vm.vatOn()" ng-click="vm.toggleKind(k.k)" aria-expanded="{{ vm.kopen === k.k ? 'true' : 'false' }}" aria-label="{{ k.ownItems && k.ownItems.length ? k.own + ' can have its own code' : 'More about ' + k.t }}" title="{{ k.ownItems && k.ownItems.length ? k.own + ' can have its own code' : 'What “no VAT” means here' }}" no-busy-guard><i class="fas fa-chevron-down acx-chev"></i></button>
+        <button type="button" class="ta-btn ta-btn--sm ta-phone-only" ng-if="(k.ownItems && k.ownItems.length) || vm.vatOn()" ng-class="{'ta-btn--quiet': !(k.ownItems && k.ownItems.length)}" ng-click="vm.toggleKind(k.k)" aria-expanded="{{ vm.kopen === k.k ? 'true' : 'false' }}" no-busy-guard>{{ k.ownItems && k.ownItems.length ? k.own + (vm.ownCount(k) ? ' · ' + vm.ownCount(k) + ' with its own code' : '') : 'When it has no VAT' }}<i class="fas fa-chevron-down acx-chev"></i></button>
+      </span>
+    </div>
+    <div class="ta-detail" ng-if="vm.kopen === k.k">
+      <div class="ta-sec-k" ng-if="k.ownItems && k.ownItems.length">{{ k.own }} can have a code of its own. Leave one empty and it uses the one above.</div>
+      <!-- Rental items (23 Nov 2026; rental-items.html "Reached from … Accounting → Codes → Equipment hire"): the items themselves live on their own page -->
+      <div class="ta-hint" ng-if="k.k === 'rental'" data-e2e="acx-rental-link">The items themselves, their prices and how many the club has: change them on <a class="ta-link" ui-sref="dashboard.v2.mc_rental">Rental items<i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
+      <div class="acx-owns" ng-if="k.ownItems && k.ownItems.length">
+        <div class="acx-own" ng-repeat="o in k.ownItems track by o.key"><span class="acx-two"><b>{{ o.name }}</b><span>{{ o.sub }}</span></span><acx-code-field vm="vm" k="{{ o.key }}" ph="Uses {{ vm.f['k:' + k.k] || 'the code above' }}"></acx-code-field></div>
+      </div>
+      <div class="acx-novat" ng-if="vm.vatOn()"><span>When a line of this kind has no VAT, it is</span>
+        <div class="ta-seg ta-seg--row" style="--seg-n:3" role="radiogroup" aria-label="No VAT means" ng-if="vm.full() && vm.saveable('n:' + k.k)">
+          <button type="button" class="ta-seg__opt" ng-repeat="o in vm.noVatOpts" ng-class="{'ta-seg__opt--on': vm.noVatF[k.k] === o[0]}" role="radio" aria-checked="{{ vm.noVatF[k.k] === o[0] ? 'true' : 'false' }}" ng-click="vm.setNoVat(k.k, o[0])" no-busy-guard>{{ o[1] }}</button>
+        </div>
+        <b ng-if="!(vm.full() && vm.saveable('n:' + k.k))">{{ vm.W.NOVAT[vm.noVatF[k.k]].toLowerCase() }}</b>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="acx-cgrid" ng-if="vm.cd">
+  <div class="ta-stack">
+    <section class="ta-card ta-stack" aria-label="Where money lands"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>Where money lands</h3><p>The account each way of paying goes into. Card and direct-debit money waits with Stripe or GoCardless before it reaches the bank, so each can have a holding account.</p></div></div>
+      <div class="acx-crows"><div class="acx-crow" ng-repeat="m in vm.moneyRows track by m.key"><span class="ta-ic ta-ic--sm"><i class="fas {{ m.ic }}"></i></span><span class="acx-two"><b>{{ m.t }}</b><span>{{ m.s }}</span></span><acx-code-field vm="vm" k="{{ m.key }}" ph="{{ m.ph }}"></acx-code-field></div></div>
+    </section>
+  </div>
+  <div class="ta-stack">
+    <section class="ta-card ta-stack" aria-label="What payments cost"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>What payments cost</h3><p>Each fee is a cost under its own code, never taken off the sale.</p></div></div>
+      <div class="acx-crows"><div class="acx-crow" ng-repeat="m in vm.costRows track by m.key"><span class="ta-ic ta-ic--sm"><i class="fas {{ m.ic }}"></i></span><span class="acx-two"><b>{{ m.t }}</b><span>{{ m.s }}</span></span><acx-code-field vm="vm" k="{{ m.key }}"></acx-code-field></div></div>
+    </section>
+    <section class="ta-card ta-stack" aria-label="VAT"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>VAT</h3><p>{{ vm.vatOn() ? 'The club is VAT registered at ' + vm.vatRate() + '%. The rate on a line is the one it was invoiced with: here you say what your accounts call each.' : 'The club is not VAT registered, so no VAT is added and these are not used.' }} <button type="button" class="ta-link" ng-click="vm.goSettingsVat()" no-busy-guard>Change VAT registration</button></p></div></div>
+      <div class="acx-crows" ng-if="vm.vatOn()"><div class="acx-crow" ng-repeat="m in vm.vatRows track by m.key"><span class="ta-ic ta-ic--sm"><i class="fas {{ m.ic }}"></i></span><span class="acx-two"><b>{{ m.t }}</b><span>{{ m.s }}</span></span><acx-code-field vm="vm" k="{{ m.key }}"></acx-code-field></div></div>
+    </section>
+  </div>
+</div>
+
+<!-- ═══ customer references ═══ -->
+<section class="ta-list" id="acx-refs" aria-label="Customer references" ng-if="vm.cd">
+  <div class="ta-list__tools"><div class="acx-list__hd"><h3>Customer references</h3><span>What your accounts system knows each person by. <span ng-if="vm.refsWithout()"><b>{{ vm.refsWithout() }} {{ vm.refsWithout() === 1 ? 'person has' : 'people have' }} none</b>: until they do, they go out under a number made from their ToAviate number, such as {{ vm.refExample() }}.</span><span ng-if="!vm.refsWithout()">Everyone has one.</span></span></div>
+    <div class="acx-chipsrow acx-chipsrow--find">
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.full() && vm.refsWithout()" ng-click="vm.genAsk()" no-busy-guard><i class="fas fa-magic"></i>Give the {{ vm.refsWithout() }} a reference</button>
+      <mc-pick pick-id="acx-rq" ng-model="vm.rqV" none="Everyone" noun="person" icon="fa-user" placeholder="Name, email or reference" label="Find a person" on-search="vm.findPeople(q)" on-change="vm.rqChanged(value)"></mc-pick>
+    </div></div>
+  <mc-skel n="4" ng-if="!vm.refs && !vm.refsErr"></mc-skel>
+  <div class="ta-note ta-note--bad" ng-if="vm.refsErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.refsErr }}</div></div>
+  <div class="acx-refrow" ng-repeat="p in vm.refs track by p.user_id"><span class="ta-av ta-av--member"><i class="fas fa-user"></i></span><span class="acx-two"><b>{{ p.name }} <span class="ta-tag" ng-if="p.member === false">Not a member</span></b><span>{{ p.email }}</span></span>
+    <input class="ta-input" ng-if="vm.full()" id="acx-r-{{ p.user_id }}" ng-model="vm.f['r:' + p.user_id]" ng-change="vm.cdChanged()" placeholder="No reference" maxlength="20" autocomplete="off" aria-label="Reference for {{ p.name }}">
+    <span class="acx-code" ng-if="!vm.full() && vm.f['r:' + p.user_id]">{{ vm.f['r:' + p.user_id] }}</span><span class="acx-code acx-code--none" ng-if="!vm.full() && !vm.f['r:' + p.user_id]">None</span>
+  </div>
+  <mc-empty ng-if="vm.refs && !vm.refs.length" icon="fa-address-book" title="Nobody on the books yet" text="People appear here as they join or are invoiced."></mc-empty>
+  <div class="mc-center acx-more" ng-if="vm.refs && !vm.rq && vm.refs.length < vm.refsTotal"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.refsMore()" ng-disabled="vm.refsBusy" no-busy-guard>Show the next {{ vm.refsTotal - vm.refs.length < 50 ? vm.refsTotal - vm.refs.length : 50 }} of {{ vm.refsTotal }}</button></div>
+</section>
+
+<!-- ═══ the chart of accounts ═══ -->
+<section class="ta-card ta-stack" aria-label="Chart of accounts" ng-if="vm.cd">
+  <div class="ta-card__hd"><div class="ta-card__ttl"><h3>{{ vm.sys ? vm.sys.n + '’s accounts' : 'Your chart of accounts' }}</h3><p>{{ vm.chartLine() }}</p></div>
+    <div class="mc-rowline"><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.cd.chart.count" ng-click="vm.chartOpen = !vm.chartOpen" aria-expanded="{{ vm.chartOpen ? 'true' : 'false' }}" no-busy-guard>{{ vm.chartOpen ? 'Hide them' : 'Show the ' + vm.cd.chart.count }}</button>
+      <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.full() && !vm.sys" ng-click="vm.chartAsk()" no-busy-guard><i class="fas fa-file-import"></i>Bring in a file</button></div></div>
+  <div class="acx-chart" ng-if="vm.chartOpen"><div class="ta-panel" ng-repeat="g in vm.chartGroups track by g.t"><div class="ta-sec-k">{{ g.t }} · {{ g.list.length }}</div><ul><li ng-repeat="c in g.list track by c.code"><span class="acx-code">{{ c.code }}</span>{{ c.name }}</li></ul></div></div>
+</section>
+
+<!-- changes not saved yet -->
+<div class="acx-save" role="status" ng-if="vm.ch.length && !vm.phone"><div><b>{{ vm.ch.length }} {{ vm.ch.length === 1 ? 'change' : 'changes' }} not saved.</b> {{ vm.chSum }}</div><button type="button" class="ta-btn" ng-click="vm.cdReset()" no-busy-guard>Discard</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.codesAsk()" no-busy-guard><i class="fas fa-check"></i>Review and save</button></div>
+<div class="ta-actionbar" ng-if="vm.ch.length && vm.phone"><button type="button" class="ta-btn" ng-click="vm.cdReset()" aria-label="Discard" no-busy-guard><i class="fas fa-undo"></i></button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.codesAsk()" no-busy-guard><i class="fas fa-check"></i>Review {{ vm.ch.length }} {{ vm.ch.length === 1 ? 'change' : 'changes' }}</button></div>

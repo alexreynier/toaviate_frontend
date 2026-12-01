@@ -370,6 +370,8 @@ function McFleet($http, $q, SchedulerV2Service, McFmt, McRoles) {
             return SchedulerV2Service.GetDay({ date: McFmt.today(), days: 1, club_id: +c }).then(function (res) {
                 var out = {};
                 ((res && res.resources && res.resources.aircraft) || []).forEach(function (a) { out[+a.id] = a; });
+                // an aircraft hidden from the scheduler has no row today: its details come apart (final fix 10, 1 Dec 2026)
+                ((res && res.hidden_aircraft) || []).forEach(function (a) { if (!out[+a.id]) { out[+a.id] = a; } });
                 return out;
             }, function () { return {}; });
         }

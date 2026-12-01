@@ -32,7 +32,7 @@
         <div class="ta-tiles">
           <div class="ta-tile ta-tile--progress"><span class="ta-tile__k"><i class="fas fa-list-ol"></i>Questions</span><span class="ta-tile__v">{{ vm.questions.length }}</span><span class="ta-tile__s">{{ vm.mcN ? vm.mcN + ' multiple choice' : '' }}{{ vm.mcN && vm.ftN ? ' · ' : '' }}{{ vm.ftN ? vm.ftN + ' written' : '' }}</span></div>
           <div class="ta-tile"><span class="ta-tile__k"><i class="far fa-clock"></i>Suggested time</span><span class="ta-tile__v" ng-class="{'ta-tile__v--words': !vm.limit}">{{ vm.limit ? (vm.limit / 60) + ' min' : 'None' }}</span><span class="ta-tile__s">{{ vm.limit ? 'A guide, not a cut-off — you can finish after it' : 'Take as long as you need' }}</span></div>
-          <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-star"></i>Your score</span><span class="ta-tile__v ta-tile__v--words">{{ vm.q.instant_mc_score == 1 ? 'Straight away' : 'After review' }}</span><span class="ta-tile__s">{{ vm.q.instant_mc_score == 1 ? 'For the multiple-choice questions; written answers get feedback' : 'Your instructor marks it and adds notes' }}</span></div>
+          <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-star"></i>Your score</span><span class="ta-tile__v ta-tile__v--words">{{ vm.q.instant_mc_score == 1 ? 'Straight away' : 'After review' }}</span><span class="ta-tile__s">{{ vm.q.instant_mc_score == 1 ? (vm.ftMarked ? 'Your score so far: the written answers count once your instructor marks them' : 'For the multiple-choice questions; written answers get feedback') : 'Your instructor marks it and adds notes' }}</span></div>
           <div class="ta-tile"><span class="ta-tile__k"><i class="fas fa-save"></i>Progress</span><span class="ta-tile__v ta-tile__v--words">Saves as you go</span><span class="ta-tile__s">Leave any time and pick up where you were</span></div>
         </div>
         <!-- the instructor's note from the assignment (course_assignments/mine), when this questionnaire was set -->
@@ -69,7 +69,7 @@
         <section class="ta-card qx-q">
           <div class="qx-q__num">Question {{ vm.idx + 1 }} of {{ vm.questions.length }}
             <span class="ta-tag" ng-if="vm.isMC(vm.cur()) && vm.cur().points"><i class="fas fa-star"></i>{{ vm.X.plural(+vm.cur().points, 'mark') }}</span>
-            <span class="ta-tag" ng-if="!vm.isMC(vm.cur())"><i class="fas fa-pen"></i>Written · your instructor gives feedback</span>
+            <span class="ta-tag" ng-if="!vm.isMC(vm.cur())"><i class="fas fa-pen"></i>{{ +vm.cur().points > 0 ? vm.X.plural(+vm.cur().points, 'mark') + ' · your instructor marks it' : 'Written · your instructor gives feedback' }}</span>
             <span class="ta-tag" ng-if="vm.cur().required != 1">Optional</span>
           </div>
           <h3 class="qx-q__prompt" id="qx-prompt">{{ vm.cur().prompt }}</h3>
@@ -138,8 +138,8 @@
   <section class="ta-card qx-done" ng-if="vm.step === 'done'">
     <span class="ta-dlg__check"><i class="fas fa-check"></i></span>
     <h3>Submitted</h3>
-    <div class="qx-done__score" ng-if="vm.instant">{{ vm.instant.auto }}<span> / {{ vm.instant.max }}</span></div>
-    <p ng-if="vm.instant">{{ vm.ftAnswered() ? ('Your instructor reviews your ' + vm.X.plural(vm.ftAnswered(), 'written answer') + ' and adds feedback.') : 'That’s your score for the multiple-choice questions.' }}</p>
+    <div class="qx-done__score" ng-if="vm.instant">{{ vm.instant.got }}<span> / {{ vm.instant.max }}</span></div>
+    <p ng-if="vm.instant">{{ vm.instantLine }}</p>
     <p ng-if="!vm.instant">Your instructor marks it and adds notes. Your result appears under Questionnaires once it’s reviewed.</p>
     <div class="qx-done__btns">
       <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.toResult()" no-busy-guard><i class="fas fa-eye"></i>See your answers</button>

@@ -1,0 +1,40 @@
+<!-- "Changes made": one log of everything done to a flight (edits, splits undone or kept, merges, claims cancelled, flights added) -->
+<section class="ta-list fl-list fl-list--log" aria-label="Changes made to flights">
+  <div class="fl-times-note" ng-if="vm.ch.pls"><i class="fas fa-filter"></i><span>Only the changes to <span ng-if="vm.ch.plsLabel">{{ vm.ch.plsLabel }}</span><span ng-if="!vm.ch.plsLabel">flight <span class="ta-ref">#{{ vm.ch.pls }}</span></span>.</span><button type="button" class="ta-link" ng-click="vm.allChanges()" no-busy-guard>Show every change</button></div>
+  <div class="ta-list__cols"><span></span><span>The flight</span><span>Aircraft</span><span>What changed</span><span>By</span><span></span></div>
+  <div aria-busy="true" ng-if="vm.loading || vm.ch.loading"><mc-skel n="5"></mc-skel></div>
+  <mc-empty ng-if="!vm.loading && !vm.ch.loading && !vm.ch.rows.length" icon="fa-history" title="No changes yet" text="Every change to a flight is listed here with who made it and why: times put right, a split undone, two records merged, a claim cancelled."></mc-empty>
+  <div class="ta-row fl-row" ng-repeat="c in vm.ch.rows track by c.id" ng-show="!vm.ch.loading" ng-class="{'ta-row--open': vm.open === c._k}" data-row="{{ c._k }}">
+    <button type="button" class="ta-row__main" ng-click="vm.toggle(c._k)" aria-expanded="{{ vm.open === c._k }}" no-busy-guard>
+      <span class="ta-row__lead"><span class="ta-ic"><i class="fas {{ c._ic }}"></i></span></span>
+      <span class="ta-row__txt"><span class="ta-row__title">{{ c._who }}</span><span class="ta-row__sub">{{ c._when }}</span></span>
+      <span class="ta-row__meta">
+        <span class="ta-ac" ng-if="c._reg" title="{{ c._reg }}">{{ c._reg }}</span><span ng-if="!c._reg"></span>
+        <span class="fl-log__what"><b>{{ c._t }}.</b> {{ c._sum }}<span class="fl-log__why">{{ c.why ? '“' + c.why + '”' : 'No note' }}</span></span>
+      </span>
+      <span class="ta-row__end"><span class="fl-row__when">{{ c._by }}<small>{{ c._at }}</small></span></span>
+      <span class="ta-row__acts"><i class="fas fa-chevron-down fl-row__go"></i></span>
+      <i class="fas fa-chevron-down ta-row__chev"></i>
+    </button>
+    <div class="ta-detail" ng-if="vm.open === c._k">
+      <dl class="ta-facts fl-facts">
+        <div class="ta-fact"><dt>What changed</dt><dd>{{ c._what }}</dd></div>
+        <div class="ta-fact"><dt>Why</dt><dd>{{ c.why || 'No note was left' }}</dd></div>
+        <div class="ta-fact"><dt>By</dt><dd>{{ c._by }} <small>{{ c._date }}</small></dd></div>
+        <div class="ta-fact"><dt>Reference</dt><dd><span class="ta-ref">change {{ c._ref }}</span> <span class="ta-ref" ng-if="c.pls_id">flight #{{ c.pls_id }}</span></dd></div>
+      </dl>
+      <div class="ta-panel" data-slot="audit">
+        <div class="ta-panel__hd"><i class="fas fa-list-ul"></i>Every field that changed</div>
+        <div class="fl-delta" ng-if="c.fields.length"><div class="fl-delta__row fl-delta__row--hd"><span>On the flight</span><span>Now</span><span></span><span>After</span></div><div class="fl-delta__row" ng-repeat="r in c.fields track by $index" ng-class="{'fl-delta__row--same': r[1] === r[2]}"><span>{{ r[0] }}</span><s>{{ r[1] || 'None' }}</s><i class="fas fa-arrow-right"></i><b>{{ r[2] || 'None' }}</b></div></div>
+        <span class="ta-muted" ng-if="!c.fields.length">Nothing on the flight itself changed.</span>
+        <mc-effects items="c._fx"></mc-effects>
+      </div>
+      <div class="ta-detail__foot" ng-if="c.pls_id && c.flight && c.flight.registration"><button type="button" class="ta-btn" ng-click="vm.showFlight(c)" no-busy-guard><i class="fas fa-plane"></i>Show the flight</button></div>
+    </div>
+  </div>
+  <div class="fl-pager" ng-if="!vm.loading && (vm.ch.offset > 0 || vm.ch.more)">
+    <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.chPage(-1)" ng-disabled="vm.ch.offset <= 0" no-busy-guard><i class="fas fa-chevron-left"></i>Newer</button>
+    <span>Page {{ vm.ch.page }}</span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.chPage(1)" ng-disabled="!vm.ch.more" no-busy-guard>Older<i class="fas fa-chevron-right"></i></button>
+  </div>
+</section>

@@ -1,0 +1,92 @@
+<!-- The airfield's PUBLIC tower board, v2 (state airfield_bookout_display_v2, /v2/bookout-display/:token) — AirfieldBoardV2Controller
+     as vm (js/v2/mc_airfield/mc_airfield_public.js; mockup manage-club/airfield-public.html "The tower board"). A wall screen:
+     always dark (its own --tb-* palette), New first, then Copied, Confirmed, Cancelled; one main button per line; cards under 1,100px. -->
+<div class="atb-msg" ng-if="vm.loading"><i class="fas fa-broadcast-tower"></i><b>Opening the tower board…</b></div>
+<div class="atb-msg" ng-if="!vm.loading && vm.fail" data-e2e="atb-fail"><i class="fas" ng-class="vm.fail.icon"></i><b>{{ vm.fail.t }}</b><span>{{ vm.fail.s }}</span></div>
+
+<div class="v2-host atb" ng-if="!vm.loading && !vm.fail && vm.d" data-e2e="atb-page">
+  <header class="atb-top">
+    <span class="atb-live" ng-class="{'atb-live--lost': vm.lost}"><i></i>{{ vm.lost ? 'Reconnecting' : 'Live' }}</span>
+    <span class="atb-top__af"><b>{{ vm.d.airfield.code }}</b><span>{{ vm.d.airfield.full }}</span></span>
+    <span class="atb-top__pos" ng-if="vm.d.position">{{ vm.d.position }}</span>
+    <span class="atb-top__sp"></span>
+    <span class="atb-top__date">{{ vm.todayLong() }}</span>
+    <span class="atb-top__clock" data-e2e="atb-clock">{{ vm.clock }}</span>
+  </header>
+
+  <div class="atb-bar">
+    <button type="button" class="atb-btn atb-btn--sq" id="atb-prev" ng-click="vm.prevDay()" aria-label="The day before" no-busy-guard><i class="fas fa-chevron-left"></i></button>
+    <span class="atb-day" id="atb-day">{{ vm.dayWords() }}</span>
+    <button type="button" class="atb-btn atb-btn--sq" id="atb-next" ng-click="vm.nextDay()" aria-label="The day after" ng-disabled="!vm.d.is_past" no-busy-guard><i class="fas fa-chevron-right"></i></button>
+    <span class="atb-past" id="atb-past" ng-if="vm.d.is_past">A past day · nothing can be changed</span>
+    <button type="button" class="atb-btn" ng-if="vm.d.is_past" ng-click="vm.toToday()" no-busy-guard>Back to today</button>
+    <button type="button" class="atb-btn atb-btn--go" id="atb-addbtn" ng-if="vm.canAdd()" ng-click="vm.addToggle()" no-busy-guard data-e2e="atb-addbtn"><i class="fas fa-plus"></i>Add a movement</button>
+    <button type="button" class="atb-btn" ng-click="vm.copyAll()" no-busy-guard><i class="far fa-copy"></i>Copy all</button>
+    <button type="button" class="atb-btn atb-btn--sq" id="atb-sound" ng-class="{'atb-btn--on': vm.sound && !vm.bellAsks(), 'atb-btn--ask': vm.bellAsks()}" ng-click="vm.toggleSound()" aria-pressed="{{ !!vm.sound }}"
+            aria-label="{{ vm.bellAsks() ? 'Tap to allow the sound' : 'A sound when a movement arrives' }}" title="{{ vm.bellAsks() ? 'Tap once to allow the sound on this screen' : 'A sound when a movement arrives' }}" no-busy-guard><i class="fas" ng-class="vm.sound ? 'fa-bell' : 'fa-bell-slash'"></i></button>
+    <div class="atb-tiles" role="group" aria-label="Show">
+      <button type="button" class="atb-tile" ng-repeat="t in [['new', 'New'], ['copied', 'Copied'], ['confirmed', 'Confirmed'], ['all', 'All']]" ng-class="['atb-tile--' + t[0], vm.filter === t[0] ? 'atb-tile--on' : '']" id="atb-tile-{{ t[0] }}" ng-click="vm.setFilter(t[0])" aria-pressed="{{ vm.filter === t[0] }}" no-busy-guard><b>{{ vm.count(t[0]) }}</b>{{ t[1] }}</button>
+    </div>
+  </div>
+
+  <div class="atb-lost" id="atb-lost" ng-if="vm.lost"><i class="fas fa-wifi"></i>The connection dropped at {{ vm.lost }}. This is the board as it was then; it catches up by itself.</div>
+
+  <!-- the tower adds a movement (it starts Copied) or changes one: the same short panel -->
+  <div class="atb-add" ng-class="{'atb-add--in': vm.add.inFx}" id="atb-add" ng-if="vm.add" data-e2e="atb-add">
+    <span class="atb-add__t" ng-if="vm.add.mode === 'change'">Change {{ vm.add.line.reg }} · {{ vm.add.line.t }}</span>
+    <div class="atb-f"><label for="atb-reg">Registration</label>
+      <mc-ac-pick ng-model="vm.add.reg" list="vm.based" free placeholder="G-ABCD" wide pick-id="atb-reg" label="Registration" on-change="vm.addReg()"></mc-ac-pick></div>
+    <div class="atb-f"><label for="atb-pic">Captain</label><input class="atb-in" id="atb-pic" maxlength="40" placeholder="Surname" ng-model="vm.add.pic" autocomplete="off"></div>
+    <div class="atb-f"><span>Flight</span><div class="atb-seg">
+      <button type="button" class="atb-btn" ng-repeat="k in vm.kinds track by k[0]" ng-class="{'atb-btn--on': vm.add.kind === k[0]}" ng-click="vm.add.kind = k[0]" no-busy-guard>{{ k[1] }}</button></div></div>
+    <button type="button" class="atb-btn atb-btn--quiet" ng-click="vm.addClose()" no-busy-guard>Close</button>
+    <button type="button" class="atb-btn atb-btn--go" id="atb-add-go" ng-click="vm.addGo()" ng-disabled="vm.add.busy" data-e2e="atb-add-go"><i class="fas" ng-class="vm.add.mode === 'add' ? 'fa-plus' : 'fa-check'"></i>{{ vm.add.mode === 'add' ? 'Add it' : 'Save the change' }}</button>
+    <span class="atb-err" ng-if="vm.add.err">{{ vm.add.err }}</span>
+  </div>
+
+  <div class="atb-list">
+    <div class="atb-head" ng-if="vm.rows.length"><span>Status</span><span>At</span><span>Aircraft</span><span>Captain</span><span>Flight</span><span>POB</span><span>From · notes</span><span></span></div>
+    <div class="atb-row" ng-repeat="r in vm.rows track by r.l.id" id="atb-r-{{ r.l.id }}" data-e2e="atb-row"
+         ng-class="['atb-row--' + vm.eff(r.l), r.kid ? 'atb-row--kid' : '', vm.fresh[r.l.id] ? 'atb-row--in' : '', vm.bump === r.l.id ? 'atb-row--bump' : '']">
+      <span class="atb-st">{{ vm.W.st(vm.eff(r.l)).w }}</span>
+      <span class="atb-t">{{ r.kid ? '' : r.l.t }}</span>
+      <span class="atb-reg"><span ng-if="r.kid"><i class="fas fa-level-up-alt atb-kidmark"></i> </span>{{ r.l.reg }}<small ng-if="r.l.type">{{ r.l.type }}</small></span>
+      <span class="atb-pic">{{ r.l.pic }}</span>
+      <span class="atb-rt" ng-class="vm.routeOf(r.l).cls"><i class="fas" ng-class="vm.routeOf(r.l).ic"></i>{{ vm.routeOf(r.l).t }}</span>
+      <span class="atb-pob">{{ r.l.pob || 1 }}<small>POB</small></span>
+      <span class="atb-notes"><span class="atb-solo" ng-if="r.kid && r.l.solo">{{ r.l.solo }}</span> <span><i class="fas" ng-class="vm.srcOf(r.l, r.kid).ic"></i>{{ vm.srcOf(r.l, r.kid).w }}</span>{{ r.l.st === 'cancelled' ? (r.l.why || '') : (r.l.notes || '') }}</span>
+      <span class="atb-acts" ng-if="!vm.d.is_past && r.l.st !== 'planned'">
+        <span ng-if="vm.ask === r.l.id" class="atb-acts">
+          <button type="button" class="atb-btn atb-btn--quiet" ng-click="vm.keep()" no-busy-guard>Keep</button>
+          <button type="button" class="atb-btn" id="atb-cancel-yes" ng-click="vm.cancel(r.l)" data-e2e="atb-cancel-yes"><i class="fas fa-ban"></i>Cancel it</button>
+        </span>
+        <span ng-if="vm.ask !== r.l.id && r.l.st === 'new'" class="atb-acts">
+          <button type="button" class="atb-btn atb-btn--sq atb-btn--quiet" ng-click="vm.askCancel(r.l)" aria-label="Cancel {{ r.l.reg }}" title="Cancel" no-busy-guard data-e2e="atb-ask"><i class="fas fa-ban"></i></button>
+          <button type="button" class="atb-btn atb-btn--sq atb-btn--quiet" ng-click="vm.changeOpen(r.l)" aria-label="Change {{ r.l.reg }}" title="Change" no-busy-guard data-e2e="atb-change"><i class="fas fa-pen"></i></button>
+          <button type="button" class="atb-btn atb-btn--new" id="atb-copy-{{ r.l.id }}" ng-click="vm.copy(r.l)" data-e2e="atb-copy"><i class="far fa-copy"></i>Copy</button>
+        </span>
+        <span ng-if="vm.ask !== r.l.id && r.l.st === 'copied'" class="atb-acts">
+          <button type="button" class="atb-btn atb-btn--sq atb-btn--quiet" ng-click="vm.askCancel(r.l)" aria-label="Cancel {{ r.l.reg }}" title="Cancel" no-busy-guard data-e2e="atb-ask"><i class="fas fa-ban"></i></button>
+          <button type="button" class="atb-btn atb-btn--sq atb-btn--quiet" ng-click="vm.copy(r.l)" aria-label="Copy {{ r.l.reg }} again" title="Copy again" no-busy-guard><i class="far fa-copy"></i></button>
+          <button type="button" class="atb-btn atb-btn--ok" id="atb-confirm-{{ r.l.id }}" ng-click="vm.confirm(r.l)" data-e2e="atb-confirm"><i class="fas fa-check"></i>Confirm</button>
+        </span>
+        <span ng-if="vm.ask !== r.l.id && r.l.st === 'confirmed'" class="atb-acts">
+          <button type="button" class="atb-btn atb-btn--sq atb-btn--quiet" ng-click="vm.copy(r.l)" aria-label="Copy {{ r.l.reg }} again" title="Copy again" no-busy-guard><i class="far fa-copy"></i></button>
+          <span class="atb-done"><i class="fas fa-check-circle"></i>Confirmed</span>
+        </span>
+      </span>
+    </div>
+    <div class="atb-empty" ng-if="!vm.rows.length">
+      <i class="fas fa-plane"></i>
+      <b>{{ vm.total() ? 'Nothing ' + vm.filter + ' right now' : (vm.d.is_past ? 'No movements that day' : 'No movements yet today') }}</b>
+      <span>{{ vm.total() ? 'Choose All to see the whole day.' : (vm.d.is_past ? 'Use the arrows for another day.' : 'They appear here the moment a pilot books out. Nothing to refresh.') }}</span>
+    </div>
+  </div>
+
+  <footer class="atb-foot">
+    <span><i class="fas fa-sync-alt"></i> Checked {{ vm.checked }}, every {{ (vm.d.poll_ms || 10000) / 1000 }} seconds</span>
+    <span class="atb-key" style="--c: var(--tb-new)"><i></i>New: copy it to your log</span>
+    <span class="atb-key" style="--c: var(--tb-copied)"><i></i>Copied: confirm when it is airborne or down</span>
+    <img ng-src="{{ vm.logo }}" alt="ToAviate">
+  </footer>
+</div>

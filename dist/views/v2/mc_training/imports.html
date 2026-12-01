@@ -1,0 +1,145 @@
+<!-- Manage Club v2 › Training › Imports (dashboard.v2.mc_data_import) and Move records (?view=move). Design: mockups/manage-club/
+     training-import.js importPage + movePage. McTrnImportsController (js/v2/mc_training/mc_training_import.js). Prefix mct-. -->
+<main class="ta-page mct">
+  <!-- ═══ IMPORTS ═══ -->
+  <mc-bar icon="fa-chalkboard-teacher" area="admin" title="Training" sub="{{ vm.sub }}" ng-if="vm.view !== 'move'">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><mct-tabs page="import" tabs="vm.tabs"></mct-tabs></div>
+  </mc-bar>
+  <mc-bar icon="fa-random" area="admin" title="Move records to another course" sub="Find training records filed under the wrong course, and move them together" back-label="Imports" on-back="vm.toList()" ng-if="vm.view === 'move'"></mc-bar>
+  <mc-who rows="vm.who" ng-if="vm.view !== 'move'"></mc-who>
+
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="mct-contents" ng-if="vm.view !== 'move' && !vm.err">
+    <section class="ta-card" data-card="upload">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-file-import"></i></span><div class="ta-card__ttl"><h3>Bring in training records from a workbook</h3><p>For the years before ToAviate: one row a flight, with who flew, who taught and what was covered</p></div></div>
+      <div class="mct-work" data-slot="uploading" ng-if="vm.up"><ta-runway text="{{ vm.up.name }}" steps="['Uploading the workbook', 'Reading its sheets', 'Finding each flight, person and aircraft']" step="vm.up.step"></ta-runway></div>
+      <button type="button" class="ta-drop ta-drop--lg" id="mct-i-drop" ng-if="!vm.up" ng-click="vm.choose()" mct-drop="vm.files(files)" no-busy-guard>
+        <span class="ta-drop__ic"><i class="fas fa-file-excel"></i></span><span class="ta-drop__t">Drop the workbook here, or choose it</span>
+        <span class="ta-drop__s">An Excel file (.xlsx), up to {{ vm.maxMb || 30 }} MB. Nothing is written until you have looked at it.</span></button>
+      <input type="file" id="mct-i-file" class="mct-hidden" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" mct-file="vm.files(files)">
+      <span class="ta-field__msg" ng-if="vm.upErr">{{ vm.upErr }}</span>
+      <div class="mct-steps" ng-if="!vm.up"><mc-steps steps="['Upload', 'Review', 'Put it in', 'Done']" now="0"></mc-steps></div>
+    </section>
+
+    <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="3"></mc-skel></section>
+    <section class="ta-list mct-list mct-list--runs" data-card="runs" ng-if="!vm.loading && vm.runs.length">
+      <div class="ta-group"><span><i class="fas fa-history"></i>Imports so far</span><span>{{ vm.runs.length }}</span></div>
+      <div class="ta-row mct-row" ng-repeat="r in vm.runs track by r.id" ng-class="{'ta-row--open': vm.open === r.id}" data-row="run{{ r.id }}">
+        <button type="button" class="ta-row__main" ng-click="vm.toggle(r)" aria-expanded="{{ vm.open === r.id ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="ta-ic {{ r._ic }}"><i class="fas fa-file-excel"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ r.file_name }}</span><span class="ta-row__sub">Import {{ r.id }} · {{ r._when }} · {{ r._by }}</span></span>
+          <span class="ta-row__meta">
+            <span class="mct-when">{{ r.status === 'failed' ? 'Nothing read' : vm.nf(r.counts.rows) + ' rows' }}<small>{{ r.status === 'failed' ? 'nothing written' : vm.nf(r.counts.in) + ' in' + (+r.counts.need ? ' · ' + vm.nf(r.counts.need) + ' need a look' : '') }}</small></span>
+            <span class="mct-pills"><span class="ta-pill ta-pill--{{ r._st[0] }}"><i class="fas {{ r._st[2] }}"></i>{{ r._st[1] }}</span></span>
+          </span>
+          <span class="ta-row__end"></span><span class="ta-row__acts"><span class="mct-cta">{{ r._left ? 'Review' : 'Open' }}<i class="fas fa-chevron-down"></i></span></span><i class="fas fa-chevron-down ta-row__chev"></i>
+        </button>
+        <div class="ta-detail" ng-if="vm.open === r.id">
+          <div class="ta-note ta-note--bad" ng-if="r.status === 'failed'"><i class="fas fa-times-circle"></i><div><b>The workbook could not be read.</b> {{ r.error }} Nothing was written.</div></div>
+          <div class="ta-note ta-note--warn" ng-if="r._stuck"><i class="fas fa-exclamation-triangle"></i><div><b>Nothing has happened to it since {{ r.updated_at | mcDate }}.</b> {{ r.stage ? '(' + r.stage + ') ' : '' }}It may have stopped: read the workbook again.</div></div>
+          <dl class="ta-facts ta-facts--3" ng-if="r.status !== 'failed'">
+            <div class="ta-fact"><dt>Rows</dt><dd>{{ vm.nf(r.counts.rows) }}</dd></div>
+            <div class="ta-fact"><dt>In</dt><dd>{{ vm.nf(r.counts.in) }} <small>{{ r._inWords }}</small></dd></div>
+            <div class="ta-fact" ng-if="r._left"><dt>Still to decide</dt><dd>{{ vm.nf(r._left) }} <small>{{ vm.nf(r.counts.need) }} need a look</small></dd></div>
+            <div class="ta-fact" ng-if="!r._left"><dt>Left out</dt><dd>{{ vm.nf((+r.counts.out || 0) + (+r.counts.cant || 0)) }} <small>on purpose, or unreadable</small></dd></div>
+          </dl>
+          <div class="ta-confirm" data-slot="reread" ng-if="vm.reread.id === r.id">
+            <span ng-if="vm.reread.busy">Counting what reading it again would clear…</span>
+            <span ng-if="!vm.reread.busy && vm.reread.p"><b>Read the workbook again?</b> Everything decided on this import’s rows is cleared: {{ vm.plural(+vm.reread.p.clears.matched_by_hand, 'match') }} made by hand, {{ vm.plural(+vm.reread.p.clears.changed_by_hand, 'row') }} you changed, {{ vm.plural(+vm.reread.p.clears.left_out, 'row') }} left out.
+              <span ng-if="+vm.reread.p.clears.in">The {{ vm.nf(vm.reread.p.clears.in) }} rows already in stay in, and come back marked “already brought in”.</span><span ng-if="!+vm.reread.p.clears.in">Nothing of it is in yet, so nothing else changes.</span></span>
+            <span class="ta-field__msg" ng-if="vm.reread.err">{{ vm.reread.err }}</span>
+            <span class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--danger-solid" ng-if="vm.reread.p && !vm.reread.p.file_missing && !vm.reread.p.busy" ng-click="vm.rereadGo(r)" ng-disabled="vm.reread.going"><i class="fas fa-redo"></i>Read it again</button>
+              <button type="button" class="ta-btn" ng-click="vm.rereadAsk(null)" no-busy-guard>Keep what I decided</button></span>
+            <span class="ta-field__msg" ng-if="vm.reread.p.file_missing">The workbook is no longer on the server: upload it again instead.</span>
+          </div>
+          <div class="ta-confirm ta-confirm--inline" data-slot="rundel" ng-if="vm.del === r.id">
+            <span>Delete this import from the list? {{ r.can_delete ? 'Nothing of it was written, so nothing else changes.' : 'It can’t be deleted while rows of it are in: take the import back first.' }}</span>
+            <button type="button" class="ta-btn ta-btn--danger-solid ta-btn--sm" ng-if="r.can_delete" ng-click="vm.delGo(r)" ng-disabled="vm.delBusy">Delete it</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.delAsk(null)" no-busy-guard>Keep it</button>
+            <span class="ta-field__msg" ng-if="vm.delErr">{{ vm.delErr }}</span>
+          </div>
+          <div class="ta-detail__foot" ng-if="vm.reread.id !== r.id && vm.del !== r.id">
+            <button type="button" class="ta-btn ta-btn--primary" ng-if="r.status !== 'failed'" ng-click="vm.review(r)" no-busy-guard><i class="fas fa-search"></i>{{ r._left ? 'Review it' : 'Open it' }}</button>
+            <button type="button" class="ta-btn" ng-class="{'ta-btn--primary': r.status === 'failed'}" ng-click="vm.rereadAsk(r)" no-busy-guard><i class="fas fa-redo"></i>{{ r.status === 'failed' ? 'Read it again' : 'Read the workbook again' }}</button>
+            <span class="ta-sp"></span>
+            <button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.delAsk(r)" no-busy-guard><i class="fas fa-trash-alt"></i>Delete</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="mct-two" ng-if="!vm.loading && vm.runs.length">
+      <section class="ta-card mct-tool" data-card="dups">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clone"></i></span><div class="ta-card__ttl"><h3>Flights that came in twice</h3><p>A tidy-up after an import</p></div></div>
+        <div class="mct-contents" ng-if="!vm.dup"><p class="mct-tool__s">When the same workbook went in twice at the same moment, some flights were written twice. This finds the copies and shows them before anything is deleted.</p>
+          <button type="button" class="ta-btn" id="mct-i-scan" ng-click="vm.dupScan()" no-busy-guard><i class="fas fa-search"></i>Look for flights that came in twice</button></div>
+        <div class="mct-work" data-slot="dupwork" ng-if="vm.dup.step === 'scan' || vm.dup.step === 'del'"><ta-runway text="{{ vm.dup.step === 'scan' ? 'Comparing every flight the imports wrote…' : 'Deleting the copies… ' + vm.dup.done + ' of ' + vm.dup.total }}" compact="true"></ta-runway></div>
+        <div class="mct-contents" ng-if="vm.dup.step === 'none'"><div class="ta-note ta-note--good" data-slot="dupnone"><i class="fas fa-check-circle"></i><div><b>No flight is in twice.</b> Nothing to tidy.</div></div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.dupClose()" no-busy-guard>Close</button></div>
+        <div class="mct-contents" ng-if="vm.dup.step === 'err'"><div class="ta-note ta-note--bad"><i class="fas fa-times-circle"></i><div>{{ vm.dup.msg }}</div></div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.dupClose()" no-busy-guard>Close</button></div>
+        <div class="mct-contents" ng-if="vm.dup.step === 'found'">
+          <div class="ta-note ta-note--warn" data-slot="dupfound"><i class="fas fa-clone"></i><div><b>{{ vm.plural(+vm.dup.p.duplicate_flights, 'flight') }} came in twice</b>, with {{ vm.plural(+vm.dup.p.duplicate_training_records || 0, 'training record') }} between them.<span ng-if="+vm.dup.p.kept_for_review"> {{ vm.dup.p.kept_for_review }} more look alike but differ, and are kept for you to check.</span></div></div>
+          <div class="mct-dups"><div class="mct-dups__r" ng-repeat="x in vm.dup.sample"><b>{{ x.flight_date | mcDay }}</b><span>{{ x.brakes_off }} → {{ x.brakes_on }}</span><span class="ta-ref">{{ x.import_key }}</span><span class="ta-muted">the copy goes, the first stays</span></div>
+            <div class="mct-dups__r mct-dups__r--more" ng-if="vm.dup.more">and {{ vm.dup.more }} more</div></div>
+          <div class="ta-confirm ta-confirm--inline" data-slot="dupsure" ng-if="vm.dup.sure"><span>Delete the {{ vm.dup.p.duplicate_flights }} copies and their copied records? The first of each stays, with its record.</span>
+            <button type="button" class="ta-btn ta-btn--danger-solid ta-btn--sm" ng-click="vm.dupGo()">Delete the copies</button><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.dupSure(false)" no-busy-guard>Not now</button></div>
+          <div class="mct-res__btns" ng-if="!vm.dup.sure"><button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.dupSure(true)" no-busy-guard><i class="fas fa-trash-alt"></i>Delete the {{ vm.dup.p.duplicate_flights }} copies</button><button type="button" class="ta-btn" ng-click="vm.dupClose()" no-busy-guard>Leave them</button></div>
+        </div>
+        <div class="mct-contents" ng-if="vm.dup.step === 'done'"><div class="ta-note ta-note--good" data-slot="dupdone"><i class="fas fa-check-circle"></i><div><b>{{ vm.plural(vm.dup.t.flights, 'copy', 'copies') }} deleted, with {{ vm.plural(vm.dup.t.records, 'copied record') }}.</b><span ng-if="vm.dup.kept"> {{ vm.plural(vm.dup.kept, 'flight') }} were kept for you to check: they share a time and an aircraft with another, but name a different student.</span></div></div>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.dupClose()" no-busy-guard>Close</button></div>
+      </section>
+      <section class="ta-card mct-tool" data-card="movecard">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-random"></i></span><div class="ta-card__ttl"><h3>Move records to another course</h3><p>For records filed under the wrong course</p></div></div>
+        <p class="mct-tool__s">An import can file records under the wrong course. Find the ones that belong elsewhere and move them together.</p>
+        <button type="button" class="ta-btn" ng-click="vm.toMove()" no-busy-guard><i class="fas fa-random"></i>Find records to move</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- ═══ MOVE RECORDS ═══ -->
+  <div class="mct-contents" ng-if="vm.view === 'move'">
+    <section class="ta-card" data-card="find">
+      <div class="ta-card__hd"><span class="ta-card__icon"><span class="ta-card__step">1</span><i class="fas fa-search"></i></span><div class="ta-card__ttl"><h3>Find the records</h3><p>Narrow it down until the list is the ones to move</p></div></div>
+      <div class="mct-mvgrid">
+        <div class="ta-field"><label class="ta-label" for="mct-m-c">Filed under</label><mc-pick ng-model="vm.mv.from" list="vm.courseList" pick-id="mct-m-c" on-change="vm.mvChanged()" placeholder="Choose the course" noun="course" icon="fa-graduation-cap" wide></mc-pick></div>
+        <div class="ta-field"><label class="ta-label" for="mct-m-s">Student</label><mc-pick ng-model="vm.mv.who" on-search="vm.findPeople(q)" pick-id="mct-m-s" on-change="vm.mvChanged()" none="Any student" placeholder="Any student" noun="student" icon="fa-user" wide more="Type a name to find a student"></mc-pick></div>
+        <div class="ta-field"><label class="ta-label" for="mct-m-a">Aircraft</label><mc-ac-pick ng-model="vm.mv.reg" club-id="{{ vm.club }}" pick-id="mct-m-a" on-change="vm.mvChanged()" none="Any aircraft" placeholder="Any aircraft" wide></mc-ac-pick></div>
+        <div class="ta-field"><label class="ta-label" for="mct-m-w">Words in what was taught</label><input class="ta-input" id="mct-m-w" ng-model="vm.mv.words" ng-change="vm.mvChanged()" placeholder="e.g. IMC" autocomplete="off"></div>
+      </div>
+      <div class="mct-mvsw">
+        <label class="ta-check"><input type="checkbox" ng-model="vm.mv.imported" ng-change="vm.mvChanged()" no-busy-guard><span>Only records that came from an import</span></label>
+        <label class="ta-check"><input type="checkbox" ng-model="vm.mv.nolesson" ng-change="vm.mvChanged()" no-busy-guard><span>Only records with no lesson</span></label>
+      </div>
+    </section>
+    <section class="ta-list mct-list mct-list--move" data-card="found" ng-class="{'mc-busy': vm.mv.busy}">
+      <div class="ta-group"><span><i class="fas fa-list"></i>{{ !vm.mv.from ? 'Choose the course they are filed under' : vm.mv.rows.length ? vm.plural(+vm.mv.total, 'record') + ' filed under ' + vm.courseName(vm.mv.from) + (vm.mv.total > vm.mv.rows.length ? ' (the first ' + vm.mv.rows.length + ' shown)' : '') : 'No record matches' }}</span>
+        <label class="mct-allpick" ng-if="vm.mv.rows.length"><input type="checkbox" ng-checked="vm.mvAllOn()" ng-click="vm.mvAll(!vm.mvAllOn())" no-busy-guard><span>Tick them all</span></label><span ng-if="!vm.mv.rows.length"></span></div>
+      <label class="mct-mrow" ng-repeat="s in vm.mv.rows track by s.id" ng-class="{'mct-mrow--on': vm.mv.sel[s.id]}" data-row="m{{ s.id }}">
+        <input type="checkbox" ng-model="vm.mv.sel[s.id]" ng-change="vm.mvTick()" no-busy-guard>
+        <span class="mct-mrow__d">{{ s.flight_date | mcDate }}</span>
+        <span class="mct-mrow__t"><b>{{ s.student_name }}</b><small>{{ s._ex }} · {{ s.lesson_title || 'no lesson' }}</small></span>
+        <span class="ta-ac" ng-if="s.registration">{{ s.registration }}</span>
+        <span class="ta-pill ta-pill--muted" ng-if="s._imp"><i class="fas fa-file-import"></i>From an import</span>
+      </label>
+      <div class="ta-empty" ng-if="vm.mv.from && !vm.mv.rows.length && !vm.mv.busy"><span class="ta-empty__ic"><i class="fas fa-search"></i></span><h4>Nothing to move</h4><p>{{ vm.mv.done ? 'They are where they belong now.' : vm.mv.searchErr || ('No record filed under ' + vm.courseName(vm.mv.from) + ' matches. Loosen the search.') }}</p></div>
+    </section>
+    <section class="ta-card" data-card="moving" ng-if="vm.mv.moving"><div class="mct-work mct-work--wide"><ta-runway text="Moving {{ vm.plural(vm.mvPicked().length, 'record') }} to {{ vm.courseName(vm.mv.to) }}…"></ta-runway></div></section>
+    <section class="ta-card" data-card="moveto" ng-if="!vm.mv.moving" ng-class="{'ta-final': vm.mvPicked().length}">
+      <div class="ta-card__hd"><span class="ta-card__icon"><span class="ta-card__step">2</span><i class="fas fa-random"></i></span><div class="ta-card__ttl"><h3>Move them</h3><p>{{ vm.mvPicked().length ? vm.plural(vm.mvPicked().length, 'record') + ' ticked' : 'Tick the records to move' }}</p></div></div>
+      <div class="ta-note ta-note--good" data-slot="moved" ng-if="vm.mv.done"><i class="fas fa-check-circle"></i><div><b>{{ vm.mv.done }}</b> To undo it, find them under their new course and move them back.</div></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.mv.moveErr"><i class="fas fa-times-circle"></i><div>{{ vm.mv.moveErr }}</div></div>
+      <div class="mct-mvgrid mct-mvgrid--2">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.mv.err}"><label class="ta-label" for="mct-m-to">To the course</label>
+          <mc-pick ng-model="vm.mv.to" list="vm.courseList" pick-id="mct-m-to" on-change="vm.mvTo()" placeholder="Choose the course" noun="course" icon="fa-graduation-cap" wide error="vm.mv.err"></mc-pick>
+          <span class="ta-field__msg" ng-if="vm.mv.err">Choose where they go.</span></div>
+        <div class="ta-field"><label class="ta-label" for="mct-m-l">And the lesson <em>optional</em></label>
+          <mc-pick ng-model="vm.mv.lesson" list="vm.lessonList" pick-id="mct-m-l" none="Leave each record’s lesson as it is" placeholder="Leave each record’s lesson as it is" noun="lesson" icon="fa-book-open" wide disabled="!vm.mv.to"></mc-pick></div>
+      </div>
+      <div class="ta-confirm" data-slot="movesure" ng-if="vm.mv.sure"><span><b>Move {{ vm.plural(vm.mvPicked().length, 'record') }} from {{ vm.courseName(vm.mv.from) }} to {{ vm.courseName(vm.mv.to) }}?</b> The flights, grades and comments stay as they are. Only the course{{ vm.mv.lesson ? ' and the lesson' : '' }} they count towards changes, for {{ vm.plural(vm.mvStudents(), 'student') }}.</span>
+        <span class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--primary" id="mct-m-go" ng-click="vm.mvGo()"><i class="fas fa-random"></i>Move them</button><button type="button" class="ta-btn" ng-click="vm.mvSure(false)" no-busy-guard>Not now</button></span></div>
+      <div class="ta-detail__foot" ng-if="!vm.mv.sure"><button type="button" class="ta-btn ta-btn--primary" id="mct-m-move" ng-disabled="!vm.mvPicked().length" ng-click="vm.mvSure(true)" no-busy-guard><i class="fas fa-random"></i>Move {{ vm.mvPicked().length ? vm.plural(vm.mvPicked().length, 'record') : 'the records' }}</button></div>
+    </section>
+  </div>
+</main>

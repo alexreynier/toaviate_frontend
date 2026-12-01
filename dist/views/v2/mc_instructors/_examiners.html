@@ -1,0 +1,94 @@
+<!-- Manage Club v2 › Instructors › EXAMINERS: the team page's third view (dashboard.v2.mc_instructors?view=exam). Design:
+     mockups/manage-club/instructors.html, page "Examiners" (instructors-examiners.js view()). McExaminersController as ex
+     (js/v2/mc_instructors/mc_examiners.js) inside the team page's scope (vm). Prefix mci-. -->
+<div class="mci-inc" ng-controller="McExaminersController as ex">
+  <!-- loading · could not load -->
+  <section class="ta-list" ng-if="ex.loading" aria-label="Loading the examiners"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!ex.loading && ex.err">
+    <mc-empty icon="{{ ex.err.icon }}" title="{{ ex.err.title }}" text="{{ ex.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="ex.err.retry" ng-click="ex.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="mci-inc" ng-if="ex.d && !ex.err">
+    <!-- who examines what: the four figures -->
+    <section class="ta-card mci-what" aria-label="Examiners">
+      <div class="mci-wk__hd">
+        <div class="mci-wk__ttl"><h3>Who examines what</h3><p>Every examiner the club uses: instructors first, then visiting examiners. A tick is a test they may examine at {{ ex.clubTitle }}.</p></div>
+        <button type="button" class="ta-btn ta-btn--primary mci-exinv" ng-if="ex.can.change" ng-click="ex.dl.invite()" no-busy-guard><i class="fas fa-envelope"></i>Invite a visiting examiner</button>
+      </div>
+      <mc-tiles items="ex.tiles" cls="mc-tiles--4"></mc-tiles>
+    </section>
+
+    <div class="ta-note ta-note--info" ng-if="!ex.can.change"><i class="fas fa-user-lock"></i><div><b>Only the club’s staff can change who examines:</b> super admins, admins, Ops staff, Accounting staff and the Head of Training. You can see the list and open an examiner.</div></div>
+    <div class="ta-note ta-note--info" ng-repeat="w in ex.waiting track by w.e.id"><i class="fas fa-envelope"></i><div class="ta-break"><b>{{ w.e.name }} hasn’t signed in yet.</b> {{ w.when }}, to {{ w.mail[0] }}<wbr>{{ w.mail[1] }}.<span ng-if="ex.can.change"> <button type="button" class="ta-link" ng-click="ex.dl.resend(w.e)">Send the invitation again</button></span></div></div>
+
+    <!-- nobody · nothing matches -->
+    <section class="ta-card" ng-if="!ex.list.length">
+      <mc-empty icon="fa-user-tie" title="No examiners yet" text="Switch on Examiner on an instructor’s page (What they teach), or invite a visiting examiner."><button type="button" class="ta-btn ta-btn--primary" ng-if="ex.can.change" ng-click="ex.dl.invite()" no-busy-guard><i class="fas fa-envelope"></i>Invite a visiting examiner</button></mc-empty>
+    </section>
+    <section class="ta-card" ng-if="ex.list.length && !ex.shownN"><div class="mci-nomatch">No examiner matches “{{ vm.q }}”.</div></section>
+
+    <!-- a computer: the table -->
+    <section class="ta-card mci-tbc" aria-label="Who examines what, as a table" ng-if="ex.shownN && !vm.phone">
+      <div class="mci-bulk"><span class="mci-line" ng-if="ex.can.change"><b>Click a tick</b> to add or take away a test; it saves as you go. <b>Click a name</b> to open the examiner.</span><span class="mci-line" ng-if="!ex.can.change"><b>Click a name</b> to open the examiner. Only the club’s staff change the ticks.</span></div>
+      <div class="mci-tb__wrap">
+        <table class="mci-tb mci-extb">
+          <thead><tr>
+            <th class="mci-tb__who mci-tb__corner"><div class="mci-tb__whoin"><span>Examiner<small>{{ ex.shownN }}</small></span></div></th>
+            <th class="mci-tb__c mci-exhc" ng-repeat="k in ex.K.list track by k.key" ng-class="{'mci-tb__c--first': $first}" title="{{ k._tip }}"><span class="mci-exh"><b>{{ k.short }}</b><small>{{ k._form }}</small><em class="mci-tb__n {{ k._nCls }}">{{ k._nTxt }}</em></span></th>
+            <th class="mci-exnoc mci-tb__c--first"><span class="ta-fact__k">Examiner number</span></th><th class="mci-exstc"><span class="ta-fact__k">Status</span></th>
+          </tr></thead>
+          <tbody ng-repeat="g in ex.groups track by g.k">
+            <tr class="mci-exg"><td ng-attr-colspan="{{ ex.K.list.length + 3 }}"><span class="ta-sec-k">{{ g.t }}</span><em class="mci-tb__n">{{ g.rows.length }}</em></td></tr>
+            <tr ng-repeat="L in g.lines track by L.key" class="mci-exr" ng-class="{'mci-exr--off': !L.e._live}" data-mcx-row="{{ L.e.id }}">
+              <th class="mci-tb__who" scope="row" ng-class="{'ta-flash': ex.flash === L.e.id}"><div class="mci-tb__whoin">
+                <button type="button" class="mci-tb__name" ng-if="L.e._open" ng-click="ex.open(L.e)" title="Open {{ L.e.name }}" no-busy-guard>
+                  <span class="ta-av ta-av--sm" ng-if="L.e._member" ng-attr-style="--av:{{ L.e._c }}">{{ L.e.initials }}</span><span class="ta-ic ta-ic--sm mci-exic" ng-if="!L.e._member" title="{{ L.e.name }} (visiting examiner)"><i class="fas fa-user-tie"></i></span>
+                  <span><b>{{ L.e.name }}</b><small>{{ L.e._sub }}</small></span></button>
+                <span class="mci-tb__name mci-tb__name--ro" ng-if="!L.e._open">
+                  <span class="ta-av ta-av--sm" ng-attr-style="--av:{{ L.e._c }}">{{ L.e.initials }}</span><span><b>{{ L.e.name }}</b><small>{{ L.e._sub }}</small></span></span>
+              </div></th>
+              <td class="mci-tb__c" ng-repeat="k in ex.K.list track by k.key" ng-class="{'mci-tb__c--first': $first, 'ta-flash': ex.flash === L.e.id}"><button type="button" class="mci-tk" ng-class="{'mci-tk--on': L.e._on[k.key], 'mci-tk--ro': !ex.can.change}" ng-click="ex.dl.tick(L.e, k.key, ex.arrOf(L.e))" ng-disabled="!ex.can.change" aria-pressed="{{ L.e._on[k.key] ? 'true' : 'false' }}" aria-label="{{ L.e.name }} {{ L.e._on[k.key] ? 'examines' : 'does not examine' }} {{ k.title }}"><i class="fas" ng-class="L.e._on[k.key] ? 'fa-check' : 'fa-plus'"></i></button></td>
+              <td class="mci-exnoc mci-tb__c--first" ng-class="{'ta-flash': ex.flash === L.e.id}">
+                <button type="button" class="mci-exnob" ng-if="ex.can.change" ng-click="ex.dl.edit(L.e, ex.arrOf(L.e))" title="Change {{ L.e._first }}’s examiner number" no-busy-guard><b ng-if="L.e.number">{{ L.e.number }}</b><span class="mci-exnob__none" ng-if="!L.e.number">Not entered</span><i class="fas fa-pen"></i></button>
+                <span class="mci-exnob" ng-if="!ex.can.change"><b ng-if="L.e.number">{{ L.e.number }}</b><span class="mci-exnob__none" ng-if="!L.e.number">Not entered</span></span></td>
+              <td class="mci-exstc" ng-class="{'ta-flash': ex.flash === L.e.id}"><span class="ta-pill ta-pill--wrap ta-pill--{{ L.e._st.tone }}"><i class="fas {{ L.e._st.ic }}"></i>{{ L.e._st.label }}</span><small>{{ L.e._st.s }}</small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- a phone: a card per examiner -->
+    <div class="mci-board" ng-if="ex.shownN && vm.phone">
+      <div class="mci-inc" ng-repeat="g in ex.groups track by g.k">
+        <h4 class="ta-label mci-exgh">{{ g.t }}<em class="mci-tb__n">{{ g.rows.length }}</em></h4>
+        <section class="ta-card mci-exc" ng-repeat="e in g.rows track by e.id" ng-class="{'mci-exc--off': !e._live, 'ta-flash': ex.flash === e.id}" aria-label="{{ e.name }}" data-mcx-row="{{ e.id }}">
+          <button type="button" class="mci-exc__hd" ng-if="e._open" ng-click="ex.open(e)" no-busy-guard>
+            <span class="ta-av" ng-if="e._member" ng-attr-style="--av:{{ e._c }}">{{ e.initials }}</span><span class="ta-ic mci-exic" ng-if="!e._member" title="{{ e.name }} (visiting examiner)"><i class="fas fa-user-tie"></i></span>
+            <span class="mci-exc__nm"><b>{{ e.name }}</b><span class="ta-opt__s">{{ e._sub }}</span></span><i class="fas fa-chevron-right"></i></button>
+          <div class="mci-exc__hd" ng-if="!e._open">
+            <span class="ta-av" ng-attr-style="--av:{{ e._c }}">{{ e.initials }}</span><span class="mci-exc__nm"><b>{{ e.name }}</b><span class="ta-opt__s">{{ e._sub }}</span></span><span></span></div>
+          <div class="mci-exc__st"><span class="ta-pill ta-pill--{{ e._st.tone }}"><i class="fas {{ e._st.ic }}"></i>{{ e._st.label }}</span><span class="mci-line">{{ e._st.s }}</span></div>
+          <div class="mci-exc__tests" aria-label="May examine"><span class="mci-tag" ng-repeat="s in e._shorts track by $index">{{ s }}</span><span class="mci-line" ng-if="!e._shorts.length">Nothing ticked</span></div>
+          <div class="mci-exc__ft"><span class="mci-line">Examiner number <b>{{ e.number || 'not entered' }}</b></span>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="ex.can.change" ng-click="ex.dl.edit(e, ex.arrOf(e))" no-busy-guard><i class="fas fa-pen"></i>Change</button></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- the skill tests arranged, each with its examiner -->
+    <section class="ta-card">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-check"></i></span><div class="ta-card__ttl"><h3>Skill tests arranged</h3><p>The next ones, each with its examiner. A test is arranged on its course.</p></div>
+        <span class="ta-card__right" ng-if="ex.coursesOk"><button type="button" class="ta-btn ta-btn--sm" ng-click="ex.goCourses()" no-busy-guard>Courses <i class="fas fa-arrow-right"></i></button></span></div>
+      <div class="mci-slots" ng-if="ex.up.length"><mci-ex-test class="mci-inc" ng-repeat="x in ex.up track by x.id" x="x" with-ex="true"></mci-ex-test></div>
+      <span class="mci-line" ng-if="!ex.up.length">Nothing arranged.</span>
+      <div class="ta-note ta-note--dashed mci-excx" ng-repeat="c in ex.cxLines track by c.t.id"><i class="fas fa-calendar-times"></i><span>{{ c.line }}<span ng-if="ex.coursesOk"> · <button type="button" class="ta-link" ng-click="ex.again(c.t)" no-busy-guard>Arrange it again</button></span></span></div>
+      <span class="mci-line" ng-if="ex.earlierLine">{{ ex.earlierLine }}</span>
+      <div class="ta-panel mci-exrule"><i class="fas fa-balance-scale"></i><span><b>An examiner should not test a student they gave more than 25% of the instruction to</b> (UK CAA Part-FCL, FCL.1005: a suggestion to check). <b>A warning only</b>, never a block: there are circumstances where it is allowed.{{ ex.ruleTail }}</span></div>
+    </section>
+
+    <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>An examiner here is an instructor with the Examiner switch on, or a visiting examiner.</b> A visiting examiner is not a member: they sign in with the simple examiner login, see only the tests arranged with them (each with its aircraft and the student’s whole training record, from the moment they are put on the test until 2 weeks after its paperwork), record the result and sign the CAA form. The examiner number is optional: it fills in the examiner’s box on the CAA forms, and a visiting examiner can type theirs on the first form.</div></div>
+  </div>
+
+  <mci-ex-dialogs class="mci-inc" api="ex.dl" club="ex.club" club-title="ex.clubTitle" kinds="ex.K" can="ex.can.change" today="ex.today" examiners="ex.list" on-saved="ex.saved(examiner, what, res)"></mci-ex-dialogs>
+</div>

@@ -41,12 +41,13 @@
         <h3>{{ vm.voucher.experience_title || 'Experience voucher' }}</h3>
         <p><span>Code <b class="ta-ref">{{ vm.F.codeGroups(vm.voucher.code) }}</b></span><span>· {{ vm.voucher.club_title }}</span><span ng-show="vm.voucher.expiry_date">· expires {{ vm.F.fDate(vm.voucher.expiry_date) }} ({{ vm.voucher._left <= 0 ? 'today' : (vm.F.plural(vm.voucher._left, 'day') + ' left') }})</span></p>
         <p class="vd-vstrip__desc" ng-show="vm.experience.description">{{ vm.experience.description }}</p>
+        <p class="vd-vstrip__allow" id="vd-allow" ng-if="vm.allow"><i class="far fa-clock" aria-hidden="true"></i><span>{{ vm.allow }}</span></p>
       </div>
       <span class="ta-pill ta-pill--warn" ng-show="vm.voucher._soon"><i class="fas fa-hourglass-half" aria-hidden="true"></i>{{ vm.voucher._left <= 0 ? 'Last day' : (vm.F.plural(vm.voucher._left, 'day') + ' left') }}</span>
     </section>
 
     <!-- the search -->
-    <section class="ta-card" ng-hide="vm.noInstructor">
+    <section class="ta-card" ng-hide="vm.noInstructor || vm.tooLong">
       <div class="vd-search__row">
         <div class="ta-field">
           <span class="ta-label"><i class="far fa-calendar" aria-hidden="true"></i>Starting from</span>
@@ -64,11 +65,13 @@
           </div>
         </div>
       </div>
-      <p class="ta-hint">Free slots from {{ vm.F.fDay(vm.from) }} to {{ vm.F.fDay(vm.toDate()) }} · times are club local time{{ vm.afText(vm.voucher) ? ' at ' + vm.afText(vm.voucher) : '' }}.</p>
+      <p class="ta-hint">Free slots from {{ vm.F.fDay(vm.from) }} to {{ vm.F.fDay(vm.toDate()) }} · times are club local time{{ vm.afText(vm.voucher) ? ' at ' + vm.afText(vm.voucher) : '' }}.<span id="vd-slotlen" ng-if="vm.minutes"> Each slot is {{ vm.F.dur(vm.minutes) }}: the time to allow at the airfield.</span></p>
+      <p class="ta-hint vd-soon" id="vd-soon" ng-if="vm.soon"><i class="fas fa-phone-alt" aria-hidden="true"></i><span>{{ vm.soon }}</span></p>
     </section>
 
     <!-- can't book online / other errors -->
     <div class="ta-note ta-note--bad" ng-show="vm.noInstructor"><i class="fas fa-user-slash" aria-hidden="true"></i><div><b>{{ vm.voucher.club_title }} can't take online bookings for this experience right now</b> — no instructor is set up to fly it. Call the club to arrange your flight<span ng-show="vm.voucher.expiry_date">; your voucher stays valid until {{ vm.F.fDate(vm.voucher.expiry_date) }}</span>.</div></div>
+    <div class="ta-note ta-note--warn" id="vd-toolong" ng-if="vm.tooLong"><i class="fas fa-phone-alt" aria-hidden="true"></i><div><b>This flight can't be booked online.</b> {{ vm.tooLong }}<span ng-if="vm.voucher.expiry_date"> Your voucher stays valid until {{ vm.F.fDate(vm.voucher.expiry_date) }}.</span></div></div>
     <div class="ta-note ta-note--bad vd-note" ng-show="vm.searchError && !vm.noInstructor">
       <i class="fas fa-exclamation-circle" aria-hidden="true"></i><div class="vd-note__body">{{ vm.searchError }}</div>
       <button type="button" class="ta-btn ta-btn--sm vd-note__act" ng-click="vm.search()" no-busy-guard><i class="fas fa-redo"></i>Search again</button>
@@ -78,7 +81,7 @@
       <div class="vd-slotgrid"><span class="ta-skel vd-skel__slot"></span><span class="ta-skel vd-skel__slot"></span><span class="ta-skel vd-skel__slot"></span><span class="ta-skel vd-skel__slot"></span></div>
     </section>
 
-    <section class="ta-card" ng-show="vm.searched && !vm.searching && !vm.searchError && !vm.slots.length">
+    <section class="ta-card" ng-show="vm.searched && !vm.searching && !vm.searchError && !vm.tooLong && !vm.slots.length">
       <div class="ta-empty">
         <span class="ta-empty__ic"><i class="fas fa-cloud-sun" aria-hidden="true"></i></span>
         <h4>No free slots in these dates</h4>
@@ -123,6 +126,7 @@
         <dl class="ta-facts">
           <div class="ta-fact"><dt>Experience</dt><dd>{{ vm.voucher.experience_title || 'Experience voucher' }}</dd></div>
           <div class="ta-fact"><dt>Club</dt><dd>{{ vm.voucher.club_title }}</dd></div>
+          <div class="ta-fact" id="vd-dlg-allow" ng-if="vm.allow"><dt>How long</dt><dd>{{ vm.allow }}</dd></div>
           <div class="ta-fact"><dt>Voucher code</dt><dd><span class="ta-ref">{{ vm.F.codeGroups(vm.voucher.code) }}</span></dd></div>
           <div class="ta-fact" ng-show="vm.voucher.experience_price"><dt>Value</dt><dd>{{ vm.F.money(vm.voucher.experience_price) }}</dd></div>
         </dl>

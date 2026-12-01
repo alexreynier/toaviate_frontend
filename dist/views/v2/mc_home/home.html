@@ -1,0 +1,171 @@
+<!-- Manage Club v2 › the home (dashboard.v2.mc_home). Design: mockups/manage-club/home.html (page "Manage Club home").
+     McHomeController (js/v2/mc_home/mc_home.js), the map + search McHomeIndex (mc_home_index.js), the box <mch-find>. Prefix mch-. -->
+<main class="ta-page mch-page">
+
+  <!-- the club, then the search, then what you pinned -->
+  <section class="ta-hero mch-hero" ng-class="{'mch-hero--in': vm.enter}" aria-label="Manage Club">
+    <div class="ta-hero__top"><mc-tag></mc-tag>
+      <button type="button" class="mch-me" ng-click="vm.openWho()" title="What {{ vm.role().label | lowercase }} can do here" ng-if="vm.role().name" no-busy-guard>
+        <span class="mch-me__av"><i class="fas {{ vm.role().ic }}" aria-hidden="true"></i></span><span class="mch-me__txt"><b>{{ vm.role().name }}</b><span>{{ vm.role().label }}</span></span></button></div>
+    <div class="mch-hero__head"><h1 class="ta-hero__title mch-hero__title">{{ vm.title() }}</h1><p class="ta-hero__sub">{{ vm.today() }} · {{ vm.heroSub() }}</p></div>
+    <mch-find where="hero" ng-if="!vm.refused"></mch-find>
+    <div class="mch-pins" aria-label="Pinned" ng-if="!vm.refused && (!vm.loading || vm.pins.length)">
+      <span class="mch-pins__k"><i class="fas fa-star" aria-hidden="true"></i>Pinned</span>
+      <div class="mch-pins__row" ng-if="vm.pins.length">
+        <span class="mch-pin" ng-repeat="p in vm.pins track by p.id"><button type="button" class="mch-pin__go" ng-click="vm.openKey(p.id, $event)" title="{{ p.w }}" no-busy-guard><i class="fas {{ p.ic }}" aria-hidden="true"></i>{{ p.t }}</button><button type="button" class="mch-pin__x" ng-if="vm.pinEdit" ng-click="vm.pin(p.id, $event)" aria-label="Unpin {{ p.t }}" no-busy-guard><i class="fas fa-times" aria-hidden="true"></i></button></span>
+      </div>
+      <button type="button" class="mch-pins__edit" ng-if="vm.pins.length" ng-click="vm.togglePinEdit()" no-busy-guard>{{ vm.pinEdit ? 'Done' : 'Edit' }}</button>
+      <span class="mch-pins__none" ng-if="!vm.pins.length">Nothing pinned yet. Find something with the search, then press its star.</span>
+    </div>
+    <p class="mch-pins__hint" ng-if="vm.pinEdit">Yours alone, and the same on every device. Up to 8: add one with the star beside anything in the search or in the areas below.</p>
+  </section>
+  <!-- ToAviate staff only (22 Nov 2026): which club, "as ToAviate staff", and Change club (js/v2/mc_core <mc-staff-club>) -->
+  <mc-staff-club></mc-staff-club>
+  <div class="ta-desk-only" ng-if="!vm.refused"><mc-who rows="vm.who"></mc-who></div>
+
+  <!-- not their page (the guard lets them in only when they hold an area; the server has the last word) -->
+  <mc-empty icon="{{ vm.refused.icon || 'fa-user-lock' }}" title="{{ vm.refused.title }}" text="{{ vm.refused.text }}" ng-if="vm.refused"></mc-empty>
+
+  <!-- loading: the shared grey rows; the grey heading and tiles stand where "Needs you" and "Today at a glance" will be -->
+  <div class="ta-cols ta-cols--rail" aria-busy="true" ng-if="vm.loading && !vm.refused">
+    <section class="ta-list mch-needs"><div class="mch-needs__hd"><div class="mch-needs__ttl"><span class="ta-skel mch-skel__h"></span></div></div><mc-skel n="5"></mc-skel></section>
+    <aside class="ta-rail ta-stack"><section class="ta-card"><span class="ta-skel mch-skel__h"></span><div class="ta-tiles mch-tiles"><span class="ta-skel mch-skel__tile"></span><span class="ta-skel mch-skel__tile"></span><span class="ta-skel mch-skel__tile"></span><span class="ta-skel mch-skel__tile"></span></div></section></aside>
+  </div>
+
+  <!-- not loading -->
+  <div class="ta-note ta-note--bad" role="alert" ng-if="!vm.loading && vm.err && !vm.refused"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div><b>We could not check what needs {{ vm.needWord() }}.</b> Nothing has changed. The search and every page below still work.
+    <div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo" aria-hidden="true"></i>Try again</button></div></div></div>
+
+  <div class="ta-cols ta-cols--rail" ng-if="!vm.loading && vm.d && !vm.err && !vm.refused">
+    <div class="ta-stack">
+
+      <!-- a brand-new club: the checklist takes the place of "Needs you" -->
+      <section class="ta-card mch-setup" aria-label="Set up your club" ng-if="vm.isSetup() && vm.setupMine() && vm.setupLeft()">
+        <div class="mch-setup__hd"><div><h3>Set up your club</h3><p>Five steps, in the order that works. Each opens the page that does it, and comes back ticked.</p></div><span class="mch-setup__n"><b>{{ vm.d.setup.done }}</b> of {{ vm.d.setup.total }}</span></div>
+        <div class="ta-meter ta-meter--good" style="--v:{{ vm.setupPct() }}%"><div class="ta-meter__bar"></div></div>
+        <ol class="mch-steps">
+          <li class="mch-step mch-z mch-z--{{ s.area }}" ng-repeat="s in vm.setupSteps track by s.id" ng-class="{'mch-step--done': s.done, 'mch-step--next': !s.done && s.next}">
+            <span class="mch-step__n"><i class="fas fa-check" aria-hidden="true" ng-if="s.done"></i>{{ s.done ? '' : s.n }}</span>
+            <span class="mch-step__txt"><b>{{ s.t }}</b><span>{{ s.s }}</span><span class="mch-step__w" ng-if="s.w"><i class="fas {{ s.areaIc }}" aria-hidden="true"></i>{{ s.w }}</span></span>
+            <span class="mch-step__lock" ng-if="s.locked"><i class="fas fa-lock" aria-hidden="true"></i>{{ s.who }}</span>
+            <button type="button" class="ta-btn" ng-if="!s.locked" ng-class="s.done ? 'ta-btn--quiet ta-btn--sm' : (s.next ? 'ta-btn--primary' : 'ta-btn--sm')" ng-click="vm.openKey(s.page)" no-busy-guard>{{ s.done ? 'Done · open' : s.go }}<i class="fas fa-arrow-right" aria-hidden="true" ng-if="!s.done"></i></button>
+          </li>
+        </ol>
+        <div class="mch-setup__later" ng-if="vm.setupLater.length"><span class="ta-sec-k">Later, when you are ready</span>
+          <div class="mch-setup__links"><button type="button" class="ta-link" ng-repeat="l in vm.setupLater track by l.page" ng-click="vm.openKey(l.page)" no-busy-guard>{{ l.t }}</button></div></div>
+      </section>
+      <section class="ta-card mch-calm mch-calm--in" ng-if="vm.isSetup() && vm.setupMine() && !vm.setupLeft()">
+        <div class="mch-calm__top"><span class="mch-calm__ic"><i class="fas fa-check" aria-hidden="true"></i></span><div><h3>{{ vm.title() }} is ready</h3><p>People can join, book and pay. From now on this is where anything that needs the club shows up.</p></div></div>
+        <div class="mch-setup__ft"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.d.setup.can_put_away" ng-click="vm.putAway()" ng-disabled="vm.putting"><i class="fas fa-check" aria-hidden="true"></i>Put the checklist away</button><span class="ta-hint">You can find every step again in Settings.</span></div>
+      </section>
+      <section class="ta-card mch-calm" ng-if="vm.isSetup() && !vm.setupMine()">
+        <div class="mch-calm__top"><span class="mch-calm__ic mch-calm__ic--wait"><i class="fas fa-seedling" aria-hidden="true"></i></span><div><h3>{{ vm.title() }} is still being set up</h3>
+          <p>{{ vm.setupWho() }} {{ vm.d.setup.done }} of {{ vm.d.setup.total }} steps in. {{ vm.you().role === 'safety' ? 'Safety is ready for you whenever you are.' : 'Your area fills up as aircraft, members and bookings arrive.' }}</p></div></div>
+        <div class="ta-meter ta-meter--good" style="--v:{{ vm.setupPct() }}%"><div class="ta-meter__bar"></div></div>
+      </section>
+
+      <!-- could not gather "Needs you" (everything else came) -->
+      <div class="ta-note ta-note--bad" role="alert" ng-if="!vm.isSetup() && vm.d.needs_error"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div><b>We could not check what needs {{ vm.needWord() }}.</b> Nothing has changed. The search and every page below still work.
+        <div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo" aria-hidden="true"></i>Try again</button></div></div></div>
+
+      <!-- "Needs you": one list from every area, the server's order -->
+      <section class="ta-list mch-needs" ng-class="{'mch-needs--in': vm.enter}" aria-label="Needs you" ng-if="!vm.isSetup() && !vm.d.needs_error && vm.needs.length">
+        <div class="mch-needs__hd"><div class="mch-needs__ttl"><h3>Needs {{ vm.needWord() }}</h3><p>{{ vm.needsLine() }}</p></div>
+          <div class="ta-chips mch-needs__chips" role="group" aria-label="Show" ng-if="vm.needChips.length">
+            <button type="button" class="ta-chip" ng-repeat="c in vm.needChips track by c.k" ng-class="[c.k === 'all' ? '' : 'mch-z mch-z--' + c.k, vm.nf === c.k ? 'ta-chip--on' : '']" ng-click="vm.setNf(c.k)" aria-pressed="{{ vm.nf === c.k }}" no-busy-guard><span class="mch-dot" ng-if="c.k !== 'all'"></span>{{ c.t }}<span class="ta-chip__n">{{ c.n }}</span></button>
+          </div></div>
+        <div class="mch-stale" role="status" ng-if="vm.stale"><i class="fas fa-wifi" aria-hidden="true"></i>Could not check again just now. This is the list from the last check; it tries again in a minute.</div>
+        <div class="ta-group mch-grp mch-grp--now" ng-if="vm.nowRows().length"><span><i class="fas fa-bolt" aria-hidden="true"></i>Now: these can’t wait</span><span>{{ vm.nowRows().length }}</span></div>
+        <a class="mch-nd mch-nd--{{ n.tone || 'quiet' }} mch-z mch-z--{{ n.area }}" href="" ng-repeat="n in vm.nowRows() | limitTo: vm.nowCap() track by n.id" ng-click="vm.goNeed(n, $event)" no-busy-guard>
+          <span class="ta-ic ta-ic--{{ n.tone || 'group' }} mch-nd__ic"><i class="fas {{ n.ic }}" aria-hidden="true"></i></span>
+          <span class="mch-nd__txt"><span class="mch-nd__t">{{ n.t }}</span><span class="mch-nd__s" ng-if="n.s">{{ n.s }}</span></span>
+          <span class="mch-nd__meta"><span class="mch-nd__area"><i class="fas {{ n.areaIc }}" aria-hidden="true"></i>{{ n.areaT }}{{ n.pageT ? ' · ' + n.pageT : '' }}</span><span class="mch-nd__age" ng-if="n.age">{{ n.age }}</span></span>
+          <span class="mch-nd__go">{{ n.go }}<i class="fas fa-arrow-right" aria-hidden="true"></i></span></a>
+        <!-- Q78 (a): the rest of "Now", in place (the group's count above already counts them) -->
+        <button type="button" class="mch-morebtn mch-morebtn--now" ng-if="vm.nowMore()" ng-click="vm.nowAll = true" aria-expanded="false" no-busy-guard><i class="fas fa-chevron-down" aria-hidden="true"></i>And {{ vm.nowMore() }} more that can’t wait</button>
+        <div class="ta-group mch-grp" ng-if="vm.soonAll().length"><span><i class="fas fa-hourglass-half" aria-hidden="true"></i>Waiting for you</span><span>{{ vm.soonAll().length }}</span></div>
+        <a class="mch-nd mch-nd--{{ n.tone || 'quiet' }} mch-z mch-z--{{ n.area }}" href="" ng-repeat="n in vm.soonAll() | limitTo: vm.cap() track by n.id" ng-click="vm.goNeed(n, $event)" no-busy-guard>
+          <span class="ta-ic ta-ic--{{ n.tone || 'group' }} mch-nd__ic"><i class="fas {{ n.ic }}" aria-hidden="true"></i></span>
+          <span class="mch-nd__txt"><span class="mch-nd__t">{{ n.t }}</span><span class="mch-nd__s" ng-if="n.s">{{ n.s }}</span></span>
+          <span class="mch-nd__meta"><span class="mch-nd__area"><i class="fas {{ n.areaIc }}" aria-hidden="true"></i>{{ n.areaT }}{{ n.pageT ? ' · ' + n.pageT : '' }}</span><span class="mch-nd__age" ng-if="n.age">{{ n.age }}</span></span>
+          <span class="mch-nd__go">{{ n.go }}<i class="fas fa-arrow-right" aria-hidden="true"></i></span></a>
+        <button type="button" class="mch-morebtn" ng-if="vm.moreN()" ng-click="vm.needsAll = true" no-busy-guard><i class="fas fa-chevron-down" aria-hidden="true"></i>Show the other {{ vm.moreN() }}</button>
+        <div class="mch-needs__ft"><span>Nothing is ticked off here. An item leaves the list when it is sorted out where it lives.</span><button type="button" class="ta-link" ng-click="vm.dlg = 'rank'" no-busy-guard>How this list is ordered</button></div>
+      </section>
+
+      <!-- a quiet day: it says so, and what is coming -->
+      <section class="ta-card mch-calm" ng-class="{'mch-calm--in': vm.enter}" aria-label="Needs you" ng-if="!vm.isSetup() && !vm.d.needs_error && !vm.needs.length">
+        <div class="mch-calm__top"><span class="mch-calm__ic"><i class="fas fa-check" aria-hidden="true"></i></span><div><h3>Nothing needs {{ vm.needWord() }} right now</h3>
+          <p>No aircraft is overdue, no receipt, request or report is waiting, and no payment has failed. This page will say so the moment that changes.</p></div></div>
+        <div class="mch-calm__next" ng-if="vm.coming().length"><span class="ta-sec-k">Coming up, nothing to do yet</span>
+          <a class="mch-cm mch-z mch-z--{{ c.area }}" href="" ng-repeat="c in vm.coming() | limitTo: 4 track by c.id" ng-click="vm.comingGo(c, $event)" no-busy-guard><span class="mch-lead mch-lead--page mch-z mch-z--{{ c.area }}"><i class="fas {{ c.ic }}" aria-hidden="true"></i></span><span class="mch-cm__txt"><b>{{ c.t }}</b><span>{{ c.s }}</span></span><i class="fas fa-chevron-right mch-cm__go" aria-hidden="true"></i></a></div>
+      </section>
+    </div>
+
+    <aside class="ta-rail ta-stack">
+      <section class="ta-card mch-glance" aria-label="Today at a glance" ng-if="vm.tiles.length">
+        <div class="mch-side__hd"><h3>Today at a glance</h3><span>{{ vm.todayShort() }}</span></div>
+        <mc-tiles items="vm.tiles" cls="mch-tiles" on-act="vm.tile(item)"></mc-tiles>
+        <div class="mc-rule" ng-if="vm.moneyRule()"><i class="fas fa-lock" aria-hidden="true"></i><span>Totals of money are shown to Accounting staff and club super admins.</span></div>
+      </section>
+      <section class="ta-card mch-recent ta-desk-only" aria-label="Recent" ng-if="vm.recents.length">
+        <div class="mch-side__hd"><h3>Pick up where you left off</h3></div>
+        <div class="mch-rcs">
+          <a class="mch-rc" href="" ng-repeat="r in vm.recents track by r.key" ng-click="vm.recentGo(r, $event)" no-busy-guard>
+            <span class="ta-combo__av ta-av ta-av--member" aria-hidden="true" ng-if="r.kind === 'who'"><i class="fas fa-user"></i></span>
+            <span class="ta-combo__lead mch-lead mch-lead--{{ r.kind }} mch-z mch-z--{{ r.area }}" ng-if="r.kind !== 'who'"><i class="fas {{ r.ic }}" aria-hidden="true"></i></span>
+            <span class="mch-rc__txt"><b>{{ r.t }}</b><span>{{ r.sub }}</span></span></a>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- the areas: the way in for people who browse -->
+  <div class="ta-sh mch-sh" id="mch-areas" ng-if="!vm.refused"><div><h3>{{ vm.areasTitle() }}</h3><p>{{ vm.areasLine() }}</p></div>
+    <div class="ta-scope mch-view"><div class="ta-scope__set" role="tablist" aria-label="Show the pages">
+      <button type="button" class="ta-scope__opt" ng-class="{'ta-scope__opt--on': vm.view === 'areas'}" role="tab" aria-selected="{{ vm.view === 'areas' }}" ng-click="vm.view = 'areas'" no-busy-guard>By area</button>
+      <button type="button" class="ta-scope__opt" ng-class="{'ta-scope__opt--on': vm.view === 'az'}" role="tab" aria-selected="{{ vm.view === 'az' }}" ng-click="vm.view = 'az'" no-busy-guard>A to Z</button>
+    </div></div></div>
+
+  <section class="ta-card mch-az" aria-label="Every page, A to Z" ng-if="!vm.refused && vm.view === 'az'">
+    <div class="mch-az__grp" ng-repeat="g in vm.az track by g.l"><span class="mch-az__l">{{ g.l }}</span>
+      <a class="mch-az__pg mch-z mch-z--{{ p.area }}" href="" ng-repeat="p in g.pages track by p.id" ng-click="vm.openKey(p.id, $event, p.area)" no-busy-guard><span class="mch-dot"></span><span>{{ p.t }}</span><small>{{ p.areaT }}</small></a></div>
+  </section>
+
+  <div class="mch-areas mch-areas--{{ vm.nc }}" ng-if="!vm.refused && vm.view === 'areas'">
+    <div class="mch-areas__col" ng-repeat="col in vm.cols">
+      <div class="mch-areas__it" ng-repeat="c in col track by c.k" style="--o:{{ c.o }}">
+        <section class="mch-area mch-z mch-z--{{ c.k }}" ng-class="{'mch-area--open': vm.areaOpen === c.k}" aria-label="{{ c.t }}">
+          <button type="button" class="mch-area__hd" ng-click="vm.areaHd(c)" aria-expanded="{{ vm.areaOpen === c.k }}" no-busy-guard>
+            <span class="mch-area__ic"><i class="fas {{ c.ic }}" aria-hidden="true"></i></span><span class="mch-area__ttl"><b>{{ c.t }}</b><span>{{ c.sub }}</span></span>
+            <span class="ta-pill mch-area__n" ng-class="c.bad ? 'ta-pill--bad' : 'ta-pill--warn'" ng-if="c.n"><i class="fas" ng-class="c.bad ? 'fa-bolt' : 'fa-hourglass-half'" aria-hidden="true"></i>{{ c.n }} waiting</span>
+            <i class="fas fa-chevron-down mch-area__chev" aria-hidden="true"></i></button>
+          <div class="mch-area__secs">
+            <div class="mch-sec" ng-repeat="sc in c.secs track by sc.id" ng-class="{'mch-sec--multi': sc.multi, 'mch-sec--locked': sc.locked}">
+              <span class="mch-sec__t" ng-if="sc.locked"><i class="fas {{ sc.ic }}" aria-hidden="true"></i>{{ sc.t }}</span>
+              <span class="mch-sec__lock" ng-if="sc.locked"><i class="fas fa-lock" aria-hidden="true"></i>{{ sc.who }}</span>
+              <a class="mch-sec__t" href="" ng-if="sc.single" ng-click="vm.openKey(sc.page, $event, c.k)" no-busy-guard><i class="fas {{ sc.ic }}" aria-hidden="true"></i>{{ sc.t }}<small ng-if="sc.small">{{ sc.small }}</small><span class="mch-n" ng-class="{'mch-n--bad': sc.bad}" ng-if="sc.n" title="{{ sc.n }} waiting">{{ sc.n }}</span></a>
+              <button type="button" class="mch-star mch-star--sm" ng-if="sc.single" ng-class="{'mch-star--on': vm.isPinned(sc.page)}" ng-click="vm.pin(sc.page, $event)" aria-pressed="{{ vm.isPinned(sc.page) }}" aria-label="{{ vm.isPinned(sc.page) ? 'Unpin' : 'Pin' }} {{ sc.t }}" no-busy-guard><i class="fa-star" ng-class="vm.isPinned(sc.page) ? 'fas' : 'far'" aria-hidden="true"></i></button>
+              <span class="mch-sec__t" ng-if="sc.multi"><i class="fas {{ sc.ic }}" aria-hidden="true"></i>{{ sc.t }}<span class="mch-n" ng-class="{'mch-n--bad': sc.bad}" ng-if="sc.n" title="{{ sc.n }} waiting">{{ sc.n }}</span></span>
+              <div class="mch-sec__pages" ng-if="sc.multi">
+                <span class="mch-pg" ng-repeat="pg in sc.pages track by pg.id"><a href="" ng-click="vm.openKey(pg.id, $event, c.k)" no-busy-guard>{{ pg.t }}<i class="fas fa-star mch-pg__pinned" title="Pinned" ng-if="vm.isPinned(pg.id)"></i><span class="mch-n" ng-class="{'mch-n--bad': pg.bad}" ng-if="pg.n" title="{{ pg.n }} waiting">{{ pg.n }}</span></a><button type="button" class="mch-star mch-star--sm" ng-class="{'mch-star--on': vm.isPinned(pg.id)}" ng-click="vm.pin(pg.id, $event)" aria-pressed="{{ vm.isPinned(pg.id) }}" aria-label="{{ vm.isPinned(pg.id) ? 'Unpin' : 'Pin' }} {{ pg.t }}" no-busy-guard><i class="fa-star" ng-class="vm.isPinned(pg.id) ? 'fas' : 'far'" aria-hidden="true"></i></button></span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <p class="mc-rule mch-others" ng-if="!vm.refused && vm.missing"><i class="fas fa-lock" aria-hidden="true"></i><span>{{ vm.missing }}</span></p>
+  <div class="ta-phone-only" ng-if="!vm.refused"><mc-who rows="vm.who"></mc-who></div>
+
+  <!-- "How this list is ordered" -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg === 'rank'" ng-click="vm.scrim($event)">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-label="How this list is ordered"><div class="ta-dlg__grab"></div>
+      <div class="ta-dlg__hd ta-dlg__hd--alert"><span class="ta-dlg__ic"><i class="fas fa-sort-amount-down" aria-hidden="true"></i></span><div><div class="ta-dlg__title">How “Needs you” is ordered</div><div class="ta-dlg__sub">The same order for everyone, so two people at the desk see the same first thing</div></div><button type="button" class="ta-dlg__x" ng-click="vm.dlg = null" aria-label="Close" no-busy-guard>×</button></div>
+      <div class="ta-dlg__body"><ol class="mch-rank"><li ng-repeat="r in vm.rank track by $index"><span class="ta-ic ta-ic--{{ r[1] }}"><i class="fas {{ r[0] }}" aria-hidden="true"></i></span><div><b>{{ $index + 1 }}. {{ r[2] }}</b><p>{{ r[3] }}</p></div></li></ol>
+        <mc-effects items="vm.rankFx"></mc-effects></div>
+      <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.dlg = null" no-busy-guard>Got it</button></div>
+    </div>
+  </div>
+</main>

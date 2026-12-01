@@ -1,0 +1,49 @@
+<!-- Manage Club v2 › Courses hub › Pilot checks (hub tab "pilot_checks"). McCrsChecksController as vm. Design: course-rules.js vChecks. -->
+<main class="ta-page crs-root">
+  <mc-bar icon="fa-user-shield" area="admin" title="Pilot checks" sub="What a solo book-out does when a requirement is open, and what each course asks for">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools"><div ng-include="'views/v2/mc_courses/_hubtabs.html'" class="crs-contents"></div></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="fa-exclamation-triangle" title="Pilot checks could not be read" text="{{ vm.K.err(vm.err) }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+
+  <div class="crs-contents" ng-if="vm.d">
+    <!-- 28 Nov 2026 (package solo; course-presolo.js checksCard): a student's solo, the same at every club, before the club's choice -->
+    <section class="ta-card" data-card="ps-pol">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-check"></i></span><div class="ta-card__ttl"><h3>A student’s solo</h3><p>The same at every club, whatever is chosen below</p></div></div>
+      <ol class="crs-ps__steps">
+        <li><b>Everything on the course’s list is met.</b> Each course sets its own, under Requirements, Before the first solo. A course with nothing set asks for nothing.</li>
+        <li><b>The instructor authorises it at the book-out</b>, as the last step, only on a potential solo: “I authorise the student to fly solo today, if on the day I judge it right: the weather, the conditions, how they are flying and feeling.”</li>
+        <li><b>Nothing authorises a solo with something missing.</b> The lesson can still be flown dual.</li></ol>
+      <p class="crs-ps__rule"><i class="fas fa-user-shield"></i><span><b>The instructor who authorises the solo is responsible for all of it.</b> Each line ticks itself or is signed off; the instructor checks it is complete before letting the student go.</span></p>
+    </section>
+    <section class="ta-card" data-card="policy">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane-departure"></i></span><div class="ta-card__ttl"><h3>Checking a licensed pilot at book-out</h3><p>Their licence, medical and currency, when they fly without an instructor. A student’s solo is not decided here: see above.</p></div></div>
+      <div class="crs-pol" role="radiogroup">
+        <button type="button" class="ta-opt" ng-repeat="p in vm.K.POLICY" ng-class="{'ta-opt--on': vm.policy === p[0]}" role="radio" aria-checked="{{ vm.policy === p[0] ? 'true' : 'false' }}" ng-click="vm.setPolicy(p[0])" ng-disabled="vm.busy">
+          <span class="ta-opt__ic"><i class="fas {{ p[2] }}"></i></span><span><span class="ta-opt__t">{{ p[1] }}</span><span class="ta-opt__s">{{ p[3] }}</span></span><span class="ta-opt__dot"></span></button></div>
+      <span class="crs-line">One choice for the whole club. A hirer’s check with an instructor has its own switch under Solo hirers, and is off unless the club turns it on. A course’s “Before starting” and “Before finishing” are never a stop: what is missing is flagged, and the instructor deals with it.</span>
+    </section>
+    <section class="ta-card" data-card="over">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list-ul"></i></span><div class="ta-card__ttl"><h3>What each course asks of its students</h3><p>Each course owns its requirements. Open a course to change them.</p></div></div>
+      <div class="crs-across" ng-if="vm.rows.length">
+        <button type="button" class="crs-across__r crs-over" ng-repeat="r in vm.rows track by r.id" ng-click="vm.open(r)" aria-label="{{ r.short }}, requirements" no-busy-guard><span class="ta-ic" ng-class="{'ta-ic--good': r.tot}"><i class="fas fa-graduation-cap"></i></span>
+          <span class="crs-across__t"><b>{{ r.short }}</b><span class="crs-across__chips"><span class="crs-chip" ng-repeat="c in r.chips" ng-class="{'crs-chip--info': c.quiet}"><i class="fas {{ vm.K.WHEN[c.w][1] }}"></i><em>{{ vm.K.WHEN[c.w][0] }}</em>{{ c.words }}</span></span></span>
+          <i class="fas fa-chevron-right ta-muted"></i></button>
+      </div>
+      <div class="crs-el__empty" ng-if="!vm.rows.length">No courses yet. A course’s requirements are set on the course.</div>
+    </section>
+    <section class="ta-card" data-card="hire">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-key"></i></span><div class="ta-card__ttl"><h3>A licensed pilot hiring an aircraft</h3><p>Not part of any course: the same four things for every hirer</p></div></div>
+      <div class="crs-chks">
+        <div class="crs-chk"><span class="ta-ic"><i class="fas fa-id-card"></i></span><span class="crs-chk__txt"><b>A valid licence</b><span>With the ratings the aircraft asks for, checked by the club on the member’s documents</span></span><span></span></div>
+        <div class="crs-chk"><span class="ta-ic"><i class="fas fa-heartbeat"></i></span><span class="crs-chk__txt"><b>A valid medical</b><span>In date, and checked by the club</span></span><span></span></div>
+        <div class="crs-chk"><span class="ta-ic"><i class="fas fa-history"></i></span><span class="crs-chk__txt"><b>Flown the aircraft recently enough</b><span>The aircraft’s own currency rule. A lapse on its own can be declared by the pilot at book-out</span></span><span></span></div>
+        <div class="crs-chk"><span class="ta-ic"><i class="fas fa-layer-group"></i></span><span class="crs-chk__txt"><b>A check with an instructor in date for their level</b><span>Which check, how often, and how long they may go without flying; some aircraft types ask for more. A warning when it has lapsed, never a stop, unless the club switches that on.<span ng-if="vm.hire"> {{ vm.K.plural(vm.hire.n, 'solo hirer') }} at {{ vm.hire.levels }} levels</span></span></span><span></span></div>
+      </div>
+      <div class="crs-foot"><span class="crs-line">Looked at when a hirer books and books out an aircraft without an instructor.</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.fleet()" no-busy-guard>Set on each aircraft <i class="fas fa-arrow-right"></i></button><button type="button" class="ta-btn ta-btn--sm" ng-click="hub.go('solo_hirers')" no-busy-guard>Solo hirers <i class="fas fa-arrow-right"></i></button></div>
+    </section>
+    <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>Two separate things.</b> A student’s requirements are set on their course, at one of three moments, and no course changes another. A hirer’s checks are the same for everyone: their documents, the aircraft’s own currency rule, and their level under Solo hirers.</div></div>
+  </div>
+</main>

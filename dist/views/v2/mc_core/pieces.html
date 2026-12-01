@@ -1,0 +1,200 @@
+<!-- Manage Club v2 — the shared pieces (dashboard.v2.mc_pieces, staff only, not linked): mockups/manage-club/components.html drawn
+     with the app's directives (js/v2/mc_core). Sample data, as in the mockup; the last card reads the real roles and fleet. -->
+<main class="ta-page mc-pieces">
+  <mc-bar icon="fa-shapes" area="Reference" title="Shared pieces" sub="What every Manage Club page is built from">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'aircraft'}" ng-click="vm.go('aircraft')" no-busy-guard><i class="fas fa-plane"></i>Choosing an aircraft</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'anything'}" ng-click="vm.go('anything')" no-busy-guard><i class="fas fa-search"></i>Choosing anything else</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'pieces'}" ng-click="vm.go('pieces')" no-busy-guard><i class="fas fa-shapes"></i>The other pieces</button>
+      </div>
+    </div>
+    <mc-needs items="vm.tab === 'pieces' ? vm.needs : vm.noNeeds" on-go="vm.needGo(item)"></mc-needs>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- ═══ Choosing an aircraft ═══ -->
+  <section class="ta-card" ng-if="vm.tab === 'aircraft'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>One aircraft</h3><p>A form that asks “which aircraft?”</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Aircraft</span>
+        <mc-ac-pick pick-id="acp-one" ng-model="vm.s.one" list="vm.fleet"></mc-ac-pick>
+        <span class="ta-hint">Chosen: <b ng-if="vm.s.one">{{ vm.s.one }}</b><span ng-if="!vm.s.one">none</span>. An aircraft that can’t be chosen here is grey and says why.</span></div>
+      <div class="ta-field"><span class="ta-label">Aircraft <span class="ta-req">Required</span></span>
+        <mc-ac-pick pick-id="acp-none" ng-model="vm.s.none" list="vm.fleet" error="vm.s.err" on-change="vm.noneChanged()"></mc-ac-pick>
+        <span class="ta-hint" ng-if="!vm.s.err">Nothing chosen yet.</span><span class="ta-hint" ng-if="vm.s.err"><span class="ta-hint ta-hint--bad">{{ vm.s.err }}</span></span></div>
+      <div><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" no-busy-guard><i class="fas fa-check"></i>Save</button></div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'aircraft'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-filter"></i></span><div class="ta-card__ttl"><h3>A list filtered by aircraft</h3><p>Above a list: “All aircraft” is the first choice, and the cross clears it</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="mc-rowline"><mc-ac-pick pick-id="acp-filter" ng-model="vm.s.filter" list="vm.fleet" none="All aircraft" placeholder="All aircraft" recent="vm.recentAc"></mc-ac-pick></div>
+      <p class="ta-muted">Showing <span ng-if="vm.s.filter">only <b>{{ vm.s.filter }}</b></span><span ng-if="!vm.s.filter">every aircraft</span>.</p>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'aircraft'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-layer-group"></i></span><div class="ta-card__ttl"><h3>Several aircraft, or a whole type</h3><p>What a package, a membership or a voucher flight can be flown on</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Flown on</span>
+        <mc-ac-pick pick-id="acp-many" ng-model="vm.s.many" list="vm.fleet" multi types wide></mc-ac-pick>
+        <span class="ta-hint" ng-if="vm.s.many.length">That is {{ vm.words() }}: {{ vm.covered() }} of {{ vm.fleet.length }} aircraft today.</span>
+        <span class="ta-hint" ng-if="!vm.s.many.length">Nothing chosen yet.</span></div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'aircraft'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-keyboard"></i></span><div class="ta-card__ttl"><h3>An aircraft that may not be the club’s</h3><p>A visiting aircraft at the airfield: choose a based one, or type any registration</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Registration</span>
+        <mc-ac-pick pick-id="acp-free" ng-model="vm.s.free" list="vm.plain" free placeholder="G-ABCD"></mc-ac-pick>
+        <span class="ta-hint" ng-if="vm.s.free">Using <b>{{ vm.s.free }}</b>.</span>
+        <span class="ta-hint" ng-if="!vm.s.free">Type the registration: the aircraft based here are offered as you type, and any other can be used.</span></div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'aircraft'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-lock"></i></span><div class="ta-card__ttl"><h3>Read only</h3><p>When the person looking may not change it</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Aircraft</span>
+        <mc-ac-pick pick-id="acp-ro" ng-model="vm.roValue" ng-init="vm.roValue = 'G-GFIG'" list="vm.fleet" disabled></mc-ac-pick>
+        <span class="ta-hint">Only club super admins can change this.</span></div>
+    </div>
+  </section>
+  <section class="ta-card mc-pieces__app" ng-if="vm.tab === 'aircraft'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-flask"></i></span><div class="ta-card__ttl"><h3>The sample fleet</h3><p>This page only: the same pickers with five aircraft, twenty-two, or the club’s real fleet (McFleet)</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="mc-rowline"><mc-view options="vm.fleetOpts" value="vm.fleetKind" on-change="vm.setFleet(value)"></mc-view></div>
+    </div>
+  </section>
+
+  <!-- ═══ Choosing anything else ═══ -->
+  <div class="ta-note ta-note--info" ng-if="vm.tab === 'anything'"><i class="fas fa-info-circle"></i><div><b>No Manage Club page uses the browser’s own drop-down.</b> Whatever is chosen from a list, a person, an airfield, a membership, a time, is chosen with this one field: click and the list is there, type and it narrows.</div></div>
+  <section class="ta-card" ng-if="vm.tab === 'anything'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user"></i></span><div class="ta-card__ttl"><h3>A person</h3><p>A member or an instructor. Type part of a name, the initials (“ke”), or an email. An instructor has the coloured initials; everyone else the grey person.</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Member</span>
+        <mc-pick pick-id="pk-member" ng-model="vm.s.g.member" list="vm.people" noun="member" icon="fa-user" placeholder="Name or email" more="Showing 12 of 312 members: type a name or an email to find the rest."></mc-pick>
+        <span class="ta-hint" ng-if="vm.s.g.member">Chosen: <b>{{ vm.label(vm.people, vm.s.g.member) }}</b>.</span><span class="ta-hint" ng-if="!vm.s.g.member">Nobody chosen yet.</span></div>
+      <div class="ta-field"><span class="ta-label">Instructor</span>
+        <mc-pick pick-id="pk-ins" ng-model="vm.s.g.ins" list="vm.ins" noun="instructor" icon="fa-chalkboard-teacher" none="Any instructor" placeholder="Any instructor"></mc-pick>
+        <span class="ta-hint">A filter: “Any instructor” is the first choice, and the cross clears it.</span></div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'anything'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-map-marker-alt"></i></span><div class="ta-card__ttl"><h3>An airfield</h3><p>By name or by its four-letter code: “oxf” or “egtk”</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Going to</span>
+        <mc-pick pick-id="pk-af" ng-model="vm.s.g.af" list="vm.afs" noun="airfield" icon="fa-map-marker-alt" placeholder="Name or code" recent="vm.recentAf" more="Six airfields are shown here; the app searches all of them as you type."></mc-pick>
+        <span class="ta-hint" ng-if="vm.s.g.af">Chosen: <b>{{ vm.label(vm.afs, vm.s.g.af) }}</b> ({{ vm.s.g.af }}).</span><span class="ta-hint" ng-if="!vm.s.g.af">Nowhere chosen yet.</span></div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'anything'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list"></i></span><div class="ta-card__ttl"><h3>A short list</h3><p>Even three choices use the same field, so nothing on a page looks or works like an old drop-down</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-cols ta-cols--2">
+        <div class="ta-field"><span class="ta-label">Membership</span><mc-pick pick-id="pk-tier" ng-model="vm.s.g.tier" list="vm.tiers" noun="membership" icon="fa-id-card" wide></mc-pick></div>
+        <div class="ta-field"><span class="ta-label">Currency</span><mc-pick pick-id="pk-cur" ng-model="vm.s.g.cur" list="vm.curs" noun="currency" icon="fa-coins" wide></mc-pick></div>
+      </div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'anything'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clock"></i></span><div class="ta-card__ttl"><h3>A time</h3><p>Type “9”, “930” or “09:30”, or pick from the list. (The built app’s time field does the same.)</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-cols ta-cols--2">
+        <div class="ta-field"><span class="ta-label">Opens at</span><mc-pick pick-id="pk-from" ng-model="vm.s.g.from" list="vm.times" noun="time" icon="fa-clock" wide></mc-pick></div>
+        <div class="ta-field"><span class="ta-label">Closes at</span><mc-pick pick-id="pk-to" ng-model="vm.s.g.to" list="vm.times" noun="time" icon="fa-clock" wide></mc-pick></div>
+      </div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'anything'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-users"></i></span><div class="ta-card__ttl"><h3>Several people</h3><p>Who gets the nightly report: the chosen ones sit under the field, each with a cross</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Send it to</span>
+        <mc-pick pick-id="pk-many" ng-model="vm.s.g.many" list="vm.people" multi all noun="person" icon="fa-user-plus" placeholder="Add a person" wide></mc-pick>
+        <span class="ta-hint">{{ vm.s.g.many.length }} chosen.</span></div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'anything'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-keyboard"></i></span><div class="ta-card__ttl"><h3>Something that may not be on the list</h3><p>Who released the aircraft: an engineer the club has used before, or a new name</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Released by</span>
+        <mc-pick pick-id="pk-free" ng-model="vm.s.g.eng" list="vm.engs" noun="engineer" icon="fa-user-cog" free="A new name: it is kept for next time" placeholder="An engineer’s name"></mc-pick>
+        <span class="ta-hint" ng-if="vm.s.g.eng">Using <b>{{ vm.label(vm.engs, vm.s.g.eng) }}</b>.</span><span class="ta-hint" ng-if="!vm.s.g.eng">Type a name, or choose one used before.</span></div>
+    </div>
+  </section>
+  <section class="ta-card mc-pieces__app" ng-if="vm.tab === 'anything'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-flask"></i></span><div class="ta-card__ttl"><h3>A member of the club, searched on the server</h3><p>This page only: on-search over members/search/{{ vm.clubId }} (the club’s current members, staff only)</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Member</span>
+        <mc-pick pick-id="pk-real" ng-model="vm.realMember" on-search="vm.findMembers(q)" noun="member" icon="fa-user" placeholder="Type two letters of a name or an email" clear wide></mc-pick>
+        <span class="ta-hint">Chosen: {{ vm.realMember || 'nobody' }}.</span></div>
+      <div><button type="button" class="ta-btn" ng-click="vm.openDlg()" no-busy-guard data-e2e="mcp-dlg-open"><i class="fas fa-window-restore"></i>The pickers in a dialog</button></div>
+    </div>
+  </section>
+  <div class="ta-dlg-scrim" ng-if="vm.dlg" ng-click="vm.closeDlg()">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mcp-dlg-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-shapes"></i>Shared pieces</div><div class="ta-dlg__title" id="mcp-dlg-t">Pickers in a dialog</div>
+        <div class="ta-dlg__sub">On a computer the list is laid over the window, never cut off by the dialog.</div></div>
+      <div class="ta-dlg__body ta-stack">
+        <div class="ta-field"><span class="ta-label">Aircraft</span><mc-ac-pick pick-id="dlg-ac" ng-model="vm.dlgAc" list="vm.fleet" wide></mc-ac-pick></div>
+        <div class="ta-field"><span class="ta-label">Member</span><mc-pick pick-id="dlg-who" ng-model="vm.dlgWho" list="vm.people" noun="member" icon="fa-user" pin="{ v: 'new', t: 'Someone new', s: 'Invite them to the club', ic: 'fa-user-plus' }" wide></mc-pick></div>
+        <mc-delta rows="[['Aircraft', '', vm.dlgAc || '—'], ['Member', '', vm.label(vm.people, vm.dlgWho) || '—']]" title="What you chose" mod="stack"></mc-delta>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Done</button></div>
+    </div>
+  </div>
+
+  <!-- ═══ The other pieces ═══ -->
+  <mc-tiles ng-if="vm.tab === 'pieces'" items="vm.lead" cls="mc-tiles--4 mc-tiles--lead"></mc-tiles>
+  <section class="ta-card" ng-if="vm.tab === 'pieces'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-chart-bar"></i></span><div class="ta-card__ttl"><h3>Figures</h3><p>MC.tiles: a figure, what it is, and one line under it. A tile can be a filter.</p></div></div>
+    <div class="ta-card__body ta-stack"><mc-tiles items="vm.figs" cls="mc-tiles--4" on-act="vm.tile(item)"></mc-tiles></div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'pieces'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-columns"></i></span><div class="ta-card__ttl"><h3>A view switch</h3><p>MC.view: the same thing shown another way, in a card’s or a list’s header. An answer in a form uses the larger segment instead.</p></div></div>
+    <div class="ta-card__body ta-stack"><div class="mc-rowline"><mc-view options="vm.viewOpts" value="vm.s.view"></mc-view><mc-view options="vm.metricOpts" value="vm.s.metric"></mc-view></div></div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'pieces'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-shoe-prints"></i></span><div class="ta-card__ttl"><h3>The step track</h3><p>MC.steps: how far something has got</p></div></div>
+    <div class="ta-card__body ta-stack"><div><mc-steps steps="vm.steps1" now="2"></mc-steps></div><div><mc-steps steps="vm.steps2" now="1" bad="1"></mc-steps></div></div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'pieces'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-exchange-alt"></i></span><div class="ta-card__ttl"><h3>What this changes</h3><p>MC.delta and MC.effects: shown before anything with a date, a price or a consequence is saved</p></div></div>
+    <div class="ta-card__body ta-stack"><mc-delta rows="vm.delta"></mc-delta><mc-effects items="vm.effects"></mc-effects></div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'pieces'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane-departure"></i></span><div class="ta-card__ttl"><h3>Waiting</h3><p>MC.runway while the app is doing something; MC.skel rows + MC.float while a list loads</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <ta-runway ng-if="vm.wait" text="Saving…" steps="vm.runSteps" step="vm.step" compact="true"></ta-runway>
+      <div ng-if="!vm.wait"><button type="button" class="ta-btn" ng-click="vm.fly()" no-busy-guard><i class="fas fa-play"></i>Fly it</button></div>
+      <div class="ta-list" aria-busy="true"><mc-skel n="3"></mc-skel></div>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'pieces'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-inbox"></i></span><div class="ta-card__ttl"><h3>Nothing here yet</h3><p>MC.empty: says what the thing is and what to do first</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <mc-empty icon="fa-satellite-dish" title="No trackers yet" text="A tracker records each flight by itself, so nobody types times in.">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.toast('The first thing to do')" no-busy-guard>Tell ToAviate you would like trackers</button>
+      </mc-empty>
+    </div>
+  </section>
+  <section class="ta-card mc-pieces__app" ng-if="vm.tab === 'pieces'" data-e2e="mcp-pay">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-hand-holding-usd"></i></span><div class="ta-card__ttl"><h3>Take payment</h3><p>McPay: the member page’s dialog (what for, then how) and the card machine, on a REAL member of club {{ vm.payClub }}. It takes real money: try it on a test club.</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-field"><span class="ta-label">Member</span>
+        <mc-pick pick-id="pk-payer" ng-model="vm.payer" on-search="vm.findPayers(q)" noun="member" icon="fa-user" placeholder="Type two letters of a name or an email" clear wide></mc-pick></div>
+      <div class="mc-rowline">
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.takePay()" ng-disabled="!vm.payer" no-busy-guard data-e2e="mcp-pay-open"><i class="fas fa-hand-holding-usd"></i>Take payment</button>
+        <button type="button" class="ta-btn" ng-click="vm.takePay(true)" ng-disabled="!vm.payer" no-busy-guard data-e2e="mcp-pay-cash"><i class="fas fa-coins"></i>Record cash or a transfer</button>
+      </div>
+      <p class="mc-rule" ng-if="vm.payLast"><i class="fas fa-info-circle"></i><span data-e2e="mcp-pay-last">Last answer: {{ vm.payLast.done ? 'done · ' + vm.payLast.how + ' · ' + (vm.payLast.amount | mcMoney) : (vm.payLast.cancelled ? 'cancelled at the reader' : 'closed, nothing taken') }}</span></p>
+    </div>
+  </section>
+  <section class="ta-card" ng-if="vm.tab === 'pieces'">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-shield"></i></span><div class="ta-card__ttl"><h3>Who is looking</h3><p>McRoles + McClub: the real roles at the club this page works on</p></div></div>
+    <div class="ta-card__body ta-stack">
+      <div class="ta-note ta-note--info"><i class="fas fa-user"></i><div>Signed in as <b>{{ vm.me.first_name }} {{ vm.me.last_name }}</b> at {{ vm.clubTitle() }}: {{ vm.areaWords() }}<span ng-if="vm.roles.super_admin"> · club super admin</span><span ng-if="vm.roles.manager"> · club manager</span><span ng-if="vm.roles.accounting_staff"> · accounting staff</span><span ng-if="vm.roles.staff"> · ToAviate staff</span>.</div></div>
+      <p class="mc-rule"><i class="fas fa-info-circle"></i><span>Read from {{ vm.roles.source === 'server' ? 'manage_club/v2/roles' : 'the access read (today’s rule: the roles endpoint has not answered)' }}.</span></p>
+    </div>
+  </section>
+</main>

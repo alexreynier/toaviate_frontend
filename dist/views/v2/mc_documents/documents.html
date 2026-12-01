@@ -1,0 +1,177 @@
+<!-- Manage Club v2 — Club documents (Ops) · McDocumentsController as vm (js/v2/mc_documents/mc_documents.js) · css/v2/mc-documents.css (cdo-)
+     mockups/manage-club/club-documents.html: a shelf of sections, the three sets of terms first, rows that open in place (_open.html), a Removed
+     tab, "Arrange" by drag, the dialogs (_dialogs.html). The whole page takes a dropped file ("Add documents"). -->
+<main class="ta-page cdo-page" data-e2e="cdo-page">
+
+  <mc-bar icon="fa-folder-open" area="ops" title="Club documents" sub="What members open under My Account → Club documents">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs" role="tablist" aria-label="Club documents">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'docs'}" role="tab" aria-selected="{{ vm.tab === 'docs' }}" ng-click="vm.go('docs')" no-busy-guard data-e2e="cdo-tab-docs"><i class="fas fa-folder-open"></i>Documents<span class="ta-tab__n" ng-if="vm.docs">{{ vm.docs.length }}</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'removed'}" role="tab" aria-selected="{{ vm.tab === 'removed' }}" ng-click="vm.go('removed')" no-busy-guard data-e2e="cdo-tab-removed"><i class="fas fa-archive"></i>Removed<span class="ta-tab__n" ng-if="vm.data">{{ vm.rm.list ? vm.rm.list.length : vm.data.removed_count }}</span></button>
+      </div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.tab === 'docs' && vm.load === 'done' && vm.can.manage">
+        <button type="button" class="ta-btn" ng-click="vm.openSee('member')" no-busy-guard data-e2e="cdo-see"><i class="fas fa-eye"></i>See it as a member</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.openAdd()" no-busy-guard data-e2e="cdo-add"><i class="fas fa-plus"></i>Add documents</button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.tab === 'docs' && vm.load === 'done' && !vm.arr && (vm.docs.length || vm.secs.length)"><mc-needs items="vm.needs" ok-text="Nothing waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+
+  <!-- loading: grey rows that mirror the shelf -->
+  <div class="cdo-grid" ng-if="vm.load === 'loading'"><div class="cdo-main">
+    <section class="ta-list" aria-busy="true" ng-repeat="n in [3, 4] track by $index"><div class="cdo-sec__hd"><span class="ta-skel cdo-skel__c"></span><span class="ta-skel cdo-skel__t"></span></div>
+      <div class="cdo-skel" ng-repeat="i in [1, 2, 3, 4].slice(0, n) track by $index"><span class="ta-skel cdo-skel__c"></span><span class="ta-skel cdo-skel__t"></span><span class="ta-skel cdo-skel__s"></span></div></section>
+  </div></div>
+  <div class="ta-note ta-note--bad" ng-if="vm.load === 'failed'"><i class="fas fa-exclamation-circle"></i><div><b>{{ vm.failWhy ? 'Not one of your pages.' : 'The documents didn’t load.' }}</b> {{ vm.failWhy || 'Nothing has changed. Check your connection, then try again.' }}
+    <div class="mc-rowline mc-gap-t" ng-if="!vm.failWhy"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reload()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></div></div>
+
+  <!-- ══════ DOCUMENTS ══════ -->
+  <div class="cdo-body" ng-if="vm.load === 'done' && vm.tab === 'docs'">
+    <mc-who rows="vm.who"></mc-who>
+    <div class="ta-note ta-note--warn" ng-if="vm.data.ready === false"><i class="fas fa-info-circle"></i><div><b>The new shelf is not switched on for this club yet.</b> Documents can be read; adding, replacing and arranging wait until it is.</div></div>
+
+    <!-- the tools: chips, search, Arrange (or the arranging bar) -->
+    <div class="cdo-arrbar" ng-if="vm.arr && vm.docs.length"><i class="fas fa-arrows-alt"></i><span><b>Arranging.</b> Drag a document by its handle, or use the arrows. Pick another section to move it there. Members see the same order, and it saves as you go.</span>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.toggleArr()" no-busy-guard data-e2e="cdo-arr-done"><i class="fas fa-check"></i>Done</button></div>
+    <div class="cdo-tools" ng-if="!vm.arr && vm.docs.length">
+      <div class="ta-chips">
+        <button type="button" class="ta-chip" ng-repeat="c in vm.CHIPS track by c[0]" ng-show="c[0] === 'all' || vm.counts[c[0]] || vm.f === c[0]" ng-class="{'ta-chip--attn': c[0] === 'due', 'ta-chip--on': vm.f === c[0]}" ng-click="vm.setF(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ vm.counts[c[0]] }}</span></button>
+      </div>
+      <label class="ta-search"><i class="fas fa-search"></i><input type="search" id="cdo-q" placeholder="Search documents" ng-model="vm.q" ng-change="vm.search()" aria-label="Search documents"></label>
+      <button type="button" class="ta-btn" ng-if="vm.can.manage" ng-click="vm.toggleArr()" no-busy-guard data-e2e="cdo-arrange"><i class="fas fa-arrows-alt"></i>Arrange</button>
+    </div>
+
+    <div class="cdo-grid">
+      <div class="cdo-main">
+        <!-- a new club: one drop zone and the sections most clubs start with -->
+        <section class="ta-card" ng-if="!vm.docs.length && !vm.secs.length"><div class="cdo-start">
+          <div class="cdo-fan" aria-hidden="true"><cdo-cover doc="{ title: 'Flying Order Book', ext: 'pdf', kind: 'manual' }" n="66" club="{{ vm.club }}"></cdo-cover><cdo-cover doc="{ title: 'Operations Manual', ext: 'pdf', kind: 'manual' }" n="66" club="{{ vm.club }}"></cdo-cover><cdo-cover doc="{ title: 'Circuit map', ext: 'jpg', kind: 'photo' }" n="66" club="{{ vm.club }}"></cdo-cover></div>
+          <h3>Put your club’s paperwork where members can find it</h3>
+          <p>The operations manual, the flying order book, forms, the airfield map. Members open them under My Account → Club documents, on any phone.</p>
+          <label class="ta-drop" ng-if="vm.can.manage"><input type="file" multiple class="cdo-fileinput" cdo-files="vm.addFiles($files)"><span class="ta-drop__ic"><i class="fas fa-cloud-upload-alt"></i></span><span class="mc-block"><span class="ta-drop__t mc-block">Drop files here, or choose them</span> <span class="ta-drop__s">PDF, Word, Excel, pictures or video. Several at once is fine.</span></span></label>
+          <span class="ta-sec-k" ng-if="vm.can.manage">Or start with the sections most clubs use</span>
+          <div class="cdo-starts" ng-if="vm.can.manage"><button type="button" class="ta-chip" ng-repeat="n in vm.STARTS track by $index" ng-click="vm.secQuick(n)"><i class="fas fa-plus"></i>{{ n }}</button></div>
+        </div></section>
+
+        <div class="ta-note ta-note--info" ng-if="vm.docs.length && !vm.secs.length && !vm.filtered && !vm.arr"><i class="fas fa-box-open"></i><div><b>Your documents are all here, exactly as before.</b> New: group them into sections, put them in order, replace a file without losing the old one, and choose who sees each.
+          <div class="mc-rowline mc-gap-t" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.openSec()" no-busy-guard><i class="fas fa-folder-plus"></i>Add a section</button></div></div></div>
+
+        <!-- the terms people agree to: first, as on every member's list -->
+        <section class="ta-list cdo-sec cdo-sec--terms cdo-secin" style="--i: 0" aria-label="Terms" ng-if="!vm.filtered && !vm.arr" data-e2e="cdo-terms">
+          <div class="cdo-sec__hd"><span class="cdo-sec__ic"><i class="fas fa-file-contract"></i></span><div class="cdo-sec__ttl"><h3>Terms people agree to</h3><p>{{ vm.termsAdded }} of 3 added · first on every member’s list, and shown when someone joins or is invited to fly<span ng-if="!vm.can.terms"> · admins change these</span></p></div></div>
+          <div class="ta-row" ng-repeat="r in vm.termsRows track by r.kind" ng-class="{'cdo-flash': vm.fx.flash === 'terms:' + r.kind}"><div class="ta-row__main">
+            <span class="ta-row__lead"><cdo-cover ng-if="r.f" doc="r.doc" n="42" club="{{ vm.club }}"></cdo-cover><span ng-if="!r.f" class="cdo-cover cdo-cover--empty" style="--n: 42"><i class="fas fa-plus"></i></span></span>
+            <span class="ta-row__txt"><span class="ta-row__title">{{ r.title }}</span><span class="ta-row__sub">{{ r.sub }}</span></span>
+            <span class="ta-row__meta"><span><span class="ta-pill ta-pill--info" ng-if="r.f && r.f.told"><i class="fas fa-bell"></i>Members told</span><span class="ta-pill ta-pill--warn" ng-if="!r.f"><i class="fas fa-exclamation-circle"></i>Not added</span></span>
+              <span class="ta-row__date">{{ r.f && r.f.at ? (r.f.at | mcDate) : '' }}</span></span>
+            <span class="ta-row__acts">
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="r.f" ng-click="vm.openTermsFile(r)" no-busy-guard><i class="fas fa-eye"></i>Open</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="r.f && vm.can.terms" ng-click="vm.openTerms(r.kind)" no-busy-guard data-e2e="cdo-terms-replace"><i class="fas fa-sync-alt"></i>Replace</button>
+              <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="!r.f && vm.can.terms" ng-click="vm.openTerms(r.kind)" no-busy-guard data-e2e="cdo-terms-add"><i class="fas fa-plus"></i>Add it</button>
+            </span>
+          </div></div>
+        </section>
+
+        <!-- the sections, in the club's order; "Other documents" for the rest -->
+        <section class="ta-list cdo-sec cdo-secin" ng-repeat="c in vm.cards track by c.id" ng-class="{'cdo-sec--arr': vm.arr}" id="cdo-s-{{ c.id }}" style="--i: {{ c.k + 1 }}" aria-label="{{ c.name }}" data-e2e="cdo-sec">
+          <div class="cdo-sec__hd"><span class="cdo-sec__ic"><i class="fas {{ c.icon }}"></i></span><div class="cdo-sec__ttl"><h3>{{ c.name }}</h3><p>{{ c.sub }}</p></div>
+            <span class="cdo-sec__acts" ng-if="vm.can.manage">
+              <span ng-if="vm.arr && c.s"><button type="button" class="ta-ib" ng-click="vm.secNudge(c.s, -1)" ng-disabled="c.first" aria-label="Move this section up" no-busy-guard><i class="fas fa-arrow-up"></i></button><button type="button" class="ta-ib" ng-click="vm.secNudge(c.s, 1)" ng-disabled="c.last" aria-label="Move this section down" no-busy-guard><i class="fas fa-arrow-down"></i></button></span>
+              <button type="button" class="ta-ib" ng-if="!vm.arr && c.s" ng-click="vm.openSec(c.s)" aria-label="Rename or remove this section" title="Rename or remove this section" no-busy-guard><i class="fas fa-pen"></i></button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="!vm.arr" ng-click="vm.openAdd(c.id)" aria-label="Add documents to {{ c.name }}" no-busy-guard><i class="fas fa-plus"></i><span class="ta-desk-only">Add here</span></button>
+            </span></div>
+          <div class="ta-list__cols" ng-if="c.list.length && !vm.arr"><span></span><span>Document</span><span>Who can see it</span><span>Status</span><span>Updated</span><span></span></div>
+
+          <!-- the shelf -->
+          <div ng-if="!vm.arr">
+            <div class="ta-row cdo-doc" ng-repeat="x in c.list track by x.id" id="cdo-d-{{ x.id }}" ng-class="{'cdo-doc--hidden': x.audience === 'hidden', 'ta-row--open': vm.row === x.id, 'cdo-flash': vm.fx.flash === x.id, 'cdo-out': vm.fx.out === x.id, 'cdo-in': vm.fx.in && vm.fx.in[x.id] !== undefined}" style="--i: {{ vm.fx.in[x.id] || 0 }}" data-e2e="cdo-doc">
+              <button type="button" class="ta-row__main" ng-click="vm.toggle(x)" aria-expanded="{{ vm.row === x.id ? 'true' : 'false' }}" no-busy-guard>
+                <span class="ta-row__lead"><cdo-cover doc="x" n="42" club="{{ vm.club }}" pic="vm.covers[x.id]"></cdo-cover></span>
+                <span class="ta-row__txt"><span class="ta-row__title">{{ x.title }}</span><span class="ta-row__sub"><span ng-if="x.ack && x.audience !== 'hidden'"><i class="fas fa-signature"></i> {{ x.ack.done }} of {{ x._n }} confirmed · </span>{{ x.description || x._typeLine }}</span></span>
+                <span class="ta-row__meta">
+                  <span class="cdo-doc__who" ng-class="{'cdo-doc__who--all': x.audience === 'all' || x.audience === 'hidden'}" title="{{ x._aud.s }}"><i class="fas {{ x.audience === 'hidden' ? 'fa-user-slash' : x._aud.ic }}"></i>{{ x.audience === 'hidden' ? 'Nobody yet' : x._aud.t }}</span>
+                  <span><span class="ta-pill ta-pill--{{ x._st.tone }}" ng-if="x._st"><i class="fas {{ x._st.ic }}"></i>{{ x._st.label }}</span></span>
+                  <span class="ta-row__date">{{ x._at }}</span>
+                </span>
+                <span class="cdo-doc__chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+              </button>
+              <div ng-if="vm.row === x.id" ng-include="'views/v2/mc_documents/_open.html'"></div>
+            </div>
+          </div>
+
+          <!-- arranging: a handle, the section, the arrows -->
+          <div ng-if="vm.arr" cdo-sortable on-move="vm.moveTo(c, id, to)">
+            <div class="ta-row cdo-sortrow" ng-repeat="x in c.list" data-id="{{ x.id }}" ng-class="{'cdo-flash': vm.fx.flash === x.id}" data-e2e="cdo-sortrow"><div class="ta-row__main">
+              <span class="ta-row__lead cdo-arrlead"><button type="button" class="cdo-grip" data-id="{{ x.id }}" aria-label="Drag {{ x.title }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button><cdo-cover doc="x" n="30" club="{{ vm.club }}" pic="vm.covers[x.id]"></cdo-cover></span>
+              <span class="ta-row__txt"><span class="ta-row__title">{{ x.title }}</span></span>
+              <span class="ta-row__meta">
+                <mc-pick ng-if="vm.secs.length" ng-model="x._sec" list="x.section_id ? vm.secOpts : vm.secOptsOther" noun="section" icon="fa-folder" bar label="Section for {{ x.title }}" on-change="vm.moveSec(x, value)"></mc-pick>
+                <span class="ta-hint" ng-if="!vm.secs.length">Add a section to move it into</span>
+              </span>
+              <span class="ta-row__end cdo-doc__acts"><button type="button" class="ta-ib" ng-click="vm.nudge(c, x, -1)" ng-disabled="$first" aria-label="Move up" no-busy-guard><i class="fas fa-arrow-up"></i></button><button type="button" class="ta-ib" ng-click="vm.nudge(c, x, 1)" ng-disabled="$last" aria-label="Move down" no-busy-guard><i class="fas fa-arrow-down"></i></button></span>
+            </div></div>
+          </div>
+
+          <div class="cdo-sec__none" ng-if="!c.list.length"><i class="fas fa-inbox"></i><span>{{ vm.filtered ? 'Nothing here matches.' : 'Nothing in this section yet.' }}</span>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="!vm.arr && !vm.filtered && vm.can.manage" ng-click="vm.openAdd(c.id)" no-busy-guard><i class="fas fa-plus"></i>Add documents</button></div>
+        </section>
+
+        <section class="ta-card" ng-if="vm.nothing"><mc-empty icon="fa-search" title="Nothing matches" text="Search looks at each document’s title, its description and its file name."><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show every document</button></mc-empty></section>
+        <button type="button" class="cdo-newsec" ng-if="!vm.filtered && vm.can.manage && (vm.docs.length || vm.secs.length)" ng-click="vm.openSec()" no-busy-guard data-e2e="cdo-newsec"><i class="fas fa-folder-plus"></i>Add a section</button>
+      </div>
+
+      <!-- the side column: what members see, the shelf in numbers -->
+      <aside class="cdo-rail" ng-if="vm.docs.length">
+        <section class="ta-card" aria-label="What members see"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-mobile-alt"></i></span><div class="ta-card__ttl"><h3>What they see</h3><p>Their own page, as it is right now</p></div></div>
+          <div class="cdo-see"><button type="button" class="cdo-see__opt" ng-repeat="o in vm.rail.see track by o.as" ng-click="vm.openSee(o.as)" no-busy-guard><span class="cdo-see__ic"><i class="fas {{ vm.AS[o.as][2] }}"></i></span><span class="cdo-see__t"><b>{{ vm.AS[o.as][0] }}</b><span>{{ o.n }} of {{ vm.docs.length }} {{ vm.docs.length === 1 ? 'document' : 'documents' }}</span></span><i class="fas fa-chevron-right"></i></button></div></section>
+        <section class="ta-card" aria-label="The shelf in numbers"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-layer-group"></i></span><div class="ta-card__ttl"><h3>The shelf</h3><p>{{ vm.club }}</p></div></div>
+          <mc-tiles items="vm.rail.tiles" cls="cdo-nums"></mc-tiles>
+          <div class="cdo-last" ng-if="vm.data.last"><i class="fas fa-history"></i><span>Last change: {{ vm.data.last.text }}, {{ vm.data.last.at | mcDay }}.</span></div></section>
+        <div class="ta-note"><i class="fas fa-signature"></i><div><b>Needs confirming?</b> Open a document and turn on “Members confirm they have read it”. It joins each person’s To acknowledge list, and you see who has and who hasn’t.</div></div>
+      </aside>
+    </div>
+
+    <div class="ta-actionbar ta-phone-only" ng-if="!vm.arr && vm.docs.length && vm.can.manage">
+      <button type="button" class="ta-btn" ng-click="vm.openSee('member')" aria-label="See it as a member" no-busy-guard><i class="fas fa-eye"></i></button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.openAdd()" no-busy-guard><i class="fas fa-plus"></i>Add documents</button>
+    </div>
+  </div>
+
+  <!-- ══════ REMOVED ══════ -->
+  <div class="cdo-body" ng-if="vm.load === 'done' && vm.tab === 'removed'">
+    <mc-who rows="vm.who"></mc-who>
+    <div class="ta-note"><i class="fas fa-archive"></i><div><b>Removed documents are kept here.</b> Members can’t see them. Put one back and it returns to its section, hidden, so you can check it first.<span ng-if="!vm.rm.canDelete"> Only a club super admin can delete one for good.</span></div></div>
+    <section class="ta-list" ng-if="vm.rm.busy && !vm.rm.list" aria-busy="true"><mc-skel n="3"></mc-skel></section>
+    <div class="ta-note ta-note--bad" ng-if="vm.rm.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.rm.err }}</div></div>
+    <section class="ta-list cdo-gone" aria-label="Removed documents" ng-if="vm.rm.list.length" data-e2e="cdo-gone">
+      <div class="ta-list__cols"><span></span><span>Document</span><span>Removed</span><span></span></div>
+      <div class="ta-row" ng-repeat="g in vm.rm.list track by (g.kind_ + g.id)" ng-class="{'cdo-out': g._out}"><div class="ta-row__main">
+        <span class="ta-row__lead"><cdo-cover doc="g" n="42" club="{{ vm.club }}" extra="cdo-cover--dim"></cdo-cover></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ g.title }}</span><span class="ta-row__sub">{{ g._typeLine }}<span ng-if="g.was"> · was in {{ g.was }}</span></span></span>
+        <span class="ta-row__meta"><span class="ta-row__date">{{ g._line }}</span></span>
+        <span class="ta-row__acts" ng-if="vm.confirm !== 'del:' + g.kind_ + ':' + g.id">
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.putBack(g)" data-e2e="cdo-putback"><i class="fas fa-undo"></i>Put it back</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-click="vm.askForever(g)" ng-disabled="!vm.rm.canDelete" title="{{ vm.rm.canDelete ? '' : 'Only a club super admin can delete a document for good' }}" no-busy-guard data-e2e="cdo-forever"><i class="fas fa-trash-alt"></i>Delete for good</button>
+        </span>
+      </div>
+        <div class="ta-detail" ng-if="vm.confirm === 'del:' + g.kind_ + ':' + g.id"><div class="ta-confirm ta-confirm--inline"><span><b>Delete “{{ g.title }}” for good?</b> The file and its earlier versions are destroyed. This can’t be undone.</span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.foreverGo(g)" data-e2e="cdo-forever-go"><i class="fas fa-trash-alt"></i>Delete for good</button></div></div>
+      </div>
+    </section>
+    <section class="ta-list" ng-if="vm.rm.terms.length" aria-label="Earlier terms">
+      <div class="cdo-sec__hd"><span class="cdo-sec__ic"><i class="fas fa-file-contract"></i></span><div class="cdo-sec__ttl"><h3>Earlier terms</h3><p>The files a set of terms replaced, for the office only</p></div></div>
+      <div class="ta-row" ng-repeat="t in vm.rm.terms track by $index"><div class="ta-row__main">
+        <span class="ta-row__lead"><cdo-cover doc="{ title: t.title, ext: 'pdf', kind: 'manual' }" n="42" club="{{ vm.club }}" extra="cdo-cover--dim"></cdo-cover></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ t.title }}</span><span class="ta-row__sub">Replaced {{ t.replaced_at | mcDate }}<span ng-if="t.by"> · {{ t.by.name || t.by }}</span></span></span>
+        <span class="ta-row__acts"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openTermsFile(t._row, t.version_id)" no-busy-guard><i class="fas fa-eye"></i>Open</button></span>
+      </div></div>
+    </section>
+    <section class="ta-card" ng-if="vm.rm.list && !vm.rm.list.length && !vm.rm.terms.length"><mc-empty icon="fa-archive" title="Nothing has been removed" text="A document you remove from the shelf waits here, in case it was a mistake."></mc-empty></section>
+  </div>
+
+  <!-- drop a file anywhere on the page -->
+  <div class="cdo-dropall" aria-hidden="true"><div class="cdo-dropall__in"><i class="fas fa-cloud-upload-alt"></i><b>Drop to add</b><span>They go on the shelf as you choose next: a title, a section, who sees them.</span></div></div>
+
+  <div ng-include="'views/v2/mc_documents/_dialogs.html'"></div>
+</main>

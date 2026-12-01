@@ -1,0 +1,41 @@
+<!-- one member › Aircraft (member-aircraft.js tAccess): by type, a switch per right, how a solo booking would go today -->
+<section class="ta-list" ng-if="vm.acLoading && !vm.acD" aria-label="Loading the aircraft"><mc-skel n="4"></mc-skel></section>
+<div class="ta-note ta-note--bad" ng-if="vm.acErr"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.acErr }}</div></div>
+<div class="mbr-dc" ng-if="vm.acD" ng-class="{'snazzy-pager-busy': vm.acBusy}">
+  <section class="ta-card">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>Which aircraft {{ vm.first }} may book</h3><p>Your club’s say-so, aircraft by aircraft.{{ vm.acD.can_edit ? ' Every switch saves as you flip it.' : '' }}</p></div></div>
+    <div class="mbr-acsum">
+      <div class="mbr-acsum__b mbr-acsum__b--{{ x.r.k }}" ng-repeat="x in vm.acSum">
+        <span class="mbr-acsum__ic"><i class="fas {{ x.r.ic }}"></i></span>
+        <div class="mbr-acsum__txt"><span class="mbr-acsum__k">{{ x.r.t }} <em>{{ x.r.s }}</em></span><span class="mbr-acsum__v">{{ x.on }}<small> of {{ x.n }} aircraft</small></span>
+          <span class="mbr-acsum__dots" aria-hidden="true"><i ng-repeat="p in vm.acOpen" ng-class="{'on': p[x.r.f]}" ng-attr-style="{{ p._c ? '--ac:' + p._c : '' }}" title="{{ p.registration }}"></i></span></div>
+        <button type="button" class="ta-btn ta-btn--sm mbr-acsum__go" ng-if="vm.acD.can_edit && x.n" ng-click="vm.acAll(x)">{{ x.all ? 'Off for all' : 'On for all' }}</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="mbr-type" ng-repeat="t in vm.acD.types" aria-label="{{ t._name }}">
+    <div class="mbr-type__hd"><span class="mbr-type__badge">{{ t.type }}</span><div class="mbr-type__ttl"><b>{{ t._name }}</b><span>{{ t._sub }}</span></div>
+      <div class="mbr-type__set" role="group" aria-label="Every {{ t._name }}" ng-if="vm.acD.can_edit && t._free">
+        <span class="mbr-type__setk">{{ t._free > 1 ? 'All ' + t._free : 'Set' }}</span>
+        <div class="ta-seg ta-seg--row mbr-type__seg" style="--seg-n:3">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': t._on.none}" aria-pressed="{{ t._on.none ? 'true' : 'false' }}" ng-click="vm.acType(t, 0, 0)"><i class="fas fa-ban"></i>None</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': t._on.dual}" aria-pressed="{{ t._on.dual ? 'true' : 'false' }}" ng-click="vm.acType(t, 1, 0)"><i class="fas fa-user-friends"></i>Dual</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': t._on.both}" aria-pressed="{{ t._on.both ? 'true' : 'false' }}" ng-click="vm.acType(t, 1, 1)"><i class="fas fa-user"></i>Dual + solo</button>
+        </div>
+      </div>
+    </div>
+    <div class="mbr-planes">
+      <article class="mbr-plane" ng-repeat="p in t.planes" ng-class="{'mbr-plane--locked': p.locked, 'mbr-plane--off': p._off}" ng-attr-style="{{ p._c ? '--ac:' + p._c : '' }}" aria-label="{{ p.registration }}">
+        <div class="mbr-plane__hd"><div><span class="mbr-plane__reg">{{ p.registration }}</span><span class="mbr-plane__sub">{{ p._model }}<span ng-if="p.nav_only"> · nav only</span><span ng-if="p.dual_only"> · dual only</span></span></div>
+          <span class="ta-pill ta-pill--muted" ng-if="p.locked"><i class="fas fa-lock"></i>Not on this membership</span><span class="ta-pill ta-pill--{{ p._lv[0] }}" ng-if="!p.locked">{{ p._lv[1] }}</span></div>
+        <div class="mbr-plane__rights" ng-if="!p.locked">
+          <label class="mbr-right mbr-right--{{ r.k }}" ng-repeat="r in vm.acRights"><input type="checkbox" class="ta-toggle__input" ng-checked="p[r.f]" ng-disabled="!vm.acD.can_edit" ng-click="$event.preventDefault(); vm.acFlip(p, r)" aria-label="{{ r.t }} in {{ p.registration }}"><span class="mbr-right__ic"><i class="fas {{ r.ic }}"></i></span><span class="mbr-right__t">{{ r.t }}<small>{{ r.s }}</small></span><span class="ta-switch"></span></label>
+        </div>
+        <div class="mbr-plane__foot {{ p._foot.cls }}"><i class="fas {{ p._foot.ic }}"></i><span><b ng-if="p._foot.b">{{ p._foot.b }}</b> {{ p._foot.t }} <button type="button" class="ta-link" ng-if="p._foot.link" ng-click="vm.goTiers()" no-busy-guard>Membership types <i class="fas fa-arrow-right"></i></button></span></div>
+      </article>
+    </div>
+  </section>
+
+  <div class="ta-note"><i class="fas fa-info-circle"></i><div><b>Two locks, both must open.</b> These switches are the club saying “yes, {{ vm.first }} may fly this aircraft”. The aircraft’s own rules (a licence and medical your club has checked, ratings, differences training) are still checked on every booking without an instructor: the line under each aircraft says how that check would go today. A booking with an instructor skips them.</div></div>
+</div>

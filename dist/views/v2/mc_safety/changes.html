@@ -1,0 +1,57 @@
+<!-- ═══ Manage Club v2 › Safety › Changes (dashboard.v2.mc_safety_changes, + mc_safety_change /change/:id, McSafetyChangesController) ═══
+     Design: safety.html page "Changes" (safety-register.js SG.vChanges): every change takes six steps and can't skip approval; only the
+     accountable manager (or a club super admin) approves; everyone else sees who it is waiting for. -->
+<main class="ta-page sfy-page" data-e2e="sfy-changes">
+  <mc-bar icon="fa-random" area="safety" title="Changes" sub="Assessed before they start" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newChange()" no-busy-guard data-e2e="sfy-new-change"><i class="fas fa-plus"></i>Propose a change</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.rows && vm.st.loading && !vm.st.locked"><mc-skel n="3"></mc-skel></section>
+
+  <section class="ta-card" ng-if="vm.rows && !vm.rows.length">
+    <mc-empty icon="fa-random" title="No changes on record" text="A new aircraft type, a new airfield, a new instructor, a new course, a new procedure: write it down and assess its risk before it starts, not after.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newChange()" no-busy-guard><i class="fas fa-plus"></i>Propose a change</button></mc-empty>
+  </section>
+
+  <section class="ta-list sfy-mocl" aria-label="Changes" ng-if="vm.rows && vm.rows.length && !vm.st.locked" data-e2e="sfy-changelist">
+    <div class="ta-list__cols"><span></span><span>Change</span><span>Proposed</span><span>Status</span><span></span></div>
+    <div class="ta-row sfy-row" ng-repeat="c in vm.rows track by c.id" ng-class="{'ta-row--open': vm.open === c.id, 'sfy-flash': vm.flash === c.id}" data-e2e="sfy-change">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(c)" aria-expanded="{{ vm.open === c.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic" ng-class="{'ta-ic--warn': c.st.tone === 'warn'}"><i class="fas fa-random"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ c.title }}</span><span class="ta-row__sub">{{ c.ref }} · {{ vm.typeWords(c.type) }} · proposed by {{ c.proposer ? c.proposer.name : 'somebody' }}</span></span>
+        <span class="ta-row__meta"><span class="ta-row__date">{{ vm.date(c.at) }}</span><span class="ta-pill {{ vm.pill(c.st).cls }}"><i class="fas {{ vm.pill(c.st).ic }}"></i>{{ vm.pill(c.st).label }}</span></span>
+        <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === c.id">
+        <div role="group" aria-label="Where this change is"><mc-steps steps="vm.STEPS" now="vm.now(c)"></mc-steps></div>
+        <dl class="ta-facts sfy-facts1">
+          <div class="ta-fact"><dt>What is changing</dt><dd><span ng-if="c.description">{{ c.description }}</span><span class="ta-muted" ng-if="!c.description">Nothing written</span></dd></div>
+          <div class="ta-fact"><dt>The risk</dt><dd><span ng-if="c.risk_assessment">{{ c.risk_assessment }}</span><span class="ta-muted" ng-if="!c.risk_assessment">Not written yet</span></dd></div>
+          <div class="ta-fact"><dt>Proposed by</dt><dd><sfy-who p="c.proposer"></sfy-who> <small>{{ vm.date(c.at) }}</small></dd></div>
+          <div class="ta-fact"><dt>Approved</dt><dd><span ng-if="c.approved"><sfy-who p="c.approved.by"></sfy-who> <small>{{ vm.date(c.approved.at) }}</small></span><span ng-if="!c.approved && c.rejected">Turned down<span ng-if="c.rejected.by"> by {{ vm.nm(c.rejected.by) }}</span><span ng-if="c.rejected.reason">: {{ c.rejected.reason }}</span></span><span class="ta-muted" ng-if="!c.approved && !c.rejected">Not yet</span></dd></div>
+          <div class="ta-fact" ng-if="c.implementation_notes"><dt>How it was brought in</dt><dd>{{ c.implementation_notes }}</dd></div>
+          <div class="ta-fact" ng-if="c.outcome"><dt>How it went</dt><dd>{{ c.outcome }}</dd></div>
+        </dl>
+        <div class="ta-note ta-note--info" ng-if="c.status === 'approval' && !vm.canApprove"><i class="fas fa-signature"></i><div><b>Waiting for {{ c.waiting_for ? c.waiting_for.name + ', the accountable manager' : 'an accountable manager' }}.</b> {{ c.waiting_for ? 'Only they approve a change' + (c.asked_at ? '. They were told on ' + vm.date(c.asked_at) + '.' : '.') : 'Nobody holds the post, so nobody can approve it: choose one under Posts.' }}</div></div>
+        <div class="ta-detail__foot" ng-if="vm.can.manage && c.status !== 'closed' && c.status !== 'rejected'">
+          <button type="button" class="ta-btn" ng-if="c.back" ng-click="vm.stepBack(c)" no-busy-guard data-e2e="sfy-change-back"><i class="fas fa-undo"></i>Move it back a step</button><span class="ta-sp"></span>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="c.status === 'proposal'" ng-click="vm.next(c)"><i class="fas fa-th"></i>Start assessing the risk</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="c.status === 'risk_assessment'" ng-click="vm.assess(c)" no-busy-guard><i class="fas fa-paper-plane"></i>Write up the risk and ask for approval</button>
+          <button type="button" class="ta-btn ta-btn--danger" ng-if="c.status === 'approval' && vm.canApprove" ng-click="vm.turnDown(c)" no-busy-guard data-e2e="sfy-change-no"><i class="fas fa-ban"></i>Turn it down</button>
+          <button type="button" class="ta-btn ta-btn--good" ng-if="c.status === 'approval' && vm.canApprove" ng-click="vm.approve(c)" data-e2e="sfy-change-ok"><i class="fas fa-signature"></i>Approve the change</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="c.status === 'implementation'" ng-click="vm.inPlace(c)" no-busy-guard><i class="fas fa-check"></i>It is in place</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="c.status === 'review'" ng-click="vm.closeIt(c)" no-busy-guard><i class="fas fa-check-double"></i>Write the review and close</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="ta-note" ng-if="vm.rows && vm.rows.length"><i class="fas fa-route"></i><div><b>Every change takes the same six steps:</b> proposed, risk assessed, approved by the accountable manager, brought in, reviewed, closed. It can’t be brought in before it is approved.</div></div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newChange()" no-busy-guard><i class="fas fa-plus"></i>Propose a change</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

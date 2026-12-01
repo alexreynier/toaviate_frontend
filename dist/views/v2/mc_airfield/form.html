@@ -1,0 +1,193 @@
+<!-- The airfield's PUBLIC pilot form, v2 (state airfield_bookout_form_v2, /v2/bookout/:icao) — AirfieldFormV2Controller as vm
+     (js/v2/mc_airfield/mc_airfield_public.js; mockup manage-club/airfield-public.html "The pilot form"). No login, no app menu.
+     Steps: today's list (a table; stacked rows on a phone) → four questions → the code → change or cancel with the code. -->
+<div class="v2-host apf" data-e2e="apf-page">
+  <header class="apf-hero">
+    <div class="apf-hero__in" ng-class="{'apf-hero__in--wide': vm.step === 'list' && !vm.fail && !vm.loading}">
+      <div class="apf-hero__top"><span class="apf-hero__logo"><img ng-src="{{ vm.logo }}" alt="ToAviate"></span><span class="apf-hero__clock">{{ vm.clock }}</span></div>
+      <span class="apf-hero__code">{{ (vm.af && vm.af.code) || vm.icao }}</span>
+      <h1>{{ (vm.af && vm.af.full) || (vm.fail ? vm.fail.t : 'Book out') }}</h1>
+      <p ng-switch="vm.loading || vm.fail ? 'x' : vm.step">
+        <span ng-switch-when="x">{{ vm.loading ? 'Loading today’s list…' : 'Book out with the airfield.' }}</span>
+        <span ng-switch-when="list">Flying today? Book out here. No login.</span>
+        <span ng-switch-when="form">{{ vm.edit ? 'Changing a movement' : 'Four short questions.' }}</span>
+        <span ng-switch-when="code">Change or cancel a movement.</span>
+        <span ng-switch-when="mine">Your movement.</span>
+        <span ng-switch-default>Done.</span>
+      </p>
+    </div>
+  </header>
+
+  <!-- loading / cannot show the form -->
+  <div class="apf-col" ng-if="vm.loading"><section class="ta-card"><span class="ta-skel apf-skel"></span><span class="ta-skel apf-skel"></span><span class="ta-skel apf-skel apf-skel--s"></span></section></div>
+  <div class="apf-col" ng-if="!vm.loading && vm.fail" data-e2e="apf-fail">
+    <section class="ta-card"><div class="apf-msg"><span class="ta-empty__ic"><i class="fas" ng-class="vm.fail.icon"></i></span><h2>{{ vm.fail.t }}</h2><p>{{ vm.fail.s }}</p>
+      <button type="button" class="ta-btn" ng-if="vm.fail.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></section>
+    <div class="apf-foot">Powered by <img ng-src="{{ vm.logo }}" alt="ToAviate"></div>
+  </div>
+
+  <div ng-if="!vm.loading && !vm.fail" ng-switch="vm.step" class="apf-steps">
+
+    <!-- ═══ today's list ═══ -->
+    <div ng-switch-when="list" class="apf-col apf-col--wide" ng-class="{'apf-col--in': vm.enter}">
+      <section class="ta-card" id="apf-list">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-list"></i></span><div class="ta-card__ttl"><h3>Today’s book-outs at {{ vm.af.code }} {{ vm.af.name }}</h3>
+          <p>{{ vm.lines.length ? vm.W.plural((vm.lines | filter: {st: '!cancelled'}).length, 'movement', 'movements') + ' so far' : 'Nothing yet' }}</p></div></div>
+        <div ng-if="vm.lines.length">
+          <div class="apf-tablewrap">
+            <table class="apf-table" id="apf-table">
+              <thead><tr><th>Reg</th><th>Type</th><th>PIC</th><th>Outbound to</th><th>Inbound from</th><th>POB</th><th>Time</th><th ng-if="vm.anyEdit()"><span class="apf-sr">Change</span></th></tr></thead>
+              <tbody>
+                <tr ng-repeat="l in vm.lines track by l.id" ng-class="{'apf-tr--gone': l.st === 'cancelled', 'apf-tr--mine': vm.mineId === l.id}">
+                  <td class="apf-td-reg">{{ l.reg }}</td>
+                  <td>{{ l.type || '–' }}</td>
+                  <td>{{ l.pic }} <span class="ta-tag" ng-if="l.st === 'cancelled'">cancelled</span></td>
+                  <td ng-switch="l.dir === 'in' ? '' : (l.out_to === 'LOCAL' || l.out_to === 'CCTS' ? 'k' : (l.out_to ? 'c' : ''))">
+                    <span ng-switch-when="k">{{ l.out_to }}</span><span ng-switch-when="c">{{ l.out_to }} <small ng-if="l.out_name">{{ l.out_name }}</small></span><span ng-switch-default class="apf-dash">–</span></td>
+                  <td ng-switch="l.in_from === 'LOCAL' || l.in_from === 'CCTS' ? 'k' : (l.in_from ? 'c' : '')">
+                    <span ng-switch-when="k">{{ l.in_from }}</span><span ng-switch-when="c">{{ l.in_from }} <small ng-if="l.in_name">{{ l.in_name }}</small></span><span ng-switch-default class="apf-dash">–</span></td>
+                  <td>{{ l.pob }}</td>
+                  <td class="apf-td-t">{{ l.t }}</td>
+                  <td ng-if="vm.anyEdit()"><button type="button" class="ta-link apf-tedit" ng-if="l.st !== 'cancelled'" ng-click="vm.rowEdit(l)" no-busy-guard><i class="fas fa-pen"></i>Change</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="apf-rows">
+            <div class="apf-row" ng-repeat="l in vm.lines track by l.id" ng-class="{'apf-row--gone': l.st === 'cancelled', 'apf-row--mine': vm.mineId === l.id}">
+              <span class="apf-row__t">{{ l.t }}</span>
+              <span><span class="apf-row__reg">{{ l.reg }}<small ng-if="l.type">{{ l.type }}</small></span><span class="apf-row__s">{{ l.pic }}{{ l.st === 'cancelled' ? ' · cancelled' : '' }}</span>
+                <span class="apf-row__io"><span><i>Out to</i>{{ l.dir === 'in' ? '–' : (l.out_to || '–') }} <small ng-if="l.dir !== 'in' && l.out_name">{{ l.out_name }}</small></span><span><i>In from</i>{{ l.in_from || '–' }} <small ng-if="l.in_name">{{ l.in_name }}</small></span></span></span>
+              <span class="apf-row__pob"><i class="fas fa-user-friends"></i>{{ l.pob }}</span>
+              <button type="button" class="ta-link apf-row__edit" ng-if="vm.anyEdit() && l.st !== 'cancelled'" ng-click="vm.rowEdit(l)" no-busy-guard><i class="fas fa-pen"></i>Change or cancel</button>
+            </div>
+          </div>
+        </div>
+        <div class="ta-empty" ng-if="!vm.lines.length"><span class="ta-empty__ic"><i class="fas fa-plane"></i></span><h4>Nobody has booked out yet today</h4><p>Be the first.</p></div>
+      </section>
+      <div class="apf-under">
+        <button type="button" class="ta-btn ta-btn--primary apf-go" id="apf-start" ng-click="vm.start()" no-busy-guard data-e2e="apf-start"><i class="fas fa-plus"></i>Add a new book-out</button>
+        <button type="button" class="ta-link apf-have" id="apf-have" ng-if="!vm.anyEdit()" ng-click="vm.haveCode()" no-busy-guard><i class="fas fa-pen"></i>Change or cancel an existing book-out</button>
+      </div>
+      <div class="apf-foot">Powered by <img ng-src="{{ vm.logo }}" alt="ToAviate"></div>
+    </div>
+
+    <!-- ═══ the four questions ═══ -->
+    <div ng-switch-when="form" class="apf-col" ng-class="{'apf-col--in': vm.enter}">
+      <button type="button" class="ta-link apf-back" ng-click="vm.toList()" no-busy-guard><i class="fas fa-arrow-left"></i>Today at {{ vm.af.name }}</button>
+      <section class="ta-card" id="apf-form">
+        <div class="apf-sec" ng-class="{'ta-field--error': vm.err.reg}">
+          <span class="apf-sec__n"><b>1</b>The aircraft</span>
+          <div class="ta-field"><mc-ac-pick ng-model="vm.fm.reg" list="vm.based" free placeholder="G-ABCD" wide pick-id="apf-reg" error="!!vm.err.reg" label="The aircraft’s registration" on-change="vm.regPicked(value)"></mc-ac-pick></div>
+          <span class="apf-known" ng-if="vm.known()" ng-class="{'apf-known--in': vm.anim === 'known'}" id="apf-known"><i class="fas fa-check-circle"></i>{{ vm.known().type }}, based at {{ vm.af.name }}</span>
+          <input class="ta-input" id="apf-type" ng-if="!vm.known() && vm.typed() >= 4" placeholder="Aircraft type, for example PA28 (if you know it)" maxlength="12" ng-model="vm.fm.type" ng-change="vm.fm.type = vm.fm.type.toUpperCase()" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.err.reg">{{ vm.err.reg }}</span>
+          <span class="ta-field__msg" ng-if="vm.err.type">{{ vm.err.type }}</span>
+        </div>
+        <div class="apf-sec" ng-class="{'ta-field--error': vm.err.pic}">
+          <span class="apf-sec__n"><b>2</b>The captain</span>
+          <input class="ta-input" id="apf-pic" placeholder="Surname of the pilot in command" maxlength="60" autocomplete="family-name" ng-model="vm.fm.pic" ng-change="vm.err.pic = null">
+          <span class="ta-field__msg" ng-if="vm.err.pic">{{ vm.err.pic }}</span>
+          <span class="ta-hint" ng-if="!vm.err.pic">The surname is shown on today’s list and to the tower. Nothing else about you is kept.</span>
+        </div>
+        <div class="apf-sec">
+          <span class="apf-sec__n"><b>3</b>The flight</span>
+          <div ng-class="{'ta-field--error': vm.err.kind}">
+            <div class="apf-kinds" role="radiogroup" aria-label="The flight">
+              <button type="button" class="ta-opt" ng-repeat="k in vm.kinds track by k.v" ng-class="{'ta-opt--on': vm.fm.kind === k.v}" role="radio" aria-checked="{{ vm.fm.kind === k.v }}" ng-click="vm.setKind(k.v)" no-busy-guard data-e2e="apf-kind-{{ k.v }}">
+                <span class="ta-opt__ic"><i class="fas" ng-class="k.ic"></i></span><span><span class="ta-opt__t">{{ k.t }}</span><span class="ta-opt__s">{{ k.s }}</span></span></button>
+            </div>
+          </div>
+          <span class="ta-field__msg apf-msgline" ng-if="vm.err.kind">{{ vm.err.kind }}</span>
+          <div class="apf-where" ng-if="vm.fm.kind === 'to' || vm.fm.kind === 'from'" ng-class="{'apf-where--in': vm.anim === 'where'}" id="apf-where">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.err.place}"><label class="ta-label" for="apf-q">{{ vm.placeLabel() }}</label>
+              <mc-pick ng-model="vm.fm.place" list="vm.places" noun="airfield" icon="fa-map-marker-alt" placeholder="Type a name or a four-letter code" free="A strip or a place that is not on the list" wide pick-id="apf-q" error="!!vm.err.place" on-change="vm.placePicked(value)" label="{{ vm.placeLabel() }}"
+                       more="Airfields from today’s list. Type a four-letter code or the name of any other place: it is used as you type it."></mc-pick>
+              <span class="ta-field__msg" ng-if="vm.err.place">{{ vm.placeMsg() }}</span></div>
+            <label class="ta-toggle" ng-if="vm.fm.kind === 'to' && vm.fm.place"><input class="ta-toggle__input" type="checkbox" ng-model="vm.fm.back">
+              <span class="ta-toggle__txt"><span class="ta-toggle__t">Coming back to {{ vm.af.name }} today</span><span class="ta-toggle__s">{{ vm.fm.back ? 'The tower expects you back.' : 'A one-way flight or a night away.' }}</span></span><span class="ta-switch"></span></label>
+          </div>
+        </div>
+        <div class="apf-sec" ng-class="{'ta-field--error': vm.err.pob || vm.err.pob_in || vm.err.notes}">
+          <span class="apf-sec__n"><b>4</b>People on board</span>
+          <div class="apf-pob"><span class="apf-pob__k">{{ vm.fm.kind === 'from' ? 'Arriving' : 'Leaving' }}</span>
+            <span class="ta-stepper ta-stepper--joined" role="group" aria-label="{{ vm.fm.kind === 'from' ? 'Arriving' : 'Leaving' }}">
+              <button type="button" class="ta-stepper__b" ng-click="vm.pob('pob', -1)" aria-label="One fewer" ng-disabled="vm.fm.pob <= 1" no-busy-guard><i class="fas fa-minus"></i></button>
+              <span class="ta-stepper__n" id="apf-pob">{{ vm.fm.pob }}</span>
+              <button type="button" class="ta-stepper__b" ng-click="vm.pob('pob', 1)" aria-label="One more" ng-disabled="vm.fm.pob >= vm.max" no-busy-guard><i class="fas fa-plus"></i></button></span></div>
+          <div class="apf-pob" ng-if="vm.fm.kind === 'to' && vm.fm.place && vm.fm.back"><span class="apf-pob__k">Coming back</span>
+            <span class="ta-stepper ta-stepper--joined" role="group" aria-label="Coming back">
+              <button type="button" class="ta-stepper__b" ng-click="vm.pob('pob_in', -1)" aria-label="One fewer" ng-disabled="vm.fm.pob_in <= 1" no-busy-guard><i class="fas fa-minus"></i></button>
+              <span class="ta-stepper__n" id="apf-pobIn">{{ vm.fm.pob_in }}</span>
+              <button type="button" class="ta-stepper__b" ng-click="vm.pob('pob_in', 1)" aria-label="One more" ng-disabled="vm.fm.pob_in >= vm.max" no-busy-guard><i class="fas fa-plus"></i></button></span></div>
+          <span class="ta-field__msg" ng-if="vm.err.pob">{{ vm.err.pob }}</span><span class="ta-field__msg" ng-if="vm.err.pob_in">{{ vm.err.pob_in }}</span>
+          <label class="ta-label" for="apf-notes">Anything the tower should know <em>if you like</em></label>
+          <textarea class="ta-textarea" id="apf-notes" rows="2" maxlength="200" placeholder="A student navigation exercise, back about four…" ng-model="vm.fm.notes"></textarea>
+          <span class="ta-hint" ng-if="vm.notesHint()">{{ vm.notesHint() }}</span>
+          <span class="ta-field__msg" ng-if="vm.err.notes">{{ vm.err.notes }}</span>
+        </div>
+      </section>
+      <div class="ta-note ta-note--bad" ng-if="vm.note" role="alert"><i class="fas fa-exclamation-circle"></i><span>{{ vm.note }}</span></div>
+      <button type="button" class="ta-btn ta-btn--primary apf-go" id="apf-send" ng-click="vm.send()" ng-disabled="vm.busy" data-e2e="apf-send"><i class="fas" ng-class="vm.edit ? 'fa-check' : 'fa-paper-plane'"></i>{{ vm.edit ? 'Save the changes' : 'Book out at ' + vm.af.name }}</button>
+      <div class="apf-foot">Powered by <img ng-src="{{ vm.logo }}" alt="ToAviate"></div>
+    </div>
+
+    <!-- ═══ done ═══ -->
+    <div ng-switch-when="done" class="apf-col" ng-class="{'apf-col--in': vm.enter}">
+      <section class="ta-card" id="apf-done">
+        <div class="apf-done"><span class="apf-done__tick"><i class="fas fa-check"></i></span><h2>{{ vm.doneTitle() }}</h2><p>{{ vm.af.name }} tower has it on the board now. {{ vm.wasEdit ? '' : 'Have a good flight.' }}</p></div>
+        <div class="apf-sum"><div ng-repeat="r in vm.sum(vm.mine) track by $index"><span>{{ r[0] }}</span><b>{{ r[1] }}</b></div></div>
+        <div class="ta-note ta-note--info" ng-if="vm.anyEdit()"><i class="fas fa-info-circle"></i><span>To change or cancel it, open today’s list and choose it.</span></div>
+        <div class="apf-code" id="apf-codebox" ng-if="!vm.anyEdit() && vm.code">
+          <span class="apf-code__k">Your code</span><span class="apf-code__v" id="apf-code" data-e2e="apf-code">{{ vm.codeShown() }}</span>
+          <span class="apf-code__s">Keep it. It is the only way to change or cancel this movement later.</span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.copyCode()" no-busy-guard><i class="far fa-copy"></i>Copy the code</button>
+        </div>
+      </section>
+      <div class="apf-btns apf-btns--2"><button type="button" class="ta-btn" id="apf-again" ng-click="vm.again()" no-busy-guard><i class="fas fa-plus"></i>Another aircraft</button><button type="button" class="ta-btn" id="apf-tolist" ng-click="vm.toList()" no-busy-guard><i class="fas fa-list"></i>Today’s list</button></div>
+      <div class="apf-foot">Powered by <img ng-src="{{ vm.logo }}" alt="ToAviate"></div>
+    </div>
+
+    <!-- ═══ the code ═══ -->
+    <div ng-switch-when="code" class="apf-col" ng-class="{'apf-col--in': vm.enter}">
+      <button type="button" class="ta-link apf-back" ng-click="vm.toList()" no-busy-guard><i class="fas fa-arrow-left"></i>Today at {{ vm.af.name }}</button>
+      <section class="ta-card" id="apf-codecard">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-key"></i></span><div class="ta-card__ttl"><h3>Type your code</h3><p>The eight letters and numbers you were shown when you booked out.</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.codeErr}">
+          <input class="ta-input apf-codein" id="apf-codein" placeholder="XXXX XXXX" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" ng-model="vm.codeIn" ng-change="vm.codeTyped()" ng-keydown="$event.keyCode === 13 && vm.find()" aria-label="Your code">
+          <span class="ta-field__msg" id="apf-codeerr" ng-if="vm.codeErr">{{ vm.codeErr }}</span>
+          <span class="ta-hint" ng-if="!vm.codeErr">Lost it? Ask the tower: they can change or cancel it for you.<span ng-if="vm.af.tel"> {{ vm.af.name }}: <b>{{ vm.af.tel }}</b> <a class="ta-link" ng-href="{{ vm.telLink(vm.af.tel) }}">Ring</a></span></span>
+        </div>
+        <button type="button" class="ta-btn ta-btn--primary apf-go" id="apf-find" ng-click="vm.find()" ng-disabled="vm.busy" data-e2e="apf-find"><i class="fas fa-search"></i>Find it</button>
+      </section>
+      <div class="apf-foot">Powered by <img ng-src="{{ vm.logo }}" alt="ToAviate"></div>
+    </div>
+
+    <!-- ═══ the movement ═══ -->
+    <div ng-switch-when="mine" class="apf-col" ng-class="{'apf-col--in': vm.enter}">
+      <button type="button" class="ta-link apf-back" ng-click="vm.toList()" no-busy-guard><i class="fas fa-arrow-left"></i>Today at {{ vm.af.name }}</button>
+      <section class="ta-card" id="apf-mine">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>{{ vm.mine.reg }}, booked out at {{ vm.mine.t }}</h3><p>{{ vm.W.st(vm.mine.st).say }}</p></div></div>
+        <div class="apf-sum"><div ng-repeat="r in vm.sum(vm.mine) track by $index"><span>{{ r[0] }}</span><b>{{ r[1] }}</b></div></div>
+        <div class="ta-note ta-note--bad" ng-if="vm.note" role="alert"><i class="fas fa-exclamation-circle"></i><span>{{ vm.note }}</span></div>
+        <div class="ta-confirm" id="apf-cancelbox" ng-if="vm.cancelAsk">
+          <div><b>Cancel this movement?</b> The tower sees it struck through, with your reason if you give one.</div>
+          <input class="ta-input" id="apf-why" placeholder="Why? (if you like): weather, a snag…" maxlength="120" ng-model="vm.why">
+          <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--danger-solid" id="apf-cancel-yes" ng-click="vm.cancelYes()" ng-disabled="vm.busy" data-e2e="apf-cancel-yes"><i class="fas fa-ban"></i>Cancel it</button><button type="button" class="ta-btn" ng-click="vm.cancelAsk = false" no-busy-guard>Keep it</button></div>
+        </div>
+        <div class="apf-btns apf-btns--2" ng-if="!vm.cancelAsk && vm.mine.st !== 'cancelled'">
+          <button type="button" class="ta-btn ta-btn--primary" id="apf-change" ng-click="vm.change()" no-busy-guard data-e2e="apf-change"><i class="fas fa-pen"></i>Change it</button>
+          <button type="button" class="ta-btn ta-btn--danger-line" id="apf-cancel" ng-click="vm.cancelAsk = true; vm.why = ''" no-busy-guard data-e2e="apf-cancel"><i class="fas fa-ban"></i>Cancel it</button>
+        </div>
+      </section>
+      <div class="apf-foot">Powered by <img ng-src="{{ vm.logo }}" alt="ToAviate"></div>
+    </div>
+
+    <!-- ═══ cancelled ═══ -->
+    <div ng-switch-when="gone" class="apf-col" ng-class="{'apf-col--in': vm.enter}">
+      <section class="ta-card" id="apf-gone"><div class="apf-done"><span class="apf-done__tick apf-done__tick--gone"><i class="fas fa-ban"></i></span><h2>Cancelled</h2><p>{{ vm.mine.reg }} is struck off today’s list and the tower has been told.</p></div></section>
+      <div class="apf-btns apf-btns--2"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.start()" no-busy-guard><i class="fas fa-plane-departure"></i>Book out again</button><button type="button" class="ta-btn" ng-click="vm.toList()" no-busy-guard><i class="fas fa-list"></i>Today’s list</button></div>
+      <div class="apf-foot">Powered by <img ng-src="{{ vm.logo }}" alt="ToAviate"></div>
+    </div>
+  </div>
+</div>

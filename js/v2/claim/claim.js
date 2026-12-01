@@ -385,7 +385,7 @@ function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastSer
                 return { club_id: cid, club: club.club_name || 'Your club', planes: (club.aircraft || []).map(function (pl) {
                     var tn = pl.type_name && String(pl.type_name).trim() !== '-' ? pl.type_name : '';
                     var p = { reg: pl.registration || '—', plane_id: pl.plane_id, type: pl.plane_type || '', model: tn || pl.plane_type || '', club: club.club_name || 'Your club', club_id: cid,
-                        tracker: !!pl.imei, time_display: pl.time_display || null, colour: pl.aircraft_colour || pl.bg_colour || pl.colour || null,
+                        tracker: !!pl.imei, time_display: pl.time_display || null, colour: pl.aircraft_colour || pl.colour || pl.bg_colour || null,
                         has_more: pl.has_more, next_offset: pl.next_offset, total: +pl.total_unclaimed || 0, open_total: hasNum(pl.open_total) ? +pl.open_total : null, exhausted: false,
                         tpc: club.tpc_charging === true || +club.tpc_charging === 1, pad: hasNum(club.tpc_pad_minutes) ? +club.tpc_pad_minutes : 5 };
                     p.flights = (pl.flights || []).map(function (f) { return prepFlight(f, p); }).sort(function (a, b) { return b._stamp.localeCompare(a._stamp); });

@@ -1,0 +1,27 @@
+<!-- <crs-elist> — THE editable list (course-ui.js elist). Scope: rows, o (opts), st (ed / ask / busy). -->
+<div class="crs-el" data-el="{{ o.key }}" crs-sort="move(from, to)">
+  <div class="crs-el__hd" ng-if="n()" ng-attr-style="--el:{{ grid() }}"><span></span><div class="crs-el__cells"><span ng-repeat="c in shown()">{{ c.label }}</span></div><span></span></div>
+
+  <div class="crs-contents" ng-repeat="r in rows track by $index">
+    <!-- a row (click it to change it) -->
+    <div class="crs-el__r crs-sortrow {{ rowCls(r) }}" ng-if="!(st.ed && st.ed.i === $index)" ng-attr-style="--el:{{ grid() }}">
+      <button type="button" class="crs-grip" ng-if="canMove()" aria-label="Drag this {{ o.noun }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical"></i></button>
+      <span class="crs-grip crs-grip--none" ng-if="!canMove()"></span>
+      <button type="button" class="crs-el__cells crs-el__open" ng-click="edit($index)" ng-disabled="o.readonly" aria-label="Change this {{ o.noun }}" no-busy-guard>
+        <span class="crs-el__c" data-l="{{ c.label }}" ng-repeat="c in shown()" ng-switch="c.type">
+          <span ng-switch-when="level" class="crs-lvl" ng-attr-style="--g:{{ r[c.colour || 'colour'] || '#94a3b8' }}"><i></i>{{ r[c.k] }}</span>
+          <span ng-switch-when="check"><span class="ta-tag" ng-if="r[c.k]">{{ c.on || 'Yes' }}</span></span>
+          <span ng-switch-default><span ng-if="cell(c, r) !== ''">{{ cell(c, r) }}</span><span class="crs-quiet" ng-if="cell(c, r) === ''">{{ c.none || '—' }}</span></span>
+        </span>
+      </button>
+      <span class="crs-el__acts" ng-if="!o.readonly"><button type="button" class="ta-ib" ng-click="edit($index)" aria-label="Change" no-busy-guard><i class="fas fa-pen"></i></button><button type="button" class="ta-ib" ng-if="!o.fixed && !kept(r)" ng-click="del($index)" aria-label="Delete" no-busy-guard><i class="fas fa-trash"></i></button></span>
+      <div class="crs-confirm" ng-if="st.ask === $index"><div class="ta-confirm ta-confirm--inline"><span>Delete this {{ o.noun }}?</span><button type="button" class="ta-btn ta-btn--sm" ng-click="keepIt()" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="del($index)" ng-disabled="st.busy">Delete</button></div><span class="crs-line" ng-if="gone(r)">{{ gone(r) }}</span></div>
+    </div>
+    <!-- the row being changed -->
+    <div class="crs-el__r crs-el__r--edit" ng-if="st.ed && st.ed.i === $index" ng-include="'views/v2/mc_courses/_elist_edit.html'"></div>
+  </div>
+
+  <div class="crs-el__empty" ng-if="!n() && !(st.ed && st.ed.i < 0) && o.empty" ng-bind-html="o.empty"></div>
+  <div class="crs-el__r crs-el__r--edit" ng-if="st.ed && st.ed.i < 0" ng-include="'views/v2/mc_courses/_elist_edit.html'"></div>
+  <button type="button" class="crs-el__add" ng-if="!o.fixed && !o.readonly && !(st.ed && st.ed.i < 0)" ng-click="add()" no-busy-guard><i class="fas fa-plus"></i>{{ o.add }}</button>
+</div>

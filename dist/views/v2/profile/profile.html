@@ -129,6 +129,14 @@
                     <div class="ta-fact pro-span"><dt>Email</dt><dd>{{ vm.user.email }}</dd></div>
                     <div class="ta-fact pro-span"><dt>Mobile number</dt><dd ng-if="vm.user.phone_number">{{ vm.user.phone_number }}</dd><dd ng-if="!vm.user.phone_number"><span class="pro-none">Not added</span></dd></div>
                 </dl>
+                <!-- "possibly incorrect" (mail3, 24 Nov 2026): the mail service could not deliver to your address -->
+                <div class="ta-note pro-doubt" ng-class="vm.doubt.err ? 'ta-note--warn' : 'ta-note--info'" ng-if="vm.doubt" role="status"><i class="fas" ng-class="vm.doubt.err ? 'fa-exclamation-circle' : 'fa-envelope'"></i>
+                    <div><span>{{ vm.doubt.text }}</span>
+                        <p class="pro-doubt__said" ng-if="vm.doubt.err" role="alert">{{ vm.doubt.err }}</p>
+                        <div class="pro-doubt__acts">
+                            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.doubtRight()" ng-disabled="vm.doubt.busy" no-busy-guard><i class="fas" ng-class="vm.doubt.busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>This address is right</button>
+                            <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.goSecurity()" no-busy-guard><i class="fas fa-pen"></i>Change it on the Security tab</button>
+                        </div></div></div>
                 <button type="button" class="pro-cardlink" ng-click="vm.goSecurity()" no-busy-guard><i class="fas fa-at"></i><span>Add or change email addresses on the <b>Security</b> tab</span><i class="fas fa-chevron-right"></i></button>
             </section>
 
@@ -144,6 +152,9 @@
                 <button type="button" class="pro-cardlink" ng-click="vm.goSecurity()" no-busy-guard><i class="fas fa-shield-alt"></i><span>Two-factor authentication and passkeys are on the <b>Security</b> tab</span><i class="fas fa-chevron-right"></i></button>
             </section>
         </div>
+
+        <!-- a preference of your own, saved as you choose it (not part of Edit details): the numbers on the loading runway -->
+        <pro-runway ng-if="!vm.edit"></pro-runway>
 
         <!-- edit view: one form, one save (PUT users/{id}); the current password is asked for on Save -->
         <div class="ta-cols ta-cols--2" ng-if="vm.edit">

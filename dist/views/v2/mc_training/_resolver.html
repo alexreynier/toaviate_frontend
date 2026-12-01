@@ -1,0 +1,59 @@
+<!-- <mct-resolver> — finding the student (training.js resolver): on a flight (opts.single) and on a name. -->
+<div class="mct-res" data-slot="resolver">
+  <!-- busy: the runway -->
+  <div class="mct-work" ng-if="R.step === 'busy'"><ta-runway text="Giving {{ plural(R.count, 'flight') }} to {{ R.name }}…" compact="true"></ta-runway></div>
+
+  <!-- a member chosen: say yes -->
+  <div ng-if="R.step === 'confirm'">
+    <div class="mct-res__sure" data-slot="sure"><span class="ta-av ta-av--member"><i class="fas fa-user"></i></span>
+      <span class="mct-res__suret"><b>{{ nm(R.p) }}</b><small>{{ +R.p.temp ? 'Temporary member' : (+R.p.instructor ? 'Instructor' : 'Member') }}<span ng-if="R.p.email"> · {{ R.p.email }}</span></small></span>
+      <button type="button" class="ta-link" ng-click="back()" no-busy-guard>Someone else</button></div>
+    <div class="mct-res__btns" ng-if="opts.single && opts.others">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="go('all')"><i class="fas fa-layer-group"></i>This and the {{ opts.others === 1 ? 'other flight' : opts.others + ' other flights' }} that say {{ sheet() }}</button>
+      <button type="button" class="ta-btn" ng-click="go('one')">This flight only</button>
+    </div>
+    <div class="mct-res__btns" ng-if="!(opts.single && opts.others)">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="go('one')"><i class="fas fa-check"></i>Yes, {{ n() === 1 ? 'this flight is' : (opts.picked ? 'the ' + n() + ' ticked flights are' : 'all ' + total() + ' flights are') }} {{ R.p.first_name }}’s</button>
+    </div>
+    <span class="ta-field__msg mct-res__err" ng-if="R.err">{{ R.err }}</span>
+    <span class="mc-rule"><i class="fas fa-info-circle"></i><span>The flight goes into {{ R.p.first_name }}’s logbook, and moves to “Ready for their record” under Records to file.</span></span>
+  </div>
+
+  <!-- not a member yet: a temporary member -->
+  <div ng-if="R.step === 'create'">
+    <div class="mct-res__hd"><b>Add them as a temporary member</b><button type="button" class="ta-link" ng-click="back()" no-busy-guard>Back</button></div>
+    <div class="mct-res__form">
+      <div class="ta-field" ng-class="{'ta-field--error': R.err.first}"><label class="ta-label" for="{{ uid }}-first">First name</label><input class="ta-input" id="{{ uid }}-first" ng-model="R.first" ng-change="R.err.first = 0" autocomplete="off"></div>
+      <div class="ta-field" ng-class="{'ta-field--error': R.err.last}"><label class="ta-label" for="{{ uid }}-last">Last name</label><input class="ta-input" id="{{ uid }}-last" ng-model="R.last" ng-change="R.err.last = 0" autocomplete="off"></div>
+      <div class="ta-field mct-res__wide" ng-class="{'ta-field--error': R.err.email}"><label class="ta-label" for="{{ uid }}-email">Their real email <em>if you know it</em></label>
+        <input class="ta-input" id="{{ uid }}-email" type="text" inputmode="email" ng-model="R.email" ng-change="R.err.email = 0" placeholder="Used later to invite them to their account" autocomplete="off">
+        <span class="ta-field__msg" ng-if="R.err.email">That doesn’t look like an email address. Leave it empty if you are not sure.</span>
+        <span class="ta-field__msg" ng-if="!R.err.email && (R.err.first || R.err.last)">Both names are needed.</span>
+        <span class="ta-field__msg" ng-if="!R.err.email && !R.err.first && !R.err.last && R.err.msg">{{ R.err.msg }}</span></div>
+    </div>
+    <div class="mct-res__btns">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="create('all')"><i class="fas fa-user-plus"></i>Add them and attach {{ opts.single && opts.others ? 'all ' + all() + ' flights that say ' + sheet() : plural(total(), 'flight') }}</button>
+      <button type="button" class="ta-btn" ng-if="opts.single && opts.others" ng-click="create('one')">This flight only</button>
+    </div>
+    <span class="mc-rule"><i class="fas fa-info-circle"></i><span>A temporary member has no sign-in. They show under Members → Temporary, where you invite them when they should have their own account; these flights and records stay with them.</span></span>
+  </div>
+
+  <!-- who was it? -->
+  <div ng-if="R.step === 'pick'">
+    <div class="mct-res__hd"><b>{{ opts.single ? 'Who was the student on this flight?' : 'Who is ' + sheet() + '?' }}</b>
+      <small ng-if="opts.single && opts.says">The sheet says {{ sheet() }}<span ng-if="opts.others">, and so {{ opts.others === 1 ? 'does one other flight' : 'do ' + opts.others + ' other flights' }}</span>.</small></div>
+    <span class="ta-sec-k" ng-if="opts.guess.length">Is it one of these members?</span>
+    <div class="mct-res__list" data-slot="guess" ng-if="opts.guess.length">
+      <button type="button" class="mct-res__p" ng-repeat="c in opts.guess track by c.id" ng-click="pick(c)" no-busy-guard>
+        <span class="ta-av ta-av--member ta-av--sm"><i class="fas fa-user"></i></span>
+        <span class="mct-res__pt"><b>{{ nm(c) }}</b><small>{{ c.email || 'No email on file' }}</small></span>
+        <span class="ta-pill ta-pill--{{ score(c)[0] }}" ng-if="score(c)">{{ score(c)[1] }}</span>
+        <span class="ta-pill ta-pill--muted" ng-if="+c.temp">Temporary member</span>
+        <i class="fas fa-chevron-right"></i>
+      </button>
+    </div>
+    <span class="ta-muted mct-res__noguess" ng-if="!opts.guess.length"><i class="fas fa-search"></i> No member has a name like this. Search for them, or add them.</span>
+    <mc-pick ng-model="pickVal" on-search="search(q)" on-change="picked(value)" noun="member" icon="fa-user" placeholder="Search every member by name or email" wide free="Not a member yet: add them as a temporary member" more="Type a name or an email to find them" label="Search every member"></mc-pick>
+    <button type="button" class="ta-link mct-res__new" ng-click="newFromSheet()" no-busy-guard><i class="fas fa-user-plus"></i>They are not a member yet: add them as a temporary member</button>
+  </div>
+</div>

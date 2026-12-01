@@ -1,0 +1,65 @@
+<!-- "Before the first solo" (28 Nov 2026, package solo; course-presolo.js courseCard / lessonCard / the library's card). ONE card for
+     the three owners of a list (vm.ps.scope: course · lesson · tpl), McCrsPs in js/v2/mc_courses/mc_courses_presolo.js.
+     Scope: vm (vm.ps = the list; vm.soloNamed() on the course page). Dialogs: _c_presolo_dialogs.html. -->
+<section class="ta-card" data-card="ps-solo" ng-if="!vm.ps.ready() && !vm.ps.err"><mc-skel n="3"></mc-skel></section>
+<section class="ta-card" data-card="ps-solo" ng-if="vm.ps.err"><mc-empty icon="fa-exclamation-triangle" title="Before the first solo could not be read" text="{{ vm.ps.err }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ps.load()" no-busy-guard><i class="fas fa-redo" aria-hidden="true"></i>Try again</button></mc-empty></section>
+
+<!-- a course with no solo lesson: no list, no buttons -->
+<section class="ta-card" data-card="ps-solo" ng-if="vm.ps.ready() && vm.ps.scope === 'course' && !vm.ps.fs">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-check" aria-hidden="true"></i></span><div class="ta-card__ttl"><h3>Before the first solo</h3><p>This course has no solo lesson</p></div></div>
+  <div class="ta-note ta-note--warn" ng-if="vm.soloNamed()"><i class="fas fa-user" aria-hidden="true"></i><div><b>No lesson is marked Solo.</b> A lesson here has “solo” in its name: open it and set How it is flown to Solo. The requirements start at the first solo lesson.</div></div>
+  <span class="crs-line" ng-if="!vm.soloNamed()">Nobody flies alone on {{ vm.ps.short() }}. If a lesson becomes a solo lesson, what must be in place first is set here.</span>
+  <div class="ta-note" ng-if="vm.ps.waiting().length"><i class="fas fa-info-circle" aria-hidden="true"></i><div>{{ vm.ps.waitWords() }}</div></div>
+</section>
+
+<section class="ta-card crs-ps" data-card="{{ vm.ps.scope === 'lesson' ? 'ps-lesson' : vm.ps.scope === 'tpl' ? 'ps-tpl' : 'ps-solo' }}" ng-class="{'crs-ps--rail': vm.ps.scope === 'lesson'}" id="crs-ps-{{ vm.ps.scope }}"
+  ng-if="vm.ps.ready() && (vm.ps.scope !== 'course' || vm.ps.fs)">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-check" aria-hidden="true"></i></span>
+    <div class="ta-card__ttl"><h3>{{ vm.ps.scope === 'lesson' ? 'Before this solo' : 'Before the first solo' }}</h3><p>{{ vm.ps.headSub() }}</p></div>
+    <span class="ta-card__right" ng-if="vm.ps.scope !== 'lesson'"><span class="ta-tag" ng-class="{'crs-ps__n--in': vm.ps.nflash}">{{ vm.ps.rows.length }}</span></span></div>
+
+  <!-- the summary: where the rows came from, who has everything -->
+  <div class="crs-ps__sum" ng-if="vm.ps.sum().length"><span ng-repeat="s in vm.ps.sum()"><i class="fas {{ s.ic }}" aria-hidden="true"></i>{{ s.pre }}<b>{{ s.n }}</b>{{ s.t }}<b ng-if="s.n2 != null">{{ s.n2 }}</b>{{ s.t2 }}</span></div>
+
+  <!-- the rows -->
+  <div class="crs-chks crs-ps__list" ng-if="vm.ps.rows.length" ng-class="{'crs-list--sort': vm.ps.sort}" crs-sort="vm.ps.move(from, to)">
+    <div class="crs-chk" ng-repeat="x in vm.ps.rows track by x.id" ng-class="{'crs-sortrow': vm.ps.sort, 'crs-ps__r--bad': x.never_met, 'crs-chk--off': !x.active, 'ta-flash': vm.ps.flash === x.id}" data-ps="{{ x.id }}">
+      <button type="button" class="crs-grip" ng-if="vm.ps.sort" aria-label="Drag {{ x.name }} to another place" title="Drag to move" no-busy-guard><i class="fas fa-grip-vertical" aria-hidden="true"></i></button>
+      <span class="ta-ic" ng-class="x.never_met ? 'ta-ic--bad' : x.active ? 'ta-ic--good' : ''"><i class="fas {{ vm.ps.kindIc(x.kind) }}" aria-hidden="true"></i></span>
+      <span class="crs-chk__txt"><b>{{ x.name }}</b><span>{{ x.detail }}</span>
+        <span class="crs-chk__tags"><span class="ta-tag">{{ vm.ps.kindWord(x.kind) }}</span>
+          <span class="ta-tag" ng-class="{'crs-tag--good': x.kind !== 'signoff' && x.kind !== 'skill_test'}"><i class="fas {{ vm.ps.howIc(x) }}" aria-hidden="true"></i>{{ vm.ps.howWord(x) }}</span>
+          <span class="ta-tag ta-tag--wrap" ng-if="vm.ps.scope !== 'tpl' && x.active && x.of">{{ vm.ps.haveWords(x) }}</span>
+          <span class="ta-tag" ng-if="!x.active">Turned off</span>
+          <span class="ta-tag ta-tag--brand ta-tag--wrap" ng-if="vm.ps.scope === 'tpl'"><i class="fas fa-book" aria-hidden="true"></i>ToAviate’s own: every copy starts with it</span>
+          <span class="ta-tag ta-tag--brand ta-tag--wrap" ng-if="vm.ps.scope !== 'tpl' && x.origin === 'template'" title="Copied {{ vm.ps.copiedOn(x) }}"><i class="fas fa-book" aria-hidden="true"></i>Came with ToAviate’s {{ x.copied_from.short || vm.ps.tplShort() }}</span>
+          <span class="ta-tag" ng-if="vm.ps.scope !== 'tpl' && x.origin === 'club'"><i class="fas fa-building" aria-hidden="true"></i>Added by the club</span>
+          <span class="ta-tag ta-tag--wrap" ng-if="vm.ps.scope !== 'tpl' && x.origin === 'club_wide'">Every course with a solo lesson</span></span></span>
+      <span class="crs-chk__acts" ng-if="vm.ps.can()">
+        <span class="crs-contents" ng-if="vm.ps.sort"><button type="button" class="ta-ib" ng-click="vm.ps.move($index, $index - 1)" ng-disabled="$first" aria-label="Move {{ x.name }} up" no-busy-guard><i class="fas fa-arrow-up" aria-hidden="true"></i></button><button type="button" class="ta-ib" ng-click="vm.ps.move($index, $index + 1)" ng-disabled="$last" aria-label="Move {{ x.name }} down" no-busy-guard><i class="fas fa-arrow-down" aria-hidden="true"></i></button></span>
+        <span class="crs-contents" ng-if="!vm.ps.sort"><button type="button" class="ta-ib" ng-click="vm.ps.edit(x)" aria-label="Change {{ x.name }}" no-busy-guard><i class="fas fa-pen" aria-hidden="true"></i></button><button type="button" class="ta-ib" ng-click="vm.ps.del(x)" aria-label="Remove {{ x.name }}" no-busy-guard><i class="fas fa-trash" aria-hidden="true"></i></button></span></span>
+    </div>
+  </div>
+  <div class="ta-note ta-note--info" ng-if="vm.ps.sort && vm.ps.rows.length > 1"><i class="fas fa-grip-vertical" aria-hidden="true"></i><div>Drag a requirement by its handle, or use the arrows. Instructors see the list in this order, with whatever is missing moved to the top. <b>Done</b> saves it.</div></div>
+
+  <!-- empty -->
+  <mc-empty cls="ta-empty--box" icon="fa-user-check" ng-if="!vm.ps.rows.length && vm.ps.scope === 'course'" title="Nothing is required before the first solo" text="The club sets nothing here, so nothing is checked except the instructor’s own authorisation below. Add what the club wants: a medical, an exam, a questionnaire…"></mc-empty>
+  <mc-empty cls="ta-empty--box" icon="fa-user-check" ng-if="!vm.ps.rows.length && vm.ps.scope === 'tpl'" title="Nothing before the first solo" text="A club that copies it sets its own, or nothing: then only the instructor’s authorisation is asked."></mc-empty>
+  <div class="crs-el__empty" ng-if="!vm.ps.rows.length && vm.ps.scope === 'lesson'">{{ vm.ps.lessonEmpty() }}</div>
+
+  <!-- the course's and the template's list end with the authorisation and the rule; a lesson says how it is looked at -->
+  <div class="crs-chk crs-ps__auth" data-ps="auth" ng-if="vm.ps.scope !== 'lesson'"><span class="ta-ic ta-ic--brand"><i class="fas fa-user-shield" aria-hidden="true"></i></span>
+    <span class="crs-chk__txt"><b>Then the instructor authorises the solo</b><span>{{ vm.ps.authLine() }}</span>
+      <span class="crs-chk__tags"><span class="ta-tag ta-tag--wrap"><i class="fas fa-lock" aria-hidden="true"></i>Always last, can’t be removed</span><span class="ta-tag">Every solo</span></span></span></div>
+  <p class="crs-ps__rule" ng-if="vm.ps.scope !== 'lesson'"><i class="fas fa-user-shield" aria-hidden="true"></i><span><b>The instructor who authorises the solo is responsible for all of it.</b> Each line ticks itself or is signed off; the instructor checks it is complete before letting the student go.</span></p>
+  <span class="crs-line crs-ps__lline" ng-if="vm.ps.scope === 'lesson'"><i class="fas fa-link" aria-hidden="true"></i>{{ vm.ps.lline() }}</span>
+
+  <!-- after a remove: put it back -->
+  <div class="ta-note crs-ps__undo" role="status" ng-if="vm.ps.gone"><i class="fas fa-undo" aria-hidden="true"></i><span><b>{{ vm.ps.gone.row.name }}</b> was removed.</span><button type="button" class="ta-link" ng-click="vm.ps.put()" ng-disabled="vm.ps.busy">Put it back</button></div>
+
+  <div class="crs-foot crs-ps__foot"><span class="crs-line"><i class="fas fa-eye" aria-hidden="true"></i>{{ vm.ps.footWords() }}</span><span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.ps.can() && vm.ps.rows.length > 1" ng-class="{'ta-btn--primary': vm.ps.sort}" ng-click="vm.ps.toggleSort()" ng-disabled="vm.ps.busy"><i class="fas" ng-class="vm.ps.sort ? 'fa-check' : 'fa-sort'" aria-hidden="true"></i>{{ vm.ps.sort ? 'Done' : 'Reorder' }}</button>
+    <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.ps.can() && !vm.ps.sort && vm.ps.scope === 'course' && !vm.ps.rows.length" ng-click="vm.ps.usual()" no-busy-guard><i class="fas fa-magic" aria-hidden="true"></i>Add the usual ones</button>
+    <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.ps.can() && !vm.ps.sort" ng-class="{'ta-btn--primary': !vm.ps.rows.length}" ng-click="vm.ps.add()" no-busy-guard><i class="fas fa-plus" aria-hidden="true"></i>Add a requirement</button>
+    <span class="crs-line" ng-if="!vm.ps.can()"><i class="fas fa-lock" aria-hidden="true"></i>Only admins and super admins change these</span></div>
+</section>

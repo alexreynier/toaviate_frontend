@@ -1,0 +1,80 @@
+/* ═══ Manage Club v2 — Vouchers: the customer's public pages (package `vouchers_customer`) ═══
+   Prefix vcu-, vbi-. Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Pre-registered by the foundation (19 Nov 2026) in index.html and the Gruntfile concat.css list: fill it in. ═══
+   Design: mockups/manage-club/voucher-customer.html (the club-vouchers.css vcu- rules, verbatim where they map) and
+   voucher-book-in.html (its page-only vbi- block). The shared pieces (vch-pic, vch-days / vch-slot, vch-agree, vch-signwrap,
+   vcf, vch-inrow, tav-next) are the office's, in css/v2/mc-vouchers.css. */
+
+/* ── the public pages: no app header, so no body padding (body.vcu-public, js/v2/voucher_public/voucher_public.js) ── */
+body.vcu-public.ta-v2 { margin: 0; padding: 0; background: var(--ta-ground); }
+.vcu-host { min-height: 100vh; }
+.vcu-page { padding-block: 18px 40px; }
+.vcu-page--app { padding-block: 0 40px; }
+@media (max-width: 768px) {
+  .vcu-page { padding-block: 12px 28px; }
+  .vcu-page--bar { padding-bottom: 96px; }   /* the step's action bar is fixed at the bottom on a phone */
+}
+
+/* ToAviate's own public pages: slim header, one narrow column */
+.vcu-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 12px; font-size: 12.5px; color: var(--ta-muted); }
+.vcu-top > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.vcu-top__logo { display: inline-flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 800; color: var(--ta-ink); flex: none; }
+.vcu-top__logo img { display: block; height: 34px; width: auto; padding: 4px 8px; border-radius: 8px; background: #fff; }   /* the logo is navy on transparent: always on its own white plate (paper), so it reads at night too */
+.vcu-col { width: min(560px, 100%); margin-inline: auto; display: grid; gap: 14px; }
+.vcu-col--wide { width: min(760px, 100%); }
+.vcu-gift { padding: 0; overflow: hidden; gap: 0; }
+.vcu-gift__pic { height: 150px; }
+.vcu-gift__pic > i.fas { font-size: 40px; }
+.vcu-gift__body { display: grid; gap: 10px; padding: 18px 18px 20px; }
+.vcu-gift__k { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ta-muted); }
+.vcu-gift h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: var(--ta-ink); }
+.vcu-gift__msg { margin: 0; padding: 10px 14px; border-left: 4px solid var(--ta-brand-line); background: var(--ta-tint-2); border-radius: 0 var(--ta-r-control) var(--ta-r-control) 0; font-size: 15px; font-style: italic; color: var(--ta-ink-2); }
+.vcu-codein { font-family: var(--ta-mono); font-size: 24px; font-weight: 800; letter-spacing: 0.14em; text-align: center; text-transform: uppercase; min-height: 60px; }
+.vcu-codein::placeholder { color: var(--ta-faint); letter-spacing: 0.14em; }
+.vcu-dots { display: flex; justify-content: center; gap: 6px; }
+.vcu-dots i { width: 26px; height: 5px; border-radius: 5px; background: var(--ta-line-2); } .vcu-dots i.vcu-dots--on { background: var(--ta-brand-2); }
+/* a step's card pops in when the step is entered (the card is created then: ng-if, ngAnimate off in .vcu-page) */
+.vcu-in { animation: ta-pop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { .vcu-in { animation: none; } }
+.vcu-call { display: block; text-align: center; margin-inline: auto; }
+button.vcu-call { border: 0; background: none; padding: 4px 8px; }
+.vcu-next { --tav-line: var(--ta-line); --tav-muted: var(--ta-muted); --tav-ink: var(--ta-ink); --tav-soft: var(--ta-tint-2); --tav-go: var(--ta-brand-2); padding-top: 4px; }
+.vcu-guard { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--ta-brand-line); border-radius: var(--ta-r-tile); background: var(--ta-tint-2); }
+.vcu-waitic { background: var(--ta-warn-bg); color: var(--ta-warn-ink); }
+.vcu-seg2 { --seg-n: 2; }
+/* the customer's times: short buttons, three or more to a row on a phone */
+.vcu-slots .vch-slots { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
+.vcu-slots .vch-slot { padding: 12px 8px; text-align: center; min-height: 46px; }
+.vcu-slots .vch-slot b { font-size: 15.5px; }
+.vcu-more { display: flex; align-items: center; gap: 10px; }
+/* N39 (24 Nov 2026): "Want to fly within the next 24 hours? Ring the club on …" under the times */
+.vcu-soon { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; }
+.vcu-soon > i { flex: none; margin-top: 3px; color: var(--ta-brand-2); }
+/* IN THE APP: a <form> inside a card that must not change the card's grid; a field that is a form */
+.vcu-formc { display: contents; }
+.vcu-formf { margin: 0; }
+.vcu-badacts { margin-top: 8px; }
+/* "One thing left before you fly" on a booked voucher (the widget's done-screen strip, in tokens) */
+.vcu-left2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 14px; border: 1px solid var(--ta-brand-line); border-radius: var(--ta-r-tile); background: var(--ta-tint-2); font-size: 13.5px; color: var(--ta-ink-2); }
+.vcu-left2 > i { color: var(--ta-brand-2); } .vcu-left2 > span { flex: 1 1 220px; min-width: 0; } .vcu-left2 b { color: var(--ta-ink); }
+/* loading */
+.vcu-skel { display: grid; gap: 10px; }
+.vcu-skel__pic { height: 120px; border-radius: var(--ta-r-tile); }
+.vcu-skel__short { width: 60%; }
+.vcu-skel__cert { aspect-ratio: 297 / 210; height: auto; border-radius: var(--ta-r-tile); }
+.vcu-skel__day { display: block; width: 90px; height: 12px; }
+.vcu-skel__slot { display: block; height: 46px; border-radius: var(--ta-r-tile); }
+/* After the flight: the certificate card's button keeps the paper's corners */
+.vcu-afcert .vch-certbtn { border-radius: var(--ta-r-tile); }
+.vcu-afcert .vch-certbtn:focus-visible { outline: none; box-shadow: var(--ta-focus); }
+.vcu-certview .vcf-stage, .vcu-afcert .vcf-stage { margin: 0; }
+.vcu-next-card .ta-hint { display: block; }
+
+/* ── the book-in's voucher block (voucher-book-in.html: the page's own vbi- styles, verbatim) ── */
+.vbi-v { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--ta-brand-line); border-radius: var(--ta-r-tile); background: var(--ta-tint-2); }
+.vbi-v__hd { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.vbi-v__t { display: grid; gap: 1px; } .vbi-v__t b { font-size: 14.5px; color: var(--ta-ink); } .vbi-v__t span { font-size: 12.5px; color: var(--ta-muted); }
+.vbi-v__say { margin: 0; font-size: 14px; color: var(--ta-ink-2); } .vbi-v__say b { color: var(--ta-ink); }
+.vbi-v__can { display: grid; gap: 10px; }
+.vbi-quiet { font-weight: 500; color: var(--ta-muted); }
+.bki-card .vbi-v { margin-top: 2px; }

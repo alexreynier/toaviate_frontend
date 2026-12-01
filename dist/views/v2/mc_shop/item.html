@@ -1,0 +1,92 @@
+<!-- Manage Club v2 › Ops › Shop › one item (dashboard.v2.mc_shop_item · mc_shop_item_add). Design: mockups/manage-club/shop.html, page "item"
+     (shop-forms.js itemPage). McShopItemController (js/v2/mc_shop). The form, and how it will look on the till and on the invoice, live. -->
+<main class="ta-page shp-page">
+  <mc-bar icon="fa-tag" area="ops" title="{{ vm.isEdit ? (vm.f && vm.f.name || 'Change an item') : 'Add an item' }}" sub="{{ vm.isEdit ? 'What it is called, what it costs, and whether it is on sale' : 'It is on the till as soon as it is saved' }}" back-state="dashboard.v2.mc_shop_items" back-label="Shop items"></mc-bar>
+
+  <section class="ta-card" aria-busy="true" ng-if="vm.loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.reload()" no-busy-guard><i class="fas fa-sync-alt"></i>Try again</button><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard>Back to the shop items</button></mc-empty></section>
+
+  <div class="shp-form" ng-if="!vm.loading && !vm.err && vm.f">
+    <div class="ta-stack">
+      <!-- what it is -->
+      <section class="ta-card" data-card="what">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-tag"></i></span><div class="ta-card__ttl"><h3>What it is</h3><p>How it is found and shown on the till</p></div></div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.err0().title}"><label class="ta-label" for="shp-i-t">Name</label><input class="ta-input" id="shp-i-t" ng-model="vm.f.title" placeholder="Pilot’s logbook, hi-vis vest, landing fee" autocomplete="off" maxlength="255"><span class="ta-field__msg" ng-if="vm.err0().title">{{ vm.err0().title }}</span><span class="ta-hint" ng-if="!vm.err0().title">This is the line on the invoice</span></div>
+        <div class="ta-field"><label class="ta-label" for="shp-i-d">Description <em>optional</em></label><input class="ta-input" id="shp-i-d" ng-model="vm.f.description" placeholder="A size, an edition, what it is for" autocomplete="off"><span class="ta-hint">Helps tell two similar things apart, and the till’s search reads it</span></div>
+        <div class="ta-field"><span class="ta-label">Category</span>
+          <div class="shp-cats" role="group" aria-label="Category">
+            <button type="button" class="ta-chip" ng-repeat="c in vm.cats track by c" ng-class="{'ta-chip--on': vm.f.cat === c}" aria-pressed="{{ vm.f.cat === c }}" ng-click="vm.setCat(c)" no-busy-guard><i class="fas fa-tag"></i>{{ c }}</button>
+            <span class="shp-newcat" ng-if="vm.f.addCat"><input class="ta-input" id="shp-i-nc" ng-model="vm.f.newCat" placeholder="Name the category" aria-label="A new category" autocomplete="off" ng-keydown="$event.keyCode === 13 && vm.catAdd()"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.catAdd()" no-busy-guard>Add</button><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.f.addCat = false" no-busy-guard>Cancel</button></span>
+            <button type="button" class="ta-chip shp-chipadd" ng-if="!vm.f.addCat" ng-click="vm.catNew()" no-busy-guard><i class="fas fa-plus"></i>New category</button>
+          </div>
+          <span class="ta-hint">Groups the till. Leave it out and the item goes under Other.</span>
+        </div>
+        <div class="ta-field"><span class="ta-label">Its picture</span>
+          <div class="shp-icons" role="group" aria-label="Its icon"><button type="button" class="shp-icon" ng-repeat="ic in vm.T.ICONS track by ic" ng-class="{'shp-icon--on': !vm.f.pic && vm.f.ic === ic}" aria-pressed="{{ !vm.f.pic && vm.f.ic === ic }}" aria-label="{{ ic.replace('fa-', '') }}" ng-click="vm.setIc(ic)" no-busy-guard><i class="fas {{ ic }}"></i></button></div>
+          <div class="shp-photo" data-slot="photo" ng-if="vm.f.pic"><span class="shp-pic shp-pic--sm shp-pic--t1" aria-hidden="true"><img ng-src="{{ vm.f.pic }}" alt=""></span><span><b>A photo is used</b>Shown instead of the icon.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.photoOff()" no-busy-guard><i class="fas fa-times"></i>Remove it</button></div>
+          <label class="ta-drop ta-drop--row shp-drop" ng-if="!vm.f.pic" shp-file="vm.photo(files)"><input type="file" accept="image/png,image/jpeg,image/webp" class="shp-file"><span class="ta-drop__ic"><i class="fas fa-camera"></i></span><span class="ta-drop__txt"><span class="ta-drop__t">Or add a photo</span><span class="ta-drop__s">Drop one here or choose a file. JPEG, PNG or WebP up to 2 MB, shown square.</span></span></label>
+        </div>
+      </section>
+
+      <!-- price -->
+      <section class="ta-card" data-card="price">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pound-sign"></i></span><div class="ta-card__ttl"><h3>Price</h3><p>{{ vm.vatOn ? 'What the customer pays, VAT included' : 'What the customer pays' }}</p></div></div>
+        <div class="ta-grid-2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.err0().price}"><label class="ta-label" for="shp-i-p">Price</label><span class="mc-money"><b>{{ vm.fmt.money(0, vm.cur).charAt(0) }}</b><input class="ta-input" id="shp-i-p" ng-model="vm.f.price" inputmode="decimal" placeholder="0.00" autocomplete="off"></span><span class="ta-field__msg" ng-if="vm.err0().price">{{ vm.err0().price }}</span><span class="ta-hint" ng-if="!vm.err0().price">{{ vm.priceOk() && +vm.f.price === 0 ? 'Free: it can still go on a sale, at ' + vm.fmt.money(0, vm.cur) : vm.vatOn ? 'Including any VAT' : '' }}</span></div>
+          <div class="ta-field"><label class="ta-label" for="shp-i-a">Accounting code <em>optional</em></label><input class="ta-input" id="shp-i-a" ng-model="vm.f.accounting_ref" placeholder="e.g. 4050" autocomplete="off"><span class="ta-hint">Goes on the invoice line and into the accounting export</span></div>
+        </div>
+        <div class="ta-field" ng-if="vm.vatOn" ng-class="{'ta-field--error': vm.err0().vat}"><span class="ta-label">VAT in that price</span>
+          <div class="ta-seg shp-seg4" role="radiogroup" aria-label="VAT rate"><button type="button" class="ta-seg__opt" ng-repeat="r in vm.RATES track by r[0]" ng-class="{'ta-seg__opt--on': vm.f.vat === r[0]}" role="radio" aria-checked="{{ vm.f.vat === r[0] }}" ng-click="vm.setVat(r[0])" no-busy-guard><b>{{ r[1] }}</b><small>{{ r[2] }}</small></button></div>
+          <span class="shp-vatother" ng-if="vm.f.vat === 'other'"><input class="ta-input" id="shp-i-v" ng-model="vm.f.vatOther" inputmode="decimal" placeholder="12.5" aria-label="VAT rate, per cent" autocomplete="off"><b>%</b></span>
+          <span class="ta-field__msg" ng-if="vm.err0().vat">{{ vm.err0().vat }}</span>
+        </div>
+        <div class="shp-split" data-slot="split" ng-if="vm.vatOn"><i class="fas fa-equals"></i><span ng-if="!vm.priceOk()">Type a price to see how it splits.</span><span ng-if="vm.priceOk() && vm.rate() > 0"><b>{{ vm.f.price | mcMoney }}</b> to the customer is <b>{{ vm.net() | mcMoney }}</b> for the club and <b>{{ vm.f.price - vm.net() | mcMoney }}</b> VAT at {{ vm.rate() }}%.</span><span ng-if="vm.priceOk() && !(vm.rate() > 0)"><b>{{ vm.f.price | mcMoney }}</b> to the customer, with no VAT in it.</span></div>
+        <div class="ta-note" ng-if="!vm.vatOn"><i class="fas fa-info-circle"></i><div>The club is not VAT registered, so no VAT is asked for here or shown on the till.</div></div>
+      </section>
+
+      <!-- stock -->
+      <section class="ta-card" data-card="stock">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-boxes"></i></span><div class="ta-card__ttl"><h3>Stock</h3><p>Optional: for things on a shelf</p></div></div>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.count" ng-change="vm.f.count && vm.f.stock === '' && (vm.f.stock = '0')"><span class="ta-toggle__txt"><span class="ta-toggle__t">Count the stock of this item</span><span class="ta-toggle__s">It counts down with every paid sale and warns on the till when it runs low. It never stops a sale: the shelf is right, the count may not be.</span></span><span class="ta-switch"></span></label>
+        <div class="ta-grid-2" ng-if="vm.f.count">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.err0().stock}"><label class="ta-label" for="shp-i-s">In stock now</label><input class="ta-input" id="shp-i-s" ng-model="vm.f.stock" inputmode="numeric" placeholder="0" autocomplete="off"><span class="ta-field__msg" ng-if="vm.err0().stock">{{ vm.err0().stock }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.err0().low}"><label class="ta-label" for="shp-i-l">Warn me at</label><input class="ta-input" id="shp-i-l" ng-model="vm.f.low" inputmode="numeric" placeholder="2" autocomplete="off"><span class="ta-field__msg" ng-if="vm.err0().low">{{ vm.err0().low }}</span><span class="ta-hint" ng-if="!vm.err0().low">The till shows “{{ vm.f.low || 2 }} left” from here down</span></div>
+        </div>
+        <div class="ta-panel" ng-if="vm.f.id && vm.moves.length"><div class="ta-panel__hd"><i class="fas fa-history"></i>How the count moved</div>
+          <div class="shp-moves"><div class="shp-move" ng-repeat="m in vm.moves | limitTo: 8 track by $index"><b class="ta-num">{{ m.change > 0 ? '+' + m.change : m.change }}</b><span>{{ m.reason === 'sale' ? 'Sold' : m.reason === 'void' ? 'A sale cancelled' : m.reason === 'refund' ? 'Refunded' : 'Counted by hand' }}{{ m.note ? ': ' + m.note : '' }}</span><small>{{ m.at | mcDay }}{{ m.by && m.by.name ? ' · ' + m.by.name : '' }} · {{ m.after }} left</small></div></div>
+        </div>
+      </section>
+
+      <!-- on the till -->
+      <section class="ta-card" data-card="onsale">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-store"></i></span><div class="ta-card__ttl"><h3>On the till</h3><p>Stop selling something without losing it</p></div></div>
+        <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.f.on"><span class="ta-toggle__txt"><span class="ta-toggle__t">On sale</span><span class="ta-toggle__s">{{ vm.f.on ? 'Offered on the till.' : 'Kept in Shop items, not offered on the till. Put it back any time.' }}</span></span><span class="ta-switch"></span></label>
+      </section>
+
+      <!-- delete -->
+      <section class="ta-card mc-danger" data-card="delete" ng-if="vm.f.id">
+        <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--bad"><i class="fas fa-trash-alt"></i></span><div class="ta-card__ttl"><h3>Delete this item</h3><p>For something the club will not sell again</p></div></div>
+        <div class="ta-confirm" data-slot="fdelsure" ng-if="vm.f.del"><span><b>Delete “{{ vm.f.name }}”?</b> It leaves the till and the list. Invoices that already have it keep it, and so do the sales figures.</span><span class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.delGo()"><i class="fas fa-trash-alt"></i>Delete it</button><button type="button" class="ta-btn" ng-click="vm.delAsk(false)" no-busy-guard>Keep it</button></span></div>
+        <div class="mc-rowline" ng-if="!vm.f.del"><span class="ta-muted">Past sales keep it. To pause it, switch “On sale” off instead.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.delAsk(true)" no-busy-guard><i class="fas fa-trash-alt"></i>Delete</button></div>
+      </section>
+    </div>
+
+    <!-- how it will look -->
+    <aside class="shp-formrail">
+      <section class="ta-card ta-final shp-formrail__card" data-card="preview">
+        <div class="shp-sale__hd"><h3><i class="fas fa-eye"></i>How it will look</h3></div>
+        <div class="shp-pv">
+          <span class="ta-sec-k">On the till{{ vm.f.on ? '' : ' · not offered while it is off sale' }}</span>
+          <div class="shp-pv__stage"><div class="shp-tile shp-tile--demo" ng-class="{'shp-tile--off': !vm.f.on}" data-slot="pvtile"><span class="shp-pic shp-pic--{{ vm.tone() }}" aria-hidden="true"><img ng-if="vm.f.pic" ng-src="{{ vm.f.pic }}" alt=""><i class="fas {{ vm.f.ic }}" ng-if="!vm.f.pic"></i></span><span class="shp-tile__plus" aria-hidden="true"><i class="fas fa-plus"></i></span><span class="shp-tile__t">{{ vm.f.title.trim() || 'Its name' }}</span><span class="shp-tile__f"><b class="ta-money">{{ (vm.priceOk() ? vm.f.price : 0) | mcMoney }}</b><small class="shp-left" ng-if="vm.left()" ng-class="vm.left() === 'None left' ? 'shp-left--out' : 'shp-left--low'">{{ vm.left() }}</small></span></div></div>
+          <span class="ta-sec-k">On the invoice</span>
+          <div class="shp-pvinv" data-slot="pvinv"><div class="shp-pvinv__r shp-pvinv__r--hd"><span>Item</span><span>Units</span><span>Each</span><span ng-if="vm.vatOn">VAT</span><span>Total</span></div><div class="shp-pvinv__r"><span>{{ vm.f.title.trim() || 'Its name' }}</span><span>1</span><span>{{ vm.net() | mcMoney }}</span><span ng-if="vm.vatOn">{{ vm.rate() }}%</span><span><b>{{ (vm.priceOk() ? vm.f.price : 0) | mcMoney }}</b></span></div></div>
+        </div>
+        <div class="shp-work" data-slot="saving" ng-if="vm.f.saving"><ta-runway text="{{ vm.f.id ? 'Saving ' + vm.f.title + '…' : 'Adding ' + vm.f.title + ' to the shop…' }}"></ta-runway></div>
+        <ul class="ta-left ta-left--bad" data-slot="fmissing" ng-if="!vm.f.saving && vm.f.tried && vm.missKeys().length"><li ng-repeat="k in vm.missKeys() track by k"><button type="button" ng-click="vm.focus(k)" no-busy-guard><i class="fas fa-exclamation-circle"></i>{{ vm.errors()[k] }}<i class="fas fa-arrow-right"></i></button></li></ul>
+        <div class="ta-note ta-note--bad" ng-if="vm.f.saveErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.f.saveErr }}</div></div>
+        <button type="button" class="ta-btn ta-btn--primary ta-cta shp-go ta-desk-only" id="shp-save" ng-if="!vm.f.saving" ng-click="vm.save()"><span class="ta-cta__main"><i class="fas fa-check"></i>{{ vm.f.id ? 'Save the changes' : 'Add it to the shop' }}</span><span class="ta-cta__sub">{{ vm.f.title.trim() && vm.priceOk() ? vm.f.title.trim() + ' · ' + vm.fmt.money(vm.f.price, vm.cur) : 'A name and a price are all it needs' }}</span></button>
+      </section>
+    </aside>
+  </div>
+  <div class="ta-actionbar ta-phone-only" ng-if="!vm.loading && !vm.err && vm.f && !vm.f.saving"><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" id="shp-save-phone"><i class="fas fa-check"></i>{{ vm.f.id ? 'Save the changes' : 'Add it to the shop' }}</button></div>
+</main>

@@ -10,7 +10,7 @@
    Views: views/v2/documents/*.html · CSS: css/v2/documents.css (page prefix vd-, tokens only).
 
    C20 (be-alex-3e, 9 Nov) reads: clubs[].my_membership → "Your membership" (price card line + pill on that tier),
-   planes[].aircraft_colour (bg_colour, else colour) → aircraft edges, vouchers' experience_description → "what it
+   planes[].aircraft_colour (the aircraft's solid colour, \DisplayColours::plane) → aircraft edges, vouchers' experience_description → "what it
    covers", flight.plane.colour / flight.instructor.colour on used vouchers. The club's home airfield comes from
    airfields/{base_airfield_id}. experience_booking_duration isn't drawn (the experience title carries the length).
    N39 (owner, 23 Nov 2026): a voucher flight is booked for its TIME AT THE AIRFIELD, by the claim page's rule on the server
@@ -254,7 +254,7 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
             var ch = p.charges || {}, none = !F.num(ch.charge_rate_unit), sur = ch.surcharge_type && ch.surcharge_type !== 'none' && F.num(ch.surcharge_fee) > 0;
             club.planes.push({
                 registration: p.registration, type: p.plane_type || '', model: p.type_name && p.type_name !== p.plane_type ? p.type_name : (p.manufacturer || ''),
-                colour: p.aircraft_colour || p.bg_colour || p.colour || '', none: none, basisKey: F.basisKey(ch.charge_type), basis: F.basis(ch.charge_type).s,   // colour: C20 rule, bg_colour first
+                colour: p.aircraft_colour || p.colour || p.bg_colour || '', none: none, basisKey: F.basisKey(ch.charge_type), basis: F.basis(ch.charge_type).s,   // colour: C20 rule, the solid colour first (final fix 10b)
                 rate: F.num(ch.charge_rate_unit), landing: F.num(ch.landing_fee), tg: F.num(ch.touch_and_go_fee),
                 sur: sur, surFee: F.num(ch.surcharge_fee), surUnit: F.surcharge(ch.surcharge_type)
             });

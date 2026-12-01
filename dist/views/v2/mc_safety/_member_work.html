@@ -1,0 +1,49 @@
+<!-- My Account → Safety (the member side, hot views/v2/safety/home.html): "Safety: yours to do" — the actions, findings and reports the
+     safety team gave this person, and their own instructor papers on the club's record (safety-reports.js SR.vMine; decision 9: a card
+     above "Your reports"). SfyMemberController as sm (js/v2/mc_safety/mc_safety_assurance.js); GET sms/v2/my_work. -->
+<section class="ta-list sfy-mine" ng-if="sm.work && sm.any" data-e2e="sfy-mine">
+  <div class="saf-lhd"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--warn': sm.work.open.length}"><i class="fas fa-tasks"></i></span><div class="ta-card__ttl"><h3>Safety: yours to do</h3><p>What the safety team has asked of you</p></div></div></div>
+  <div class="ta-group" ng-if="sm.work.actions.length"><span><i class="fas fa-tasks"></i>Actions you were given</span><span>{{ sm.work.actions.length }}</span></div>
+  <div class="ta-row sfy-row" ng-repeat="a in sm.work.actions track by a.id" ng-class="{'ta-row--open': sm.open === a.id}" data-e2e="sfy-mine-act">
+    <button type="button" class="ta-row__main" ng-click="sm.toggle(a)" aria-expanded="{{ sm.open === a.id ? 'true' : 'false' }}" no-busy-guard>
+      <span class="ta-row__lead"><span class="ta-ic" ng-class="a.st.tone === 'bad' ? 'ta-ic--bad' : a.st.tone === 'good' ? 'ta-ic--good' : 'ta-ic--info'"><i class="fas" ng-class="a.done ? 'fa-check' : 'fa-tasks'"></i></span></span>
+      <span class="ta-row__txt"><span class="ta-row__title">{{ a.title }}</span><span class="ta-row__sub">{{ a.ref }}{{ a.due_date ? ' · due ' + sm.F.date(a.due_date) : '' }}</span></span>
+      <span class="ta-row__meta"><span class="ta-pill {{ sm.pill(a.st).cls }}"><i class="fas {{ sm.pill(a.st).ic }}"></i>{{ sm.pill(a.st).label }}</span></span>
+      <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div class="ta-detail" ng-if="sm.open === a.id">
+      <p class="sfy-p"><span ng-if="a.source">It came from <span class="ta-ref">{{ a.source.ref }}</span><span ng-if="a.source.title"> “{{ a.source.title }}”</span>. </span><span ng-if="a.description">{{ a.description }} </span><span ng-if="!a.done">When it is done, say what you did: the safety team checks it and tells whoever sent the report.</span></p>
+      <div class="sfy-told" ng-if="a.done"><div class="sfy-told__hd"><b>Done {{ sm.F.date(a.done.at) }}</b></div><p>{{ a.done.evidence }}</p></div>
+      <div class="ta-detail__foot" ng-if="!a.done"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="sm.doneDlg(a)" no-busy-guard data-e2e="sfy-mine-done"><i class="fas fa-check"></i>Mark it done</button></div>
+    </div>
+  </div>
+  <div class="ta-group" ng-if="sm.work.findings.length"><span><i class="fas fa-clipboard-list"></i>Audit findings you are fixing</span><span>{{ sm.work.findings.length }}</span></div>
+  <div class="ta-row sfy-row" ng-repeat="f in sm.work.findings track by f.id"><div class="ta-row__main"><span class="ta-row__lead"><span class="ta-ic ta-ic--warn"><i class="fas fa-clipboard-list"></i></span></span>
+    <span class="ta-row__txt"><span class="ta-row__title">{{ f.title }}</span><span class="ta-row__sub">{{ f.ref }}{{ f.due_date ? ' · due ' + sm.F.date(f.due_date) : '' }} · the safety team signs it off when you say it is fixed</span></span>
+    <span class="ta-row__meta"><span class="ta-pill {{ sm.pill(f.st).cls }}"><i class="fas {{ sm.pill(f.st).ic }}"></i>{{ sm.pill(f.st).label }}</span><button type="button" class="ta-btn ta-btn--sm" ng-if="f.st.key !== 'sign' && f.st.key !== 'done'" ng-click="sm.fixedDlg(f)" no-busy-guard>Say it is fixed</button></span></div></div>
+  <div class="ta-group" ng-if="sm.work.reports.length"><span><i class="fas fa-search"></i>Reports you are looking into</span><span>{{ sm.work.reports.length }}</span></div>
+  <div class="ta-row sfy-row" ng-repeat="r in sm.work.reports track by r.key"><div class="ta-row__main"><span class="ta-row__lead"><span class="ta-ic ta-ic--info"><i class="fas fa-search"></i></span></span>
+    <span class="ta-row__txt"><span class="ta-row__title">{{ r.title }}</span><span class="ta-row__sub">{{ r.ref }} · the safety team asked you to look into it</span></span>
+    <span class="ta-row__meta"><button type="button" class="ta-btn ta-btn--sm" ng-click="sm.noteDlg(r)" no-busy-guard>Add what you found</button></span></div></div>
+  <div class="ta-group" ng-if="sm.work.papers.length"><span><i class="fas fa-id-card"></i>Your instructor papers on the club’s record</span><span>{{ sm.work.papers.length }}</span></div>
+  <div class="ta-row sfy-row" ng-repeat="p in sm.work.papers track by p.id"><div class="ta-row__main"><span class="ta-row__lead"><span class="ta-ic"><i class="fas fa-id-card"></i></span></span>
+    <span class="ta-row__txt"><span class="ta-row__title">{{ p.label || p.type }}</span><span class="ta-row__sub">Runs out {{ sm.F.date(p.expiry) }} · the safety team keeps this copy; tell them when yours is renewed</span></span>
+    <span class="ta-row__meta"><span class="ta-pill {{ sm.pill(p.st).cls }}"><i class="fas {{ sm.pill(p.st).ic }}"></i>{{ sm.pill(p.st).label }}</span></span></div></div>
+  <div class="saf-lfoot"><i class="fas fa-user-lock"></i><span>You see what is yours and nothing else of the club’s safety system.</span></div>
+</section>
+
+<!-- the dialogs of "yours to do": mark an action done · say a finding is fixed · a note on a report you are looking into -->
+<div class="ta-dlg-scrim" ng-if="sm.dlg" ng-click="sm.close()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="sfy-mdlg-t" ng-click="$event.stopPropagation()" data-e2e="sfy-mine-dlg">
+    <div class="ta-dlg__hd" ng-attr-style="{{ '--edge:' + (sm.dlg === 'done' ? 'var(--ta-good)' : 'var(--ta-brand-2)') }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="sm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas" ng-class="sm.dlg === 'note' ? 'fa-sticky-note' : 'fa-check'"></i>{{ sm.dlg === 'done' ? 'Mark an action done' : sm.dlg === 'fixed' ? 'Say it is fixed' : 'What you found' }}</div>
+      <div class="ta-dlg__title" id="sfy-mdlg-t">{{ sm.dn.t }}</div><div class="ta-dlg__sub">{{ sm.dn.sub }}</div></div>
+    <div class="ta-dlg__body">
+      <div class="ta-field" ng-class="{'ta-field--error': sm.dn.err}"><label class="ta-label" for="sfy-mine-ev">{{ sm.dlg === 'note' ? 'A note for the safety team' : 'What was done, and where the proof is' }} <span class="ta-req">Required</span></label>
+        <textarea class="ta-textarea" id="sfy-mine-ev" rows="4" maxlength="4000" ng-model="sm.dn.evidence" ng-change="sm.dn.err = ''" placeholder="{{ sm.dlg === 'note' ? 'What you found out, who you spoke to' : 'What you did, and where the proof is: a workpack number, the new page of a manual, who was briefed and when' }}"></textarea>
+        <span class="ta-field__msg" ng-if="sm.dn.err">{{ sm.dn.err }}</span></div>
+      <mc-effects items="[[null, 'quiet', sm.dlg === 'note' ? 'Only the safety team reads it; the person who sent the report never does.' : 'Kept with your name and today’s date. The safety team is told.']]"></mc-effects>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="sm.close()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="sm.doneGo()" ng-disabled="sm.dn.busy" data-e2e="sfy-mine-go"><i class="fas" ng-class="sm.dn.busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>{{ sm.dlg === 'done' ? 'It is done' : sm.dlg === 'fixed' ? 'Send it for sign-off' : 'Add the note' }}</button></div>
+  </div>
+</div>

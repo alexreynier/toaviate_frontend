@@ -561,6 +561,28 @@ function fltFileDirective() {
         }
     };
 }
+/* ═════════════ flt-colour-pick — the device's own colour picker (an <input type="color">), saved when it CLOSES ═════════════
+   <input type="color" flt-colour-pick="vm.pickColour(value)" flt-colour-value="vm.colourHex()">. Final fix 10b (1 Dec 2026): only
+   the `change` event (the picker closed on a colour) calls the page; `input` (fired at every step of a drag) is never listened to,
+   which ng-change on a colour input would be. flt-colour-value keeps the input showing the aircraft's colour. */
+app.directive('fltColourPick', fltColourPickDirective);
+fltColourPickDirective.$inject = [];
+function fltColourPickDirective() {
+    return {
+        restrict: 'A',
+        scope: { fltColourPick: '&', fltColourValue: '&' },
+        link: function (scope, element) {
+            var el = element[0];
+            scope.$watch(function () { return scope.fltColourValue(); }, function (v) {
+                if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) && el.value.toLowerCase() !== v.toLowerCase()) { el.value = v.toLowerCase(); }
+            });
+            element.on('change', function () {
+                var v = String(el.value || '').toLowerCase();
+                if (/^#[0-9a-f]{6}$/.test(v)) { scope.$apply(function () { scope.fltColourPick({ value: v }); }); }
+            });
+        }
+    };
+}
 app.factory('FltFiles', FltFiles);
 FltFiles.$inject = ['$document'];
 function FltFiles($document) {
@@ -1066,7 +1088,8 @@ function McFleetAircraftController($scope, $state, $stateParams, $q, $sce, McFle
             vm.err = null; vm.a = a; vm.can = a.can || {};
             vm.p = view(a);
             var hx = FltCore.hexOf(vm.p.colour);
-            vm.colours = hx && FltCore.COLOURS.indexOf(hx) < 0 ? [hx].concat(FltCore.COLOURS) : FltCore.COLOURS;
+            setColourList(hx);
+            vm.hexIn = { v: hx, err: '' };
         });
     }
     load();
@@ -1152,11 +1175,45 @@ function McFleetAircraftController($scope, $state, $stateParams, $q, $sce, McFle
     vm.isColour = function (hex) { return FltCore.hexOf(vm.p.colour) === hex; };
     vm.setColour = function (hex) {
         var p = vm.p;
+        if (vm.colourSaving === hex) { return; }   // the same colour already on its way (Enter, then leaving the field)
+        vm.colourSaving = hex;
         D.saveCard(vm.clubId, p.id, { colour: FltCore.rgba(hex, 0.75), bg_colour: FltCore.rgba(hex, 0.25) }).then(function (d) {
+            vm.colourSaving = null;
             if (!d || d.success === false) { ToastService.error('Colour not saved', (d && d.message) || 'Try again.'); return; }
-            p.colour = hex; FltPage.drop(vm.clubId); ToastService.success('Colour saved', '');
+            p.colour = hex; setColourList(hex); vm.hexIn = { v: hex, err: '' }; FltPage.drop(vm.clubId); ToastService.success('Colour saved', '');
         });
     };
+    /* final fix 10b (owner, 1 Dec 2026: "the aircraft colour on v2 should allow a custom selected colour"): the device's colour
+       picker (saved when it closes: flt-colour-pick) or a typed hex (Enter / leaving the field). A colour that is not one of the
+       eight is the first swatch, ticked; only one at a time. */
+    vm.hexIn = { v: '', err: '' };
+    vm.colourHex = function () { return vm.p ? FltCore.hexOf(vm.p.colour) : ''; };
+    vm.pickColour = function (hex) { if (hex && hex !== vm.colourHex()) { vm.setColour(hex); } };
+    vm.typedColour = function (leaving) {
+        var s = String(vm.hexIn.v || '').trim(), m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+        if (!s && leaving) { vm.hexIn = { v: vm.colourHex(), err: '' }; return; }   // emptied and left: put the colour back
+        if (!m) { vm.hexIn.err = 'Type a colour as #1e3a5f (3 or 6 digits, 0–9 and a–f).'; return; }
+        var h = m[1].toLowerCase();
+        if (h.length === 3) { h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2); }
+        vm.hexIn = { v: '#' + h, err: '' };
+        if ('#' + h !== vm.colourHex()) { vm.setColour('#' + h); }
+    };
+    /* a row stripe of this colour is hard to see when its contrast with the card under it is below 1.5 : 1 — the light card
+       (ta-base --ta-paper #ffffff) or the night card (ta-night.css --ta-paper #1e293b). Never blocks. */
+    var NIGHT_PAPER = '#1e293b', LIGHT_PAPER = '#ffffff';
+    function lum(hex) {
+        var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+    function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+    vm.colourHint = function () {
+        var h = vm.colourHex();
+        if (!/^#[0-9a-f]{6}$/.test(h)) { return ''; }
+        if (contrast(h, LIGHT_PAPER) < 1.5) { return 'Very light: hard to see on a light screen.'; }
+        if (contrast(h, NIGHT_PAPER) < 1.5) { return 'Very dark: hard to see at night.'; }
+        return '';
+    };
+    function setColourList(hx) { vm.colours = hx && FltCore.COLOURS.indexOf(hx) < 0 ? [hx].concat(FltCore.COLOURS) : FltCore.COLOURS; }
 
     /* ── cards: view → Edit → Save (only that card's keys) ── */
     vm.startEdit = function (k) {

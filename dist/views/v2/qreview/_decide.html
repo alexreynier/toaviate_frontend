@@ -1,0 +1,32 @@
+<!-- The ONE decision's inside (review-ui.js decInner): the rail's card on a computer, the sheet's body on a phone (inSheet).
+     Scope: vm, plus inSheet from the including element. -->
+<ta-runway ng-if="vm.d.saving" text="Recording it" steps="vm.d.saving" step="vm.d.step" compact="true"></ta-runway>
+<div class="qrv-dec__in" ng-if="!vm.d.saving">
+  <div class="ta-note ta-note--warn" ng-if="vm.sc.tomark"><i class="fas fa-pen" aria-hidden="true"></i><div><b>Mark the {{ vm.W.plural(vm.sc.tomark, 'written answer') }} first</b> ({{ vm.listOf(vm.sc.list) }}). The decision opens once every answer has a mark.
+    <button type="button" class="ta-link" ng-if="!inSheet" ng-click="vm.nextMark()" no-busy-guard>Go to the first one</button></div></div>
+  <div class="qrv-choices" role="radiogroup" aria-label="The decision">
+    <button type="button" class="ta-opt ta-opt--lg qrv-choice" ng-repeat="c in vm.choices track by c.k" ng-class="['qrv-choice--' + c.k, {'ta-opt--on': vm.d.dec === c.k, 'ta-opt--good': c.k === 'passed', 'ta-opt--bad': c.k === 'not_passed'}]" role="radio" aria-checked="{{ vm.d.dec === c.k ? 'true' : 'false' }}"
+            ng-disabled="vm.sc.tomark > 0" ng-click="vm.decide(c.k)" data-k="{{ c.key }}" no-busy-guard>
+      <span class="ta-opt__ic"><i class="fas {{ c.ic }}" aria-hidden="true"></i></span>
+      <span><span class="ta-opt__t">{{ c.t }} <span class="ta-tag" ng-if="vm.sug === c.k">The pass mark says so</span></span><span class="ta-opt__s">{{ c.s }}</span></span>
+      <span class="ta-opt__dot"></span>
+    </button>
+  </div>
+  <button type="button" class="ta-link qrv-neither" ng-if="!vm.noPts() && !vm.pre() && !vm.d.changing" ng-disabled="vm.sc.tomark > 0" ng-click="vm.decide('reviewed')" no-busy-guard>
+    <i class="fas fa-check" aria-hidden="true" ng-if="vm.d.dec === 'reviewed'"></i>{{ vm.d.dec === 'reviewed' ? 'Neither: just mark it reviewed (chosen)' : 'Neither: just mark it reviewed, with no pass or fail' }}</button>
+  <div ng-if="vm.d.dec && vm.fx" class="qrv-dec__fx">
+    <div class="mc-switches" ng-if="(!vm.r.attempt.released && !vm.d.changing) || vm.d.dec === 'not_passed'">
+      <label class="ta-toggle" ng-if="!vm.r.attempt.released && !vm.d.changing"><input type="checkbox" class="ta-toggle__input" ng-model="vm.d.send" ng-change="vm.toggleSw()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Send {{ vm.r.student.first }} the result now</span><span class="ta-toggle__s">{{ vm.d.send ? 'With your notes and comments' : 'Hold it back: ' + vm.r.student.first + ' sees nothing until you send it' }}</span></span><span class="ta-switch"></span></label>
+      <label class="ta-toggle" ng-if="vm.d.dec === 'not_passed'"><input type="checkbox" class="ta-toggle__input" ng-model="vm.d.retake" ng-change="vm.toggleSw()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Set {{ vm.r.student.first }} a fresh attempt</span><span class="ta-toggle__s">In their Training › To do; this attempt stays in their history</span></span><span class="ta-switch"></span></label>
+    </div>
+    <mc-delta rows="vm.fx.rows" title="What this does" mod="stack"></mc-delta>
+    <mc-effects items="vm.fx.eff"></mc-effects>
+    <div class="ta-confirm ta-confirm--inline qrv-sure" ng-if="vm.d.sure" role="alert">
+      <span><b>{{ vm.sureWords() }}</b> Record it?</span>
+      <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.unsure()" no-busy-guard>Not yet</button>
+      <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.record(true)" no-busy-guard>Record Passed</button>
+    </div>
+    <button type="button" class="ta-btn ta-btn--primary ta-btn--block ta-btn--wrap qrv-rec" ng-if="!vm.d.sure && !inSheet" ng-click="vm.record()" data-k="record" no-busy-guard><i class="fas" ng-class="vm.d.dec === 'not_passed' ? 'fa-times' : 'fa-check-double'" aria-hidden="true"></i>{{ vm.fx.btn }}</button>
+  </div>
+  <button type="button" class="ta-btn ta-btn--block ta-btn--wrap" ng-if="vm.d.changing && !inSheet" ng-click="vm.unchange()" no-busy-guard>Keep the decision as it was</button>
+</div>

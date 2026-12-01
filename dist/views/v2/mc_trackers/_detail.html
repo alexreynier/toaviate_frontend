@@ -1,0 +1,111 @@
+<!-- One row opened in place (McTrackersController; `it` = the row): the mockup's detailT / detailNone. Read only, apart from
+     Tell ToAviate, "It is sorted: close this" and, for ToAviate staff, fit / move / take out. -->
+<div class="ta-detail" ng-if="it.t">
+  <!-- what is wrong (or that nothing is), with the club's one way out -->
+  <div class="ta-note ta-note--bad" ng-if="it.s.k === 'quiet'"><i class="fas fa-volume-mute"></i><div>
+    <b>{{ it.s.why }}</b> Those flights were booked in by hand: the pilots typed the times. <a class="ta-link" ui-sref="dashboard.manage_club.flights">See them in Flights</a>
+    <div class="mc-gap-t">ToAviate can test the tracker from their side, and replaces it if it has failed.</div>
+    <div class="mtk-btnrow mc-gap-t" ng-if="!it.told && vm.can.tell"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.openTell(it.t.id, 'quiet')" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate it has gone quiet</button></div>
+  </div></div>
+  <div class="ta-note ta-note--warn" ng-if="it.s.k === 'unknown'"><i class="fas fa-question-circle"></i><div>
+    <b>{{ it.s.why }}</b> <b>ToAviate sets which aircraft a tracker is in:</b> this one is theirs to do. When they have, its flights follow it.
+    <div class="mtk-btnrow mc-gap-t" ng-if="!it.told && vm.can.tell"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openTell(it.t.id, '')" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate</button></div>
+  </div></div>
+  <div class="ta-note ta-note--warn" ng-if="it.s.k === 'battery' || it.s.k === 'nocharge'"><i class="fas {{ it.s.ic }}"></i><div>
+    <b>{{ it.s.why }}</b> It is still recording. Tell ToAviate, and they will say what to do.
+    <div class="mtk-btnrow mc-gap-t" ng-if="!it.told && vm.can.tell"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.openTell(it.t.id, 'battery')" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate about the battery</button></div>
+  </div></div>
+  <div class="ta-note ta-note--warn" ng-if="it.s.k === 'gps'"><i class="fas {{ it.s.ic }}"></i><div>
+    <b>{{ it.s.why }}</b> It is still recording. Tell ToAviate, and they will say what to do.
+    <div class="mtk-btnrow mc-gap-t" ng-if="!it.told && vm.can.tell"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.openTell(it.t.id, 'other')" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate</button></div>
+  </div></div>
+  <div class="ta-note" ng-if="it.s.k === 'rest' || it.s.k === 'never'"><i class="fas {{ it.s.ic }}"></i><div>
+    <b>Nothing is wrong.</b> {{ it.s.why }}<span ng-if="it.s.k === 'rest'"> A tracker is only heard from when its aircraft flies.</span>
+  </div></div>
+  <div class="ta-note" ng-if="it.s.k === 'spare'"><i class="fas fa-box-open"></i><div>
+    <b>{{ it.s.why }}</b> <b>ToAviate sets which aircraft a tracker is in:</b> this one is theirs to do.
+    <div class="mtk-btnrow mc-gap-t" ng-if="!it.told && vm.can.tell"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openTell(it.t.id, '')" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate</button></div>
+  </div></div>
+
+  <!-- told: what was said, and the club's own way to close it -->
+  <div class="ta-note ta-note--info" ng-if="it.told"><i class="fas fa-paper-plane"></i><div>
+    <b>Told ToAviate on {{ it.told.at | mcDay }} at {{ it.told.at.substr(11, 5) }}</b> ({{ it.told.by.name }}, reference {{ it.told.ref }}): {{ it.toldAbout }}.<span ng-if="it.told.text"> “{{ it.told.text }}”</span>
+    <div class="mc-gap-t"><b>Reported, waiting for ToAviate.</b> They will reply by e-mail. Nothing here changes until they have dealt with it.</div>
+    <div class="ta-panel ta-panel--white mc-gap-t mtk-closeit" ng-if="vm.confirm === 'closeTell:' + it.told.id">
+      <span><b>Close {{ it.told.ref }}?</b> ToAviate is told it no longer needs them.</span>
+      <input class="ta-input" id="mtk-cz-why" maxlength="140" placeholder="A word on how it was sorted (optional)" ng-model="vm.czWhy" aria-label="How it was sorted">
+      <div class="mtk-btnrow"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.keepOpen()" no-busy-guard>Keep it open</button>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.closeMine(it.told, it)" ng-disabled="vm.closing" data-e2e="mtk-closeit"><i class="fas fa-check"></i>Close it</button></div>
+    </div>
+    <div class="mtk-btnrow mc-gap-t" ng-if="vm.confirm !== 'closeTell:' + it.told.id && vm.can.close"><button type="button" class="ta-link" ng-click="vm.askClose(it.told)" no-busy-guard data-e2e="mtk-sorted"><i class="fas fa-check"></i>It is sorted: close this</button></div>
+  </div></div>
+  <div class="ta-note ta-note--good" ng-if="!it.told && it.t._closedLine"><i class="fas fa-check-circle"></i><div>
+    <b>ToAviate closed this on {{ it.t._closedLine.at | mcDay }}</b> ({{ it.t._closedLine.by.name || it.t._closedLine.by }}, reference {{ it.t.closed.ref }}): “{{ it.t._closedLine.line }}” <span class="ta-hint">Shown here for a week.</span>
+  </div></div>
+
+  <!-- the figures: what the app stores about a tracker, read only -->
+  <div class="ta-tiles mtk-stats" aria-label="Figures for {{ it.t._label }}">
+    <div class="ta-tile"><span class="ta-tile__k">Last flight recorded</span><span class="ta-tile__v ta-tile__v--words">{{ it.t._last ? it.t._last._day : 'None yet' }}</span>
+      <span class="ta-tile__s">{{ it.t._last ? it.t._last.off + ' to ' + it.t._last.on + ' · ' + it.t._last.route + (it.t._last._other ? ' · in ' + it.t._last._other : '') : 'It sends one after the aircraft next flies' }}</span></div>
+    <div class="ta-tile"><span class="ta-tile__k">Recorded this month</span><span class="ta-tile__v">{{ it.t.month || 0 }} <small>{{ it.t.month === 1 ? 'flight' : 'flights' }}</small></span><span class="ta-tile__s">{{ it.t._sum }} in the last 14 days</span></div>
+    <div class="ta-tile" ng-class="{'ta-tile--attn': it.t._low || it.t._down}"><span class="ta-tile__k">Battery after its last flight</span>
+      <span class="ta-tile__v">{{ it.t.heard && it.t.battery !== null ? it.t.battery + '%' : 'Not known' }}</span>
+      <span class="ta-tile__s">
+        <span class="mtk-batt" ng-if="it.t._seq.length > 1"><span ng-repeat="b in it.t._seq track by $index"><i ng-if="$index" class="fas fa-arrow-{{ b.dir }}" ng-class="{'mtk-up': b.dir === 'up', 'mtk-down': b.dir === 'down'}" aria-label="{{ b.dir === 'up' ? 'up to' : b.dir === 'down' ? 'down to' : 'then' }}"></i> <span>{{ b.v }}%</span></span></span>
+        {{ it.t._seq.length > 1 ? (it.t._low ? 'Low: under 20%' : it.t._down ? 'Lower after each flight: not charging' : 'After its last ' + it.t._seq.length + ' flights') : 'As its last flight ended' }}</span></div>
+    <div class="ta-tile" ng-class="{'ta-tile--attn': it.t.no_position_14}"><span class="ta-tile__k">Flights with no position</span><span class="ta-tile__v">{{ it.t.no_position_14 || 0 }} <small>of {{ it.t._sum }}</small></span><span class="ta-tile__s">In the last 14 days: the times arrive, the track does not</span></div>
+  </div>
+
+  <div class="mtk-dgrid">
+    <div class="ta-panel ta-panel--white"><div class="ta-panel__hd"><i class="fas fa-wave-square"></i>What it recorded lately</div>
+      <div class="mtk-days__sum"><b>{{ it.t._sum }} {{ it.t._sum === 1 ? 'flight' : 'flights' }}</b>in the last 14 days, one bar a day</div>
+      <span class="mtk-spark mtk-spark--big" role="img" aria-label="{{ it.t._sum }} flights recorded in the last 14 days"><span class="mtk-spark__d" ng-repeat="b in it.t._bars track by $index" title="{{ b.title }}"><i ng-class="{'mtk-spark__0': b.zero}" style="--h: {{ b.h }}%"></i><em>{{ b.d }}</em></span></span>
+      <ul class="mtk-fls" ng-if="it.t._fls.length">
+        <li class="mtk-fl" ng-repeat="f in it.t._fls track by $index"><span class="mtk-fl__d"><b>{{ f._day }}</b>{{ f.off }} to {{ f.on }}</span>
+          <span class="mtk-fl__t">{{ f.route }}<small>{{ f._len }} · {{ f._ldg }}<span ng-if="f._other"> · in {{ f._other }}</span><span ng-if="f.who"> · {{ f.who }}</span><span ng-if="f.no_position"> · no position</span></small></span>
+          <span class="ta-pill ta-pill--{{ f._pill.tone }}"><i class="fas {{ f._pill.ic }}"></i>{{ f._pill.label }}</span></li>
+      </ul>
+      <span class="ta-hint" ng-if="!it.t._fls.length">It has not recorded a flight yet.</span>
+      <span class="ta-hint" ng-if="it.t.plane_id && it.s.grp === 'ok'"><i class="fas fa-map-marked-alt"></i> Its flights wait in <a class="ta-link" ui-sref="dashboard.my_account.claim_a_flight">Claim a Flight</a> and fill in the book-in times. When a flight ends, its record also tells the office’s <a class="ta-link" ui-sref="dashboard.manage_club.flying">Today</a> page where the aircraft shut down.</span>
+    </div>
+    <div class="mtk-side">
+      <div class="ta-panel ta-panel--white"><div class="ta-panel__hd"><i class="fas fa-info-circle"></i>About it</div>
+        <dl class="ta-facts">
+          <div class="ta-fact"><dt>Tracker</dt><dd>{{ it.t._label }} <small>{{ it.t.version }}</small></dd></div>
+          <div class="ta-fact"><dt>Serial number</dt><dd><span class="ta-ref">{{ it.t.serial }}</span></dd></div>
+          <div class="ta-fact"><dt>In</dt><dd><span ng-if="it.t.registration">{{ it.t.registration }} <small>since {{ it.t._since }}<span ng-if="it.t.set_by">, set by {{ it.t.set_by }}</span><span ng-if="!it.t._inFleet">, no longer in your fleet</span></small></span><span ng-if="!it.t.registration">No aircraft set</span></dd></div>
+          <div class="ta-fact"><dt>Last heard from</dt><dd><span ng-if="it.t.heard">{{ it.t._ago }} <small>{{ it.t._when }}</small></span><span ng-if="!it.t.heard">Not yet</span></dd></div>
+          <div class="ta-fact"><dt>Its software</dt><dd>{{ it.t.software ? 'Version ' + it.t.software : 'Not known' }}</dd></div>
+        </dl>
+      </div>
+      <div class="ta-panel ta-panel--white" ng-if="it.t._hist.length"><div class="ta-panel__hd"><i class="fas fa-route"></i>Where it has been</div>
+        <ul class="mtk-hist"><li ng-repeat="h in it.t._hist track by $index"><span class="ta-ac" style="--ac: {{ vm.colour[h.reg] || 'var(--ta-faint)' }}">{{ h.reg }}</span><span>{{ h.from }} to {{ h.to }}<span ng-if="h.by"> · set by {{ h.by }}</span></span></li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="ta-detail__foot">
+    <button type="button" class="ta-btn" ng-if="vm.can.tell" ng-class="{'ta-btn--primary': !it.told && it.s.grp !== 'needs' && it.s.grp !== 'toav' && it.s.k !== 'spare'}" ng-click="vm.openTell(it.t.id, it.told ? 'other' : it.t._kind)" no-busy-guard>
+      <i class="fas fa-comment-medical"></i>{{ it.told ? 'Tell ToAviate something more' : 'Tell ToAviate' }}</button>
+    <span class="ta-sp"></span>
+    <span class="ta-tag mtk-stafftag" ng-if="vm.can.move"><i class="fas fa-user-shield"></i>ToAviate staff only</span>
+    <button type="button" class="ta-btn" ng-if="vm.can.move && it.t.plane_id" ng-click="vm.openMove(it.t.id, 'out')" no-busy-guard data-e2e="mtk-out"><i class="fas fa-sign-out-alt"></i>Take it out</button>
+    <button type="button" class="ta-btn" ng-if="vm.can.move && it.t.plane_id" ng-click="vm.openMove(it.t.id, 'move')" no-busy-guard data-e2e="mtk-move"><i class="fas fa-exchange-alt"></i>Move it to another aircraft</button>
+    <button type="button" class="ta-btn" ng-if="vm.can.move && !it.t.plane_id" ng-click="vm.openMove(it.t.id, 'fit')" no-busy-guard><i class="fas fa-plane"></i>Set it to an aircraft</button>
+  </div>
+</div>
+
+<!-- an aircraft with no tracker -->
+<div class="ta-detail" ng-if="!it.t">
+  <div class="ta-note"><i class="fas fa-plane-slash"></i><div>
+    <b>{{ it.reg }} has no tracker, so nothing records its flights.</b> Every flight is booked in by hand, nothing waits in Claim a Flight and there is no replay. ToAviate sets which aircraft a tracker is in.
+    <div class="mtk-btnrow mc-gap-t" ng-if="!it.told && vm.can.tell"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.openTell(null, 'other')" no-busy-guard><i class="fas fa-comment-medical"></i>Tell ToAviate</button></div>
+  </div></div>
+  <div class="ta-note ta-note--info" ng-if="it.told"><i class="fas fa-paper-plane"></i><div>
+    <b>Told ToAviate on {{ it.told.at | mcDay }} at {{ it.told.at.substr(11, 5) }}</b> ({{ it.told.by.name }}, reference {{ it.told.ref }}): {{ it.toldAbout }}.<span ng-if="it.told.text"> “{{ it.told.text }}”</span>
+    <div class="mc-gap-t"><b>Reported, waiting for ToAviate.</b> They will reply by e-mail.</div>
+  </div></div>
+  <div class="ta-detail__foot" ng-if="vm.can.move && vm.spares.length"><span class="ta-sp"></span><span class="ta-tag mtk-stafftag"><i class="fas fa-user-shield"></i>ToAviate staff only</span>
+    <button type="button" class="ta-btn" ng-repeat="s in vm.spares track by s.id" ng-click="vm.openMove(s.id, 'fit', it.p.plane_id)" no-busy-guard><i class="fas fa-plane"></i>Set {{ s._label }} to {{ it.reg }}</button>
+  </div>
+</div>

@@ -34,7 +34,7 @@
     <section class="bo-hero">
       <i class="fas fa-plane bo-hero__deco" aria-hidden="true"></i>
       <div class="bo-hero__top">
-        <a class="bo-back" ui-sref="dashboard.my_account"><i class="fas fa-arrow-left"></i> My Account</a>
+        <a class="bo-back" ui-sref="dashboard.my_account" ng-click="vm.bfl_my_account()"><i class="fas fa-arrow-left"></i> My Account</a>
         <span class="bov2-hero__right">
           <design-back></design-back>
           <span class="bo-hero__eyebrow"><i class="fas fa-plane-departure"></i> Book out</span>
@@ -63,19 +63,43 @@
             <div class="bo-fact__v">{{ vm.bookout.return | date:'HH:mm' }}</div>
             <div class="bo-fact__s">{{ vm.bo_return_in() }}</div>
           </div>
-          <div class="bo-fact">
+          <div class="bo-fact" ng-if="!vm.bo_skill_test">
             <div class="bo-fact__k">Instructor</div>
             <div class="bo-fact__v">{{ vm.bo_instructor_short() || 'None' }}</div>
             <div class="bo-fact__s">{{ vm.bookout.instructor_id > 0 ? 'Booked' : 'Self-fly' }}</div>
+          </div>
+          <!-- a skill test still arranged on this booking (29 Nov 2026): its examiner, not "Self-fly" -->
+          <div class="bo-fact" ng-if="vm.bo_skill_test" data-e2e="bo-skill-test">
+            <div class="bo-fact__k">Examiner</div>
+            <div class="bo-fact__v">{{ vm.bo_examiner_short() || 'Not named yet' }}</div>
+            <div class="bo-fact__s">{{ vm.bo_skill_test.title }}</div>
           </div>
         </div>
         <!-- keeps what was filled in: the amended booking comes back here -->
         <span class="bov2-hero__acts">
           <button type="button" class="bo-amend bov2-swbtn" ng-if="vm.bo_can_switch()" ng-click="vm.bo_open_reject()" no-busy-guard data-e2e="bo-not-taking"><i class="fas fa-exchange-alt"></i> Not taking {{ vm.bookout.plane.registration }}?</button>
-          <a class="bo-amend" ui-sref="dashboard.edit_from_bookout({booking_id: vm.bookout.booking_id})" ng-click="vm.saveDraft()"><i class="fas fa-pen"></i> Amend booking</a>
+          <!-- not on an arranged skill test (29 Nov 2026, polish-joins): its booking moves or is called off with the test, by the club -->
+          <a class="bo-amend" ng-if="!vm.bo_skill_test" ui-sref="dashboard.edit_from_bookout({booking_id: vm.bookout.booking_id})" ng-click="vm.saveDraft()"><i class="fas fa-pen"></i> Amend booking</a>
         </span>
       </div>
     </section>
+
+    <!-- ═════ "From the brief" (28 Nov 2026, brief-to-book-out.html): what the brief saved on the booking, and the way back ═════ -->
+    <bfl-from ng-if="vm.bfl_from" b="vm.bfl_from" on-back="vm.bfl_back()"></bfl-from>
+
+    <!-- ═════ "Record the solo" (29 Nov 2026, polish fix round 2; Fable 5.2 joins J3): a solo sent on an earlier leg's book-in, still
+         to be booked out as its own leg (bookings/for_bookout solo_to_record); the form opens set up as it ═════ -->
+    <div class="bo-note bo-note--solo bo-note--action bov2-switched" ng-if="vm.bo_srec && vm.bo_srec_on()" role="status" data-e2e="bo-srec">
+      <i class="fas fa-user-graduate" aria-hidden="true"></i>
+      <div><b>Record {{ vm.bo_srec_first() }}'s solo.</b> {{ vm.bo_srec_first() }} flew it after your part<span ng-if="vm.bo_srec_sent()"> (sent solo at {{ vm.bo_srec_sent() }}<span ng-if="!vm.bo_srec_by_me() && vm.bo_srec.sent_by"> by {{ vm.bo_srec.sent_by.first_name }} {{ vm.bo_srec.sent_by.last_name }}</span>)</span>.
+        This book-out records it: {{ vm.bo_srec_first() }} in command, the solo authorised by you. The tower is not told again: the airfield display has shown STUDENT SOLO since it was sent. Book it out, then book it in.</div>
+      <button type="button" class="bo-btn bo-btn--quiet" ng-click="vm.bo_srec_leave()" no-busy-guard data-e2e="bo-srec-leave">Book out another leg instead</button>
+    </div>
+    <div class="bo-note bo-note--muted bo-note--action bov2-switched" ng-if="vm.bo_srec && !vm.bo_srec_on()" role="status" data-e2e="bo-srec-off">
+      <i class="fas fa-user-graduate" aria-hidden="true"></i>
+      <div><b>{{ vm.bo_srec_first() }}'s solo is still to record.</b> This book-out is another leg. To record the solo, {{ vm.bo_srec_first() }} is pilot in command and the solo is authorised by you.</div>
+      <button type="button" class="bo-btn bo-btn--quiet" ng-click="vm.bo_srec_setup()" no-busy-guard data-e2e="bo-srec-setup">Book out the solo instead</button>
+    </div>
 
     <!-- ═════ after "Take another aircraft": what was carried over, what is left ═════ -->
     <div class="bo-note bo-note--info bov2-switched" ng-if="vm.bo_sw.pending" role="status" data-e2e="bo-switched">
@@ -83,6 +107,16 @@
       <div><b>You switched from {{ vm.bo_sw.pending.from.registration }} to {{ vm.bookout.plane.registration }}.</b>
         Your flight details are carried over. Read {{ vm.bookout.plane.registration }}'s status and defects, do its check and book out.
         <span ng-if="vm.bo_sw.pending.bookout_cancelled">The check you did on {{ vm.bo_sw.pending.from.registration }} stays on its record and does not count for {{ vm.bookout.plane.registration }}.</span></div>
+    </div>
+
+    <!-- ═════ E18 (22 Nov 2026): booked outside the pilot's currency (bookings/for_bookout currency_mark: the pilot and
+         club staff only; gone once the pilot is current for the flight's day) ═════ -->
+    <div class="bo-note bo-note--warn bov2-switched" ng-if="vm.booking.currency_mark" role="note" data-e2e="bo-currency">
+      <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+      <div><b>{{ vm.booking.currency_mark.text }}.</b>
+        <span ng-repeat="t in vm.booking.currency_mark.items track by $index"> {{ t }}</span>
+        <span ng-if="vm.booking.currency_mark.reason"> Reason given: {{ vm.booking.currency_mark.reason }}.</span>
+        <span ng-if="vm.booking.currency_mark.mine"> Make sure you are current before you fly.</span></div>
     </div>
 
     <!-- ═════ AIRCRAFT STATUS BAND — the state before anything else ═════ -->
@@ -183,20 +217,39 @@
             </div>
 
             <!-- student is PIC → the booked instructor supervises / authorises -->
-            <span class="bo-crew__link" ng-if="vm.bo_supervisor_shown()">{{ vm.bookout.authorised_solo ? 'Authorised by' : 'Supervised by' }}</span>
+            <span class="bo-crew__link" ng-if="vm.bo_supervisor_shown()">{{ vm.bookout.authorised_solo ? 'Authorised by' : (vm.bo_instr_pax_on() ? 'With' : 'Supervised by') }}</span>
             <div class="bo-field" ng-if="vm.bo_supervisor_shown()">
               <span class="bo-label">
-                <i class="fas fa-chalkboard-teacher"></i>
-                <span ng-if="!vm.bookout.authorised_solo">Pilot supervising</span>
+                <i class="fas" ng-class="vm.bo_instr_pax_on() ? 'fa-user' : 'fa-chalkboard-teacher'"></i>
+                <span ng-if="!vm.bookout.authorised_solo && !vm.bo_instr_pax_on()">Pilot supervising</span>
+                <span ng-if="vm.bo_instr_pax_on()">Aboard as a passenger</span>
                 <span ng-if="vm.bookout.authorised_solo">Pilot authorising flight</span>
               </span>
               <div class="bo-person bo-person--ro">
                 <span class="bo-av bo-av--instr">{{ vm.bo_initials(vm.bookout.instructor) }}</span>
                 <span class="bo-person__txt">
                   <b>{{ vm.bookout.instructor.first_name }} {{ vm.bookout.instructor.last_name }}</b>
-                  <small>Instructor</small>
+                  <small>{{ vm.bo_instr_pax_on() ? 'Instructor, as a passenger' : 'Instructor' }}</small>
                 </span>
               </div>
+            </div>
+          </div>
+
+          <!-- the booking's instructor aboard ONLY AS A PASSENGER (owner, 24 Nov 2026): the member flies as pilot in command;
+               "A passenger" = no lesson, no course, no instruction charged -->
+          <div class="bo-sec" ng-if="vm.bo_pax_choice_shown()" data-e2e="bo-instr-role">
+            <div class="bo-sec__hd"><h4>{{ vm.bookout.instructor.first_name || 'The instructor' }} is on this flight as</h4></div>
+            <div class="bo-intent" role="radiogroup" aria-label="{{ vm.bookout.instructor.first_name || 'The instructor' }} is on this flight as">
+              <button type="button" class="bo-intent__opt" role="radio" ng-class="{'bo-intent__opt--on': !vm.bo_instr.pax}" ng-click="vm.bo_set_instr_pax(false)" aria-checked="{{ !vm.bo_instr.pax }}" data-e2e="bo-instr-role-instructor">
+                <i class="fas fa-chalkboard-teacher" aria-hidden="true"></i>
+                <b>The instructor</b>
+                <span>A lesson for {{ vm.bookout.pic.first_name || 'the pilot' }}</span>
+              </button>
+              <button type="button" class="bo-intent__opt" role="radio" ng-class="{'bo-intent__opt--on': vm.bo_instr.pax}" ng-click="vm.bo_set_instr_pax(true)" aria-checked="{{ !!vm.bo_instr.pax }}" data-e2e="bo-instr-role-pax">
+                <i class="fas fa-user" aria-hidden="true"></i>
+                <b>A passenger</b>
+                <span>No lesson: {{ vm.bookout.pic.first_name || 'the pilot' }} flies on their own licence</span>
+              </button>
             </div>
           </div>
 
@@ -212,37 +265,53 @@
             </label>
           </div>
 
-          <!-- ── Solo intent (dual bookouts): "I may send this student solo" ──
+          <!-- ── "Might X go solo today?" (28 Nov 2026, package brief; brief-to-book-out.html): a potential solo — bookings.solo or a
+               solo lesson — settled on the brief is one read-only line; otherwise this step asks the same question and needs the
+               same explicit authorisation before Book out (BriefFlowData.solo, vm.bfl). -->
+          <div class="bo-sec" id="bfl-solo" ng-if="vm.bfl.on && vm.bfl_ro() && !vm.bo_srec_hide_bfl()" data-e2e="bfl-solo-ro">
+            <div class="bo-sec__hd"><h4 id="bfl-q" tabindex="-1">{{ vm.bfl.question() }}</h4><span class="bo-chip bo-chip--ok"><i class="fas fa-check" aria-hidden="true"></i> On the brief</span></div>
+            <div class="ta-note" ng-if="vm.bfl.q === 'no' && !vm.bfl.recYes()"><i class="fas fa-user-friends" aria-hidden="true"></i><div>Dual only today: decided on the brief. Nothing is asked about a solo.</div></div>
+            <div class="ta-note ta-note--good bfl-authd" ng-if="vm.bfl.recYes()" data-e2e="bfl-authd"><span class="ta-ic ta-ic--good" aria-hidden="true"><i class="fas fa-user-check"></i></span><div><b>{{ vm.bfl_authd() }}</b><span class="bfl-authd__sub">{{ vm.bfl_authd_sub() }}</span></div><span class="ta-pill ta-pill--good"><i class="fas fa-check" aria-hidden="true"></i>Met</span></div>
+            <div class="bo-note bo-note--solo" ng-if="vm.bfl.recYes()"><i class="fas fa-broadcast-tower" aria-hidden="true"></i>
+              <div>A <b>potential student solo</b> shows on the airfield display. If the solo goes ahead on the day, <span ng-if="!vm.bfl.mine()">use <em>Send solo</em> during the flight to activate it — or stand it down with one tap, no questions asked.</span><span ng-if="vm.bfl.mine()">your instructor uses <em>Send solo</em> during the flight to activate it.</span></div></div>
+            <button type="button" class="bo-linkbtn" ng-if="vm.bfl_can_open" ng-click="vm.bfl_back()" no-busy-guard data-e2e="bfl-change">Change it on the brief</button>
+          </div>
+          <div class="bo-sec" id="bfl-solo" ng-if="vm.bfl.on && !vm.bfl_ro() && !vm.bo_srec_hide_bfl()" data-e2e="bfl-solo-ask">
+            <div class="bo-sec__hd"><h4 id="bfl-q" tabindex="-1">{{ vm.bfl.question() }}</h4><span class="bo-chip" ng-class="{'bo-chip--ok': vm.bfl.q === 'no' || vm.bfl.recYes()}">Required</span></div>
+            <bfl-solo m="vm.bfl" where="bookout" labelled-by="bfl-q"></bfl-solo>
+            <div class="bo-note bo-note--solo" ng-if="vm.bfl.q === 'yes'"><i class="fas fa-broadcast-tower" aria-hidden="true"></i>
+              <div>A <b>potential student solo</b> shows on the airfield display. If the solo goes ahead on the day, <span ng-if="!vm.bfl.mine()">use <em>Send solo</em> during the flight to activate it — or stand it down with one tap, no questions asked.</span><span ng-if="vm.bfl.mine()">your instructor uses <em>Send solo</em> during the flight to activate it.</span></div></div>
+          </div>
+
+          <!-- ── Solo intent (any other lesson): "I may send this student solo" ──
                Creates a provisional STUDENT SOLO airfield bookout, activated later
-               with the Send Solo button, and auto-closed if it never happens. -->
-          <div class="bo-sec" ng-if="vm.bo_intent_shown()">
+               with the Send Solo button, and auto-closed if it never happens. Choosing one asks for the same explicit
+               authorisation (28 Nov 2026: it replaces the information-only <bo-presolo>). -->
+          <div class="bo-sec" ng-attr-id="{{ vm.solo_intent ? 'bfl-solo' : undefined }}" ng-if="vm.bo_intent_shown() && !vm.bfl.on">
             <div class="bo-sec__hd"><h4>Might this flight go solo?</h4><span class="bo-chip">Optional</span></div>
             <div class="bo-intent">
               <button type="button" class="bo-intent__opt" ng-class="{'bo-intent__opt--on': vm.solo_intent === 'student_solo'}" ng-click="vm.setSoloIntent('student_solo')" aria-pressed="{{ vm.solo_intent === 'student_solo' }}">
                 <i class="fas fa-user-graduate" aria-hidden="true"></i>
                 <b>I may send {{ vm.bookout.put.first_name || 'this student' }} solo</b>
-                <span>Plans a student solo</span>
+                <span>A potential student solo</span>
               </button>
               <button type="button" class="bo-intent__opt" ng-class="{'bo-intent__opt--on': vm.solo_intent === 'solo_check'}" ng-click="vm.setSoloIntent('solo_check')" aria-pressed="{{ vm.solo_intent === 'solo_check' }}">
                 <i class="fas fa-clipboard-check" aria-hidden="true"></i>
                 <b>Solo check flight</b>
-                <span>Plans a solo check</span>
+                <span>A potential solo check</span>
               </button>
             </div>
             <div class="bo-note bo-note--solo" ng-if="vm.solo_intent">
               <i class="fas fa-broadcast-tower"></i>
-              <div>A planned <b>{{ vm.solo_intent === 'solo_check' ? 'solo check' : 'student solo' }}</b> will appear on the airfield display.
-                Use <em>Send solo</em> during the flight to activate it — or stand it down with one tap, no questions asked.</div>
+              <div>A <b>{{ vm.solo_intent === 'solo_check' ? 'potential solo check' : 'potential student solo' }}</b> shows on the airfield display.
+                If the solo goes ahead on the day, use <em>Send solo</em> during the flight to activate it — or stand it down with one tap, no questions asked.</div>
             </div>
-            <!-- pre-solo readiness, so the instructor knows ON THE GROUND whether a send-solo would pass -->
-            <bo-presolo ng-if="vm.solo_intent"
-                        club-id="vm.bookout.club_id" student-id="vm.bookout.user_id" course-id="vm.bookout.course_id || 0"
-                        flight-date="vm.bo_flight_date" booking-id="vm.bookout.booking_id" lesson-id="vm.bo_lesson_id"
-                        mode="'intent'" on-status="vm.onPresoloStatus(status)" before-leave="vm.saveDraft()"></bo-presolo>
+            <!-- the same list as the brief, its last row the explicit authorisation -->
+            <bfl-solo ng-if="vm.solo_intent && vm.bfl" m="vm.bfl" where="bookout" part="list"></bfl-solo>
           </div>
 
           <!-- ── Authorise solo (student is PIC; instructors / managers of the club) ── -->
-          <div class="bo-sec" ng-if="vm.bo_auth_shown()">
+          <div class="bo-sec" ng-attr-id="{{ vm.bookout.authorised_solo && !vm.bfl.on ? 'bfl-solo' : undefined }}" ng-if="vm.bo_auth_shown()">
             <label class="bo-toggle bo-toggle--solo" ng-class="{'bo-toggle--on': vm.bookout.authorised_solo}" data-e2e="bo-authorise-solo">
               <input type="checkbox" class="bo-toggle__input" ng-model="vm.bookout.authorised_solo" ng-change="vm.onAuthorisedSoloChange()">
               <span class="bo-switch" aria-hidden="true"></span>
@@ -252,19 +321,20 @@
                 <span class="bo-toggle__s" ng-if="vm.bookout.authorised_solo">You authorise {{ vm.bookout.pic.first_name }} {{ vm.bookout.pic.last_name }}'s solo — no tuition is charged.</span>
               </span>
             </label>
-            <bo-presolo ng-if="vm.bookout.authorised_solo"
-                        club-id="vm.bookout.club_id" student-id="vm.bookout.user_id" course-id="vm.bookout.course_id || 0"
-                        flight-date="vm.bo_flight_date" booking-id="vm.bookout.booking_id" lesson-id="vm.bo_lesson_id"
-                        mode="'auth'" on-status="vm.onPresoloStatus(status)" before-leave="vm.saveDraft()"></bo-presolo>
+            <!-- the same list, its last row the explicit tick (Book out waits for it; brief Q4) -->
+            <bfl-solo ng-if="vm.bookout.authorised_solo && vm.bfl && !vm.bfl.on" m="vm.bfl" where="bookout" part="list"></bfl-solo>
           </div>
 
-          <!-- ── Course + tuition (instructor booked) ── -->
-          <div class="bo-sec" ng-if="vm.bookout.instructor_id > 0">
+          <!-- ── Course + tuition (instructor booked; not when the instructor is only a passenger, 24 Nov 2026) ── -->
+          <div class="bo-sec" ng-if="vm.bookout.instructor_id > 0 && !vm.bo_instr_pax_on()">
             <div class="bo-grid bo-grid--2">
-              <div class="bo-field">
-                <span class="bo-label"><i class="fas fa-book"></i> Course</span>
-                <ui-select ng-model="vm.bookout.selected_course" theme="bootstrap" class="bo-us bkf-us" title="Select course" append-to-body="true" ng-change="vm.update_course()">
-                  <ui-select-match placeholder="Select course">{{ vm.bookout.selected_course.title }}</ui-select-match>
+              <!-- a lesson is always on a course (owner, 23 Nov 2026): required for a lesson or a supervised solo at a club
+                   with courses (vm.bo_course_required()); chosen by itself where the booking, the enrolment or the last
+                   lesson says which, with one quiet line saying why; no "not on a course" choice -->
+              <div class="bo-field" id="bo-course" ng-class="{'bov2-course--bad': vm.bo_course.err && vm.bo_course_missing()}" data-e2e="bo-course">
+                <span class="bo-label"><i class="fas fa-book"></i> Course <em ng-if="vm.bo_course_required()">required</em></span>
+                <ui-select ng-model="vm.bookout.selected_course" theme="bootstrap" class="bo-us bkf-us" title="Select course" append-to-body="true" ng-change="vm.bo_course_picked()">
+                  <ui-select-match placeholder="{{ vm.bo_course_required() ? vm.bo_course_ask() : 'Select course' }}">{{ vm.bookout.selected_course.title }}</ui-select-match>
                   <ui-select-choices repeat="course in vm.courses | propsFilterA: {title: $select.search, id: $select.search}">
                     <span ng-bind-html="course.title | highlight: $select.search"></span>
                   </ui-select-choices>
@@ -272,11 +342,13 @@
                     <span>It doesn't look like this instructor can teach what you're looking for.</span>
                   </ui-select-no-choice>
                 </ui-select>
+                <p class="bov2-course__msg" ng-if="vm.bo_course.err && vm.bo_course_missing()" role="alert" data-e2e="bo-course-msg"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> {{ vm.bo_course_ask() }}</p>
+                <p class="bo-hint bov2-course__why" ng-if="vm.bo_course_why()" data-e2e="bo-course-why">{{ vm.bo_course_why() }}</p>
               </div>
               <div class="bo-field" ng-if="!vm.bookout.authorised_solo">
                 <span class="bo-label"><i class="fas fa-chalkboard"></i> Tuition required</span>
-                <ui-select ng-model="vm.bookout.tuition_required" theme="bootstrap" class="bo-us bkf-us" title="Select tuition required" append-to-body="true">
-                  <ui-select-match placeholder="Select tuition">{{ vm.bookout.tuition_required.title }}</ui-select-match>
+                <ui-select ng-model="vm.bookout.tuition_required" theme="bootstrap" class="bo-us bkf-us" title="Select tuition required" append-to-body="true" ng-change="vm.bo_tuition_picked()" ng-disabled="vm.bo_tuition_locked()">
+                  <ui-select-match placeholder="{{ vm.bo_tuition_locked() ? 'Choose the course first' : 'Select tuition' }}">{{ vm.bookout.tuition_required.title }}</ui-select-match>
                   <ui-select-choices repeat="instructor in vm.instructor_charges | propsFilterA: {title: $select.search, id: $select.search}">
                     <span ng-bind-html="instructor.title | highlight: $select.search"></span>
                   </ui-select-choices>
@@ -313,7 +385,7 @@
           </div>
 
           <div class="bo-route" ng-class="{'bo-route--local': !vm.bo_needs_destination()}">
-            <div class="bo-ap" ng-class="{'bo-ap--empty': !vm.bookout.from_airfield}">
+            <div class="bo-ap" ng-class="{'bo-ap--empty': !vm.bookout.from_airfield}" id="from_airfield" data-e2e="bo-from-airfield">
               <span class="bo-ap__k"><i class="fas fa-plane-departure"></i> From</span>
               <ui-select ng-model="vm.bookout.from_airfield" ng-change="selected_airfield_check()" theme="bootstrap" class="bo-us bo-us--ap bkf-us" title="Choose the departure airfield" append-to-body="true">
                 <ui-select-match placeholder="Search ICAO or name">
@@ -352,31 +424,12 @@
           </div>
           <p class="bo-hint bo-hint--mt" ng-if="!vm.bookout.flight_type">Choose a flight type — a departure or "other" flight also needs a destination.</p>
 
-          <!-- ── AirfieldHub PPR availability ──
-               Information only: never blocks the save, never delays it.
-               Renders nothing at all unless the club has the integration
-               live (effective + stage > 0) AND a destination is picked. -->
-          <div ng-if="vm.bo_needs_destination()">
-            <div class="bo-note bo-note--muted" ng-if="vm.afh.checking">
-              <i class="fas fa-spinner fa-spin"></i><div>Checking AirfieldHub…</div>
-            </div>
-            <div class="bo-note bo-note--ok" ng-if="!vm.afh.checking && vm.afh.result.confirmed">
-              <i class="fas fa-check-circle"></i>
-              <div><b>PPR can be filed automatically.</b>
-                {{ vm.bookout.to_airfield.title || vm.bookout.to_airfield.code }} is on AirfieldHub — booking out here
-                also files your PPR, and their decision comes back to you.</div>
-            </div>
-            <div class="bo-note bo-note--muted" ng-if="!vm.afh.checking && vm.afh.result && !vm.afh.result.confirmed && vm.afh.result.reason !== 'directory_unavailable'">
-              <i class="fas fa-phone"></i><div>PPR must be arranged directly with this airfield.</div>
-            </div>
-            <!-- We could not check. Must NOT claim the airfield is unsupported —
-                 that would send pilots to the phone unnecessarily, or worse,
-                 imply a PPR was filed when it wasn't. -->
-            <div class="bo-note bo-note--warn" ng-if="!vm.afh.checking && vm.afh.result.reason === 'directory_unavailable'">
-              <i class="fas fa-exclamation-triangle"></i>
-              <div>We couldn't check AirfieldHub just now. Please confirm PPR with the airfield directly.</div>
-            </div>
-          </div>
+          <!-- ── "When you book out": what each airfield will be told (Manage Club v2 › Airfield, 20 Nov 2026 —
+               <apr-know>, js/v2/mc_airfield/mc_airfield_pilot.js; mockup my-account/book-out-airfields.html). The home tower
+               always; the destination when there is one: AirfieldHub (arrival time, what it can arrange, its briefing to tick —
+               required) or "arrange PPR yourself"; "we could not check" never claims either way. Fills vm.bo_afh. -->
+          <apr-know booking-id="vm.bookout.booking_id" from="vm.bookout.from_airfield" to="vm.bookout.to_airfield"
+                    needs-to="vm.bo_needs_destination()" off="vm.bookout.booking_start" afh="vm.bo_afh" ng-if="vm.bookout.flight_type"></apr-know>
 
           <!-- ── Biggin Hill: the airfield asks for extra details ── -->
           <div class="bo-subpanel" id="extra_information_required" ng-if="vm.extra_information_required">
@@ -795,7 +848,8 @@
           <div class="bo-final__cta">
             <button type="button" class="bo-btn bo-btn--block bo-btn--xl bo-cta" ng-class="vm.bo_cta_locked() ? 'bo-btn--locked' : 'bo-btn--go'"
                     ng-click="bookout_plane()" ng-disabled="vm.bo_cta_locked()" data-e2e="bo-cta">
-              <span class="bo-cta__main" ng-if="!vm.check_submitting"><i class="fas" ng-class="vm.bo_cta_locked() ? 'fa-lock' : 'fa-plane-departure'"></i> Book out &amp; go flying</span>
+              <span class="bo-cta__main" ng-if="!vm.check_submitting && !vm.bo_srec_on()"><i class="fas" ng-class="vm.bo_cta_locked() ? 'fa-lock' : 'fa-plane-departure'"></i> Book out &amp; go flying</span>
+              <span class="bo-cta__main" ng-if="!vm.check_submitting && vm.bo_srec_on()"><i class="fas" ng-class="vm.bo_cta_locked() ? 'fa-lock' : 'fa-user-graduate'"></i> Book out {{ vm.bo_srec_first() }}'s solo</span>
               <span class="bo-cta__main" ng-if="vm.check_submitting"><i class="fas fa-spinner fa-spin"></i> Submitting check…</span>
               <span class="bo-cta__sub" ng-if="!vm.check_submitting">{{ vm.bo_cta_sub() }}</span>
             </button>
@@ -953,6 +1007,7 @@
        take another aircraft (kept: what is filled in) · change the booking · cancel the booking -->
   <swa-not-flying ng-if="vm.bo_reject.visible" before="true" reg="{{ vm.bookout.plane.registration }}" sub="You have not booked out yet"
                   can-switch="vm.bo_can_switch()" busy="vm.bo_reject.working"
+                  fixed="{{ vm.bo_skill_test ? 'To change or call off your ' + (vm.bo_skill_test.title || 'skill test') + ', ask the club.' : '' }}"
                   on-switch="vm.bo_reject_switch()" on-amend="vm.bo_reject_amend()" on-cancel="vm.bo_reject_cancel()" on-close="vm.bo_close_reject()"></swa-not-flying>
 
   <!-- ═══ Airworthiness / insurance book-out warning ═══

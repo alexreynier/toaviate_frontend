@@ -232,6 +232,7 @@
           <h3>{{ vm.dlg.done.pending ? 'Request sent' : 'Booked' }}</h3>
           <p ng-if="vm.dlg.done.pending">{{ vm.dlg.done.byClub || !vm.dlg.insName ? 'The club' : vm.dlg.insName }} will confirm it — you’ll get an e-mail either way. Until then it shows dashed on the scheduler.</p>
           <p ng-if="!vm.dlg.done.pending">It’s on the scheduler and in My bookings. Book out from there on the day.</p>
+          <p ng-if="vm.dlg.done.fee" data-e2e="fsl-fee-done">You’re enrolled on {{ vm.dlg.done.fee.course }}. Its enrolment fee of {{ vm.dlg.done.fee.amount }} is invoiced after your first flight on the course — we’ve e-mailed you the details.</p>
           <div class="fsl-booked__sum">
             <span class="ta-pill ta-pill--info"><i class="fas fa-clock"></i>{{ vm.dlg.shortDay }} · {{ vm.dlg.when }}</span>
             <span class="ta-ac" ng-if="vm.dlg.done.reg" ng-attr-style="{{ vm.dlg.done.colour ? '--ac: ' + vm.dlg.done.colour : undefined }}">{{ vm.dlg.done.reg }}<span>{{ vm.dlg.done.type }}</span></span>
@@ -277,6 +278,7 @@
           </div>
           <p class="ta-hint">{{ vm.dlg.typeHint }}</p>
         </div>
+        <div class="ta-note ta-note--info" ng-if="vm.dlg.fee" data-e2e="fsl-fee"><i class="fas fa-graduation-cap"></i><div><b>Booking this enrols you on {{ vm.dlg.fee.course }}.</b> It has an enrolment fee of {{ vm.dlg.fee.amount }}, which is invoiced after your first flight on the course. Nothing is charged if the booking is cancelled before you fly.</div></div>
         <div class="ta-note ta-note--info" ng-if="vm.dlg.approval"><i class="fas fa-user-clock"></i><div><b>This will be a request.</b> {{ vm.dlg.byClub ? 'The club confirms' : vm.dlg.insName + ' confirms' }} bookings before they’re final. It holds the slot meanwhile.</div></div>
         <div class="ta-note ta-note--bad" ng-if="vm.dlg.err" role="alert"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.dlg.err }}</div></div>
       </div>
@@ -287,6 +289,9 @@
       </div>
     </div>
   </div>
+
+  <!-- ══════ out of currency when the club only warns (E18, owner 22 Nov 2026): the booking panel's shared dialog ══════ -->
+  <currency-ack-dialog ask="vm.curAsk" busy="vm.dlg.busy" on-go="vm.curGo()" on-cancel="vm.curCancel()"></currency-ack-dialog>
 
   <!-- ══════ the waiting list: what will be requested, then "You're on the waiting list" ══════ -->
   <div class="ta-dlg-scrim" ng-if="vm.wl" ng-click="vm.wlScrim($event)">

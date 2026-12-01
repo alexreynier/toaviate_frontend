@@ -1,0 +1,30 @@
+<!-- Manage Club v2 › Ops › Airfield (mockup manage-club/airfield.html) — McAirfieldController as vm (js/v2/mc_airfield/mc_airfield.js).
+     Three pages of one unit: Today · Tower board and pilot form · AirfieldHub (?tab). A movement's ONE status is what our own
+     airfield has done with it (owner, 17 Nov 2026: PPR at the destination is the captain's job; PPR tracking for the office is later). -->
+<main class="ta-page arf-page" data-e2e="arf-page">
+  <mc-bar icon="fa-broadcast-tower" area="ops" title="Airfield" sub="How {{ vm.homeName() }} and the airfields you fly to hear about your flights.">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="mc-tabs3"><div class="ta-tabs" role="tablist" aria-label="Airfield">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'today'}" role="tab" aria-selected="{{ vm.tab === 'today' }}" ng-click="vm.setTab('today')" id="arf-tab-today" no-busy-guard><i class="fas fa-plane-departure"></i>Today</button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'setup'}" role="tab" aria-selected="{{ vm.tab === 'setup' }}" ng-click="vm.setTab('setup')" id="arf-tab-setup" no-busy-guard><i class="fas fa-broadcast-tower"></i><span class="ta-desk-only">Tower board and pilot form</span><span class="ta-phone-only">Tower</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.tab === 'hub'}" role="tab" aria-selected="{{ vm.tab === 'hub' }}" ng-click="vm.setTab('hub')" id="arf-tab-hub" no-busy-guard><i class="fas fa-route"></i>AirfieldHub</button>
+      </div></div>
+      <span class="mc-baracts">
+        <button type="button" class="ta-btn" id="arf-openboard" ng-click="vm.openBoard()" ng-disabled="!vm.hasScreens()" title="{{ vm.hasScreens() ? '' : 'Make a link for the tower first' }}" no-busy-guard><i class="fas fa-external-link-alt"></i><span>Open the tower board</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.p"><mc-needs items="vm.needs" ok-text="{{ vm.okText() }}" on-go="vm.goNeed(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <section class="ta-list arf-list" ng-if="vm.loading" aria-busy="true"><mc-skel n="4"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="!vm.loading && vm.err" role="alert"><i class="fas fa-exclamation-circle"></i><div><b>{{ vm.err }}</b> <button type="button" class="ta-link" ng-click="vm.reload()" no-busy-guard>Try again</button></div></div>
+
+  <div ng-if="!vm.loading && vm.p" ng-switch="vm.tab" class="arf-tabs">
+    <div ng-switch-when="setup" class="arf-tabbody"><div class="arf-tabbody" ng-include="'views/v2/mc_airfield/_setup.html'"></div></div>
+    <div ng-switch-when="hub" class="arf-tabbody"><div class="arf-tabbody" ng-include="'views/v2/mc_airfield/_hub.html'"></div></div>
+    <div ng-switch-default class="arf-tabbody"><div class="arf-tabbody" ng-include="'views/v2/mc_airfield/_today.html'"></div></div>
+  </div>
+
+  <div ng-if="vm.dlg"><div ng-include="'views/v2/mc_airfield/_dialogs.html'"></div></div>
+</main>

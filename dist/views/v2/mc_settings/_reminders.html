@@ -1,0 +1,164 @@
+<!-- Settings › Reminders: ONE panel (<cst-reminders where="row | page">), in the setting's row and as the tab.
+     Design: mockups/manage-club/settings-reminders.js (panel, kindRow, personRow, mail, byPerson, overlay). CstRemindersController as rm. -->
+<div class="cst-pane cst-rm" ng-class="'cst-pane--' + rm.where">
+
+  <div class="cst-pane__hd" ng-if="rm.where === 'row'"><span><b>Who hears about what, and when</b><small>One e-mail a day per person<span ng-if="rm.d.job"> at {{ rm.d.job.time }}</span>, listing everything that has reached one of its times.</small></span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-click="rm.asPage()" no-busy-guard><i class="fas fa-expand-alt"></i>Open as a page</button></div>
+
+  <!-- loading / could not load -->
+  <section class="ta-list" ng-if="rm.loading" aria-busy="true"><mc-skel n="6"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="rm.err" role="alert"><i class="fas fa-exclamation-circle"></i><div><b>The reminders didn’t load.</b> {{ rm.err.text }}
+    <div class="mc-rowline mc-gap-t" ng-if="rm.err.retry"><button type="button" class="ta-btn ta-btn--sm" ng-click="rm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></div></div>
+
+  <div class="cst-pane cst-rm__in" ng-if="rm.d && !rm.err">
+    <div class="ta-note" ng-if="rm.ro"><i class="fas fa-lock"></i><div><b>You can read these.</b> {{ rm.d.who_can }} change who is told and when.</div></div>
+
+    <!-- a club that has chosen nobody yet -->
+    <section class="ta-card cst-rmnew" ng-if="rm.fresh"><span class="ta-ic ta-ic--lg ta-ic--warn"><i class="fas fa-bell"></i></span>
+      <div><h3>Nobody is chosen yet</h3><p>Until you choose, every aircraft reminder goes to <b>{{ rm.freshNote || 'whoever set up the club' }}</b>, who set up the club, at ToAviate’s usual times. <span ng-if="!rm.d.fleet">The club has no aircraft yet, so nothing has been sent.</span></p></div>
+      <div class="cst-rmnew__acts" ng-if="!rm.ro"><button type="button" class="ta-btn ta-btn--primary" ng-click="rm.usual()" no-busy-guard><i class="fas fa-magic"></i>Use ToAviate’s usual reminders</button><button type="button" class="ta-btn" ng-click="rm.goKind('aircraft_maintenance')" no-busy-guard>Choose kind by kind</button></div>
+    </section>
+
+    <!-- is anyone actually being told? -->
+    <section class="ta-card cst-rmnow" aria-label="Is anyone being told?">
+      <div class="cst-rmnow__hd"><h3>Is anyone actually being told?</h3><span class="ta-muted">{{ rm.badWords }}</span></div>
+      <div class="cst-rmnow__ks">
+        <button type="button" class="cst-rmnow__k" ng-repeat="K in rm.kinds track by K.k" ng-class="'cst-rmnow__k--' + K.tone" ng-click="rm.goKind(K.k)" no-busy-guard><i class="fas {{ K.ic }}"></i><span><b>{{ K.short }}</b><small>{{ K.status }}</small></span></button>
+      </div>
+      <div class="cst-rmnext"><span class="cst-rmnext__k"><i class="fas fa-paper-plane"></i>{{ rm.nextK }}</span>
+        <span class="cst-rmnext__s" ng-if="!rm.d.job.on">Nothing is sent until it is on again. <button type="button" class="ta-link" ng-click="rm.jobTimes()" no-busy-guard>When the automatic emails run</button></span>
+        <span class="cst-rmnext__s" ng-if="rm.d.job.on && rm.run.emails">{{ rm.run.words }} <button type="button" class="ta-link" ng-click="rm.toggleRun()" aria-expanded="{{ rm.showRun ? 'true' : 'false' }}" no-busy-guard>{{ rm.showRun ? 'Hide them' : 'See them' }}</button></span>
+        <span class="cst-rmnext__s" ng-if="rm.d.job.on && !rm.run.emails">Nothing is due then.{{ rm.run.after }} <button type="button" class="ta-link" ng-if="rm.run.people.length" ng-click="rm.toggleRun()" no-busy-guard>{{ rm.showRun ? 'Hide who is not sent' : 'See who is not sent' }}</button></span></div>
+      <ul class="cst-rmnext__l" ng-if="rm.showRun && rm.d.job.on && rm.run.people.length">
+        <li ng-repeat="x in rm.run.people" ng-class="{'cst-rmnext__no': x.decision !== 'send'}"><span class="cst-rmnext__who"><b>{{ x.name }}</b>
+            <span class="ta-pill ta-pill--muted" ng-if="x.decision === 'muted'">Not sent: muted</span><span class="ta-pill ta-pill--bad" ng-if="x.decision === 'left'">Not sent: left the club</span><span class="ta-pill ta-pill--warn" ng-if="x.decision === 'no_address'">Not sent: no address</span><span class="ta-pill ta-pill--warn" ng-if="x.decision === 'send' && x.fallback">Set up the club</span></span>
+          <span><span class="cst-rmnext__it" ng-repeat="t in x.items track by $index">{{ t }}</span></span></li>
+      </ul>
+    </section>
+
+    <!-- reminders the mail service did not take: recorded as failed, tried again a few times, then left here (23 Nov 2026) -->
+    <div class="ta-note ta-note--bad cst-rmfail" ng-if="rm.failed.length" role="status"><i class="fas fa-exclamation-triangle"></i>
+      <div><b>{{ rm.failedWords }}</b>
+        <ul class="cst-rmfail__l"><li ng-repeat="f in rm.failed track by $index"><b>{{ f.name }}</b>: {{ f.what }}, {{ f.when }}. {{ f.why }} {{ f.next }}</li>
+          <li ng-if="rm.failedMore">And {{ rm.failedMore }} more.</li></ul></div></div>
+
+    <div class="ta-sh cst-rm__sh"><div><h3>{{ rm.heading.t }}</h3><p>{{ rm.heading.s }}</p></div><mc-view options="rm.VIEWS" value="rm.view" on-change="rm.setView(value)"></mc-view></div>
+
+    <!-- by kind -->
+    <section class="ta-list cst-list cst-rmks" ng-if="rm.view === 'kind'">
+      <div class="cst-rmk" ng-repeat="K in rm.kinds track by K.k" ng-class="{'cst-rmk--open': rm.open === K.k, 'cst-rmk--off': !K.on}" id="rmk-{{ rm.where }}-{{ K.k }}">
+        <button type="button" class="cst-rmk__main" ng-click="rm.toggle(K.k)" aria-expanded="{{ rm.open === K.k ? 'true' : 'false' }}" no-busy-guard>
+          <span class="ta-ic" ng-class="{'ta-ic--bad': K.tone === 'bad'}"><i class="fas {{ K.ic }}"></i></span>
+          <span class="cst-rmk__txt"><b>{{ K.name }}</b><small>{{ K.sentence }}</small><span class="cst-rmk__meta"><i class="fas fa-plane"></i>{{ K.nextWords }}<span ng-if="K.changed"> · <span class="cst-rmk__dr">Times changed, not saved</span></span></span></span>
+          <cst-tl ng-if="K.on" model="K.mini"></cst-tl><span ng-if="!K.on"></span>
+          <span class="ta-pill" ng-class="'ta-pill--' + K.tone">{{ K.status }}</span><i class="fas fa-chevron-down cst-rmk__chev" aria-hidden="true"></i></button>
+
+        <div class="cst-rmk__body" ng-if="rm.open === K.k" ng-class="{'cst-rmk__body--in': rm.entered === K.k}">
+          <p class="cst-rmk__s">{{ K.s }}</p>
+          <div class="cst-rmk__cols">
+            <!-- who hears about it -->
+            <div class="cst-rmk__who"><span class="ta-sec-k">Who hears about it</span>
+              <div class="cst-rmps" ng-if="K.who.length">
+                <div class="cst-rmp" ng-repeat="x in K.who track by x.row" ng-class="{'cst-rmp--off': x.off}">
+                  <span class="ta-av" ng-if="x.ins">{{ x.initials }}</span><span class="ta-av ta-av--member" ng-if="!x.ins"><i class="fas fa-user"></i></span>
+                  <span class="cst-rmp__t"><b>{{ x.name }} <span class="ta-tag" ng-if="x.you">You</span> <span class="ta-pill ta-pill--muted" ng-if="!x.on">Paused</span></b><small>{{ x.role }}<span class="cst-rmp__mail" ng-if="x.email">{{ x.email }}</span></small>
+                    <small class="cst-rmp__warn" ng-if="x.warn"><i class="fas fa-bell-slash"></i>{{ x.warn }}</small>
+                    <button type="button" class="ta-link cst-rmp__times" ng-click="rm.ownToggle(K, x)" ng-disabled="rm.ro" aria-expanded="{{ rm.own === K.k + '|' + x.row ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="x.own ? 'fa-user-clock' : 'fa-clock'"></i>{{ x.own ? 'Own times: ' + x.ownShort : 'The club’s times' }}<i class="fas" ng-if="!rm.ro" ng-class="rm.own === K.k + '|' + x.row ? 'fa-chevron-up' : 'fa-chevron-down'"></i></button></span>
+                  <span class="cst-rmp__acts" ng-if="!rm.ro"><button type="button" class="cst-swbtn" role="switch" aria-checked="{{ x.on ? 'true' : 'false' }}" aria-label="{{ x.name }} is told about {{ K.short }}" ng-click="rm.pause(K, x)"><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': x.on}" aria-hidden="true"></span></button>
+                    <button type="button" class="cst-rmp__x" ng-click="rm.drop(K, x)" aria-label="Stop telling {{ x.name }}"><i class="fas fa-times"></i></button></span>
+                  <div class="cst-rmp__own" ng-if="rm.own === K.k + '|' + x.row && !rm.ro"><span class="ta-hint">{{ x.first }}’s own times for {{ K.words }} reminders. They save as you choose.</span>
+                    <div class="cst-tlchips" role="group" aria-label="{{ x.first }}’s own times"><button type="button" class="ta-chip cst-tlchip" ng-repeat="c in x.chips track by c.v" ng-class="{'ta-chip--on': c.on}" aria-pressed="{{ c.on ? 'true' : 'false' }}" ng-click="rm.ownChip(K, x, c.v)"><i class="fas" ng-class="c.on ? 'fa-check' : 'fa-plus'"></i>{{ c.t }}</button></div>
+                    <button type="button" class="ta-link" ng-if="x.own" ng-click="rm.ownClub(K, x)"><i class="fas fa-undo"></i>Back to the club’s times</button></div>
+                </div>
+              </div>
+              <div class="ta-note" ng-if="K.fallbackNote" ng-class="'ta-note--' + K.fallbackNote.tone"><i class="fas fa-user-slash"></i><div ng-bind-html="K.fallbackNote.html"></div></div>
+              <div class="cst-rmadd" ng-if="!rm.ro"><mc-pick pick-id="cst-rm-add-{{ rm.where }}-{{ K.k }}" ng-model="rm.pick[K.k]" list="rm.lists[K.k]" on-search="rm.finders[K.k](q)" noun="person" icon="fa-user-plus" placeholder="Add someone to tell" more="{{ rm.more }}" wide label="Add someone to tell about {{ K.short }}" on-change="rm.addPerson(K, value)"></mc-pick></div>
+            </div>
+
+            <!-- when -->
+            <div class="cst-rmk__when"><span class="ta-sec-k">When <span class="ta-pill ta-pill--warn" ng-if="K.changed">Not saved</span></span>
+              <cst-tl model="K.tl" where="{{ rm.where }}" enter="rm.entered === K.k" pop="rm.popped" on-move="rm.moved(K.k, from, to)"></cst-tl>
+              <div class="cst-tlchips" role="group" aria-label="{{ K.unit === 'hours' ? 'Flying hours left' : 'Days before' }}" ng-if="!rm.ro"><button type="button" class="ta-chip cst-tlchip" ng-repeat="c in K.chips track by c.v" ng-class="{'ta-chip--on': c.on}" aria-pressed="{{ c.on ? 'true' : 'false' }}" ng-click="rm.chip(K, c.v)" ng-disabled="!K.on" no-busy-guard><i class="fas" ng-class="c.on ? 'fa-check' : 'fa-plus'"></i>{{ c.t }}</button></div>
+              <div class="cst-tlmore" ng-if="!rm.ro"><label class="ta-label" for="cst-tl-add-{{ rm.where }}-{{ K.k }}">Another {{ K.unit === 'hours' ? 'number of hours' : 'number of days' }}</label>
+                <span class="cst-tlmore__row"><input class="ta-input" id="cst-tl-add-{{ rm.where }}-{{ K.k }}" inputmode="numeric" placeholder="{{ K.unit === 'hours' ? '0 to ' + rm.d.max_hours : '0 to ' + rm.d.max_days }}" ng-model="rm.addIn[K.k]" ng-change="rm.addErr[K.k] = ''" ng-keydown="rm.addKey($event, K)" ng-disabled="!K.on" autocomplete="off"><button type="button" class="ta-btn ta-btn--sm" ng-click="rm.addOff(K)" ng-disabled="!K.on" no-busy-guard><i class="fas fa-plus"></i>Add</button></span>
+                <span class="cst-tlmore__err" ng-if="rm.addErr[K.k]" role="alert">{{ rm.addErr[K.k] }}</span></div>
+              <button type="button" class="ta-link cst-rmdef" ng-if="!rm.ro && K.on && !K.isDef" ng-click="rm.useDef(K)" no-busy-guard><i class="fas fa-undo"></i>Use ToAviate’s usual times: {{ K.defShort }}</button>
+              <span class="ta-hint">{{ K.nowWords }}<span ng-if="!rm.ro && K.on"> Drag a dot along the line, or tap the times above.</span></span>
+              <div class="ta-actionbar cst-rmk__save" ng-if="K.changed"><button type="button" class="ta-btn" ng-click="rm.discard(K)" no-busy-guard>Put them back</button><button type="button" class="ta-btn ta-btn--primary" ng-click="rm.saveTimes(K)" no-busy-guard><i class="fas fa-check"></i>Save the times</button><span class="ta-actionbar__hint cst-rmk__savehint"><i class="fas fa-info-circle"></i>{{ K.short }}: you’ll see what it changes first</span></div>
+            </div>
+          </div>
+
+          <!-- the e-mail as it will read, and where else it shows -->
+          <div class="cst-rmk__cols cst-rmk__cols--mail">
+            <figure class="cst-paper" aria-label="The e-mail as it will read"><div class="cst-paper__hd"><span><b>From</b>ToAviate &lt;no-reply@toaviate.com&gt;</span><span><b>To</b>{{ K.mail.to || 'Nobody yet' }}</span><span><b>Subject</b>ToAviate - Aircraft Reminders - {{ rm.d.club }}</span></div>
+              <div class="cst-paper__body"><p>Dear {{ K.mail.first || '…' }},</p><p>These aircraft items at {{ rm.d.club }} are coming due:</p><p class="cst-paper__item">• {{ K.mail.text }}</p><span class="cst-paper__btn">Open {{ K.mail.reg }}</span>
+                <p class="cst-paper__foot" ng-if="!K.mail.fallback">You get this because {{ rm.d.club }} chose you for {{ K.words }} reminders. The club changes who is told in Manage Club → Settings → Reminders.</p>
+                <p class="cst-paper__foot" ng-if="K.mail.fallback">You get this because you set up {{ rm.d.club }} on ToAviate and nobody has been chosen for {{ K.words }} reminders yet. Choose who is told in Manage Club → Settings → Reminders.</p></div>
+              <figcaption>{{ K.mail.sample ? 'Nothing of this kind is coming due yet: this is how it will read.' : 'Drawn with ' + K.mail.reg + ', the next one due.' }}</figcaption></figure>
+            <div class="cst-join"><span class="cst-join__k"><i class="fas fa-map-signs"></i>Also shown on {{ K.next ? K.next.reg + '’s' : 'each aircraft’s' }} own page · Ops → Aircraft → Documents</span>
+              <span class="cst-join__row"><span class="ta-ic ta-ic--sm"><i class="fas {{ K.ic }}"></i></span><span><b>{{ K.short }}</b> · {{ K.joinDue }}<small>Who is told: {{ K.joinWho }}</small></span>
+                <button type="button" class="ta-link" ng-if="K.next && K.next.plane_id" ng-click="rm.openPlane(K.next.plane_id)" no-busy-guard>Open {{ K.next.reg }}</button></span></div>
+          </div>
+
+          <div class="ta-detail__foot cst-foot cst-rmk__foot">
+            <button type="button" class="cst-swbtn" ng-if="!rm.ro" role="switch" aria-checked="{{ K.on ? 'true' : 'false' }}" ng-click="rm.kindOn(K)"><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': K.on}" aria-hidden="true"></span><span>{{ K.on ? 'Reminders on' : 'Reminders off' }}</span></button><span class="ta-sp" ng-if="!rm.ro"></span>
+            <button type="button" class="ta-btn" ng-if="!rm.ro" ng-click="rm.test(K)" ng-disabled="!K.on" no-busy-guard><i class="fas fa-paper-plane"></i>Send me a test</button>
+            <button type="button" class="ta-btn" ng-click="rm.toggle(K.k)" no-busy-guard>Done</button></div>
+          <span class="cst-rmk__test" ng-if="rm.tests[K.k]"><i class="fas fa-check-circle mc-ok"></i>{{ rm.tests[K.k].logged ? 'A test was kept for you (this is a test system: nothing is sent).' : 'A test went to you just now.' }} <button type="button" class="ta-link" ng-click="rm.seeTest()" no-busy-guard>See it in Emails sent</button></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- by person -->
+    <div class="cst-inc" ng-if="rm.view === 'person'">
+      <div class="cst-rmadd cst-rmadd--all" ng-if="!rm.ro"><div class="ta-field"><label class="ta-label" for="cst-rm-all-{{ rm.where }}">Tell someone about every kind</label>
+        <mc-pick pick-id="cst-rm-all-{{ rm.where }}" ng-model="rm.pickAll.v" list="rm.staff" on-search="rm.finders.all(q)" noun="person" icon="fa-user-plus" placeholder="Choose who" more="{{ rm.more }}" wide on-change="rm.addAll(value)"></mc-pick>
+        <span class="ta-hint">They are added to all six, on the club’s times. Take them off any kind afterwards.</span></div></div>
+      <section class="ta-list" ng-if="!rm.byPerson.length"><mc-empty icon="fa-users" title="Nobody is chosen yet" text="Every reminder goes to {{ rm.freshNote || 'whoever set up the club' }}, who set up the club, until people are added to a kind."></mc-empty></section>
+      <div class="cst-rmby" ng-if="rm.byPerson.length">
+        <section class="ta-card cst-rmby__c" ng-repeat="p in rm.byPerson track by p.uid"><div class="cst-rmby__hd"><span class="ta-av" ng-if="p.ins">{{ p.initials }}</span><span class="ta-av ta-av--member" ng-if="!p.ins"><i class="fas fa-user"></i></span><span><b>{{ p.name }}</b><small>{{ p.role }}</small></span></div>
+          <p class="cst-rmp__warn" ng-if="p.muted"><i class="fas fa-bell-slash"></i>Has switched off reminder e-mails: gets none of these.</p>
+          <ul class="cst-rmby__l"><li ng-repeat="r in p.rows track by r.k"><button type="button" class="ta-link" ng-click="rm.goKind(r.k)" no-busy-guard><i class="fas {{ r.ic }}"></i>{{ r.short }}</button><span>{{ r.t }}</span></li></ul></section>
+      </div>
+    </div>
+
+    <!-- the rules -->
+    <div class="cst-rm__rules">
+      <div class="mc-rule"><i class="fas fa-envelope"></i><span>One e-mail a day per person, at <b>{{ rm.d.job.time }}</b> ({{ rm.d.job.zone }}), listing everything that reached one of its times. Each time goes once; a renewed ARC or a new check starts again. <button type="button" class="ta-link" ng-click="rm.jobTimes()" no-busy-guard>Change the hour</button></span></div>
+      <div class="mc-rule"><i class="fas fa-history"></i><span>A time already passed goes at the next run: add 60 days when an ARC is 41 days away and it is sent at the next run. Nothing is sent once a date has passed.</span></div>
+      <div class="mc-rule" ng-repeat="m in rm.morg"><i class="fas fa-tools"></i><span><b>{{ m.name }}</b> maintain {{ m.n }} of the {{ rm.d.fleet }} aircraft. Their engineers choose their own reminders in their workspace; someone on both lists gets each one once.</span></div>
+      <div class="mc-rule"><i class="fas fa-inbox"></i><span>{{ rm.sentWords }} <button type="button" class="ta-link" ng-click="rm.seeSent()" no-busy-guard>See them in Emails sent</button></span></div>
+    </div>
+  </div>
+
+  <!-- the dialogs: before → after + what it does; ToAviate's usual reminders -->
+  <div class="ta-dlg-scrim" ng-if="rm.dlg" ng-click="rm.scrim($event)">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cst-rm-dlg-t">
+      <div class="cst-inc" ng-if="rm.dlg.k === 'confirm'">
+        <div class="ta-dlg__hd" ng-class="rm.dlg.tone ? 'ta-dlg__hd--' + rm.dlg.tone : ''"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-if="!rm.dlg.run" ng-click="rm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+          <div class="ta-dlg__eyebrow">{{ rm.dlg.run ? 'Saving' : rm.dlg.eyebrow }}</div><div class="ta-dlg__title" id="cst-rm-dlg-t">{{ rm.dlg.title }}</div><div class="ta-dlg__sub" ng-if="rm.dlg.sub && !rm.dlg.run">{{ rm.dlg.sub }}</div></div>
+        <div class="ta-dlg__body" ng-if="rm.dlg.run"><ta-runway steps="rm.dlg.steps" step="rm.dlg.step"></ta-runway></div>
+        <div class="ta-dlg__body cst-dbody" ng-if="!rm.dlg.run">
+          <mc-delta ng-if="rm.dlg.rows.length" rows="rm.dlg.rows"></mc-delta>
+          <div class="cst-fx" ng-if="rm.dlg.fx.length || rm.dlg.counting"><span class="ta-sec-k">What it does</span><mc-effects items="rm.dlg.fx"></mc-effects><p class="ta-hint cst-counting" ng-if="rm.dlg.counting"><i class="fas fa-circle-notch fa-spin"></i>Working out what the next run would send…</p></div>
+          <div class="ta-note ta-note--bad" ng-if="rm.dlg.err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ rm.dlg.err }}</div></div>
+        </div>
+        <div class="ta-dlg__ft" ng-if="!rm.dlg.run"><button type="button" class="ta-btn" ng-click="rm.closeDlg()" no-busy-guard>{{ rm.dlg.no }}</button><span class="ta-sp"></span><button type="button" class="ta-btn" ng-class="rm.dlg.danger ? 'ta-btn--danger-solid' : 'ta-btn--primary'" ng-click="rm.confirm()" ng-disabled="rm.dlg.counting" id="cst-rm-dlg-go" no-busy-guard><i class="fas {{ rm.dlg.icon }}"></i>{{ rm.dlg.btn }}</button></div>
+      </div>
+      <div class="cst-inc" ng-if="rm.dlg.k === 'usual'">
+        <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-if="!rm.dlg.run" ng-click="rm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+          <div class="ta-dlg__eyebrow">{{ rm.dlg.run ? 'Saving' : 'Aircraft and paperwork reminders' }}</div><div class="ta-dlg__title" id="cst-rm-dlg-t">{{ rm.dlg.run ? 'Setting up the reminders' : 'Use ToAviate’s usual reminders?' }}</div><div class="ta-dlg__sub" ng-if="!rm.dlg.run">All six kinds on, at the times most clubs use. Change anything afterwards.</div></div>
+        <div class="ta-dlg__body" ng-if="rm.dlg.run"><ta-runway steps="rm.dlg.steps" step="rm.dlg.step"></ta-runway></div>
+        <div class="ta-dlg__body cst-dbody" ng-if="!rm.dlg.run">
+          <div class="ta-field" ng-class="{'ta-field--error': !rm.dlg.who.length}"><label class="ta-label" for="cst-rm-usual">Who is told about every kind</label>
+            <mc-pick pick-id="cst-rm-usual" ng-model="rm.dlg.who" list="rm.dlg.list" on-search="rm.finders.all(q)" multi noun="person" icon="fa-users" placeholder="Add someone" error="!rm.dlg.who.length" on-change="rm.usualWho()"></mc-pick>
+            <span class="ta-field__msg" ng-if="!rm.dlg.who.length">Choose at least one person</span></div>
+          <mc-delta rows="rm.dlg.rows" title="The times"></mc-delta>
+          <div class="cst-fx"><span class="ta-sec-k">What it does</span><mc-effects items="rm.dlg.fx"></mc-effects></div>
+          <div class="ta-note ta-note--bad" ng-if="rm.dlg.err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ rm.dlg.err }}</div></div>
+        </div>
+        <div class="ta-dlg__ft" ng-if="!rm.dlg.run"><button type="button" class="ta-btn" ng-click="rm.closeDlg()" no-busy-guard>Not now</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="rm.usualGo()" ng-disabled="!rm.dlg.who.length" no-busy-guard><i class="fas fa-check"></i>Use these</button></div>
+      </div>
+    </div>
+  </div>
+</div>

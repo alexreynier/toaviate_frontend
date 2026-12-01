@@ -10,7 +10,7 @@
     <div class="ta-empty">
       <span class="ta-empty__ic"><i class="fas fa-clipboard-check"></i></span>
       <h4>Nothing set yet</h4>
-      <p>When your instructor sets a questionnaire or something to read before or after a lesson, it appears here — and you get an email.</p>
+      <p>When your instructor sets a questionnaire or something to read before or after a lesson, it appears here.</p>
     </div>
   </section>
 
@@ -39,7 +39,7 @@
         <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go(vm.next)" no-busy-guard><i class="fas" ng-class="vm.next.item === 'material' ? 'fa-book-open' : 'fa-play'"></i>{{ vm.next.act }}</button>
       </div>
     </section>
-    <div class="ta-note ta-note--good" ng-if="!vm.next"><i class="fas fa-check-circle"></i><div><b>You’re all caught up.</b> Nothing to do right now. New work from your instructor appears here, and you get an email when it does.</div></div>
+    <div class="ta-note ta-note--good" ng-if="!vm.next"><i class="fas fa-check-circle"></i><div><b>You’re all caught up.</b> Nothing to do right now. New work from your instructor appears here as soon as it is set.</div></div>
 
     <!-- everything -->
     <section class="ta-list qx-list" aria-label="Questionnaires and reading">
@@ -64,7 +64,7 @@
               <span class="qx-when" ng-class="{'qx-when--bad': vm.X.when(r).bad}"><b>{{ vm.X.when(r).l1 }}</b><span ng-show="vm.X.when(r).l2">{{ vm.X.when(r).l2 }}</span></span>
               <span class="ta-pill ta-pill--{{ r.st.tone }}"><i class="fas {{ r.st.ic }}"></i>{{ r.st.label }}</span>
             </span>
-            <span class="ta-row__end"><span class="qx-score" ng-if="r.score">{{ r.score.auto }}<small>/{{ r.score.max }}</small></span><span class="ta-muted ta-desk-only" ng-if="!r.score">—</span></span>
+            <span class="ta-row__end"><span class="qx-score" ng-if="r.score">{{ r.score.got }}<small>/{{ r.score.max }}</small></span><span class="ta-muted ta-desk-only" ng-if="!r.score">—</span></span>
             <span class="ta-row__acts"><span class="ta-btn ta-btn--sm" ng-class="{'ta-btn--primary': vm.X.isTodo(r) && !r.failed}" role="button" tabindex="0" ng-click="$event.stopPropagation(); vm.go(r)">{{ r.act }}</span></span>
             <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
           </button>
@@ -77,7 +77,7 @@
                 <div class="ta-fact" ng-if="r.due"><dt>Due</dt><dd>{{ vm.X.fDayLong(r.due) }}</dd></div>
                 <div class="ta-fact" ng-if="r.attempt && r.attempt.submitted_at"><dt>Submitted</dt><dd>{{ vm.X.fDayLong(r.attempt.submitted_at) }}</dd></div>
                 <div class="ta-fact" ng-if="r.attempt && r.attempt.time_spent_seconds"><dt>Time spent</dt><dd>{{ vm.X.mins(r.attempt.time_spent_seconds) }}</dd></div>
-                <div class="ta-fact" ng-if="r.score"><dt>Score</dt><dd>{{ r.score.auto }} / {{ r.score.max }}</dd></div>
+                <div class="ta-fact" ng-if="r.score"><dt>Score</dt><dd>{{ r.score.got }} / {{ r.score.max }}{{ r.score.toMark ? ' so far' : '' }}</dd></div>
               </dl>
             </div>
             <div class="ta-panel ta-panel--white" ng-if="r.history.length">
@@ -85,7 +85,7 @@
               <div class="qx-hist__row" ng-repeat="at in r.history">
                 <span class="qx-hist__n">Attempt {{ at.attempt_number || (r.history.length - $index) }}</span>
                 <span class="ta-pill ta-pill--{{ vm.X.histStatus(at).tone }}"><i class="fas {{ vm.X.histStatus(at).ic }}" ng-show="vm.X.histStatus(at).ic"></i>{{ vm.X.histStatus(at).label }}</span>
-                <span class="qx-score" ng-if="at.score_released == 1 && at.max_score">{{ at.auto_score }}<small>/{{ at.max_score }}</small></span>
+                <span class="qx-score" ng-if="at._sc">{{ at._sc.got }}<small>/{{ at._sc.max }}</small></span>
                 <span class="ta-row__date" ng-if="at.submitted_at">{{ vm.X.fDay(at.submitted_at) }}</span>
                 <span class="ta-sp"></span>
                 <button type="button" class="ta-link" ng-if="vm.X.histViewable(at)" ng-click="vm.goAttempt(at)" no-busy-guard>See result <i class="fas fa-arrow-right"></i></button>

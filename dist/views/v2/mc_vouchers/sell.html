@@ -1,0 +1,94 @@
+<!-- Manage Club v2 › Ops › Vouchers › Sell a voucher (dashboard.v2.mc_voucher_sell). Design: mockups/manage-club/vouchers.html,
+     page "Sell one". McVoucherSellController (js/v2/mc_vouchers/mc_vouchers_work.js). Card payments: McPay (Take payment). -->
+<main class="ta-page vch">
+  <mc-bar icon="fa-cash-register" area="ops" title="Sell a voucher" sub="At the desk or on the phone: four short steps" back-state="dashboard.v2.mc_vouchers" back-label="Vouchers"></mc-bar>
+
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err"><mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}"><button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Vouchers</button></mc-empty></section>
+
+  <!-- the voucher is made -->
+  <section class="ta-card" ng-if="vm.done">
+    <div class="ta-dlg__done"><span class="ta-dlg__check" ng-class="{'vch-check--wait': vm.done.pay.awaiting}"><i class="fas" ng-class="vm.done.pay.awaiting ? 'fa-credit-card' : 'fa-check'"></i></span>
+      <h3>{{ vm.done.pay.awaiting ? 'Voucher ' + vm.M.code(vm.done.v) + ' is waiting for its payment' : 'Voucher ' + vm.M.code(vm.done.v) + ' is ready' }}</h3><p>{{ vm.doneLine() }}</p></div>
+    <div class="vtk-stage vch-donetk"><vch-ticket v="vm.done.v" look="vm.d.look" club="vm.d.club" flight="vm._sflight"></vch-ticket></div>
+    <div class="mc-center mc-plain vch-donebtns" ng-if="vm.done.pay.awaiting">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.takePay()" no-busy-guard><i class="fas fa-credit-card"></i>Take the payment</button>
+      <button type="button" class="ta-btn" ng-click="vm.cancelSale()" ng-disabled="vm.busy"><i class="fas fa-ban"></i>Cancel the sale</button>
+      <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.openIt()" no-busy-guard>Open the voucher</button>
+    </div>
+    <div class="mc-center mc-plain vch-donebtns" ng-if="!vm.done.pay.awaiting">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.print()" no-busy-guard><i class="fas fa-print"></i>Print it</button>
+      <button type="button" class="ta-btn" ng-click="vm.bookNow()" no-busy-guard><i class="fas fa-calendar-alt"></i>Book a date now</button>
+      <button type="button" class="ta-btn" ng-click="vm.again()" no-busy-guard><i class="fas fa-plus"></i>Sell another</button>
+      <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.back()" no-busy-guard>Back to vouchers</button>
+    </div>
+  </section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="vm.d && !vm.done">
+    <div class="ta-stack">
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i><span class="ta-card__step">1</span></span><div class="ta-card__ttl"><h3>Which flight</h3><p>What is on sale at the desk</p></div></div>
+        <mc-pick ng-model="vm.L.flight" list="vm.flightList" pick-id="vch-sflight" noun="voucher flight" icon="fa-ticket-alt" placeholder="Choose a flight, or type its name" wide error="vm.L.err.flight" on-change="vm.flightPicked()"></mc-pick>
+        <span class="ta-field__msg" ng-if="vm.L.err.flight">{{ vm.L.err.flight === true ? 'Choose a flight' : vm.L.err.flight }}</span>
+        <span class="ta-hint" ng-if="!vm.flights.length">No voucher flights are set up yet: add one in Admin → Voucher setup.</span>
+      </section>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-friends"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>Who</h3><p>Who is paying, and who is flying</p></div></div>
+        <div class="ta-form">
+          <div class="ta-grid-2 ta-cols--2">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.L.err.buyer}"><label class="ta-label" for="vch-bn">Who is buying <span class="ta-req">Required</span></label><input class="ta-input" id="vch-bn" ng-model="vm.L.buyer" ng-change="vm.changed('buyer')" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.L.err.buyer">Their name</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.L.err.bemail}"><label class="ta-label" for="vch-be">Their email <span class="ta-req">Required</span></label><input class="ta-input" id="vch-be" ng-model="vm.L.bemail" ng-change="vm.changed('bemail')" placeholder="name@example.com" inputmode="email" autocomplete="off"><span class="ta-field__msg" ng-if="vm.L.err.bemail">An email address, for the receipt</span><span class="ta-hint" ng-if="!vm.L.err.bemail">For the receipt and a copy of the voucher.</span></div>
+          </div>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.L.gift"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-gift"></i> It is a gift for someone else</span><span class="ta-toggle__s">{{ vm.L.gift ? 'The voucher carries their name.' : 'The buyer is the person flying.' }}</span></span><span class="ta-switch"></span></label>
+          <div ng-if="vm.L.gift" class="ta-form">
+            <div class="ta-grid-2 ta-cols--2">
+              <div class="ta-field" ng-class="{'ta-field--error': vm.L.err.who}"><label class="ta-label" for="vch-wn">Who is flying <span class="ta-req">Required</span></label><input class="ta-input" id="vch-wn" ng-model="vm.L.who" ng-change="vm.changed('who')" placeholder="First and last name" autocomplete="off"><span class="ta-field__msg" ng-if="vm.L.err.who">The name to put on the voucher</span></div>
+              <div class="ta-field" ng-class="{'ta-field--error': vm.L.err.wemail}"><label class="ta-label" for="vch-we">Their email <em>(only to email it to them)</em></label><input class="ta-input" id="vch-we" ng-model="vm.L.wemail" ng-change="vm.changed('wemail')" placeholder="name@example.com" inputmode="email" autocomplete="off"><span class="ta-field__msg" ng-if="vm.L.err.wemail">{{ vm.L.err.wemail === true ? 'Needed to email it to them' : vm.L.err.wemail }}</span></div>
+            </div>
+            <div class="ta-field"><label class="ta-label" for="vch-msg">A message on the voucher <em>(optional)</em></label><input class="ta-input" id="vch-msg" ng-model="vm.L.msg" placeholder="Happy birthday! Enjoy every minute." maxlength="140" autocomplete="off"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-paper-plane"></i><span class="ta-card__step">3</span></span><div class="ta-card__ttl"><h3>How they get it</h3><p>Paper, or email</p></div></div>
+        <div ng-repeat="w in vm.WAYS track by w[0]">
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.L.send === w[0]}" aria-pressed="{{ vm.L.send === w[0] ? 'true' : 'false' }}" ng-click="vm.L.send = w[0]" no-busy-guard><span class="ta-opt__ic"><i class="fas {{ w[1] }}"></i></span><span><span class="ta-opt__t">{{ w[2] }}</span>
+            <span class="ta-opt__s">{{ w[0] === 'print' ? 'A page to hand over or put in a card. The code and a QR square are on it.' : w[0] === 'email' ? (vm.L.gift ? 'Straight to the person flying, with a copy to the buyer.' : 'To the buyer.') : 'A birthday or Christmas morning. The buyer gets their copy on that day too.' }}</span></span><span class="ta-opt__dot"></span></button>
+          <div class="ta-field vch-sendon" ng-if="w[0] === 'later' && vm.L.send === 'later'" ng-class="{'ta-field--error': vm.L.err.sendOn}"><span class="ta-label">Send it on</span><ta-date-picker ng-model="vm.L.sendOn" options="vm.sendOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker><span class="ta-field__msg" ng-if="vm.L.err.sendOn">{{ vm.L.err.sendOn === true ? 'Choose a day after today' : vm.L.err.sendOn }}</span></div>
+        </div>
+      </section>
+
+      <section class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pound-sign"></i><span class="ta-card__step">4</span></span><div class="ta-card__ttl"><h3>Price and payment</h3><p>A discount code, then how they pay</p></div></div>
+        <div class="ta-form">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.chk && vm.chk.ok === false}" ng-if="vm.L.pay !== 'none'"><label class="ta-label" for="vch-code">Discount code <em>(optional)</em></label>
+            <input class="ta-input vch-codein" id="vch-code" ng-model="vm.L.code" ng-change="vm.changed('code')" placeholder="XMAS25" autocapitalize="characters" autocomplete="off" maxlength="20">
+            <span class="ta-field__msg" ng-if="vm.chk && vm.chk.ok === false">{{ vm.chk.message }}</span>
+            <span class="ta-hint" ng-if="vm.chk && vm.chk.ok"><b class="mc-ok"><i class="fas fa-check"></i> {{ vm.chk.code.code }}: {{ vm.chk.worth | lowercase }}.</b> Counted when the voucher is made.</span>
+            <span class="ta-hint" ng-if="!vm.chk">One code per sale. Checked like a sale on your website: dates, uses left, which flights and once per customer.</span></div>
+          <span class="ta-sec-k">How they pay</span>
+          <button type="button" class="ta-opt" ng-repeat="p in vm.payList track by p[0]" ng-class="{'ta-opt--on': vm.L.pay === p[0]}" aria-pressed="{{ vm.L.pay === p[0] ? 'true' : 'false' }}" ng-disabled="vm.payOff(p[0])" ng-click="vm.setPay(p[0])" no-busy-guard><span class="ta-opt__ic"><i class="fas {{ p[1] }}"></i></span><span><span class="ta-opt__t">{{ p[2] }}</span><span class="ta-opt__s">{{ vm.payS(p[0]) }}</span></span><span class="ta-opt__dot"></span></button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="ta-rail">
+      <div class="ta-card">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-receipt"></i></span><div class="ta-card__ttl"><h3>The sale</h3><p>{{ vm.f() ? vm.f().title : 'Choose a flight' }}</p></div></div>
+        <div class="vch-total" ng-if="vm.f()">
+          <div><span>List price</span><b>{{ vm.f().price | mcMoney }}</b></div>
+          <div ng-if="vm.chk && vm.chk.ok && vm.L.pay !== 'none'"><span>{{ vm.chk.code.code }}</span><b>{{ (vm.chk.price - vm.f().price) | mcMoney }}</b></div>
+          <div ng-if="vm.L.pay === 'none'"><span>Given free</span><b>{{ -vm.price() | mcMoney }}</b></div>
+          <div class="vch-total__sum"><span>To pay</span><b id="vch-total">{{ vm.total() | mcMoney }}</b></div>
+        </div>
+        <span class="ta-hint" ng-if="vm.f()">Use it by {{ vm.expiry() | mcDate }} ({{ vm.f().valid_months || 12 }} months).<span ng-if="vm.billing()"> Billing code {{ vm.billing() }}.</span></span>
+        <span class="ta-hint" ng-if="!vm.f()">The price and the “use it by” date come from the flight.</span>
+        <div class="ta-note ta-note--bad" ng-if="vm.sellErr" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ vm.sellErr }}</div></div>
+        <button type="button" class="ta-btn ta-btn--primary ta-btn--block ta-cta" ng-click="vm.go()" ng-disabled="vm.busy" id="vch-sell-go"><span class="ta-cta__main"><i class="fas fa-check"></i>{{ vm.cta() }}</span></button>
+      </div>
+      <div class="ta-card" ng-if="vm.sample()"><span class="ta-sec-k">What they will hold</span><vch-ticket v="vm._sample" look="vm.d.look" club="vm.d.club" flight="vm._sflight"></vch-ticket></div>
+    </aside>
+  </div>
+</main>

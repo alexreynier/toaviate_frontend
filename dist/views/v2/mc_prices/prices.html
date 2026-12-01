@@ -1,0 +1,119 @@
+<!-- Manage Club v2 › Admin › Training › Courses › Prices: "Instruction prices" (dashboard.v2.mc_prices; also mc_prices_add).
+     McPrcController as vm, the board as B (js/v2/mc_prices/mc_prices.js). Design: mockups/manage-club/instruction-prices.html
+     (vPrices): the club's own prices first, offered on every course; then each course in the club's order. -->
+<main class="ta-page ipr-root">
+  <mc-bar icon="fa-pound-sign" area="admin" title="Instruction prices" sub="What a member pays for an instructor, and what each course charges of its own">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-tabs ipr-hubtabs" role="tablist" aria-label="Training">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.tabs() track by t[0]" ng-class="{'ta-tab--on': t[0] === 'prices'}" role="tab" aria-selected="{{ t[0] === 'prices' ? 'true' : 'false' }}" ng-click="vm.go(t[0])" no-busy-guard><i class="fas {{ t[1] }}"></i>{{ t[2] }}</button>
+      </div>
+      <span class="mc-baracts" ng-if="B.d && B.edit0()">
+        <button type="button" class="ta-btn" ng-if="B.anyPrice" ng-click="B.bulk()" title="Put prices up" aria-label="Put prices up" no-busy-guard><i class="fas fa-percentage"></i><span>Put prices up</span></button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="B.add()" no-busy-guard><i class="fas fa-plus"></i><span>Add a price</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="B.d && B.showNeeds"><mc-needs items="B.needs" ok-text="Every course has a price" on-go="B.need(item)"></mc-needs></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+
+  <!-- loading: grey rows in the page's own shape (no jump when the prices arrive) -->
+  <div class="ta-cols ta-cols--rail" ng-if="B.loading && !B.d" aria-label="Loading">
+    <div class="ipr-main">
+      <section class="ta-card ipr-blk" ng-repeat="s in vm.skel track by $index" ng-class="{'ipr-blk--all': s[3]}"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas {{ s[1] }}"></i></span><div class="ta-card__ttl"><h3>{{ s[0] || 'A course' }}</h3><p>Loading…</p></div></div>
+        <div class="ipr-rows ipr-rows--skel"><mc-skel n="{{ s[2] }}"></mc-skel></div></section>
+    </div>
+    <aside class="ta-rail ta-desk-only"><section class="ta-card ipr-idx"><mc-skel n="4"></mc-skel></section></aside>
+  </div>
+
+  <!-- the read failed -->
+  <section class="ta-card ipr-err" ng-if="!B.loading && B.err">
+    <mc-empty icon="fa-plug" title="The prices could not be loaded" text="{{ B.err.error === 'NETWORK_ERROR' || !B.err.message ? 'Nothing has changed: every price is as it was. Check the connection and try again. If it keeps happening, tell ToAviate.' : B.err.message }}">
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="ta-cols ta-cols--rail" ng-if="B.d && !B.err">
+    <div class="ipr-main">
+      <div class="ta-note ta-note--info" ng-if="!B.edit0() && B.can.accounting"><i class="fas fa-eye"></i><div><b>You can read every price and its code.</b> Admins change prices. A code is changed in <button type="button" class="ta-link" ng-click="B.toCodes()" no-busy-guard>Accounting › Codes</button>.</div></div>
+      <div class="ta-note ta-note--info" ng-if="!B.edit0() && !B.can.accounting"><i class="fas fa-eye"></i><div><b>You can read the prices.</b> Admins change them.</div></div>
+      <div class="ta-note ta-note--good ipr-done" ng-if="B.bulkDone" ng-class="{'ipr-done--in': B.anim.done}"><i class="fas fa-check-circle"></i><div><b>{{ B.K.plural(B.bulkDone.n, 'price') }} went up {{ B.bulkDone.words }}.</b> Lessons booked in from now are charged the new prices.
+        <button type="button" class="ta-link" ng-if="B.edit0() && B.bulkDone.batch" ng-click="B.bulkBack()" ng-disabled="B.bulkDone.asking" no-busy-guard>Put them all back</button></div></div>
+      <div class="ta-phone-only ipr-jump" ng-if="B.courses.length">
+        <mc-pick ng-model="B.jumpV" list="B.jumpList" on-change="B.jumpPick(value)" pick-id="ipr-jump" noun="course" icon="fa-search" placeholder="Go to a course" label="Go to a course" wide></mc-pick></div>
+
+      <!-- ═══ Every course: the club's own prices ═══ -->
+      <section class="ta-card ipr-blk ipr-blk--all" id="ipr-b-all" aria-labelledby="ipr-b-all-t">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-layer-group"></i></span><div class="ta-card__ttl"><h3 id="ipr-b-all-t">Every course</h3><p>{{ B.everySub }}</p></div>
+          <span class="ta-card__right" ng-if="B.edit0() && B.every.length"><button type="button" class="ta-btn ta-btn--sm" ng-click="B.addTo('all', 'type', 0)" no-busy-guard><i class="fas fa-plus"></i>Add one</button></span></div>
+        <div class="ipr-rows" ng-if="B.every.length || B.adding('all', 'type')">
+          <ipr-row class="ipr-item" ng-repeat="r in B.every track by r.key" r="r" blk="all" b="B"></ipr-row>
+          <div class="ipr-item" ng-if="B.adding('all', 'type')" ng-include="'views/v2/mc_prices/_editor.html'"></div>
+        </div>
+        <div class="ipr-start" ng-if="!B.every.length && !B.adding('all', 'type')"><span class="ipr-start__ic"><i class="fas fa-layer-group"></i></span>
+          <div class="ipr-start__t"><b>No prices for every course yet.</b>
+            <span>{{ B.courses.length ? 'Nothing is charged for an instructor on a lesson until there is one, here or on its course.' : 'Set them before the first lesson: they apply to every course you add, and to lessons booked without one.' }}</span>
+            <span class="ipr-start__s" ng-if="B.edit0()">Most clubs start with <b>Flight instruction</b>, by the hour, and <b>Ground instruction</b>, by the session.</span>
+            <span class="ipr-start__btns" ng-if="B.edit0()"><button type="button" class="ta-btn ta-btn--primary" ng-click="B.starter()" no-busy-guard><i class="fas fa-magic"></i>Start with the usual two</button><button type="button" class="ta-btn" ng-click="B.addTo('all', 'type', 0)" no-busy-guard>Add one of your own</button></span></div></div>
+        <button type="button" class="ipr-gonebtn" ng-if="B.goneAll.length" ng-click="B.goneShow('all')" aria-expanded="{{ B.gone.all ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="B.gone.all ? 'fa-chevron-up' : 'fa-chevron-down'"></i>{{ B.K.plural(B.goneAll.length, 'price') }} no longer offered</button>
+        <div class="ipr-rows ipr-rows--gone" ng-if="B.goneAll.length && B.gone.all"><ipr-row class="ipr-item" ng-repeat="r in B.goneAll track by r.key" r="r" blk="all" b="B"></ipr-row></div>
+      </section>
+
+      <div class="ta-sh ipr-sh" ng-if="B.courses.length"><div><h3>Each course</h3><p>In the club’s course order. What a course has of its own, and what an hour’s lesson on it costs.</p></div></div>
+
+      <!-- ═══ each course, in the club's order; those no longer offered last ═══ -->
+      <div class="ipr-contents" ng-repeat="c in B.courses track by c.id">
+        <div class="ta-group ipr-offgrp" ng-if="c.off && c === B.off[0]"><span>No longer offered</span><span>Students already on them carry on</span></div>
+        <section class="ta-card ipr-blk" ng-class="{'ipr-blk--off': c.off}" id="ipr-b-{{ c.id }}" aria-labelledby="ipr-b-{{ c.id }}-t">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-graduation-cap"></i></span>
+            <div class="ta-card__ttl"><h3 id="ipr-b-{{ c.id }}-t">{{ c.short }} <span class="ta-pill" ng-if="c.off">Not offered since {{ c.offSince }}</span></h3><p>{{ c.sub }}</p></div>
+            <span class="ta-card__right" ng-if="vm.canCourse()"><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="B.openCourse(c)" aria-label="Open the course {{ c.short }}" no-busy-guard><span class="ta-desk-only">Open the course</span><i class="fas fa-arrow-right"></i></button></span></div>
+
+          <span class="ipr-sub" ng-if="c.own.length || B.adding(c.id + '', 'type')">Its own instruction</span>
+          <div class="ipr-rows" ng-if="c.own.length || B.adding(c.id + '', 'type')">
+            <ipr-row class="ipr-item" ng-repeat="r in c.own track by r.key" r="r" blk="{{ c.id }}" b="B"></ipr-row>
+            <div class="ipr-item" ng-if="B.adding(c.id + '', 'type')" ng-include="'views/v2/mc_prices/_editor.html'"></div>
+          </div>
+
+          <!-- the club's prices inside a course's block: one line of chips (a chip opens the price where it lives) -->
+          <div class="ipr-also" ng-if="B.every.length"><span class="ipr-also__k"><i class="fas fa-level-up-alt"></i>{{ c.alsoLead }}:</span>
+            <span class="ipr-also__list"><button type="button" class="ipr-chip" ng-repeat="r in B.every track by r.key" ng-click="B.chip(r)" title="One of the club’s prices for every course" no-busy-guard>{{ r.t }} <b ipr-count="r.price" ipr-count-key="r.key" ipr-count-b="B"></b> <small>{{ r.unit }}</small></button></span></div>
+          <div class="ipr-also ipr-also--none" ng-if="!B.every.length && !c.own.length"><i class="fas fa-exclamation-circle"></i><span><b>Nothing to charge for the instructor.</b> A lesson on it is charged for the aircraft only, until it has an instruction type or the club has one for every course.</span></div>
+
+          <span class="ipr-sub" ng-if="c.fees.length || B.adding(c.id + '', 'fee')">When a student joins</span>
+          <div class="ipr-rows" ng-if="c.fees.length || B.adding(c.id + '', 'fee')">
+            <ipr-row class="ipr-item" ng-repeat="r in c.fees track by r.key" r="r" blk="{{ c.id }}" b="B"></ipr-row>
+            <div class="ipr-item" ng-if="B.adding(c.id + '', 'fee')" ng-include="'views/v2/mc_prices/_editor.html'"></div>
+          </div>
+          <div class="ipr-rows" ng-if="c.exam"><ipr-row class="ipr-item" r="c.exam" blk="{{ c.id }}" b="B"></ipr-row></div>
+
+          <button type="button" class="ipr-gonebtn" ng-if="c.gone.length" ng-click="B.goneShow(c.id + '')" aria-expanded="{{ B.gone[c.id] ? 'true' : 'false' }}" no-busy-guard><i class="fas" ng-class="B.gone[c.id] ? 'fa-chevron-up' : 'fa-chevron-down'"></i>{{ B.K.plural(c.gone.length, 'price') }} no longer offered</button>
+          <div class="ipr-rows ipr-rows--gone" ng-if="c.gone.length && B.gone[c.id]"><ipr-row class="ipr-item" ng-repeat="r in c.gone track by r.key" r="r" blk="{{ c.id }}" b="B"></ipr-row></div>
+
+          <div class="ipr-adds" ng-if="B.edit0() && !c.off">
+            <button type="button" class="ta-link" ng-show="!B.addingAny(c.id + '', 'type')" ng-click="B.addTo(c.id + '', 'type', c.id)" no-busy-guard><i class="fas fa-plus"></i>Instruction for {{ c.short }} only</button>
+            <button type="button" class="ta-link" ng-show="!B.addingAny(c.id + '', 'fee') && B.d.ready.fees" ng-click="B.addTo(c.id + '', 'fee', c.id)" no-busy-guard><i class="fas fa-plus"></i>A fee for joining it</button></div>
+          <div class="ipr-contents" ng-if="!c.off && c.lesson" ng-include="'views/v2/mc_prices/_lesson.html'"></div>
+        </section>
+      </div>
+
+      <section class="ta-card ipr-blk" ng-if="!B.courses.length">
+        <mc-empty icon="fa-graduation-cap" title="No courses yet" text="When the club adds a course, it shows here with the prices it uses. A course can have instruction of its own and a fee for joining it.">
+          <button type="button" class="ta-btn" ng-if="B.edit0()" ng-click="vm.addCourse()" no-busy-guard>Add a course</button></mc-empty>
+      </section>
+    </div>
+
+    <!-- the side: where things are on the page, and how a price is used -->
+    <aside class="ta-rail"><div class="ipr-side">
+      <div class="ta-desk-only" ng-if="B.courses.length">
+        <section class="ta-card ipr-idx" aria-label="On this page"><span class="ta-sec-k">On this page</span>
+          <div class="ipr-idx__list">
+            <button type="button" class="ipr-idx__b" ng-click="B.jump('all')" no-busy-guard><span class="ipr-idx__t">Every course</span><span class="ipr-idx__s">{{ B.every.length ? B.K.plural(B.every.length, 'price') : 'None yet' }}</span><span class="ipr-idx__dot ipr-idx__dot--{{ B.everyFlag }}" ng-if="B.everyFlag" title="Something to look at"></span></button>
+            <button type="button" class="ipr-idx__b" ng-repeat="c in B.courses track by c.id" ng-click="B.jump(c.id)" no-busy-guard><span class="ipr-idx__t">{{ c.short }}</span><span class="ipr-idx__s">{{ c.idx }}</span><span class="ipr-idx__dot ipr-idx__dot--{{ c.flag }}" ng-show="c.flag" title="Something to look at"></span></button>
+          </div></section>
+      </div>
+      <section class="ta-card ipr-how" aria-labelledby="ipr-how-t"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-info"></i></span><div class="ta-card__ttl"><h3 id="ipr-how-t">How a price is used</h3><p>The same rules on every course</p></div></div>
+        <ul class="ipr-how__list"><li ng-repeat="l in B.how5 track by $index"><i class="fas {{ l[0] }}"></i><span ng-bind-html="l[1]"></span></li></ul></section>
+    </div></aside>
+  </div>
+
+  <div class="ipr-contents ipr-dlgs" ng-include="'views/v2/mc_prices/_dialogs.html'"></div>
+</main>

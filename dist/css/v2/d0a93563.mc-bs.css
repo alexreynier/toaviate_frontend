@@ -1,0 +1,121 @@
+/* ═══ Manage Club v2 — BookedScheduler sync (package `training_bs`) ═══
+   Prefix bsy-. From mockups/manage-club/css/club-bs.css, built 20 Nov 2026 (mockup-only rules removed; the date range's
+   "and" is .bsy-range__and). It reuses .mbr-cardfoot, .mbr-line and .mbr-more from css/v2/mc-members.css, as the mockup does.
+   Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here). ═══ */
+
+/* five tabs never push the page wider than a 1000px screen */
+.bsy-tabs { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+.bsy-tabs .ta-tabs { flex-wrap: nowrap; min-width: 0; }
+.bsy-tabs .ta-tab { flex: none; }
+
+/* the overview: the figures are the shared tiles (MC.tiles) */
+.bsy-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.bsy-col { display: grid; gap: 12px; min-width: 0; }
+@media (min-width: 1001px) { .bsy-two { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; } .bsy-col { gap: 14px; } .bsy-two--sync { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); } }
+.bsy-foot { padding-top: 8px; }
+.bsy-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.bsy-range > .bsy-range__and { font-size: 12.5px; color: var(--ta-muted); }
+.bsy-temp.ta-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* two figures side by side at every width */
+
+/* the runway and what a sync counted */
+.bsy-work { display: grid; gap: 12px; max-width: 640px; margin: 0 auto; padding: 4px 4px 6px; }
+.bsy-work--in { margin: 4px 0 0; max-width: none; padding: 12px; border-radius: var(--ta-r-tile); background: var(--ta-paper-2); border: 1px solid var(--ta-line); }
+.bsy-work--wide { max-width: 680px; }
+.bsy-hint { position: relative; margin: 0 4px; padding-left: 20px; font-size: 12.5px; line-height: 1.5; color: var(--ta-muted); }
+.bsy-hint > i { position: absolute; left: 0; top: 4px; font-size: 12px; color: var(--ta-faint); }
+
+/* the three lists */
+.bsy-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; align-items: center; }
+.bsy-tools .ta-search { max-width: none; width: 100%; margin-left: 0; }
+.bsy-tools .ta-chips { min-width: 0; }
+@media (min-width: 769px) { .bsy-tools { grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); } }
+.bsy-list--res, .bsy-list--ppl { --ta-row-cols: 34px minmax(0, 1.1fr) minmax(0, 1.25fr) 130px 190px 22px; }
+.bsy-list--log { --ta-row-cols: 34px minmax(0, 1.2fr) 64px 56px 72px 150px 22px; }
+.bsy-who { display: block; min-width: 0; }
+.bsy-who b { display: block; font-weight: 700; font-size: 14px; color: var(--ta-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsy-who span { display: block; font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsy-who b.bsy-quiet { color: var(--ta-faint); font-weight: 600; }
+.bsy-how { font-size: 12.5px; color: var(--ta-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsy-num { display: block; font-variant-numeric: tabular-nums; }
+.bsy-num b { font-size: 13.5px; font-weight: 700; color: var(--ta-ink-2); }
+.bsy-num small { display: none; }
+/* own: .ta-ic with the zone's colours and a line (an aircraft, a person, a sync), so a row says what kind of thing it is */
+.bsy-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--ta-zone-wash, var(--ta-paper-3)); color: var(--ta-zone-ink, var(--ta-ink-2)); border: 1px solid var(--ta-zone-line, var(--ta-line)); }
+.bsy-ic--ac { background: var(--ta-tint); color: var(--ta-brand); border-color: var(--ta-brand-line); }
+.bsy-ic--other, .bsy-ic--log { background: var(--ta-paper-3); color: var(--ta-muted); border-color: transparent; }
+.bsy-ic--bad { background: var(--ta-bad-wash); color: var(--ta-bad); border-color: transparent; }
+.bsy-row--bad > .ta-row__main { box-shadow: inset 3px 0 0 var(--ta-bad); }
+.bsy-meta { font-size: 12px; color: var(--ta-faint); }
+.bsy-ul { margin: 6px 0; padding-left: 18px; display: grid; gap: 3px; }
+@media (max-width: 1000px) and (min-width: 769px) { .bsy-list--res, .bsy-list--ppl { --ta-row-cols: 34px minmax(0, 1fr) minmax(0, 1.1fr) 0px 176px 22px; } .bsy-how { display: none; } }
+@media (max-width: 768px) {
+  .bsy-list .ta-row__end { display: none; }   /* one chevron on a phone: the row's own */
+  .bsy-how { display: none; }
+  .bsy-to b { font-size: 13px; font-weight: 600; color: var(--ta-ink-2); }
+  .bsy-to b::before { content: '→ '; color: var(--ta-faint); font-weight: 400; }
+  .bsy-to span { display: none; }
+  .bsy-num { display: inline-flex; gap: 4px; align-items: baseline; text-align: left; }
+  .bsy-num small { display: inline; font-size: 12px; color: var(--ta-muted); }
+  .bsy-tools .ta-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; }
+  .bsy-tools .ta-chips::-webkit-scrollbar { display: none; }
+}
+
+/* matching: who or what this is */
+.bsy-res { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); min-width: 0; animation: ta-open 0.18s ease-out backwards; }
+.bsy-res__hd { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+.bsy-res__hd b { font-size: 14.5px; }
+.bsy-res__alt { justify-self: start; }
+.bsy-pick { display: grid; gap: 8px; min-width: 0; }
+.bsy-pick--two { gap: 14px; }   /* a resource: the aircraft picker (MCAc.pick), then the people search */
+.bsy-pick__list, .bsy-next { display: grid; gap: 6px; }
+.bsy-pick__o { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 10px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.bsy-pick__o:hover { border-color: var(--ta-brand-2); background: var(--ta-tint-2); }
+.bsy-pick__o > i:last-child { color: var(--ta-faint); font-size: 11px; }
+.bsy-pick__o .bsy-ic { width: 30px; height: 30px; font-size: 12px; }
+.bsy-pick__t { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.3; }
+.bsy-pick__t b, .bsy-pick__t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bsy-pick__t small { font-size: 12px; color: var(--ta-muted); }
+
+/* syncs */
+.bsy-opts { display: grid; gap: 8px; }
+.bsy-dz { border-color: var(--ta-bad-line, var(--ta-line)); }
+.bsy-dz__row { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 12px 0 0; border-top: 1px solid var(--ta-line); }
+.bsy-dz__row > span { flex: 1 1 240px; min-width: 0; display: grid; gap: 2px; font-size: 13.5px; }
+.bsy-dz__row small { font-size: 12.5px; color: var(--ta-muted); line-height: 1.45; }
+.bsy-dz .ta-confirm { margin-top: 4px; }
+@media (max-width: 768px) { .bsy-dz__row .ta-btn { flex: 1 1 100%; min-height: 44px; } }
+/* set-up */
+.bsy-steps { padding-block: 12px; }
+.bsy-file { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--ta-r-tile); border: 1.5px solid var(--ta-brand-line); background: var(--ta-tint-2); min-width: 0; }
+.bsy-file .bsy-who { flex: 1 1 auto; }
+.bsy-msg { display: block; margin-top: 4px; }
+.bsy-results { padding: 2px 0 4px; }
+.bsy-results li { font-size: 13.5px; }
+@media (max-width: 768px) { .bsy-foot .ta-btn { flex: 1 1 auto; min-height: 44px; } .bsy-range { grid-template-columns: minmax(0, 1fr); } .bsy-range > .bsy-range__and { display: none; } }
+
+/* bookings changed in ToAviate (18 Nov 2026): what is here against what BookedScheduler says */
+.bsy-chg { display: grid; gap: 8px; }
+.bsy-chg__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who st" "vs vs" "why why"; gap: 8px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper); min-width: 0; }
+.bsy-chg__row--bad { border-color: var(--ta-bad); background: var(--ta-bad-wash); }
+.bsy-chg__who b { display: block; font-size: 14px; color: var(--ta-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bsy-chg__who span { display: block; font-size: 12.5px; color: var(--ta-muted); }
+.bsy-chg__who { grid-area: who; min-width: 0; }
+.bsy-chg__vs { grid-area: vs; display: flex; align-items: center; gap: 14px; min-width: 0; font-size: 13px; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.bsy-chg__vs span { display: grid; min-width: 0; }
+.bsy-chg__vs small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); }
+.bsy-chg__vs > i { flex: none; font-size: 11px; color: var(--ta-faint); }
+.bsy-chg__st { grid-area: st; justify-self: end; }
+.bsy-chg__why { grid-area: why; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ta-bad-ink, var(--ta-ink-2)); }
+.bsy-chg__why > i { margin-top: 2px; }
+.bsy-chg__why--quiet { color: var(--ta-muted); }
+@media (max-width: 480px) { .bsy-chg__row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "st" "vs" "why"; } .bsy-chg__st { justify-self: start; } .bsy-chg__vs { flex-wrap: wrap; } }
+
+/* motion: everything here that moves is an entrance; none of it for people who asked for less */
+@media (prefers-reduced-motion: reduce) { .bsy-res { animation: none; } .bsy-pick__o { transition: none; } }
+
+/* ═══ App rules (not in the mockup) ═══ */
+.bsy-contents { display: contents; }
+.bsy-seg2 { --seg-n: 2; }
+.bsy-hidden { display: none; }
+/* bootstrap's input[type="file"] { display: block } (0,1,1) outweighs the class alone: the drop zone opens the picker */
+input[type="file"].bsy-hidden { display: none; }

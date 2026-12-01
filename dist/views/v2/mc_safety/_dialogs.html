@@ -1,0 +1,77 @@
+<!-- Safety › the dialogs every page shares: the generic form (SU.openForm), "Working on it" (SU.fly), the map of all six areas
+     (SU.mapDlg); a page's own dialogs come from vm.dlgView (one partial per page). ta-base .ta-dlg-scrim > .ta-dlg: a sheet on phones. -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg" ng-click="vm.closeDlg()" data-e2e="sfy-dlg">
+  <div class="ta-dlg sfy-dlg" ng-class="{'ta-dlg--wide': (vm.dlg === 'form' && vm.form.wide) || vm.dlg === 'map' || vm.wideDlg[vm.dlg], 'sfy-busy': vm.dlg === 'busy'}" role="dialog" aria-modal="true" aria-labelledby="sfy-dlg-t" ng-click="$event.stopPropagation()">
+
+    <!-- ═══ the generic form ═══ -->
+    <div class="sfy-contents" ng-if="vm.dlg === 'form' && vm.form">
+      <div class="ta-dlg__hd" ng-attr-style="{{ '--edge:' + (vm.form.edge || 'var(--ta-brand-2)') }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas {{ vm.form.icon }}"></i>{{ vm.form.eyebrow }}</div>
+        <div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.form.title }}</div><div class="ta-dlg__sub" ng-if="vm.form.sub">{{ vm.form.sub }}</div></div>
+      <div class="ta-dlg__body sfy-form">
+        <div class="ta-note" ng-if="vm.form.note" ng-class="vm.form.note.tone ? 'ta-note--' + vm.form.note.tone : ''"><i class="fas {{ vm.form.note.icon || 'fa-info-circle' }}"></i><div ng-bind-html="vm.form.note.html"></div></div>
+        <div class="sfy-center" ng-if="vm.form.squares"><sfy-sq x="vm.form.squares[0]"></sfy-sq> <i class="fas fa-arrow-right ta-muted"></i> <sfy-sq x="vm.form.squares[1]"></sfy-sq></div>
+        <label class="ta-drop ta-drop--row" ng-if="vm.form.file" for="sfy-f-file" data-e2e="sfy-drop">
+          <span class="ta-drop__ic"><i class="fas fa-file-upload"></i></span>
+          <span class="ta-drop__txt"><span class="ta-drop__t">{{ vm.form.file.name ? vm.form.file.name : (vm.form.file.label || 'Choose the file') }}</span><span class="ta-drop__s">{{ vm.form.file.name ? 'Choose another to change it' : (vm.form.file.hint || 'A PDF, or a photo of the page') }}</span></span>
+          <input type="file" id="sfy-f-file" class="sfy-file__in" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" sfy-file-pick="vm.form.file">
+        </label>
+        <div class="sfy-contents" ng-repeat="f in vm.form.fields track by f.k">
+          <label class="ta-toggle" ng-if="f.type === 'yes'"><input type="checkbox" class="ta-toggle__input" id="sfy-y-{{ f.k }}" ng-model="vm.form.vals[f.k]"><span class="ta-toggle__txt"><span class="ta-toggle__t">{{ f.label }}</span><span class="ta-toggle__s">{{ f.hint }}</span></span><span class="ta-switch"></span></label>
+          <div class="ta-field" ng-if="f.type !== 'yes'" ng-class="{'ta-field--error': vm.form.err[f.k]}" id="sfy-field-{{ f.k }}">
+            <label class="ta-label" for="sfy-f-{{ f.k }}" ng-if="f.type !== 'pick' && f.type !== 'when'">{{ f.label }} <span class="ta-req" ng-if="f.req">Required</span><em ng-if="f.opt && !f.req">optional</em></label>
+            <span class="ta-label" ng-if="f.type === 'pick' || f.type === 'when'">{{ f.label }} <span class="ta-req" ng-if="f.req">Required</span><em ng-if="f.opt && !f.req">optional</em></span>
+            <input class="ta-input" id="sfy-f-{{ f.k }}" ng-if="f.type === 'text'" ng-model="vm.form.vals[f.k]" maxlength="{{ f.max || 140 }}" placeholder="{{ f.ph }}" ng-change="vm.fclear(f)" autocomplete="off">
+            <textarea class="ta-textarea" id="sfy-f-{{ f.k }}" ng-if="f.type === 'area'" rows="3" ng-model="vm.form.vals[f.k]" maxlength="{{ f.max || 1000 }}" placeholder="{{ f.ph }}" ng-change="vm.fclear(f)"></textarea>
+            <div class="ta-chips sfy-wrap" ng-if="f.type === 'pick'" role="radiogroup" aria-label="{{ f.label }}">
+              <button type="button" class="ta-chip" ng-repeat="o in f.opts track by $index" ng-class="{'ta-chip--on': vm.form.vals[f.k] === o[0]}" aria-pressed="{{ vm.form.vals[f.k] === o[0] ? 'true' : 'false' }}" ng-click="vm.fset(f, o[0])" no-busy-guard><i class="fas {{ o[2] }}" ng-if="o[2]"></i>{{ o[1] }}</button>
+            </div>
+            <ta-date-picker ng-if="f.type === 'when'" ng-model="vm.form.vals[f.k]" ng-change="vm.fclear(f)" options="f.dopts" block="true" format="short" placeholder="{{ f.ph || 'Pick a date' }}"></ta-date-picker>
+            <button type="button" class="ta-link sfy-nodate" ng-if="f.type === 'when' && !f.req && vm.form.vals[f.k]" ng-click="vm.fset(f, '')" no-busy-guard>No date</button>
+            <mc-ac-pick ng-if="f.type === 'ac'" ng-model="vm.form.vals[f.k]" key="id" club-id="{{ vm.club }}" none="{{ f.none || 'No aircraft' }}" pick-id="sfy-f-{{ f.k }}" wide error="vm.form.err[f.k]" on-change="vm.fclear(f)"></mc-ac-pick>
+            <mc-pick ng-if="f.type === 'person' && !f.list && f.none" ng-model="vm.form.vals[f.k]" list="vm.people" on-search="vm.findPeople(q)" more="{{ vm.peopleMore }}" none="{{ f.none }}" noun="{{ f.noun || 'person' }}" icon="fa-user" pick-id="sfy-f-{{ f.k }}" placeholder="{{ f.ph || 'Type a name' }}" wide error="vm.form.err[f.k]" on-change="vm.fclear(f)"></mc-pick>
+            <mc-pick ng-if="f.type === 'person' && !f.list && !f.none" ng-model="vm.form.vals[f.k]" list="vm.people" on-search="vm.findPeople(q)" more="{{ vm.peopleMore }}" noun="{{ f.noun || 'person' }}" icon="fa-user" pick-id="sfy-f-{{ f.k }}" placeholder="{{ f.ph || 'Type a name' }}" wide error="vm.form.err[f.k]" on-change="vm.fclear(f)"></mc-pick>
+            <mc-pick ng-if="f.type === 'person' && f.list" ng-model="vm.form.vals[f.k]" list="f.list" noun="{{ f.noun || 'person' }}" icon="fa-user" pick-id="sfy-f-{{ f.k }}" placeholder="{{ f.ph || 'Choose' }}" wide error="vm.form.err[f.k]" on-change="vm.fclear(f)"></mc-pick>
+            <mc-pick ng-if="f.type === 'people'" multi ng-model="vm.form.vals[f.k]" list="vm.people" on-search="vm.findPeople(q)" more="{{ vm.peopleMore }}" noun="{{ f.noun || 'person' }}" icon="fa-users" pick-id="sfy-f-{{ f.k }}" placeholder="{{ f.ph || 'Add a name' }}" wide error="vm.form.err[f.k]"></mc-pick>
+            <mc-pick ng-if="f.type === 'choose'" ng-model="vm.form.vals[f.k]" list="f.list" noun="{{ f.noun || 'item' }}" icon="{{ f.icon || 'fa-search' }}" pick-id="sfy-f-{{ f.k }}" placeholder="{{ f.ph || 'Choose' }}" wide error="vm.form.err[f.k]" on-change="vm.fclear(f)"></mc-pick>
+            <span class="ta-field__msg" ng-if="vm.form.err[f.k]">{{ vm.form.err[f.k] }}</span>
+            <span class="ta-hint" ng-if="!vm.form.err[f.k] && f.hint">{{ f.hint }}</span>
+          </div>
+        </div>
+        <mc-delta rows="vm.form.delta" ng-if="vm.form.delta && vm.form.delta.length"></mc-delta>
+        <mc-effects items="vm.form.fx" ng-if="vm.form.fx && vm.form.fx.length"></mc-effects>
+        <div class="ta-note ta-note--bad sfy-dlgerr" ng-if="vm.form.error" data-e2e="sfy-form-error"><i class="fas fa-exclamation-circle"></i><div>{{ vm.form.error }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn" ng-class="vm.form.goCls || 'ta-btn--primary'" ng-click="vm.formGo()" ng-disabled="vm.form.busy" data-e2e="sfy-form-go"><i class="fas" ng-class="vm.form.busy ? 'fa-circle-notch fa-spin' : (vm.form.goIc || 'fa-check')"></i>{{ vm.form.go }}</button></div>
+    </div>
+
+    <!-- ═══ "Working on it": the runway while something is sent ═══ -->
+    <div class="sfy-contents" ng-if="vm.dlg === 'busy' && vm.busy">
+      <div class="ta-dlg__hd" style="--edge: var(--ta-brand-2)"><div class="ta-dlg__grab"></div>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-paper-plane"></i>Working on it</div>
+        <div class="ta-dlg__title" id="sfy-dlg-t">{{ vm.busy.title }}</div><div class="ta-dlg__sub" ng-if="vm.busy.sub">{{ vm.busy.sub }}</div></div>
+      <div class="ta-dlg__body"><ta-runway steps="vm.busy.steps" step="vm.busy.step"></ta-runway></div>
+    </div>
+
+    <!-- ═══ the map: every page of Safety, grouped, with what is waiting on each ═══ -->
+    <div class="sfy-contents" ng-if="vm.dlg === 'map'">
+      <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-th-large"></i>All of Safety</div>
+        <div class="ta-dlg__title" id="sfy-dlg-t">Where to?</div><div class="ta-dlg__sub">Six areas. A number means something there is waiting.</div></div>
+      <div class="ta-dlg__body sfy-map">
+        <div class="sfy-map__grp" ng-repeat="a in vm.map track by a.k"><span class="ta-sec-k"><i class="fas {{ a.ic }}"></i> {{ a.t }}</span>
+          <button type="button" class="sfy-map__p" ng-repeat="p in a.pages track by p.page" ng-class="{'sfy-map__p--on': p.on}" ng-click="vm.go(p.page)" no-busy-guard>
+            <span class="ta-ic sfy-map__ic"><i class="fas {{ p.ic }}"></i></span><span class="sfy-map__txt"><b>{{ p.t }}</b><span>{{ p.s }}</span></span>
+            <span class="sfy-map__n" ng-if="p.n">{{ p.n }}</span><i class="fas fa-chevron-right" ng-if="!p.n"></i></button>
+        </div>
+        <div class="sfy-map__grp"><span class="ta-sec-k"><i class="fas fa-search"></i> For an auditor</span>
+          <button type="button" class="sfy-map__p" ng-class="{'sfy-map__p--on': vm.page === 'auditor'}" ng-click="vm.go('auditor')" no-busy-guard><span class="ta-ic sfy-map__ic"><i class="fas fa-search"></i></span><span class="sfy-map__txt"><b>Auditor’s view</b><span>Read only, with the evidence</span></span><i class="fas fa-chevron-right"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ the page's own dialogs ═══ -->
+    <div class="sfy-contents" ng-if="vm.dlgView && vm.dlg !== 'form' && vm.dlg !== 'busy' && vm.dlg !== 'map'" ng-include="vm.dlgView"></div>
+  </div>
+</div>

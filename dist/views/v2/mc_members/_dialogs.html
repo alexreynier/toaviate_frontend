@@ -1,0 +1,103 @@
+<!-- one member › the dialogs (members.html overlay: tier · dates · end; the e-mails card's three; member-temp.js mergeDlg) -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg && vm.dlg.k !== 'rev'" ng-click="vm.scrim($event)">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mbr-dlg-t" ng-class="{'ta-dlg--wide': vm.dlg.k === 'rem' || vm.dlg.k === 'sent' || vm.dlg.k === 'changes'}">
+
+    <!-- ═══ Change membership ═══ -->
+    <div ng-if="vm.dlg.k === 'tier'">
+      <div class="ta-dlg__hd" style="--edge:var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-exchange-alt"></i>Change membership</div><div class="ta-dlg__title" id="mbr-dlg-t">{{ vm.m._name }}</div><div class="ta-dlg__sub">Now: {{ vm.tier ? vm.tier.name + ' · ' + vm.M.tierPrice(vm.tier) : 'no membership type' }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-field"><label class="ta-label" for="x-tier">Membership</label>
+          <mc-pick ng-model="vm.dlg.tier" list="vm.tierItemsAll" pick-id="x-tier" noun="membership" icon="fa-id-card" placeholder="Choose…" wide on-change="vm.tierPicked()"></mc-pick>
+          <span class="ta-hint" ng-if="vm.dlg.nt">{{ vm.M.tierPrice(vm.dlg.nt) }}{{ vm.dlg.nt.passenger_only ? ' · can’t book aircraft' : '' }}</span></div>
+        <mc-delta rows="vm.dlg.rows"></mc-delta>
+        <span class="mc-rule"><i class="fas fa-info-circle"></i>No refund or part-payment is worked out for the rest of the period. To charge or credit the difference, add an invoice or credit yourself.</span>
+        <div class="ta-note ta-note--bad" ng-if="vm.dlg.why"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.dlg.why }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.tierSave()"><i class="fas fa-check"></i>Change membership</button></div>
+    </div>
+
+    <!-- ═══ Membership dates ═══ -->
+    <div ng-if="vm.dlg.k === 'dates'">
+      <div class="ta-dlg__hd" style="--edge:var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-calendar-alt"></i>Membership dates</div><div class="ta-dlg__title" id="mbr-dlg-t">{{ vm.m._name }}</div><div class="ta-dlg__sub">{{ vm.tier ? vm.tier.name + ' · ' + vm.M.tierPrice(vm.tier) : '' }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field"><span class="ta-label">Starts</span><span><ta-date-picker ng-model="vm.dlg.start" format="short" block="true" ng-change="vm.datesChanged()"></ta-date-picker></span><span class="ta-hint">Change it only to begin a new period.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.dlg.err}"><span class="ta-label">Ends</span><span><ta-date-picker ng-model="vm.dlg.end" placeholder="No end date" format="short" block="true" ng-change="vm.datesChanged()"></ta-date-picker></span>
+            <span class="ta-field__msg" ng-if="vm.dlg.err">The end can’t be before the start</span>
+            <span class="ta-hint" ng-if="!vm.dlg.err">{{ vm.d.needs_end_date ? 'Suggested: the end of the current period.' : 'Their last day as a member: it renews before then, or stops after it if renewal is off.' }} <button type="button" class="ta-link" ng-if="vm.dlg.end && vm.M.isStaff(vm.m)" ng-click="vm.dlg.end = ''; vm.datesChanged()" no-busy-guard>No end date</button></span></div>
+        </div>
+        <mc-delta rows="vm.dlg.rows"></mc-delta>
+        <div class="ta-note ta-note--bad" ng-if="vm.dlg.why"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.dlg.why }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.datesSave()" ng-disabled="vm.dlg.err"><i class="fas fa-check"></i>Save the dates</button></div>
+    </div>
+
+    <!-- ═══ End the membership ═══ -->
+    <div ng-if="vm.dlg.k === 'end'">
+      <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><span class="ta-dlg__ic"><i class="fas fa-flag-checkered"></i></span><div><div class="ta-dlg__title" id="mbr-dlg-t">End {{ vm.first }}’s membership</div><div class="ta-dlg__sub">{{ vm.tier ? vm.tier.name : 'Membership' }} at {{ vm.clubTitle }}</div></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button></div>
+      <div class="ta-dlg__body">
+        <span class="ta-sec-k">When</span>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.dlg.when === 'period'}" ng-click="vm.endWhen('period')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-calendar-check"></i></span><span><span class="ta-opt__t">At the end of what they have paid for</span><span class="ta-opt__s">{{ vm.paidTo() ? (vm.paidTo() | mcDate) : 'They have no end date still to come: today' }}</span></span><span class="ta-opt__dot"></span></button>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.dlg.when === 'today'}" ng-click="vm.endWhen('today')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-bolt"></i></span><span><span class="ta-opt__t">Today</span><span class="ta-opt__s">{{ vm.F.today() | mcDate }}</span></span><span class="ta-opt__dot"></span></button>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.dlg.when === 'pick'}" ng-click="vm.endWhen('pick')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-calendar-alt"></i></span><span><span class="ta-opt__t">On another date</span><span class="ta-opt__s">{{ vm.dlg.when === 'pick' ? (vm.dlg.date | mcDate) : 'Choose it' }}</span></span><span class="ta-opt__dot"></span></button>
+        <div class="ta-field" ng-show="vm.dlg.when === 'pick'"><span class="ta-label">The last day</span><span><ta-date-picker ng-model="vm.dlg.date" format="short" block="true" ng-change="vm.endPicked()"></ta-date-picker></span></div>
+        <div class="ta-panel"><span class="ta-sec-k">What ending it on {{ vm.dlg.end | mcDate }} does</span>
+          <mc-skel n="3" ng-if="!vm.dlg.eff && !vm.dlg.why"></mc-skel>
+          <mc-effects items="vm.dlg.eff" ng-if="vm.dlg.eff"></mc-effects>
+          <ul class="mbr-endbk" ng-if="vm.dlg.prev.bookings.next.length"><li ng-repeat="b in vm.dlg.prev.bookings.next"><i class="fas fa-calendar-times mc-careful"></i><b>{{ b.start | mcDay }} · {{ b.start.slice(11, 16) }}</b><span>{{ b.registration || 'No aircraft' }}{{ b.instructor ? ' · with ' + b.instructor : '' }}{{ b.waiting_list ? ' · waiting list' : '' }}</span></li></ul>
+        </div>
+        <div class="ta-note ta-note--bad" ng-if="vm.dlg.why"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.dlg.why }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.endSave()" ng-disabled="!vm.dlg.prev"><i class="fas fa-flag-checkered"></i>End it on {{ vm.dlg.end | mcDate }}</button></div>
+    </div>
+
+    <!-- ═══ the e-mails card: change the reminders ═══ -->
+    <div ng-if="vm.dlg.k === 'rem'">
+      <div class="ta-dlg__hd" style="--edge:var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-bell"></i>Expiry reminders</div><div class="ta-dlg__title" id="mbr-dlg-t">{{ vm.m._name }}</div><div class="ta-dlg__sub">Each reminder: on or off, and up to 8 times before the day</div></div>
+      <div class="ta-dlg__body">
+        <div class="mbr-rem" ng-repeat="r in vm.dlg.list">
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="r.on" ng-change="r.touched = true"><span class="ta-toggle__txt"><span class="ta-toggle__t">{{ r.label }}</span><span class="ta-toggle__s">{{ r.s }}</span></span><span class="ta-switch"></span></label>
+          <div class="mbr-rem__offs" ng-if="r.on">
+            <span class="ta-chip" ng-repeat="o in r.offs track by $index">{{ o === 0 ? 'On the day' : o + (o === 1 ? ' day' : ' days') + ' before' }}<button type="button" class="ta-ib" ng-click="vm.remOff(r, $index)" aria-label="Remove" no-busy-guard><i class="fas fa-times"></i></button></span>
+            <span class="mbr-rem__add"><input class="ta-input" type="text" inputmode="numeric" ng-model="r.add" placeholder="Days" aria-label="Days before" ng-keydown="$event.keyCode === 13 && vm.remAdd(r)"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.remAdd(r)" no-busy-guard>Add</button></span>
+            <button type="button" class="ta-link" ng-click="vm.remReset(r)" no-busy-guard>Back to the defaults</button>
+          </div>
+        </div>
+        <div class="ta-note ta-note--bad" ng-if="vm.dlg.why"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.dlg.why }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.remSave()"><i class="fas fa-check"></i>Save the reminders</button></div>
+    </div>
+
+    <!-- ═══ emails sent · changes ═══ -->
+    <div ng-if="vm.dlg.k === 'sent' || vm.dlg.k === 'changes'">
+      <div class="ta-dlg__hd" style="--edge:var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.dlg.k === 'sent' ? 'fa-paper-plane' : 'fa-history'"></i>{{ vm.dlg.k === 'sent' ? 'Emails sent' : 'Changes' }}</div><div class="ta-dlg__title" id="mbr-dlg-t">{{ vm.m._name }}</div>
+        <div class="ta-dlg__sub">{{ vm.dlg.k === 'sent' ? 'The latest emails the club sent them' : 'Who changed which email preference, and when' }}</div></div>
+      <div class="ta-dlg__body">
+        <ul class="mbr-log" ng-if="vm.dlg.k === 'sent' && vm.em.sent.length"><li ng-repeat="e in vm.em.sent"><i class="fas" ng-class="e.status === 'failed' ? 'fa-exclamation-circle mc-no' : e.status === 'suppressed' ? 'fa-bell-slash mc-quiet' : 'fa-check-circle mc-ok'"></i><b>{{ e.subject || e.template || e.type || 'Email' }}</b><span>{{ vm.when(e.sent_at || e.created_at) }}{{ e.status ? ' · ' + e.status : '' }}</span></li></ul>
+        <ul class="mbr-log" ng-if="vm.dlg.k === 'changes' && vm.em.changes.length"><li ng-repeat="c in vm.em.changes"><i class="fas fa-pen mc-quiet"></i><b>{{ (c.field || c.setting || c.reminder_type || c.key || 'preference').split('_').join(' ') }}</b><span>{{ vm.when(c.changed_at || c.created_at || c.updated_at) }}{{ c.changed_by_name ? ' · ' + c.changed_by_name : '' }}</span></li></ul>
+        <mc-empty ng-if="(vm.dlg.k === 'sent' && !vm.em.sent.length) || (vm.dlg.k === 'changes' && !vm.em.changes.length)" icon="fa-inbox" title="Nothing yet" text="{{ vm.dlg.k === 'sent' ? 'No email has been sent to them lately.' : 'Nobody has changed their preferences.' }}"></mc-empty>
+      </div>
+      <div class="ta-dlg__ft"><!-- 23 Nov 2026 (settings package): every e-mail to this person, with whether it arrived → Settings › Emails sent --><a class="ta-btn" ng-if="vm.dlg.k === 'sent'" ui-sref="dashboard.v2.mc_settings_emails({q: vm.m._name})" ng-click="vm.closeDlg()"><i class="fas fa-inbox"></i>See them all in Emails sent</a><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeDlg()" no-busy-guard>Done</button></div>
+    </div>
+
+    <!-- ═══ Merge a temporary member into a member (member-temp.js mergeDlg) ═══ -->
+    <div ng-if="vm.dlg.k === 'merge'">
+      <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><span class="ta-dlg__ic"><i class="fas fa-code-branch"></i></span><div><div class="ta-dlg__title" id="mbr-dlg-t">Merge into {{ vm.dlg.owner }}</div><div class="ta-dlg__sub">{{ vm.m._name }} (temporary) and {{ vm.dlg.owner }} become one person. This can’t be undone.</div></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button></div>
+      <div class="ta-dlg__body">
+        <div class="ta-panel"><span class="ta-sec-k">What happens</span>
+          <ul class="mc-effects">
+            <li><i class="fas fa-arrow-right mc-ok"></i><span><b>{{ vm.tMoves }} move to {{ vm.dlg.owner }}.</b> {{ vm.dlg.owner }} sees them straight away.</span></li>
+            <li ng-if="vm.tp.source === 'bookedscheduler'"><i class="fas fa-link mc-ok"></i><span><b>The BookedScheduler match moves too.</b> From the next sync, their BookedScheduler bookings are filed under {{ vm.dlg.owner }}.</span></li>
+            <li><i class="fas fa-check mc-ok"></i><span>{{ vm.dlg.owner }}’s own membership, payments and documents don’t change.</span></li>
+            <li><i class="fas fa-trash-alt mc-no"></i><span><b>This temporary record is deleted.</b> There is no way to split the two again.</span></li>
+          </ul></div>
+        <span class="mc-rule"><i class="fas fa-info-circle"></i>Only merge when you are sure they are the same person. A parent and child who share an email are two people: give the temporary one a different email instead.</span>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.mergeGo()"><i class="fas fa-code-branch"></i>Merge into {{ vm.dlg.owner }}</button></div>
+    </div>
+  </div>
+</div>

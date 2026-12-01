@@ -1,0 +1,176 @@
+<!-- Accounting › The books (the mockup's vBooks): the period and its months, five figures, sales by code or by VAT rate, money in and
+     out, how far the entries have got, what is held, and every entry. -->
+<!-- a club that has not started -->
+<section class="ta-card" ng-if="!vm.setUp()">
+  <mc-empty icon="fa-book" title="The books start with a code for everything you sell" text="Once each kind of sale has a code, every invoice line carries it, and this page adds the month up for you. Pick how to begin: you can change any code afterwards."></mc-empty>
+  <div class="acx-opts acx-opts--2" role="group" aria-label="How to begin">
+    <button type="button" class="ta-opt" ng-click="vm.standard()" ng-disabled="!vm.full()"><span class="ta-opt__ic"><i class="fas fa-magic"></i></span><span><span class="ta-opt__t">Use ToAviate’s standard codes</span><span class="ta-opt__s">4000 for aircraft hire, 4010 for instruction and so on: the usual small-business numbering. Ready in one press.</span></span><i class="fas fa-arrow-right"></i></button>
+    <button type="button" class="ta-opt" ng-click="vm.chartAsk()" ng-disabled="!vm.full()" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-file-import"></i></span><span><span class="ta-opt__t">Bring in your own chart of accounts</span><span class="ta-opt__s">A file with a code and a name on each line. Codes named after an aircraft are matched to it for you.</span></span><i class="fas fa-arrow-right"></i></button>
+    <button type="button" class="ta-opt" ng-click="vm.go('link')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-plug"></i></span><span><span class="ta-opt__t">Connect Xero or QuickBooks</span><span class="ta-opt__s">ToAviate reads the accounts you already have there, and you match them once.</span></span><i class="fas fa-arrow-right"></i></button>
+  </div>
+  <div class="mc-rule" ng-if="!vm.full()"><i class="fas fa-user-lock"></i><span>Accounting staff, admins and super admins set the books up.</span></div>
+</section>
+
+<!-- the books did not load (the codes and the connection did) -->
+<div class="ta-note ta-note--bad" ng-if="vm.setUp() && !vm.B && vm.bErr"><i class="fas fa-exclamation-circle"></i><div><b>The books didn’t load.</b> Nothing has changed, and nothing was sent or exported. Check your connection, then try again.<div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reloadBooks()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></div></div>
+<div class="acx-inc" ng-if="vm.setUp() && !vm.B && !vm.bErr">
+  <div class="ta-tiles acx-tiles" aria-busy="true"><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span><span class="ta-skel acx-skel-tile"></span></div>
+  <section class="ta-list" aria-busy="true"><mc-skel n="7"></mc-skel></section>
+</div>
+
+<div class="acx-pane" ng-if="vm.setUp() && vm.B" ng-class="{'acx-holding': vm.bBusy}">
+  <!-- ═══ the period ═══ -->
+  <section class="ta-card acx-period" aria-label="Which period">
+    <div class="acx-period__top">
+      <div class="acx-period__fig">
+        <span class="acx-period__k"><i class="fas fa-calendar-alt"></i>The books for</span>
+        <span class="acx-period__v">{{ vm.B.R.label }}<span class="ta-pill ta-pill--{{ vm.B.R.pill.tone }}"><i class="fas {{ vm.B.R.pill.ic }}"></i>{{ vm.B.R.pill.words }}</span></span>
+        <span class="acx-period__s">{{ vm.B.R.sub }}. <span ng-bind-html="vm.B.R.line"></span><span ng-if="vm.testMode()"> Test payments only (the club is in test mode).</span></span>
+      </div>
+      <div class="acx-period__acts">
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.full() && vm.B.R.canClose && !vm.phone" ng-click="vm.closeAsk(vm.B.R.mk)" no-busy-guard><i class="fas fa-lock"></i>Close {{ vm.B.R.label }}</button>
+        <button type="button" class="ta-btn" ng-if="vm.full() && vm.B.R.canReopen" ng-click="vm.reopenAsk(vm.B.R.mk)" no-busy-guard><i class="fas fa-lock-open"></i>Reopen</button>
+        <div class="ta-pickf acx-periodf">
+          <button type="button" class="ta-btn acx-other" ng-click="vm.toggleOther()" aria-haspopup="listbox" aria-expanded="{{ vm.otherOpen ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-calendar-week"></i><span>{{ vm.B.R.custom ? vm.B.R.label : 'Other dates' }}</span><i class="fas fa-chevron-down"></i></button>
+          <div class="ta-pickmenu-scrim" ng-if="vm.otherOpen" ng-click="vm.toggleOther()"></div>
+          <div class="ta-pickmenu" role="listbox" aria-label="Other dates" ng-if="vm.otherOpen">
+            <div class="ta-pickmenu__grab"></div>
+            <div class="ta-pickmenu__hd"><b>Other dates</b><button type="button" class="ta-ib" ng-click="vm.toggleOther()" aria-label="Close" no-busy-guard><i class="fas fa-times"></i></button></div>
+            <ul class="ta-pickmenu__list">
+              <li class="ta-pickmenu__opt" ng-repeat="o in vm.otherRows" ng-class="{'ta-pickmenu__opt--hi': vm.key === o[0]}" role="option" aria-selected="{{ vm.key === o[0] ? 'true' : 'false' }}" ng-click="vm.setKey(o[0])"><span class="ta-pickmenu__txt"><span class="ta-pickmenu__t">{{ o[1] }}</span><span class="ta-pickmenu__s">{{ o[2] }}</span></span><i class="fas fa-check ta-pickmenu__chk" ng-if="vm.key === o[0]"></i></li>
+            </ul>
+            <div class="ta-pickmenu__foot"><span>Or any two dates</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.rangeAsk()" no-busy-guard>Choose dates</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="acx-months" role="tablist" aria-label="Months">
+      <button type="button" class="acx-month acx-month--{{ m.k }}" ng-repeat="m in vm.ribbon track by m.mk" ng-class="{'acx-month--on': vm.B.R.mk === m.mk}" role="tab" aria-selected="{{ vm.B.R.mk === m.mk ? 'true' : 'false' }}" ng-click="vm.month(m.mk)" aria-label="{{ m.name }}, {{ m.full }}" no-busy-guard><span class="acx-month__n">{{ m.n }}</span><span class="acx-month__st"><i class="fas {{ m.ic }}"></i>{{ m.words }}</span></button>
+    </div>
+    <div class="ta-note ta-note--warn" ng-if="vm.B.late.length"><i class="fas fa-history"></i><div><b>{{ vm.B.late.length === 1 ? '1 thing has' : vm.B.late.length + ' things have' }} happened since {{ vm.B.R.word }} was closed.</b> {{ vm.B.R.word }} is untouched: each is an entry of its own, in the month it was made.
+      <ul class="acx-late mc-gap-t">
+        <li ng-repeat="x in vm.B.late track by x.key"><span class="ta-pill ta-pill--{{ x._pill.tone }}"><i class="fas {{ x._pill.ic }}"></i>{{ x._pill.words }}</span><span><b>{{ x.number }} · {{ x.title }} · {{ vm.M(x.amount) }}</b> <span>{{ x.date | mcDay }}{{ x.person && x.person.name ? ' · ' + x.person.name : '' }}{{ x.against ? ' · corrects ' + x.against : '' }}</span></span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.showDoc(x)" no-busy-guard>Show it</button></li>
+      </ul></div></div>
+  </section>
+
+  <!-- ═══ five figures ═══ -->
+  <mc-tiles items="vm.B.tiles" cls="acx-tiles{{ vm.enter ? ' acx-in' : '' }}" on-act="vm.tileAct(item)"></mc-tiles>
+
+  <!-- ═══ sales ═══ -->
+  <section class="ta-list acx-list acx-sales" ng-class="{'acx-sales--novat': !vm.vatOn()}" aria-label="Sales">
+    <div class="ta-list__tools"><div class="acx-list__hd"><h3>Sales</h3><span>{{ vm.vatOn() && vm.view === 'vat' ? 'By VAT rate: what the VAT return needs' : 'By code: one line per account in your books' }}</span>
+      <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="Show sales" ng-if="vm.vatOn()">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.view !== 'vat'}" role="radio" aria-checked="{{ vm.view !== 'vat' ? 'true' : 'false' }}" ng-click="vm.setView('code')" no-busy-guard>By code</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.view === 'vat'}" role="radio" aria-checked="{{ vm.view === 'vat' ? 'true' : 'false' }}" ng-click="vm.setView('vat')" no-busy-guard>By VAT rate</button>
+      </div></div></div>
+    <mc-empty ng-if="!vm.B.lines.length" icon="fa-receipt" title="Nothing sold in these dates" text="Flights, memberships, fees and shop sales appear here as they are invoiced, each line under its code."></mc-empty>
+    <div class="ta-list__cols" ng-if="vm.B.lines.length"><span>{{ vm.vatOn() && vm.view === 'vat' ? 'Rate' : 'Code' }}</span><span>{{ vm.vatOn() && vm.view === 'vat' ? 'VAT rate' : 'Account' }}</span><span>Lines</span><span class="ta-r" ng-if="vm.vatOn()">Before VAT</span><span class="ta-r" ng-if="vm.vatOn()">VAT</span><span class="ta-r">Total</span><span></span></div>
+
+    <!-- by code: the lines with no code first, then one row per code -->
+    <div class="ta-row acx-row--unc" ng-if="vm.B.lines.length && vm.view !== 'vat' && vm.B.unc" ng-class="{'ta-row--open': vm.codeOpen === 'unc'}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggleCode('unc')" aria-expanded="{{ vm.codeOpen === 'unc' ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="acx-code acx-code--none">None</span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">Not coded yet</span><span class="ta-row__sub">{{ vm.B.unc.sub }}</span></span>
+        <span class="ta-row__meta"><span class="acx-num">{{ vm.B.unc.n }} {{ vm.B.unc.n === 1 ? 'line' : 'lines' }}</span><span class="acx-num ta-r" ng-if="vm.vatOn()">{{ vm.M(vm.B.unc.net) }}<small class="ta-phone-only"> before VAT</small></span><span class="acx-num ta-r" ng-if="vm.vatOn()">{{ vm.M(vm.B.unc.tax) }}<small class="ta-phone-only"> VAT</small></span></span>
+        <span class="ta-row__end">{{ vm.M(vm.B.unc.gross) }}</span>
+        <span class="ta-row__acts"><i class="fas fa-chevron-down acx-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.codeOpen === 'unc'">
+        <div class="mc-rowline"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="vm.full()" ng-click="vm.goCodes()" no-busy-guard><i class="fas fa-hashtag"></i>Give {{ vm.B.unc.n === 1 ? 'it' : 'them' }} a code</button><span class="ta-hint">One code for the kind covers every line like {{ vm.B.unc.n === 1 ? 'this' : 'these' }}, now and later.</span></div>
+        <div class="acx-inc" ng-include="'views/v2/mc_accounting/_lines.html'" ng-init="ls = vm.B.unc.lines; showWho = true"></div>
+      </div>
+    </div>
+    <div class="ta-row" ng-repeat="g in vm.B.sales track by g.id" ng-show="vm.view !== 'vat'" ng-class="{'ta-row--open': vm.codeOpen === g.id}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggleCode(g.id)" aria-expanded="{{ vm.codeOpen === g.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="acx-code" ng-class="{'acx-code--bad': g.codeBad}">{{ g.code }}</span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ g.title }}</span><span class="ta-row__sub"><span ng-class="{'mc-noink': g.subBad}">{{ g.sub }}</span></span></span>
+        <span class="ta-row__meta"><span class="acx-num">{{ g.n }} {{ g.n === 1 ? 'line' : 'lines' }}</span><span class="acx-num ta-r" ng-if="vm.vatOn()">{{ vm.M(g.net) }}<small class="ta-phone-only"> before VAT</small></span><span class="acx-num ta-r" ng-if="vm.vatOn()">{{ vm.M(g.tax) }}<small class="ta-phone-only"> VAT</small></span></span>
+        <span class="ta-row__end">{{ vm.M(g.gross) }}</span>
+        <span class="ta-row__acts"><i class="fas fa-chevron-down acx-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.codeOpen === g.id">
+        <div class="ta-note ta-note--bad" ng-if="g.noAcct"><i class="fas fa-times-circle"></i><div><b>{{ vm.sys.n }} has no account {{ g.code }}.</b> Entries with this code are rejected until it has one. <button type="button" class="ta-link" ng-click="vm.goCodes()" no-busy-guard>Pick another account</button></div></div>
+        <div class="acx-inc" ng-include="'views/v2/mc_accounting/_lines.html'" ng-init="ls = g.lines; showWho = true"></div>
+      </div>
+    </div>
+
+    <!-- by VAT rate -->
+    <div class="ta-row" ng-repeat="g in vm.B.vatRows track by g.id" ng-show="vm.vatOn() && vm.view === 'vat'" ng-class="{'ta-row--open': vm.codeOpen === g.id}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggleCode(g.id)" aria-expanded="{{ vm.codeOpen === g.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="acx-code acx-code--quiet">{{ g.rate }}</span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ g.title }}</span><span class="ta-row__sub">{{ g.sub }}</span></span>
+        <span class="ta-row__meta"><span class="acx-num">{{ g.n }} {{ g.n === 1 ? 'line' : 'lines' }}</span><span class="acx-num ta-r">{{ vm.M(g.net) }}<small class="ta-phone-only"> before VAT</small></span><span class="acx-num ta-r">{{ vm.M(g.tax) }}<small class="ta-phone-only"> VAT</small></span></span>
+        <span class="ta-row__end">{{ vm.M(g.gross) }}</span>
+        <span class="ta-row__acts"><i class="fas fa-chevron-down acx-chev" aria-hidden="true"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.codeOpen === g.id"><div class="acx-inc" ng-include="'views/v2/mc_accounting/_lines.html'" ng-init="ls = g.lines; showWho = true"></div></div>
+    </div>
+    <div class="acx-vatbox" ng-if="vm.B.lines.length && vm.vatOn() && vm.view === 'vat'"><span class="acx-vatbox__v"><small>VAT to declare</small><b>{{ vm.M(vm.B.f.tax) }}</b></span><p>This is the VAT on what the club sold in these dates. ToAviate does not know what the club bought, so the VAT you can claim back, and the return itself, are in your accounts system. A line with no VAT is counted as exempt unless its kind is marked zero rated in <button type="button" class="ta-link" ng-click="vm.go('codes')" no-busy-guard>Codes</button>.</p></div>
+
+    <div class="acx-total" ng-if="vm.B.lines.length"><span></span><span class="acx-total__k">Total<small>{{ vm.B.f.invoices }} {{ vm.B.f.invoices === 1 ? 'invoice' : 'invoices' }}<span ng-if="vm.B.f.credit_notes"> and {{ vm.B.f.credit_notes }} {{ vm.B.f.credit_notes === 1 ? 'credit note' : 'credit notes' }}</span></small></span><span class="acx-num">{{ vm.B.f.lines }} {{ vm.B.f.lines === 1 ? 'line' : 'lines' }}</span><span class="ta-r" ng-if="vm.vatOn()">{{ vm.M(vm.B.f.net) }}</span><span class="ta-r" ng-if="vm.vatOn()">{{ vm.M(vm.B.f.tax) }}</span><span class="ta-r acx-total__v">{{ vm.M(vm.B.f.gross) }}</span><span></span></div>
+    <div class="acx-foot" ng-if="vm.B.lines.length || vm.B.voided.count">Invoices <b>{{ vm.M(vm.B.f.inv_gross) }}</b><span ng-if="vm.B.f.credit_notes"> less credit notes <b>{{ vm.M(-vm.B.f.cn_gross) }}</b> = <b>{{ vm.M(vm.B.f.gross) }}</b></span>.<span ng-if="vm.B.voided.count"> {{ vm.B.voided.count }} {{ vm.B.voided.count === 1 ? 'invoice' : 'invoices' }} ({{ vm.M(vm.B.voided.amount) }}) {{ vm.B.voided.count === 1 ? 'was' : 'were' }} voided before reaching the books, so {{ vm.B.voided.count === 1 ? 'it is' : 'they are' }} not here.</span></div>
+  </section>
+
+  <div class="ta-cols ta-cols--2">
+    <!-- ═══ money in and out ═══ -->
+    <section class="ta-card ta-stack" aria-label="Money in and out">
+      <div class="ta-card__hd"><div class="ta-card__ttl"><h3>Money in and out</h3><p>By the day the money arrived. A direct debit counts once the bank has paid it, not when it was asked for.</p></div></div>
+      <div class="acx-money" ng-if="vm.B.f.payments || vm.B.f.credit_used || vm.B.f.refunds">
+        <div class="acx-mrow" ng-repeat="m in vm.B.money track by m.k" ng-class="{'acx-mrow--zero': !m.n}"><span class="ta-ic ta-ic--sm"><i class="fas {{ m.ic }}"></i></span><span class="acx-two"><b>{{ m.t }}</b><span>{{ m.n ? (m.n + (m.n === 1 ? ' payment' : ' payments') + ' · lands in ' + (m.code || 'no code yet')) : 'None' }}</span></span><span></span><span class="acx-mrow__v">{{ vm.M(m.a) }}</span></div>
+        <div class="acx-mrow acx-mrow--sub" ng-if="vm.B.f.refunds"><span></span><span>Refunded <small class="ta-muted">{{ vm.B.f.refund_count }} {{ vm.B.f.refund_count === 1 ? 'refund' : 'refunds' }}</small></span><span class="acx-mrow__v">{{ vm.M(-vm.B.f.refunds) }}</span></div>
+        <div class="acx-mrow acx-mrow--sub acx-mrow--sum"><span></span><span class="acx-two"><b>Came in, after refunds</b><span>{{ vm.B.f.payments }} {{ vm.B.f.payments === 1 ? 'payment' : 'payments' }}</span></span><span class="acx-mrow__v">{{ vm.M(vm.B.f.came_in) }}</span></div>
+        <div class="acx-inc" ng-if="vm.fees() && vm.B.fees">
+          <div class="acx-mrow acx-mrow--sub"><span></span><span>Stripe fees <small class="ta-muted">code {{ vm.saved['m:feeStripe'] || '—' }}</small></span><span class="acx-mrow__v">{{ vm.M(-vm.B.fees.stripe) }}</span></div>
+          <div class="acx-mrow acx-mrow--sub"><span></span><span>GoCardless fees <small class="ta-muted">{{ vm.B.fees.later ? vm.B.fees.later + (vm.B.fees.later === 1 ? ' direct debit' : ' direct debits') + ' not charged until paid out · ' : '' }}code {{ vm.saved['m:feeGc'] || '—' }}</small></span><span class="acx-mrow__v">{{ vm.M(-vm.B.fees.gc) }}</span></div>
+          <div class="acx-mrow acx-mrow--sub"><span></span><span>ToAviate fees <small class="ta-muted">code {{ vm.saved['m:feeApp'] || '—' }}</small></span><span class="acx-mrow__v">{{ vm.M(-vm.B.fees.app) }}</span></div>
+          <div class="acx-mrow acx-mrow--sub acx-mrow--sum"><span></span><span class="acx-two"><b>Reaches the club’s bank</b><span>What came in, less what it cost</span></span><span class="acx-mrow__v">{{ vm.M(vm.B.f.reaches_bank) }}</span></div>
+        </div>
+        <div class="mc-gap-t" ng-if="!vm.fees()"><div class="mc-rule"><i class="fas fa-user-lock"></i><span>What each payment cost, and what reaches the bank, are shown to Accounting staff, admins and super admins.</span></div></div>
+      </div>
+      <mc-empty ng-if="!(vm.B.f.payments || vm.B.f.credit_used || vm.B.f.refunds)" icon="fa-coins" title="No money came in" text="Card payments, direct debits and recorded transfers appear here on the day they arrive."></mc-empty>
+    </section>
+
+    <div class="ta-stack">
+      <!-- ═══ how far the entries have got ═══ -->
+      <section class="ta-card ta-stack" aria-label="How far these books have got">
+        <div class="ta-card__hd"><div class="ta-card__ttl"><h3>{{ vm.sys ? 'What ' + vm.sys.n + ' has' : 'What has been exported' }}</h3><p>{{ vm.sys ? 'Every invoice, credit note and payment of these dates, by whether it has reached ' + vm.sys.n + '.' : 'Every invoice, credit note and payment of these dates, by whether it has been in an export. Nothing is exported twice unless you ask.' }}</p></div></div>
+        <div class="acx-got">
+          <button type="button" class="acx-gotrow" ng-repeat="g in vm.B.got track by g.k" ng-class="{'acx-gotrow--zero': !g.n, 'acx-gotrow--on': vm.ledSt === g.k}" aria-pressed="{{ vm.ledSt === g.k ? 'true' : 'false' }}" ng-click="vm.setLedSt(g.k)" no-busy-guard><span class="ta-pill ta-pill--{{ g.tone }}"><i class="fas {{ g.ic }}"></i>{{ g.words }}</span><span>{{ g.n ? 'Show ' + (g.n === 1 ? 'it' : 'them') + ' below' : 'None' }}</span><b>{{ g.n }}</b></button>
+        </div>
+        <div class="ta-note ta-note--bad" ng-if="vm.sys && vm.expired"><i class="fas fa-unlink"></i><div><b>{{ vm.sys.n }} signed ToAviate out.</b> Entries wait here until a club super admin signs in again. <button type="button" class="ta-link" ng-click="vm.go('link')" no-busy-guard>Open {{ vm.sys.n }}</button></div></div>
+        <span class="ta-hint" ng-if="vm.sys && !vm.expired"><i class="fas fa-plug"></i> <span ng-bind-html="vm.linkLine()"></span> <button type="button" class="ta-link" ng-click="vm.goLog('all')" no-busy-guard>Open the sync log</button></span>
+        <span class="ta-hint" ng-if="!vm.sys"><i class="fas fa-file-export"></i> <span ng-if="vm.B.lastExport">Last export: {{ vm.B.lastExport.label }}, made {{ vm.B.lastExport.at | mcDay }}{{ vm.B.lastExport.by && vm.B.lastExport.by.name ? ' by ' + vm.B.lastExport.by.name : '' }}.</span><span ng-if="!vm.B.lastExport">Nothing has been exported yet.</span> <button type="button" class="ta-link" ng-click="vm.go('export')" no-busy-guard>Open Export</button></span>
+      </section>
+
+      <!-- ═══ held, and on its way ═══ -->
+      <section class="ta-card ta-stack" aria-label="Held, and on its way" ng-if="vm.B.f.paid_in_ahead || vm.B.f.credit_used || vm.B.showWay">
+        <div class="ta-card__hd"><div class="ta-card__ttl"><h3>Held, and on its way</h3><p>Money that is not a sale and not yet a payment.</p></div></div>
+        <div class="ta-panel" ng-if="vm.B.f.paid_in_ahead || vm.B.f.credit_used"><div class="ta-panel__hd"><i class="fas fa-wallet"></i>Member credit <span class="acx-code">{{ vm.saved['m:credit'] || '—' }}</span></div>
+          <dl class="ta-facts"><div class="ta-fact"><dt>Paid in ahead</dt><dd>{{ vm.M(vm.B.f.paid_in_ahead) }}</dd></div><div class="ta-fact"><dt>Used to pay invoices</dt><dd>{{ vm.M(vm.B.f.credit_used) }}</dd></div></dl>
+          <span class="ta-hint">Money a member pays in ahead is held for them, not sold. It becomes a payment when an invoice uses it: no money moves that day.</span></div>
+        <div class="ta-panel" ng-if="vm.B.showWay"><div class="ta-panel__hd"><i class="fas fa-university"></i>On its way</div><span class="ta-hint">{{ vm.B.way.count }} {{ vm.B.way.count === 1 ? 'direct debit' : 'direct debits' }} asked for and not paid yet, <b>{{ vm.M(vm.B.way.amount) }}</b>. Not in the books until the bank pays.</span></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ═══ every entry ═══ -->
+  <section class="ta-list acx-list acx-ledger" id="acx-ledger" aria-label="Every entry">
+    <div class="ta-list__tools"><div class="acx-list__hd"><h3>Every entry</h3><span>{{ vm.B.ledList.length }} {{ vm.B.ledList.length === 1 ? 'entry' : 'entries' }}, newest first. Open one to see its lines, its codes and where it has got to.</span></div>
+      <div class="acx-chipsrow"><div class="ta-chips">
+        <button type="button" class="ta-chip ta-chip--attn ta-chip--on" ng-if="vm.ledSt" ng-click="vm.setLedSt(vm.ledSt)" aria-label="Stop showing only these" no-busy-guard><i class="fas fa-filter"></i> {{ vm.B.onlyWords }} <i class="fas fa-times"></i></button>
+        <button type="button" class="ta-chip" ng-repeat="c in vm.B.chips track by c.k" ng-class="{'ta-chip--on': vm.ledF === c.k}" ng-click="vm.setLedF(c.k)" no-busy-guard>{{ c.t }}<span class="ta-chip__n">{{ c.n }}</span></button>
+      </div></div></div>
+    <div class="ta-list__cols" ng-if="vm.B.ledList.length"><span></span><span>Who and what</span><span>Date</span><span>Code</span><span>{{ vm.sys ? 'In ' + vm.sys.n + '?' : 'Exported?' }}</span><span class="ta-r">Amount</span><span></span></div>
+    <div class="ta-row" ng-repeat="x in vm.B.ledShown track by x.key" ng-class="{'ta-row--open': vm.docOpen === x.key, 'acx-flash': vm.flash === x.key}" id="{{ vm.docId(x.key) }}" ng-include="'views/v2/mc_accounting/_entry.html'"></div>
+    <mc-empty ng-if="!vm.B.ents.length" icon="fa-stream" title="No entries in these dates" text="Every invoice, credit note and payment is listed here on the day it is made, with its code and whether it has left ToAviate."></mc-empty>
+    <mc-empty ng-if="vm.B.ents.length && !vm.B.ledList.length" icon="fa-check" title="Nothing here" text="No entry in these dates matches."><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ledClear()" no-busy-guard>Show every entry</button></mc-empty>
+    <div class="mc-center acx-more" ng-if="vm.B.ledList.length > vm.B.ledShown.length"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.showAll()" no-busy-guard>Show all {{ vm.B.ledList.length }} entries</button></div>
+  </section>
+
+  <!-- phones: the month's action at the foot of the screen -->
+  <div class="ta-actionbar" ng-if="vm.phone && vm.full()">
+    <button type="button" class="ta-btn" ng-if="vm.B.R.canClose" ng-click="vm.exFrom()" aria-label="Export" no-busy-guard><i class="fas fa-file-export"></i></button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.B.R.canClose" ng-click="vm.closeAsk(vm.B.R.mk)" no-busy-guard><i class="fas fa-lock"></i>Close {{ vm.B.R.label }}</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.B.R.canClose" ng-click="vm.exFrom()" no-busy-guard><i class="fas fa-file-export"></i>Export {{ vm.B.R.exportWord }}</button>
+  </div>
+</div>

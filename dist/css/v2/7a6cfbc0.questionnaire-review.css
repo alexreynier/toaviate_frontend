@@ -1,0 +1,226 @@
+/* The questionnaire review and "Before this lesson" (prefix qrv-) · 28 Nov 2026 build · OWNER: package qreview.
+   Contract: mockups/v2-build/b28/CONTRACT.md §2.2. Design: mockups/manage-club/css/club-review.css (the look). Tokens only, no
+   body.night-mode, no keyframes of its own (ta-base's ta-open / ta-pop / ta-flash for ONE render), nothing moves under
+   prefers-reduced-motion.
+   Built on (used as they are, never restyled here): .ta-bar / .mc-bar / <mc-needs> / <mc-who> (the bar), .ta-cols--rail, .ta-card, .ta-ready (--page),
+   .ta-opt--good / --bad, .ta-av--lg, .ta-meter--lg (four modifiers added to ta-base for this page, 28 Nov fix),
+   .ta-panel (the "why" box, a written answer), .ta-facts--5, .ta-chips, .ta-opt (the decision), .ta-meter, .ta-ring, .ta-stepper,
+   <mc-delta> / <mc-effects>, .ta-confirm--inline, <ta-runway>, .ta-note, .ta-dlg, .ta-actionbar, .ta-pill, .ta-tag, .ta-ic, .ta-toggle /
+   .mc-switches, <mc-empty> / <mc-skel>; the student's result page's option rows (.qx-ro--right / --wrong, + .qx-ro--key added in
+   css/v2/exams.css) and written text (.qx-answer), the bookings page's quote box (.bkg-quote), the debrief's key hints (.dbf-kbd),
+   Claim a Flight's history list (.cj-hist), the Courses pages' quiet line (.crs-line), the first-solo drawing's rows (.prs-r*,
+   css/v2/presolo.css: the brief's "Before this lesson" rows are the same drawing). What is below is only what nothing else draws. */
+
+/* ═════ 1. the desk: the answers left, the rail (score, notes, decision) right ═════ */
+@media (min-width: 992px) { .qrv-desk { grid-template-columns: minmax(0, 1fr) 360px; } }
+.qrv-bo { align-items: center; flex-wrap: wrap; }
+.qrv-bo > div { flex: 1 1 280px; min-width: 0; }
+.qrv-bo .ta-btn { flex: none; }
+
+/* ═════ 2. who and what, and why they were asked ═════ */
+.qrv-head { gap: 12px; }
+.qrv-head__who { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.qrv-head__nm { flex: 1 1 150px; min-width: 0; }   /* a long name on a narrow phone: the pill goes under it, not beside a 100px column */
+.qrv-head__nm h3 { font-size: 17px; overflow-wrap: anywhere; }
+.qrv-head__nm p, .qrv-done__hd p { margin: 1px 0 0; font-size: 12.5px; color: var(--ta-muted); }
+.qrv-head__st { flex: none; }
+.qrv-head__q { display: flex; align-items: center; gap: 9px; font-size: 14.5px; color: var(--ta-ink); }
+.qrv-why { gap: 6px; padding: 10px 12px; }
+.qrv-why__r { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.45; color: var(--ta-ink-2); min-width: 0; }
+.qrv-why__r > i { width: 16px; margin-top: 2px; flex: none; text-align: center; color: var(--ta-faint); }
+.qrv-why__r > span { min-width: 0; overflow-wrap: anywhere; }
+.qrv-why__r q { color: var(--ta-ink); }
+.qrv-why__r--key > i { color: var(--ta-t-solo); }
+.qrv-prev { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ta-line); }
+.qrv-prev__r { display: flex; align-items: center; gap: 10px; }
+.qrv-prev__t { flex: 1 1 auto; min-width: 0; display: grid; font-size: 13px; color: var(--ta-ink); }
+.qrv-prev__t small { font-size: 12px; color: var(--ta-muted); }
+
+/* ═════ 3. the answers ═════ */
+.qrv-answers { gap: 12px; }
+.qrv-nav { display: inline-flex; gap: 4px; }
+.qrv-keys { flex-wrap: wrap; gap: 6px 14px; }   /* the debrief's key hints (.dbf-kbd, hidden on phones), on more than one line here */
+.qrv-list { display: grid; gap: 8px; }
+.qrv-none { padding: 18px; text-align: center; font-size: 13px; color: var(--ta-muted); }
+
+.qrv-ans { border: 1px solid var(--ta-line); border-left-width: 4px; border-radius: var(--ta-r-tile); background: var(--ta-paper); min-width: 0; scroll-margin: 90px; }
+.qrv-ans--right { border-left-color: var(--ta-good-line); }
+.qrv-ans--wrong { border-left-color: var(--ta-bad); }
+.qrv-ans--part { border-left-color: var(--ta-warn); }
+.qrv-ans--tomark { border-left-color: var(--ta-brand-2); border-left-style: dashed; background: var(--ta-tint-2); }
+.qrv-ans--skip { border-left-color: var(--ta-line-2); }
+.qrv-ans--nopts { border-left-color: var(--ta-info-line); }
+.qrv-ans--cur { box-shadow: var(--ta-focus); border-color: var(--ta-brand-line); }
+.qrv-ans--in .qrv-ans__body { animation: ta-open 0.2s ease-out backwards; }
+.qrv-ans--flash .qrv-ans__st { animation: ta-pop 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.qrv-ans__hd { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 14px; align-items: center; gap: 4px 12px; padding: 10px 12px; border: 0; border-radius: var(--ta-r-tile); background: none; text-align: left; color: inherit; cursor: pointer; font: inherit; }
+.qrv-ans__hd:hover { background: var(--ta-paper-2); }
+.qrv-ans--tomark .qrv-ans__hd:hover { background: var(--ta-tint); }
+.qrv-ans__n { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ta-paper-3); color: var(--ta-ink-2); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.qrv-ans__q { min-width: 0; display: grid; gap: 1px; }
+.qrv-ans__q b { font-size: 14px; line-height: 1.35; color: var(--ta-ink); overflow-wrap: anywhere; }
+.qrv-ans__q small { font-size: 11.5px; color: var(--ta-muted); }
+.qrv-ans:not(.qrv-ans--open) .qrv-ans__q b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ta-ink-2); }
+.qrv-ans__chev { font-size: 11px; color: var(--ta-faint); }
+.qrv-ans--open .qrv-ans__chev { transform: rotate(180deg); }
+.qrv-ans__body { display: grid; gap: 10px; padding: 0 14px 14px 52px; min-width: 0; }
+@media (max-width: 768px) {
+  .qrv-ans__hd { grid-template-columns: 26px minmax(0, 1fr) 12px; grid-template-areas: "n q chev" "n st st"; }
+  .qrv-ans__n { grid-area: n; align-self: start; }
+  .qrv-ans__q { grid-area: q; }
+  .qrv-ans__st { grid-area: st; }
+  .qrv-ans__chev { grid-area: chev; align-self: start; margin-top: 6px; }
+  .qrv-ans__body { padding: 0 12px 14px; }
+}
+
+/* written: what they wrote, beside what a good answer says (side by side from 1100px) */
+.qrv-two { display: grid; gap: 10px; }
+@media (min-width: 1100px) { .qrv-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.qrv-said { gap: 5px; padding: 10px 12px; }
+.qrv-said .qx-answer { margin: 0; overflow-wrap: anywhere; }
+.qrv-said--key { background: var(--ta-good-wash); border-color: var(--ta-good-line); border-style: dashed; }
+.qrv-said--key .qx-answer { color: var(--ta-good-ink); font-size: 13px; }
+.qrv-said__none { color: var(--ta-muted); font-style: italic; font-size: 13px; }
+
+/* last time (a retake) */
+/* the box = the shared .ta-note.ta-note--dashed (29 Nov 2026, Fable fix: this file's copy is gone); only its three lines stacked
+   (the heading, the answer with its pill, the comment) are its own */
+.qrv-last { display: grid; gap: 5px; }
+.qrv-last__r { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; font-size: 13px; color: var(--ta-ink-2); overflow-wrap: anywhere; }
+
+/* the mark: one press */
+.qrv-mark { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qrv-mk { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1.5px solid var(--ta-line); border-radius: var(--ta-r-control); background: var(--ta-paper); color: var(--ta-ink-2); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.qrv-mk:hover { border-color: var(--ta-line-2); background: var(--ta-paper-2); }
+.qrv-mk b { font-size: 11.5px; font-weight: 800; color: var(--ta-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qrv-mk--right.qrv-mk--on { border-color: var(--ta-good); background: var(--ta-good-bg); color: var(--ta-good-ink); }
+.qrv-mk--part.qrv-mk--on { border-color: var(--ta-warn); background: var(--ta-warn-bg); color: var(--ta-warn-ink); }
+.qrv-mk--wrong.qrv-mk--on { border-color: var(--ta-bad); background: var(--ta-bad-bg); color: var(--ta-bad-ink); }
+.qrv-mk--on b { color: inherit; }
+.qrv-mk:focus-visible { outline: 2px solid var(--ta-focus-outline); outline-offset: 2px; }
+.qrv-step .ta-stepper__n { min-width: 22px; text-align: center; }
+.qrv-mark__hint { font-size: 12px; color: var(--ta-accent); font-weight: 600; }   /* --ta-accent: the brand blue by day (= --ta-brand-2), swapped at night (brand-2 read 2.04 : 1 there; 29 Nov 2026 Fable fix) */
+.qrv-mark--auto { justify-content: space-between; }
+.qrv-undo { font-size: 12.5px; }
+.qrv-addc { justify-self: start; font-size: 12.5px; }
+.qrv-cmtbox { margin: 0; }
+.qrv-cmt { min-height: 64px; }
+@media (max-width: 768px) {
+  .qrv-mk { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 10px; }
+  .qrv-mark__hint { flex-basis: 100%; }
+  .qrv-addc, .qrv-undo, .qrv-mark--auto .ta-link { min-height: 44px; }
+  .qrv-mark { scroll-margin-bottom: 96px; }   /* "Next to mark" brings the buttons above the phone's bottom bar (qreview.js scrollTo) */
+}
+
+/* ═════ 4. the rail: the score, the notes, the decision ═════ */
+.qrv-score { gap: 10px; }
+.qrv-score__top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.qrv-score__n { font-size: 15px; color: var(--ta-muted); font-weight: 600; }
+.qrv-score__n b { font-size: 34px; line-height: 1; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.qrv-score__n--words { font-size: 17px; font-weight: 800; color: var(--ta-ink); }
+.qrv-score__pct { font-size: 20px; font-weight: 800; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; }
+.qrv-meter { position: relative; overflow: visible; }   /* 10px high: .ta-meter--lg */
+.qrv-meter .ta-meter__bar { transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.qrv-meter__pass { position: absolute; top: -4px; bottom: -4px; left: var(--p, 80%); width: 2px; border-radius: var(--ta-r-pill); background: var(--ta-ink); }
+.qrv-score__p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.qrv-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.qrv-split > div { padding: 8px 10px; border-radius: var(--ta-r-control); background: var(--ta-paper-2); border: 1px solid var(--ta-line); min-width: 0; }
+.qrv-split dd { margin: 2px 0 0; font-size: 15px; font-weight: 800; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.qrv-split dd small { display: block; font-size: 11.5px; font-weight: 500; color: var(--ta-muted); }
+.qrv-notes { min-height: 96px; }
+
+.qrv-dec { gap: 12px; scroll-margin: 90px; }
+.qrv-dec__in, .qrv-dec__fx { display: grid; gap: 12px; min-width: 0; }
+.qrv-choices { display: grid; gap: 8px; }
+.qrv-choice .ta-opt__t { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }   /* the size: ta-base's .ta-opt--lg */
+/* Passed / Not passed chosen: ta-base's .ta-opt--good / .ta-opt--bad (qrv-choice--<k> stays on the button as a hook only);
+   unavailable while answers wait to be marked: ta-base's .ta-opt[disabled] (29 Nov 2026 Fable fix: the page's own copy is gone) */
+.qrv-neither { justify-self: start; font-size: 12.5px; }
+.qrv-neither:disabled { color: var(--ta-faint); }
+.qrv-rec { min-height: 46px; }   /* its label wraps: .ta-btn--wrap */
+.qrv-sure .ta-btn { flex: none; }
+.qrv-hist small { display: block; color: var(--ta-muted); font-size: 11.5px; }
+.qrv-hist .cj-hist__row > i { width: 14px; flex: none; text-align: center; color: var(--ta-faint); }
+
+/* just recorded, and what happens now */
+.qrv-done { gap: 12px; border-color: var(--ta-good-line); scroll-margin: 90px; }
+.qrv-done--in { animation: ta-pop 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.qrv-done--in .qrv-done__seal { animation: ta-pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) 0.12s backwards; }
+.qrv-done__hd { display: flex; align-items: center; gap: 12px; }
+.qrv-done__hd h3 { font-size: 16px; }   /* its line under = .qrv-head__nm p's rule (section 2; one rule for both since 29 Nov 2026) */
+.qrv-done__seal { flex: none; width: 46px; height: 46px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; color: var(--mc-on); }
+.qrv-done__seal--ok { background: var(--ta-grad-good); }
+.qrv-done__seal--no { background: var(--ta-grad-bad); }
+.qrv-done__acts { display: grid; gap: 8px; }
+
+/* phones: the score and the next step in the bar; the sheet */
+.qrv-bar__sc { flex: none; display: grid; font-size: 13px; color: var(--ta-muted); line-height: 1.2; margin-right: 2px; }
+.qrv-bar__sc b { font-size: 18px; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.qrv-bar__sc small { font-size: 11.5px; font-weight: 700; color: var(--ta-ink-2); }
+.qrv-bar .ta-btn { white-space: nowrap; }
+
+/* loading */
+.qrv-skel-h { display: block; height: 22px; width: 55%; border-radius: var(--ta-r-sm); }
+.qrv-skel-l { display: block; height: 14px; width: 80%; border-radius: var(--ta-r-sm); }
+
+/* the student's view (a dialog) and the reminder's list */
+.qrv-pv { display: grid; gap: 8px; }
+.qrv-pv__r { gap: 5px; justify-items: start; font-size: 13px; color: var(--ta-ink-2); }
+.qrv-pv__r > b { color: var(--ta-ink); line-height: 1.35; overflow-wrap: anywhere; }
+.qrv-pv__r .bkg-quote { justify-self: stretch; }
+.qrv-pv__a { overflow-wrap: anywhere; }
+.qrv-pv__notes { display: grid; gap: 6px; }
+
+/* ═════ 5. "Before their next lesson" ═════ */
+/* the card, its head and title are ta-base's .ta-ready / .ta-ready--page / .ta-ready--done; below: the groups and the rows */
+.qrv-rd__grp { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--ta-line); }
+.qrv-rd__gs { font-size: 12px; color: var(--ta-faint); }
+.qrv-rd__r { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; padding: 4px 0; border-radius: var(--ta-r-control); }
+.qrv-rd__t { display: grid; gap: 2px; min-width: 0; }
+.qrv-rd__t b { font-size: 14px; color: var(--ta-ink); overflow-wrap: anywhere; }
+.qrv-rd__t small { font-size: 12px; color: var(--ta-muted); }
+.qrv-rd__done { display: grid; justify-items: end; font-size: 12px; font-weight: 700; color: var(--ta-good-ink); text-align: right; }
+.qrv-rd__done i { margin-right: 4px; }
+.qrv-rd__done small { font-weight: 500; color: var(--ta-muted); }
+@media (max-width: 768px) {
+  .qrv-rd__r { grid-template-columns: 34px minmax(0, 1fr); grid-template-areas: "ic t" "ic st" "act act"; padding: 6px 0 10px; }
+  .qrv-rd__r > .ta-ic { grid-area: ic; align-self: start; }
+  .qrv-rd__t { grid-area: t; }
+  .qrv-rd__st { grid-area: st; }
+  .qrv-rd__act { grid-area: act; }
+  .qrv-rd__act:empty { display: none; }
+  .qrv-rd__act .ta-btn { width: 100%; justify-content: center; min-height: 44px; }
+  .qrv-rd__done { justify-items: start; text-align: left; }
+}
+
+/* ═════ 6. "Before this lesson", in sentences (the brief's block; rows = .prs-r) ═════ */
+.qrv-pp { display: grid; gap: 12px; min-width: 0; }
+.qrv-pp__all { justify-self: start; }
+.qrv-pp__g { display: grid; gap: 2px; padding-top: 6px; border-top: 1px solid var(--ta-line); min-width: 0; }
+.qrv-pp__g > .ta-sec-k { padding: 4px 0 2px; }
+.qrv-pp__m { width: 100%; max-width: 260px; }
+.qrv-pp__rem { font-size: 12px; font-weight: 700; color: var(--ta-good-ink); }
+.qrv-pp__rem i { margin-right: 4px; }
+.qrv-pp__none { margin: 4px 0 6px; }
+.qrv-pp__fold { justify-self: start; margin: 6px 0; font-size: 12.5px; }
+.qrv-pp__honest { display: flex; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--ta-line); font-size: 12px; line-height: 1.5; color: var(--ta-muted); }
+.qrv-pp__honest i { margin-top: 2px; flex: none; color: var(--ta-faint); }
+.qrv-away { font-weight: 700; }
+@media (max-width: 768px) {
+  .qrv-pp__all { justify-self: stretch; justify-content: center; min-height: 44px; }
+  .qrv-pp__fold { min-height: 44px; }
+}
+
+/* ═════ motion off ═════ */
+@media (prefers-reduced-motion: reduce) {
+  .qrv-ans--in .qrv-ans__body, .qrv-ans--flash .qrv-ans__st, .qrv-done--in, .qrv-done--in .qrv-done__seal { animation: none; }
+  .qrv-meter .ta-meter__bar { transition: none; }
+}
+
+/* ═════ 7. the joins: a row of another page that opens a review (Courses › Answers) ═════ */
+button.qrv-rowbtn { width: 100%; margin: 0; border-right: 0; border-bottom: 0; border-left: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }   /* the row's top line is .crs-rows__r's own */
+button.qrv-rowbtn:hover:not(:disabled) { background: var(--ta-paper-2); }
+button.qrv-rowbtn:disabled { cursor: default; }
+.qrv-rowbtn .crs-pk__txt .ta-pill { justify-self: start; margin-top: 3px; }
+/* the student's record: before their next lesson, in short */
+.qrv-sum { gap: 8px; }

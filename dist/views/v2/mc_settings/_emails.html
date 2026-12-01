@@ -1,0 +1,114 @@
+<!-- Settings › Emails sent: ONE panel (<cst-emails where="row | page">), in the setting's row and as the tab.
+     Design: mockups/manage-club/settings-emails.js (panel, row, whoCard, upcoming, whyCard). CstEmailsController as ml. -->
+<div class="cst-pane cst-ml" ng-class="'cst-pane--' + ml.where">
+
+  <div class="cst-pane__hd" ng-if="ml.where === 'row'"><span><b>Did it arrive?</b><small>Look for a person, an address or a subject. Each e-mail opens to what happened and what to do next.</small></span>
+    <button type="button" class="ta-btn ta-btn--sm" ng-click="ml.asPage()" no-busy-guard><i class="fas fa-expand-alt"></i>Open as a page</button></div>
+
+  <section class="ta-list" ng-if="ml.loading" aria-busy="true"><mc-skel n="8"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="ml.err" role="alert"><i class="fas fa-exclamation-circle"></i><div><b>The e-mails didn’t load.</b> {{ ml.err.text }}
+    <div class="mc-rowline mc-gap-t" ng-if="ml.err.retry"><button type="button" class="ta-btn ta-btn--sm" ng-click="ml.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></div></div>
+
+  <div class="cst-ml__cols" ng-if="ml.d && !ml.err">
+    <div class="cst-ml__main">
+      <div class="ta-note ta-note--warn" ng-if="ml.d.test"><i class="fas fa-flask"></i><div><b>This is ToAviate’s test system.</b> No e-mail leaves it: each is kept here as it would have gone, marked “Logged only”.</div></div>
+      <div class="ta-note ta-note--info" ng-if="!ml.d.test && !ml.d.tracking.on"><i class="fas fa-info-circle"></i><div><b>Delivery is not tracked yet.</b> “Sent” means the e-mail was handed to the mail service. Whether each one then arrived shows here once ToAviate has switched the delivery feed on.</div></div>
+      <div class="ta-note ta-note--info" ng-if="ml.scope === 'money'"><i class="fas fa-pound-sign"></i><div>You see the e-mails about money: invoices, payments and direct debits.</div></div>
+
+      <!-- the search first -->
+      <section class="cst-mlfind" role="search"><label class="ta-search cst-find__box"><i class="fas fa-search"></i><input type="search" id="cst-ml-q-{{ ml.where }}" placeholder="A member, an address or a subject" ng-model="ml.f.q" ng-change="ml.typed()" aria-label="Look for an e-mail" autocomplete="off"></label>
+        <div class="cst-find__try"><span>People ask about</span><button type="button" class="ta-chip" ng-repeat="w in ml.TRY" ng-class="{'ta-chip--on': ml.tryOn(w)}" ng-click="ml.find(w)" no-busy-guard>{{ w }}</button></div></section>
+      <div class="cst-mlbar"><div class="ta-seg cst-mlper" style="--seg-n:3" role="radiogroup" aria-label="Which days"><button type="button" class="ta-seg__opt" ng-repeat="p in ml.PERIODS" ng-class="{'ta-seg__opt--on': ml.f.period === p[0]}" role="radio" aria-checked="{{ ml.f.period === p[0] ? 'true' : 'false' }}" ng-click="ml.setPeriod(p[0])" no-busy-guard>{{ p[1] }}</button></div>
+        <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="ml.filtered" ng-click="ml.clear()" no-busy-guard><i class="fas fa-times"></i>Show everything</button></div>
+
+      <!-- the person a search is about -->
+      <section class="ta-card cst-mlwho" ng-if="ml.person" ng-class="{'cst-mlwho--bad': ml.person.bad}">
+        <div class="cst-mlwho__hd"><span class="ta-av" ng-if="ml.person.ins">{{ ml.person.initials }}</span><span class="ta-av ta-av--member" ng-if="!ml.person.ins"><i class="fas fa-user"></i></span><span><b>{{ ml.person.name }}</b><small>{{ ml.person.email }}</small></span><span class="ta-pill" ng-class="'ta-pill--' + ml.person.pill[0]">{{ ml.person.pill[1] }}</span></div>
+        <p class="cst-mlwho__sum">{{ ml.person.sum }}</p>
+        <ul class="cst-mlwho__prefs"><li ng-repeat="x in ml.person.prefs"><span class="ta-pill" ng-class="'ta-pill--' + x.tone">{{ x.words }}</span><small ng-if="x.since">{{ x.since }}</small></li>
+          <li><small>{{ ml.person.first }} changes these on My Account; an admin on {{ ml.person.first }}’s page; only ToAviate staff switch off every e-mail for a member.</small></li></ul>
+        <div class="cst-join"><span class="cst-join__k"><i class="fas fa-map-signs"></i>Also shown on {{ ml.person.first }}’s own page · Ops → Members → {{ ml.person.name }}</span>
+          <span class="cst-join__row"><span class="ta-ic ta-ic--sm"><i class="fas fa-inbox"></i></span><span><b>Last e-mails</b><span ng-if="ml.person.last"> · {{ ml.person.last }}</span><small>{{ ml.person.lastNote }}</small></span>
+            <button type="button" class="ta-link" ng-click="ml.memberPage(ml.person.memberId)" no-busy-guard>Open {{ ml.person.first }}’s page</button></span></div>
+      </section>
+
+      <mc-tiles items="ml.tiles" cls="{{ ml.tilesCls }}" on-act="ml.tileAct(item)"></mc-tiles>
+
+      <div class="ta-chips cst-mlkinds" role="group" aria-label="Kinds of e-mail"><button type="button" class="ta-chip" ng-repeat="k in ml.kinds track by k.k" ng-class="{'ta-chip--on': ml.f.kind === k.k}" ng-click="ml.setKind(k.k)" no-busy-guard><i class="fas {{ k.ic }}" ng-if="k.ic"></i>{{ k.t }}<span class="ta-chip__n">{{ k.n }}</span></button></div>
+
+      <!-- the e-mails, by day -->
+      <section class="ta-list cst-list cst-mllist" ng-if="ml.rows.length" aria-label="E-mails" ng-class="{'cst-mllist--busy': ml.busy}">
+        <div class="cst-inc" ng-repeat="g in ml.groups track by g.day">
+          <div class="ta-group cst-mlday"><span><i class="fas fa-calendar-day"></i>{{ g.head }}</span><span>{{ g.n }}</span></div>
+          <div class="cst-mlr" ng-repeat="r in g.rows track by r.id" ng-class="{'cst-mlr--open': ml.open === r.id, 'cst-mlr--new': r.fresh}" id="mlr-{{ ml.where }}-{{ r.id }}">
+            <button type="button" class="cst-mlr__main" ng-click="ml.toggle(r)" aria-expanded="{{ ml.open === r.id ? 'true' : 'false' }}" no-busy-guard><span class="cst-mlr__when">{{ r.at }}</span>
+              <span class="ta-av" ng-if="r.ins">{{ r.initials }}</span><span class="ta-av ta-av--member" ng-if="!r.ins"><i class="fas" ng-class="r.known ? 'fa-user' : 'fa-inbox'"></i></span>
+              <span class="cst-mlr__who"><b>{{ r.name }}</b><small><span class="cst-mlr__doubt" ng-if="r.doubt"><i class="fas fa-exclamation-circle" aria-hidden="true"></i>Possibly incorrect · </span>{{ r.email }}</small></span>
+              <span class="cst-mlr__what"><span class="cst-mlr__subj">{{ r.subject }}</span><span class="cst-mlr__kind"><i class="fas {{ r.kindIc }}"></i>{{ r.kindWords }}<span ng-if="r.again"> · sent again</span></span></span>
+              <span class="ta-pill" ng-class="'ta-pill--' + r.tone">{{ r.status }}</span><i class="fas fa-chevron-down cst-mlr__chev" aria-hidden="true"></i></button>
+
+            <div class="cst-mlr__body" ng-if="ml.open === r.id" ng-class="{'cst-mlr__body--in': ml.entered === r.id}">
+              <div class="cst-mlr__wait" ng-if="ml.det[r.id].loading" aria-busy="true"><span class="ta-skel cst-skel__l"></span><span class="ta-skel cst-skel__l cst-skel__l--s"></span></div>
+              <div class="ta-note ta-note--bad" ng-if="ml.det[r.id].err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ ml.det[r.id].err }}</div></div>
+              <div class="cst-inc" ng-if="ml.det[r.id].id">
+                <div class="cst-mlr__cols"><div class="cst-mlr__facts">
+                    <dl class="mc-kv cst-mlr__kv"><div><dt>To</dt><dd>{{ ml.det[r.id].to.name }}<span class="mc-kv__s">{{ ml.det[r.id].to.email || 'no address' }}<span ng-if="ml.det[r.id].to.current"> · now {{ ml.det[r.id].to.current }}</span></span></dd></div>
+                      <div><dt>When</dt><dd>{{ ml.det[r.id].when }}</dd></div><div><dt>What</dt><dd>{{ ml.det[r.id].kindWords }}<span class="mc-kv__s">{{ ml.det[r.id].subject }}</span></dd></div><div><dt>How it was sent</dt><dd>{{ ml.det[r.id].how }}</dd></div></dl>
+                    <div class="ta-note cst-mlr__next" ng-class="ml.det[r.id].story.tone ? 'ta-note--' + ml.det[r.id].story.tone : ''"><i class="fas {{ ml.det[r.id].story.icon }}"></i><div><b>{{ ml.det[r.id].status }}.</b> {{ ml.det[r.id].story.text }}
+                        <div class="mc-rowline mc-gap-t" ng-if="ml.det[r.id].story.btns.length"><button type="button" class="ta-btn ta-btn--sm" ng-repeat="b in ml.det[r.id].story.btns" ng-click="ml.memberPage(ml.det[r.id].to.member_id)" no-busy-guard><i class="fas" ng-class="b.k === 'correct' ? 'fa-user-edit' : 'fa-user'"></i>{{ b.label }}</button></div></div></div>
+                  </div>
+                  <div class="ta-note" ng-if="ml.det[r.id].locked"><i class="fas fa-lock"></i><div>Only admins and super admins read what an e-mail said. You can see who it went to, when, and whether it arrived.</div></div>
+                  <figure class="cst-paper cst-paper--mail" ng-if="!ml.det[r.id].locked"><div class="cst-paper__hd"><span><b>From</b>{{ ml.det[r.id].text.from }}</span><span><b>To</b>{{ ml.det[r.id].text.to || 'no address' }}</span><span><b>Subject</b>{{ ml.det[r.id].text.subject }}</span></div>
+                    <div class="cst-paper__body"><h4 ng-if="ml.det[r.id].text.title">{{ ml.det[r.id].text.title }}</h4><p ng-repeat="l in ml.det[r.id].text.lines track by $index">{{ l }}</p>
+                      <span class="cst-paper__btn" ng-if="ml.det[r.id].text.button" ng-class="{'cst-paper__btn--hid': ml.det[r.id].text.button_hidden}">{{ ml.det[r.id].text.button }}</span></div>
+                    <figcaption ng-if="ml.det[r.id].text.files.length"><i class="fas fa-paperclip"></i>{{ ml.det[r.id].text.files.join(' · ') }}</figcaption></figure>
+                </div>
+                <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn ta-btn--sm" ng-click="ml.everyTo(r)" no-busy-guard><i class="fas fa-search"></i>Every e-mail to {{ ml.det[r.id].first }}</button>
+                  <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="ml.det[r.id].canAgain" ng-click="ml.again(r)" no-busy-guard><i class="fas fa-redo"></i>Send it again</button>
+                  <span class="cst-foot__hint" ng-if="!ml.det[r.id].canAgain && ml.det[r.id].hint"><i class="fas fa-info-circle"></i>{{ ml.det[r.id].hint }}</span>
+                  <span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="ml.toggle(r)" no-busy-guard>Close</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="cst-mlmore" ng-if="ml.rows.length"><span class="ta-muted">{{ ml.showing }}</span><button type="button" class="ta-btn ta-btn--sm" ng-if="ml.d.more" ng-click="ml.more()" ng-disabled="ml.moreBusy" no-busy-guard><i class="fas" ng-class="ml.moreBusy ? 'fa-circle-notch fa-spin' : 'fa-chevron-down'"></i>Show 20 more</button></div>
+      <section class="ta-list" ng-if="!ml.rows.length && !ml.busy"><mc-empty icon="fa-envelope-open" title="{{ ml.empty.title }}" text="{{ ml.empty.text }}"><button type="button" class="ta-btn" ng-if="ml.f.period !== '30'" ng-click="ml.setPeriod('30')" no-busy-guard><i class="fas fa-calendar-alt"></i>Look over 30 days</button><button type="button" class="ta-btn" ng-if="ml.filtered" ng-click="ml.clear()" no-busy-guard><i class="fas fa-times"></i>Show everything</button></mc-empty></section>
+      <section class="ta-list" ng-if="!ml.rows.length && ml.busy" aria-busy="true"><mc-skel n="4"></mc-skel></section>
+      <div class="mc-rule cst-mlkept"><i class="fas fa-archive"></i><span>E-mails are kept for a year. Sign-in codes, password and account e-mails are never listed for a club.</span></div>
+    </div>
+
+    <!-- beside the list: what goes next, and why someone may not get one -->
+    <aside class="cst-ml__side" ng-if="ml.side">
+      <section class="ta-card cst-mlside"><h3><i class="fas fa-clock"></i>Coming up</h3><p class="ta-hint">Who the next automatic e-mails go to. Worked out now; nothing is sent.</p>
+        <div class="cst-mlup__wait" ng-if="!ml.up.list && !ml.up.err" aria-busy="true"><span class="ta-skel cst-skel__l"></span><span class="ta-skel cst-skel__l"></span><span class="ta-skel cst-skel__l cst-skel__l--s"></span></div>
+        <p class="ta-hint" ng-if="ml.up.err">It could not be worked out just now.</p>
+        <ul class="cst-mlup" ng-if="ml.up.list"><li class="cst-mlup__i" ng-repeat="x in ml.up.list track by x.id" ng-class="{'cst-mlup__i--off': !x.on}">
+            <button type="button" class="cst-mlup__b" ng-click="ml.upToggle(x)" aria-expanded="{{ ml.up.open === x.id ? 'true' : 'false' }}" no-busy-guard><span class="cst-mlup__t"><b>{{ x.head }}</b>{{ x.name }}</span><span class="cst-mlup__n">{{ x.n }}</span><i class="fas" ng-class="ml.up.open === x.id ? 'fa-chevron-up' : 'fa-chevron-down'"></i></button>
+            <div class="cst-mlup__l" ng-if="ml.up.open === x.id">
+              <span class="ta-hint" ng-if="!x.on">{{ x.note || 'Nothing goes until it is switched on again.' }} <button type="button" class="ta-link" ng-click="ml.jobTimes()" no-busy-guard>When the automatic emails run</button></span>
+              <span class="cst-mlup__p" ng-if="x.on" ng-repeat="p in x.people track by $index"><span>{{ p.name }}</span><span class="ta-pill" ng-class="'ta-pill--' + p.tone">{{ p.words }}</span></span>
+              <span class="ta-hint" ng-if="x.on && !x.people.length">{{ x.note || 'Nobody: nothing is due.' }}</span>
+              <button type="button" class="ta-link" ng-if="x.id === 'rem'" ng-click="ml.reminders()" no-busy-guard>Who is told about what</button></div></li></ul>
+      </section>
+      <section class="ta-card cst-mlside" ng-if="ml.why"><h3><i class="fas fa-question-circle"></i>Why someone may not get one</h3>
+        <ul class="cst-mlwhy"><li ng-repeat="x in ml.why track by $index"><i class="fas {{ x[0] }}"></i><span ng-bind-html="x[1]"></span></li>
+          <li><i class="fas fa-pause-circle"></i><span>A whole kind can be stopped for everyone under <button type="button" class="ta-link" ng-click="ml.jobTimes()" no-busy-guard>When the automatic emails run</button>.</span></li>
+          <li><i class="fas fa-lock"></i><span>These always go, whatever is switched off: invoices and payment notices, answers about a member’s own bookings, and sign-in e-mails (which the club never sees).</span></li></ul>
+        <button type="button" class="ta-btn ta-btn--sm" ng-click="ml.showHeld()" no-busy-guard><i class="fas fa-filter"></i>Show the ones not sent</button></section>
+    </aside>
+  </div>
+
+  <!-- send it again: asks first -->
+  <div class="ta-dlg-scrim" ng-if="ml.dlg" ng-click="ml.scrim($event)">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="cst-ml-dlg-t">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-if="!ml.dlg.run" ng-click="ml.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow">{{ ml.dlg.run ? 'Sending' : ml.dlg.eyebrow }}</div><div class="ta-dlg__title" id="cst-ml-dlg-t">{{ ml.dlg.title }}</div><div class="ta-dlg__sub" ng-if="!ml.dlg.run">{{ ml.dlg.sub }}</div></div>
+      <div class="ta-dlg__body" ng-if="ml.dlg.run"><ta-runway steps="ml.dlg.steps" step="ml.dlg.step"></ta-runway></div>
+      <div class="ta-dlg__body cst-dbody" ng-if="!ml.dlg.run"><mc-delta rows="ml.dlg.rows"></mc-delta>
+        <div class="cst-fx"><span class="ta-sec-k">What it does</span><mc-effects items="ml.dlg.fx"></mc-effects></div>
+        <div class="ta-note ta-note--bad" ng-if="ml.dlg.err" role="alert"><i class="fas fa-exclamation-circle"></i><div>{{ ml.dlg.err }}</div></div></div>
+      <div class="ta-dlg__ft" ng-if="!ml.dlg.run"><button type="button" class="ta-btn" ng-click="ml.closeDlg()" no-busy-guard>Not now</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="ml.confirm()" id="cst-ml-dlg-go" no-busy-guard><i class="fas fa-redo"></i>Send it again</button></div>
+    </div>
+  </div>
+</div>

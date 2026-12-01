@@ -1,0 +1,126 @@
+<!-- Accounting › Xero / QuickBooks / Sage (the mockup's vLink): not connected = the three systems (Sage asks which Sage first);
+     connected = what it is in one line, what is sent, when, tracking, the tax-rate match and the log. Connecting needs the owner's
+     developer keys: until ToAviate has them, `providers.*.set_up` is false and "Connect" says "not set up yet". -->
+<div class="ta-note ta-note--bad" ng-if="vm.linkErr"><i class="fas fa-unlink"></i><div><b>The sign-in did not finish.</b> {{ vm.linkErr }}<div class="mc-rowline mc-gap-t"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.linkErr = null" no-busy-guard>Close</button></div></div></div>
+<section class="ta-card" ng-if="vm.linkBusy"><ta-runway text="Finishing the sign-in…" compact="true"></ta-runway></section>
+
+<!-- ═══════════ NOT CONNECTED ═══════════ -->
+<div class="acx-inc" ng-if="!vm.sys && !vm.linkBusy">
+  <!-- "Which Sage do you have?" -->
+  <section class="ta-card ta-stack acx-sageq" ng-if="vm.sage === 'ask'" ng-class="{'acx-in': vm.enter}" id="acx-sageq" aria-label="Which Sage do you have?">
+    <div class="acx-sys__hd"><span class="acx-node__m acx-node__m--them">S</span><div><h3>Which Sage do you have?</h3><p>People say “we use Sage” for two different things. They work differently, so the answer decides what happens next.</p></div></div>
+    <div class="acx-opts acx-opts--2" role="group" aria-label="Which Sage">
+      <button type="button" class="ta-opt" ng-click="vm.sageGo('fifty')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-desktop"></i></span><span><span class="ta-opt__t">Sage 50</span><span class="ta-opt__s">A program installed on a computer in the office. <b>It reads a file</b>, which Export makes for it.</span></span><i class="fas fa-arrow-right"></i></button>
+      <button type="button" class="ta-opt" ng-click="vm.sageGo('online')" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-globe"></i></span><span><span class="ta-opt__t">Sage Accounting</span><span class="ta-opt__s">You open it in a web browser and sign in. It used to be called Sage One, then Sage Business Cloud Accounting. <b>Not connected yet</b>: for now it gets a plain file.</span></span><i class="fas fa-arrow-right"></i></button>
+    </div>
+    <span class="ta-hint"><i class="fas fa-question-circle"></i> Not sure? If you install updates on a computer, it is Sage 50. If you only ever open a web page, it is Sage Accounting.</span>
+    <button type="button" class="ta-link acx-backall" ng-click="vm.sageGo('')" no-busy-guard><i class="fas fa-arrow-left"></i> All three systems</button>
+  </section>
+  <!-- Sage 50 -->
+  <section class="ta-card ta-stack acx-sageq" ng-if="vm.sage === 'fifty'" ng-class="{'acx-in': vm.enter}" id="acx-sage50a" aria-label="Sage 50">
+    <div class="acx-sys__hd"><span class="acx-node__m acx-node__m--them">S</span><div><h3>Sage 50 reads a file, so there is nothing to connect</h3><p>Sage 50 lives on a computer in your office, and Sage gives other systems no way to send to it over the internet. What works, and works well: ToAviate makes the file in Sage 50’s own columns, and whoever keeps the books imports it.</p></div></div>
+    <ol class="acx-know"><li ng-repeat="r in vm.sage50Know"><span class="acx-step__n">{{ $index + 1 }}</span><span><b>{{ r[0] }}</b><span ng-bind-html="r[1]"></span></span></li></ol>
+    <div class="acx-link__btns"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.full() && !vm.phone" ng-click="vm.exFmt('sage')" ng-disabled="!vm.setUp()" no-busy-guard><i class="fas fa-file-export"></i>Export for Sage 50</button><button type="button" class="ta-btn" ng-click="vm.sageGo('online')" no-busy-guard>It is Sage Accounting after all</button></div>
+    <span class="ta-hint" ng-if="vm.full() && !vm.setUp()">There is nothing to export until what you sell has a code. <button type="button" class="ta-link" ng-click="vm.go('books')" no-busy-guard>Set the books up</button></span>
+    <div class="mc-rule" ng-if="!vm.full()"><i class="fas fa-user-lock"></i><span>Accounting staff, admins and super admins make the export.</span></div>
+    <button type="button" class="ta-link acx-backall" ng-click="vm.sageGo('')" no-busy-guard><i class="fas fa-arrow-left"></i> All three systems</button>
+  </section>
+  <div class="ta-actionbar" ng-if="vm.sage === 'fifty' && vm.phone && vm.full()"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.exFmt('sage')" ng-disabled="!vm.setUp()" no-busy-guard><i class="fas fa-file-export"></i>Export for Sage 50</button></div>
+  <!-- Sage Accounting, for now: planned, not connected -->
+  <section class="ta-card ta-stack acx-sageq" ng-if="vm.sage === 'online'" ng-class="{'acx-in': vm.enter}" id="acx-sageon" aria-label="Sage Accounting">
+    <div class="acx-sys__hd"><span class="acx-node__m acx-node__m--them">S</span><div><h3>Sage Accounting is not connected yet: it is planned</h3><p>ToAviate will send the books to Sage Accounting by itself, the way it does to Xero and QuickBooks, but that is not built yet and has no date. What works today is a file, and nothing is lost by starting that way.</p></div></div>
+    <ol class="acx-know"><li ng-repeat="r in vm.sageOnKnow"><span class="acx-step__n">{{ $index + 1 }}</span><span><b>{{ r[0] }}</b><span>{{ r[1] }}</span></span></li></ol>
+    <div class="acx-link__btns"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.full() && !vm.phone" ng-click="vm.exFmt('csv')" ng-disabled="!vm.setUp()" no-busy-guard><i class="fas fa-file-export"></i>Export a plain spreadsheet</button><button type="button" class="ta-btn" ng-click="vm.sageGo('fifty')" no-busy-guard>It is Sage 50 after all</button></div>
+    <span class="ta-hint" ng-if="vm.full() && !vm.setUp()">There is nothing to export until what you sell has a code. <button type="button" class="ta-link" ng-click="vm.go('books')" no-busy-guard>Set the books up</button></span>
+    <div class="mc-rule" ng-if="!vm.full()"><i class="fas fa-user-lock"></i><span>Accounting staff, admins and super admins make the export.</span></div>
+    <button type="button" class="ta-link acx-backall" ng-click="vm.sageGo('')" no-busy-guard><i class="fas fa-arrow-left"></i> All three systems</button>
+  </section>
+  <div class="ta-actionbar" ng-if="vm.sage === 'online' && vm.phone && vm.full()"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.exFmt('csv')" ng-disabled="!vm.setUp()" no-busy-guard><i class="fas fa-file-export"></i>Export a plain spreadsheet</button></div>
+
+  <!-- the three systems -->
+  <div class="acx-inc" ng-if="!vm.sage">
+    <div class="ta-note ta-note--info" ng-if="vm.pending && vm.pending.tenants && vm.pending.tenants.length"><i class="fas fa-plug"></i><div><b>Signed in to {{ vm.pending.name }}.</b> Two things are left to choose before anything is sent.<div class="mc-rowline mc-gap-t" ng-if="vm.sup()"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.finishPending()" no-busy-guard>Finish connecting {{ vm.pending.name }}</button></div></div></div>
+    <section class="ta-card acx-link">
+      <div class="acx-flow" aria-hidden="true"><div class="acx-node"><span class="acx-node__m"><i class="fas fa-paper-plane"></i></span><b>ToAviate</b><span>{{ vm.clubTitle }}</span></div><div class="acx-wire acx-wire--off"><span class="acx-wire__st"><span class="ta-pill ta-pill--muted"><i class="fas fa-unlink"></i>Not connected</span></span></div><div class="acx-node"><span class="acx-node__m acx-node__m--them"><i class="fas fa-question"></i></span><b>Your accounts</b><span>Not connected</span></div></div>
+      <div class="acx-link__txt"><h3>Let the books send themselves</h3><p>Connect Xero or QuickBooks and every invoice, credit note and payment arrives there with its code and its VAT, without anyone exporting anything. <b>One system at a time.</b> Sage gets a file instead. Until then, Export makes the same thing as a file.</p></div>
+    </section>
+    <div class="acx-systems">
+      <section class="ta-card acx-sys" ng-repeat="k in ['xero', 'quickbooks']">
+        <div class="acx-sys__hd"><span class="acx-node__m acx-node__m--them">{{ vm.W.SYS[k].mark }}</span><div><h3>{{ vm.W.SYS[k].full }}</h3><p>Choose the {{ vm.W.SYS[k].org }}, match your codes once, and it runs by itself.</p></div></div>
+        <mc-effects items="vm.sysEff[k]"></mc-effects>
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.sup()" ng-click="vm.connect(k)" ng-disabled="!vm.setUp() || !vm.providerReady(k)" no-busy-guard><i class="fas fa-plug"></i>Connect {{ vm.W.SYS[k].n }}</button>
+        <span class="ta-hint" ng-if="vm.sup() && !vm.providerReady(k)"><i class="fas fa-tools"></i> <b>Not set up yet.</b> ToAviate is still finishing its side of the {{ vm.W.SYS[k].n }} connection. Until then, Export makes the same thing as a file.</span>
+        <span class="ta-hint" ng-if="vm.sup() && vm.providerReady(k) && !vm.setUp()">Give what you sell a code first, on the Codes tab or by using the standard set. <button type="button" class="ta-link" ng-click="vm.go('codes')" no-busy-guard>Open Codes</button></span>
+        <div class="mc-rule acx-locked" ng-if="!vm.sup()"><i class="fas fa-user-lock"></i><span>Connecting is for club super admins: it lets ToAviate write into the club’s accounts.</span></div>
+      </section>
+      <section class="ta-card acx-sys">
+        <div class="acx-sys__hd"><span class="acx-node__m acx-node__m--them">S</span><div><h3>Sage</h3><p>Two different things are called Sage, so one question comes first.</p></div></div>
+        <mc-effects items="vm.sageEff"></mc-effects>
+        <button type="button" class="ta-btn" ng-click="vm.sageGo('ask')" no-busy-guard><i class="fas fa-question-circle"></i>Which Sage do you have?</button>
+      </section>
+    </div>
+    <section class="ta-card"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>Another system, or a spreadsheet</h3><p>There is nothing to connect: Export makes a plain file with every column spelt out, which any system or spreadsheet can read, and keeps a history of each one.</p></div><button type="button" class="ta-btn" ng-click="vm.go('export')" no-busy-guard><i class="fas fa-file-export"></i>Open Export</button></div></section>
+  </div>
+</div>
+
+<!-- ═══════════ CONNECTED ═══════════ -->
+<div class="acx-inc" ng-if="vm.sys && vm.Lk">
+  <section class="ta-card acx-link" ng-class="{'acx-flash': vm.flash === 'link'}">
+    <div class="acx-flow" aria-hidden="true"><div class="acx-node"><span class="acx-node__m"><i class="fas fa-paper-plane"></i></span><b>ToAviate</b><span>{{ vm.clubTitle }}</span></div><div class="acx-wire acx-wire--{{ vm.Lk.wire }}"><span class="acx-wire__st"><span class="ta-pill ta-pill--{{ vm.Lk.pill.tone }}"><i class="fas {{ vm.Lk.pill.ic }}"></i>{{ vm.Lk.pill.words }}</span></span></div><div class="acx-node"><span class="acx-node__m acx-node__m--them">{{ vm.sys.mark }}</span><b>{{ vm.sys.n }}</b><span>{{ vm.Lk.tenant }}</span></div></div>
+    <div class="acx-link__txt"><h3>Connected to {{ vm.Lk.tenant }}</h3><p ng-bind-html="vm.linkLine()"></p>
+      <div class="acx-link__btns">
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.expired && vm.sup()" ng-click="vm.resign()"><i class="fas fa-sign-in-alt"></i>Sign in to {{ vm.sys.n }} again</button>
+        <button type="button" class="ta-btn" ng-if="!vm.expired && vm.full()" ng-click="vm.pauseAsk()" no-busy-guard><i class="fas {{ vm.conn.connection.paused_at ? 'fa-play' : 'fa-pause' }}"></i>{{ vm.conn.connection.paused_at ? 'Resume sending' : 'Pause' }}</button>
+        <button type="button" class="ta-btn ta-btn--danger-line" ng-if="vm.sup()" ng-click="vm.discAsk()" no-busy-guard><i class="fas fa-unlink"></i>Disconnect</button>
+      </div>
+      <div class="mc-rule" ng-if="!vm.sup()"><i class="fas fa-user-lock"></i><span>{{ vm.full() ? 'Disconnecting, and signing in again, are for club super admins.' : 'Accounting staff, admins and super admins look after the connection.' }}</span></div>
+    </div>
+  </section>
+  <mc-tiles items="vm.Lk.tiles" cls="mc-tiles--4 acx-tiles{{ vm.enter ? ' acx-in' : '' }}" on-act="vm.linkTile(item)"></mc-tiles>
+  <div class="acx-cgrid">
+    <div class="ta-stack">
+      <section class="ta-card ta-stack" aria-label="What is sent"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>What is sent</h3><p>Each switch saves as you flip it. Switching one off stops new ones going: it takes nothing back out of {{ vm.sys.n }}.</p></div><span class="mc-saved" ng-if="vm.savedAt"><i class="fas fa-check"></i>Saved</span></div>
+        <div class="mc-switches">
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.L.send.inv" ng-change="vm.sendFlip('inv')" ng-disabled="!vm.full()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Invoices</span><span class="ta-toggle__s">Line by line, with code, VAT and {{ vm.sys.track }}.</span></span><span class="ta-switch"></span></label>
+          <div class="acx-maprow" ng-if="vm.L.send.inv"><span><b>They arrive as</b><small>“{{ vm.sys.approved }}” counts in {{ vm.sys.n }}’s figures at once; “{{ vm.sys.draft }}” waits for someone to approve each one there.</small></span><i class="fas fa-arrow-right"></i>
+            <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="Invoices arrive as"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.L.invoice_as !== 'draft'}" role="radio" aria-checked="{{ vm.L.invoice_as !== 'draft' ? 'true' : 'false' }}" ng-click="vm.invAs('approved')" ng-disabled="!vm.full()">{{ vm.sys.approved }}</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.L.invoice_as === 'draft'}" role="radio" aria-checked="{{ vm.L.invoice_as === 'draft' ? 'true' : 'false' }}" ng-click="vm.invAs('draft')" ng-disabled="!vm.full()">{{ vm.sys.draft }}</button></div></div>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.L.send.cn" ng-change="vm.sendFlip('cn')" ng-disabled="!vm.full()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Credit notes</span><span class="ta-toggle__s">A corrected flight, a refund, or an invoice voided after it was sent.</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.L.send.pay" ng-change="vm.sendFlip('pay')" ng-disabled="!vm.full()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Payments and refunds</span><span class="ta-toggle__s">Each against its invoice, into the account for that way of paying.</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.L.send.credit" ng-change="vm.sendFlip('credit')" ng-disabled="!vm.full()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Money paid in ahead</span><span class="ta-toggle__s">A member’s credit, as money held for them until an invoice uses it.</span></span><span class="ta-switch"></span></label>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.L.send.payout" disabled><span class="ta-toggle__txt"><span class="ta-toggle__t">Payouts and fees</span><span class="ta-toggle__s">The transfer from Stripe or GoCardless to the bank, and the fees taken on the way, so the bank line matches.</span></span><span class="ta-switch"></span></label>
+          <span class="acx-later" ng-if="!vm.conn.connection.payouts_built">Not sent yet: ToAviate is still building this part.</span>
+          <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.L.send.contacts" ng-change="vm.sendFlip('contacts')" ng-disabled="!vm.full()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Contacts</span><span class="ta-toggle__s">A member becomes a contact when first invoiced, matched by email, then by name. Nobody is ever removed.</span></span><span class="ta-switch"></span></label>
+        </div>
+      </section>
+    </div>
+    <div class="ta-stack">
+      <section class="ta-card ta-stack" aria-label="When"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>When</h3><p>{{ vm.whenLine() }}</p></div></div>
+        <div class="ta-seg ta-seg--row" style="--seg-n:3" role="radiogroup" aria-label="When entries are sent"><button type="button" class="ta-seg__opt" ng-repeat="w in [['nightly', 'Every night'], ['live', 'As it happens'], ['manual', 'Only by hand']]" ng-class="{'ta-seg__opt--on': vm.L.when === w[0]}" role="radio" aria-checked="{{ vm.L.when === w[0] ? 'true' : 'false' }}" ng-click="vm.whenAsk(w[0])" ng-disabled="!vm.full()" no-busy-guard>{{ w[1] }}</button></div>
+      </section>
+      <section class="ta-card ta-stack" aria-label="Tracking"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>{{ vm.sys.track.charAt(0).toUpperCase() + vm.sys.track.slice(1) }}{{ vm.sys.k === 'xero' ? ' · two at most' : '' }}</h3><p>So {{ vm.sys.n }} can report per aircraft or per instructor without a code for each. {{ vm.sys.tracks }}.</p></div></div>
+        <div class="acx-track">
+          <div class="ta-field" ng-repeat="i in [0, 1]"><span class="ta-label">{{ i ? 'Second' : 'First' }}</span>
+            <div class="ta-seg ta-seg--row" style="--seg-n:4" role="radiogroup" aria-label="Track by"><button type="button" class="ta-seg__opt" ng-repeat="o in vm.trackOpts" ng-class="{'ta-seg__opt--on': vm.L.track[i] === o[0]}" role="radio" aria-checked="{{ vm.L.track[i] === o[0] ? 'true' : 'false' }}" ng-click="vm.track(i, o[0])" ng-disabled="vm.trackOff(i, o[0])">{{ o[1] }}</button></div></div>
+          <span class="ta-hint">Kept for when ToAviate puts it on the lines it sends: nothing extra is sent on a line yet.</span>
+        </div>
+      </section>
+      <section class="ta-card ta-stack" aria-label="Accounts and tax"><div class="ta-card__hd"><div class="ta-card__ttl"><h3>Accounts and tax rates</h3><p><span ng-if="vm.Lk.missing.length"><b>{{ vm.sys.n }} does not know {{ vm.Lk.missing.length }} {{ vm.Lk.missing.length === 1 ? 'code' : 'codes' }} you use: {{ vm.Lk.missing.join(', ') }}.</b> Entries with {{ vm.Lk.missing.length === 1 ? 'it' : 'them' }} are rejected until each matches an account.</span><span ng-if="!vm.Lk.missing.length">Every code you use is an account in {{ vm.sys.n }}, and each VAT rate has a tax rate there.</span></p></div><button type="button" class="ta-btn" ng-class="{'ta-btn--primary': vm.Lk.missing.length}" ng-click="vm.go('codes')" no-busy-guard><i class="fas fa-hashtag"></i>Open Codes</button></div>
+        <div class="acx-map"><div class="acx-maprow" ng-repeat="v in vm.Lk.tax"><span><b>{{ v.t }}</b><small>Your code {{ v.code || 'not set' }}</small></span><i class="fas fa-arrow-right"></i><span><b>{{ v.sys }}</b><small>{{ vm.sys.n }}’s tax rate</small></span></div></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- the sync log: rejected first, each saying what to do -->
+  <section class="ta-list acx-list acx-ledger" id="acx-log" aria-label="What was sent">
+    <div class="ta-list__tools"><div class="acx-list__hd"><h3>What was sent, and what came back</h3><span>Every entry since the connection started, with {{ vm.sys.n }}’s answer. A rejected one says what to do.</span></div>
+      <div class="acx-chipsrow" ng-if="vm.log"><div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="c in vm.log.chips track by c.k" ng-class="{'ta-chip--attn': c.k === 'rejected', 'ta-chip--on': vm.logF === c.k}" ng-click="vm.setLogF(c.k)" no-busy-guard>{{ c.t }}<span class="ta-chip__n">{{ c.n }}</span></button></div></div></div>
+    <mc-skel n="4" ng-if="!vm.log"></mc-skel>
+    <div class="ta-list__cols" ng-if="vm.log && vm.log.n"><span></span><span>Who and what</span><span>Date</span><span>Code</span><span>In {{ vm.sys.n }}?</span><span class="ta-r">Amount</span><span></span></div>
+    <div class="ta-group ta-group--attn" ng-if="vm.log && vm.log.first.length"><span><i class="fas fa-exclamation-circle"></i>Needs you</span><span>{{ vm.log.first.length }}</span></div>
+    <div class="ta-row" ng-repeat="x in vm.log.first track by x.key" ng-class="{'ta-row--open': vm.docOpen === x.key, 'acx-flash': vm.flash === x.key}" id="{{ vm.docId(x.key) }}" ng-include="'views/v2/mc_accounting/_entry.html'"></div>
+    <div class="ta-group" ng-if="vm.log && vm.log.first.length && vm.log.rest.length"><span>Everything else, newest first</span><span>{{ vm.log.n - vm.log.first.length }}</span></div>
+    <div class="ta-row" ng-repeat="x in vm.log.rest track by x.key" ng-class="{'ta-row--open': vm.docOpen === x.key, 'acx-flash': vm.flash === x.key}" id="{{ vm.docId(x.key) }}" ng-include="'views/v2/mc_accounting/_entry.html'"></div>
+    <mc-empty ng-if="vm.log && !vm.log.n" icon="fa-check" title="Nothing here" text="{{ vm.logF === 'rejected' ? vm.sys.n + ' has taken everything it was sent.' : 'No entry matches.' }}"><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.logF !== 'all'" ng-click="vm.setLogF('all')" no-busy-guard>Show everything</button></mc-empty>
+    <div class="mc-center acx-more" ng-if="vm.log && vm.log.more"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.logMore()" no-busy-guard>Show all {{ vm.log.n }}</button></div>
+  </section>
+</div>

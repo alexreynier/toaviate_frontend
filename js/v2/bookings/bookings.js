@@ -1070,7 +1070,8 @@ function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, Bookin
         if ((needPlane || needPerson) && date) {
             calls.push(SchedulerV2Service.GetDay({ date: date, days: 1, club_id: (b && b.club_id) || null, show_all_instructors: 1 }).then(function (d) {
                 var r = (d && d.success && d.resources) || {};
-                (r.aircraft || []).forEach(function (a) { if (!planes[a.id] || !planes[a.id].colour) { planes[a.id] = { id: a.id, reg: a.reg, type: a.type, model: a.model, colour: a.colour }; } });
+                // + the aircraft hidden from the scheduler, which have no row (final fix 10, 1 Dec 2026)
+                (r.aircraft || []).concat((d && d.hidden_aircraft) || []).forEach(function (a) { if (!planes[a.id] || !planes[a.id].colour) { planes[a.id] = { id: a.id, reg: a.reg, type: a.type, model: a.model, colour: a.colour }; } });
                 (r.instructors || []).forEach(function (i) {
                     var p = people[i.id] || {};
                     people[i.id] = { name: p.name || i.name, code: i.code, colour: i.colour, instructor: true };

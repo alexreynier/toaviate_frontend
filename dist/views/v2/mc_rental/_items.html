@@ -1,0 +1,114 @@
+<!-- ITEMS: one short list edited in place; the phone beside it shows what members see (mockup: rental-ui.js itemsPage) -->
+<div class="rnt-undo" role="status" data-slot="undo" ng-if="vm.undo">
+  <span class="ta-ic ta-ic--good ta-ic--sm"><i class="fas fa-check"></i></span>
+  <span class="rnt-undo__t"><b>{{ vm.undo.item.title }} is removed.</b> <span ng-if="vm.undo.n">It came off {{ vm.fmt.plural(vm.undo.n, 'booking') }}; each member is e-mailed.</span><span ng-if="!vm.undo.n">No booking held it.</span></span>
+  <span class="ta-sp"></span>
+  <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.undo.waiting && vm.can.edit" ng-click="vm.undoGo()" no-busy-guard><i class="fas fa-undo"></i>Undo</button>
+  <button type="button" class="ta-btn ta-btn--quiet ta-btn--sm" ng-click="vm.undoX()" aria-label="Dismiss" no-busy-guard><i class="fas fa-times"></i></button>
+</div>
+
+<div class="rnt-layout">
+  <div class="rnt-main">
+    <!-- no items yet -->
+    <section class="ta-card rnt-emptycard" data-card="noitems" ng-if="!vm.items.length && vm.open !== 'new'">
+      <mc-empty icon="fa-headset" title="No rental items yet" text="A rental item is something a member can take with a flight: a headset, a life jacket. Add it once and it is offered on the booking form, with its price.">
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.edit" ng-click="vm.add()" no-busy-guard><i class="fas fa-plus"></i>Add an item</button>
+        <p class="rnt-muted" ng-if="!vm.can.edit">Only the club’s admins can add them.</p>
+      </mc-empty>
+      <div class="rnt-starters rnt-starters--empty" ng-if="vm.can.edit"><span class="ta-sec-k">Start from one of these: one press fills it in</span><div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="s in vm.W.STARTERS track by $index" ng-click="vm.start($index)" no-busy-guard><i class="fas {{ s.ic }}"></i>{{ s.title }}<span class="ta-chip__n">{{ vm.W.priceWords(s.cost, s.sched) }}</span></button></div></div>
+    </section>
+
+    <section class="ta-list rnt-list" data-card="items" ng-if="vm.items.length || vm.open === 'new'">
+      <div class="ta-list__tools rnt-tools">
+        <span class="rnt-tools__sum"><b>{{ vm.fmt.plural(vm.sum.n, 'item') }}</b> · {{ vm.sum.offered }} offered<span ng-if="vm.sum.out"> · {{ vm.sum.out }} out with flights now</span></span>
+        <span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--sm ta-phone-only" ng-click="vm.previewDlg()" no-busy-guard><i class="fas fa-mobile-alt"></i>What members see</button>
+      </div>
+      <div class="ta-list__cols"><span></span><span>Item</span><span>You have</span><span>Hired, 3 months</span><span>Now</span><span class="ta-r">Price</span></div>
+
+      <!-- a new item: a row at the top with one-press starting points -->
+      <div class="ta-row ta-row--open rnt-row rnt-row--new" data-row="new" ng-if="vm.open === 'new'">
+        <button type="button" class="ta-row__main" ng-click="vm.cancelAdd()" aria-expanded="true" no-busy-guard>
+          <span class="ta-row__lead"><span class="rnt-pic rnt-pic--photo" ng-if="vm.draft.photo"><img ng-src="{{ vm.draft.photo }}" alt=""></span><span class="ta-ic rnt-pic" aria-hidden="true" ng-if="!vm.draft.photo"><i class="fas {{ vm.draft.ic }}"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ vm.draft.title || 'A new item' }}</span><span class="ta-row__sub">Not added yet</span></span>
+          <span class="ta-row__meta"><span class="rnt-c-have"></span><span class="rnt-c-hired"></span><span class="rnt-c-st"><span class="ta-pill ta-pill--pend"><i class="fas fa-plus"></i>New</span></span></span>
+          <span class="ta-row__end"></span><i class="fas fa-chevron-down ta-row__chev"></i>
+        </button>
+        <form class="ta-detail rnt-detail" ng-submit="vm.addGo()" novalidate>
+          <div class="rnt-starters"><span class="ta-sec-k">Start from one of these: one press fills it in</span><div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="s in vm.W.STARTERS track by $index" ng-click="vm.start($index)" no-busy-guard><i class="fas {{ s.ic }}"></i>{{ s.title }}<span class="ta-chip__n">{{ vm.W.priceWords(s.cost, s.sched) }}</span></button></div></div>
+          <div ng-include="'views/v2/mc_rental/_form.html'" class="rnt-formwrap"></div>
+          <label class="ta-toggle rnt-offer"><input type="checkbox" class="ta-toggle__input" id="rnt-offer-new" ng-model="vm.draft.offered" ng-change="vm.dCh()" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Offer it to members straight away</span><span class="ta-toggle__s">Off: it is added here and kept off the booking form until you switch it on.</span></span><span class="ta-switch"></span></label>
+          <div class="ta-actionbar rnt-bar"><button type="submit" class="ta-btn ta-btn--primary" id="rnt-addgo" ng-disabled="vm.busy.save"><i class="fas fa-plus"></i>Add it</button><button type="button" class="ta-btn" ng-click="vm.cancelAdd()" no-busy-guard><span>Cancel</span></button></div>
+        </form>
+      </div>
+
+      <div class="ta-row rnt-row" ng-repeat="i in vm.items track by i.id" data-row="{{ i.id }}" ng-class="{'ta-row--open': vm.open === i.id, 'rnt-row--off': !i.offered, 'rnt-row--settle': vm.fx.settle === i.id}">
+        <button type="button" class="ta-row__main" ng-click="vm.toggle(i.id)" aria-expanded="{{ vm.open === i.id }}" no-busy-guard>
+          <span class="ta-row__lead"><span class="rnt-pic rnt-pic--photo" ng-if="vm.pics[i.id]"><img ng-src="{{ vm.pics[i.id] }}" alt=""></span><span class="ta-ic rnt-pic" aria-hidden="true" ng-if="!vm.pics[i.id]"><i class="fas {{ i.icon }}"></i></span></span>
+          <span class="ta-row__txt"><span class="ta-row__title">{{ i.title }}</span><span class="ta-row__sub">{{ i.description || 'No description' }}</span></span>
+          <span class="ta-row__meta">
+            <span class="rnt-c-have"><span class="ta-phone-only">You have </span><b>{{ i.have }}</b></span>
+            <span class="rnt-c-hired"><b>{{ i.hired90 }}</b> <small>{{ i.hired90 === 1 ? 'booking' : 'bookings' }}<span class="ta-phone-only"> in 3 months</span></small></span>
+            <span class="rnt-c-st"><span class="ta-pill ta-pill--{{ i.status.tone }}"><i class="fas {{ i.status.ic }}"></i>{{ i.status.word }}</span><small ng-if="i.status.k === 'out'"><span data-tick="out-{{ i.id }}">{{ i.out_now }}</span> of {{ i.have }} with flights now</small><small ng-if="i.status.k !== 'out'">{{ i.status.sub }}</small></span>
+          </span>
+          <span class="ta-row__end"><span class="rnt-price"><span class="rnt-price__v" data-count="{{ i.id }}">{{ i.cost == 0 ? 'Free' : (i.cost | mcMoney) }}</span><span ng-if="i.cost != 0"> <small>{{ vm.W.SCHED[i.schedule].w }}</small></span></span><span class="rnt-tick" ng-class="{'rnt-tick--in': vm.fx.priceIn === i.id}" role="status" ng-if="vm.fx.priceTick === i.id"><i class="fas fa-check"></i>Saved</span></span>
+          <i class="fas fa-chevron-down ta-row__chev"></i>
+        </button>
+
+        <!-- the row opened: an admin changes it… -->
+        <form class="ta-detail rnt-detail" ng-if="vm.open === i.id && vm.can.edit" ng-submit="vm.save()" novalidate>
+          <div ng-include="'views/v2/mc_rental/_itemnote.html'" class="rnt-wrap"></div>
+          <label class="ta-toggle rnt-offer"><input type="checkbox" class="ta-toggle__input" id="rnt-offer-{{ i.id }}" ng-checked="i.offered" ng-click="vm.offer(i, $event)" aria-busy="{{ vm.busy['o' + i.id] ? 'true' : 'false' }}" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">Offered to members when they book<span class="rnt-tick rnt-tick--inline" ng-class="{'rnt-tick--in': vm.fx.offerIn === i.id}" ng-if="vm.fx.offerTick === i.id"><i class="fas fa-check"></i>Saved</span></span><span class="ta-toggle__s">Saves at once. {{ vm.offerSub(i) }}</span></span><span class="ta-switch"></span></label>
+          <div ng-include="'views/v2/mc_rental/_form.html'" class="rnt-formwrap"></div>
+          <div class="rnt-meta"><span><i class="fas fa-history"></i>Hired: <span ng-if="i.hired90"><b>{{ i.hired90 }}</b> {{ i.hired90 === 1 ? 'booking' : 'bookings' }} in the last 3 months, the last on {{ i.last | mcDay }}.</span><span ng-if="!i.hired90">Not hired in the last 3 months.</span></span><span ng-if="i.changed"><i class="fas fa-pen"></i>Last changed {{ i.changed.at | mcDay }}<span ng-if="i.changed.by"> by {{ i.changed.by }}</span>.</span></div>
+          <div ng-include="'views/v2/mc_rental/_coming.html'" class="rnt-wrap"></div>
+          <div class="ta-actionbar rnt-bar">
+            <button type="submit" class="ta-btn ta-btn--primary" id="rnt-save" ng-disabled="!vm.dirty() || vm.busy.save"><i class="fas fa-check"></i>Save changes</button>
+            <button type="button" class="ta-btn" ng-if="vm.dirty()" ng-click="vm.reset()" no-busy-guard><i class="fas fa-undo"></i><span>Put it back</span></button>
+            <button type="button" class="ta-btn ta-btn--quiet" ng-if="!vm.dirty()" ng-click="vm.toggle(i.id)" no-busy-guard><span>Close</span></button>
+            <span class="ta-sp"></span>
+            <button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.del(i)" ng-disabled="vm.busy.del" aria-label="Remove {{ i.title }}" no-busy-guard><i class="fas fa-trash-alt"></i><span>Remove</span></button>
+          </div>
+        </form>
+
+        <!-- …anyone else reads it -->
+        <div class="ta-detail rnt-detail" ng-if="vm.open === i.id && !vm.can.edit">
+          <div ng-include="'views/v2/mc_rental/_itemnote.html'" class="rnt-wrap"></div>
+          <dl class="ta-facts ta-facts--3">
+            <div class="ta-fact"><dt>Price</dt><dd>{{ i.price_words }} <small>{{ vm.priceFact(i) }}</small></dd></div>
+            <div class="ta-fact"><dt>The club has</dt><dd>{{ i.have }}</dd></div>
+            <div class="ta-fact"><dt>Hired lately</dt><dd><span ng-if="i.hired90"><b>{{ i.hired90 }}</b> {{ i.hired90 === 1 ? 'booking' : 'bookings' }} in the last 3 months, the last on {{ i.last | mcDay }}</span><span ng-if="!i.hired90">Not hired in the last 3 months</span></dd></div>
+            <div class="ta-fact" ng-if="vm.clubInfo.codes_on"><dt>Accounting code</dt><dd><span class="ta-ref" ng-if="i.code">{{ i.code }}</span><small ng-if="!i.code && i.default_code">None: the club’s code for equipment hire, {{ i.default_code }}</small><small ng-if="!i.code && !i.default_code">None</small></dd></div>
+            <div class="ta-fact"><dt>On the booking form</dt><dd>{{ i.offered ? 'Yes, offered to members' : 'No: kept here, not offered' }}</dd></div>
+            <div class="ta-fact" ng-if="i.changed"><dt>Last changed</dt><dd>{{ i.changed.at | mcDay }} <small ng-if="i.changed.by">by {{ i.changed.by }}</small></dd></div>
+          </dl>
+          <div ng-include="'views/v2/mc_rental/_coming.html'" class="rnt-wrap"></div>
+          <div class="ta-note"><i class="fas fa-lock"></i><div>Only the club’s admins can change rental items.<span ng-if="vm.admins"> Ask {{ vm.admins }}.</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- removed: kept for the invoices that have them, and can be put back -->
+    <section class="ta-card rnt-removed" data-card="removed" ng-if="vm.removed.length">
+      <button type="button" class="rnt-removed__hd" ng-click="vm.remOpen = !vm.remOpen" aria-expanded="{{ vm.remOpen ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-archive"></i><span>Removed <b>{{ vm.removed.length }}</b></span><small>Kept for the invoices that have them</small><i class="fas fa-chevron-down rnt-removed__chev"></i></button>
+      <div class="rnt-removed__list" ng-if="vm.remOpen">
+        <div class="rnt-removed__r" ng-repeat="r in vm.removed track by r.id" data-removed="{{ r.id }}">
+          <span class="rnt-pic rnt-pic--photo rnt-pic--sm" ng-if="vm.pics[r.id]"><img ng-src="{{ vm.pics[r.id] }}" alt=""></span><span class="ta-ic ta-ic--sm rnt-pic rnt-pic--sm" aria-hidden="true" ng-if="!vm.pics[r.id]"><i class="fas {{ r.icon }}"></i></span>
+          <span class="rnt-removed__t"><b>{{ r.title }}</b><small>Removed {{ r.at | mcDay }}<span ng-if="r.by"> by {{ r.by }}</span></small></span>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.edit" ng-click="vm.putBack(r)" ng-disabled="vm.busy['r' + r.id]"><i class="fas fa-undo"></i>Put it back</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="rnt-hint"><i class="fas fa-info-circle"></i><span>Charged on the flight’s invoice when it is booked in, at the price the booking was made at: a booking once, an hour for each started hour booked, a day for each day the booking touches, times how many were taken. Free flights and voucher flights are not charged for them; a package does not pay for them.</span></p>
+  </div>
+
+  <aside class="rnt-side ta-desk-only" aria-label="What members see">
+    <div class="rnt-side__in">
+      <div class="rnt-side__k"><i class="fas fa-mobile-alt"></i>What members see when they book</div>
+      <div class="rnt-slotsw"><span>For a booking</span><mc-view options="vm.pv.options" value="vm.pv.slot" on-change="vm.pvSlot(value)"></mc-view></div>
+      <div class="rnt-phone"><div class="rnt-phone__screen" ng-class="{'rnt-phone__screen--wait': !vm.pv.rows}"><mc-skel n="3" ng-if="!vm.pv.rows"></mc-skel><div ng-include="'views/v2/mc_rental/_preview.html'" ng-if="vm.pv.rows"></div></div></div>
+      <p class="rnt-side__s">The booking panel’s Extras card with your list. It follows what you type, before you save.</p>
+    </div>
+  </aside>
+</div>

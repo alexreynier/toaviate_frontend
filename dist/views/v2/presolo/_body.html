@@ -1,0 +1,17 @@
+<!-- the body of <prs-view>: the headline, the meter, one row per requirement (missing first), the authorisation last, the rule -->
+<div class="ta-note ta-note--lead prs-hl" ng-class="'ta-note--' + v.hd[0]" role="status"><i class="fas {{ hdIc() }}" aria-hidden="true"></i><div><b>{{ v.hd[1] }}</b></div></div>
+<div class="ta-meter" ng-class="{'ta-meter--good': v.c.all}" role="img" aria-label="{{ v.c.met }} of {{ v.c.of }} requirements met" ng-if="v.c.of"><div class="ta-meter__bar" ng-attr-style="--v:{{ v.pct }}%"></div></div>
+<div class="prs-g">
+  <div class="prs-r" ng-repeat="x in v.rows track by x.id" ng-class="{'ta-flash': flash && flash == x.id}" data-req="{{ x.id }}">
+    <span class="ta-ic" ng-class="'ta-ic--' + x.w[0]"><i class="fas {{ x.ic }}" aria-hidden="true"></i></span>
+    <div class="prs-r__t">
+      <span class="prs-r__st"><span class="ta-pill" ng-class="'ta-pill--' + x.w[0]"><i class="fas {{ x.w[2] }}" aria-hidden="true"></i>{{ x.w[1] }}</span><b class="prs-r__nm">{{ x.r.name }}</b></span>
+      <p class="prs-r__s">{{ x.line }}</p>
+      <small class="ta-hint" ng-if="x.r.ev">{{ x.r.ev }}</small>
+      <span class="prs-r__acts" ng-if="x.acts.length || x.notes.length"><span class="prs-lock" ng-repeat="n in x.notes track by $index"><i class="fas {{ n.icon || 'fa-lock' }}" aria-hidden="true"></i>{{ n.label }}</span><button type="button" class="ta-btn ta-btn--sm" ng-repeat="a in x.acts" ng-class="{'ta-btn--primary': a.primary, 'ta-btn--danger': a.danger}" ng-click="press(x, a)"><i class="fas {{ a.icon }}" ng-if="a.icon" aria-hidden="true"></i>{{ a.label }}</button></span>
+    </div>
+  </div>
+  <!-- the last row: the instructor's explicit authorisation (views/v2/presolo/_auth.html, also drawn alone by mode="auth") -->
+  <div ng-if="v.ast"><div ng-include="'views/v2/presolo/_auth.html'"></div></div>
+</div>
+<div class="ta-note ta-note--fine prs-rule"><i class="fas fa-user-shield" aria-hidden="true"></i><span><b>{{ W.RULE }}</b> The requirements are {{ v.course }}’s<span ng-if="from">: {{ from }}</span>.</span></div>

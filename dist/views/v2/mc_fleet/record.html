@@ -1,0 +1,142 @@
+<!-- Manage Club v2 › Maintenance › Record a check (mockup maintenance.html "Record a check") — McFleetRecordController as vm -->
+<main class="ta-page flt-page" data-e2e="flt-record-page">
+  <section class="ta-card" ng-if="vm.loading"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="fa-clipboard-check" title="{{ vm.err === 'notfound' ? 'This aircraft is not in your fleet' : 'This aircraft could not be loaded' }}" text="{{ vm.err === 'notfound' ? 'It may have been removed from the club, or it belongs to another club.' : vm.err }}">
+      <a class="ta-btn ta-btn--primary" ui-sref="dashboard.v2.mc_maintenance"><i class="fas fa-arrow-left"></i>All maintenance</a></mc-empty>
+  </section>
+
+  <div class="flt-contents" ng-if="vm.p && vm.r">
+    <section class="ta-hero mc-hero"><div class="ta-hero__top"><a class="ta-hero__back" href="" ng-click="vm.back()"><i class="fas fa-arrow-left"></i>{{ vm.p.reg }} maintenance</a>
+        <flt-switch planes="vm.planes" current="vm.planeId" mx="true" on-go="vm.hopTo(id)"></flt-switch><mc-tag area="ops"></mc-tag></div>
+      <div class="mc-hero__row"><div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas fa-clipboard-check"></i></span><div><div class="ta-hero__title">{{ vm.p.reg }}</div>
+        <div class="mc-hero__sub"><span>Record a check · {{ vm.p.model }}</span><span class="mc-hero__st" ng-class="'mc-hero__st--' + vm.p.st.tone"><i></i>{{ vm.p.m.next_maintenance ? vm.fmt.hm(vm.F.num(vm.p.m.hours_remaining) > 0 ? vm.p.m.hours_remaining : 0) + ' hours left today' : 'No check on record' }}</span></div></div></div></div></section>
+    <div class="ta-confirm" id="flt-hop" role="alertdialog" aria-label="A check is half entered" ng-if="vm.hop" ta-esc="vm.hopNo()"><span><b>Start a check for {{ vm.hop.reg }} instead?</b> What you have entered for {{ vm.p.reg }}’s check is not saved, and it does not move to {{ vm.hop.reg }}: a check belongs to one aircraft. You start a fresh one there.</span>
+      <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.hopNo()" no-busy-guard>Stay on {{ vm.p.reg }}’s check</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.hopYes()" no-busy-guard>Start a check for {{ vm.hop.reg }}</button></div></div>
+    <div class="ta-note ta-note--warn" ng-if="!vm.can.manage"><i class="fas fa-lock"></i><div>Recording a check is for the club’s admins and super admins. You can read the page but not save it.</div></div>
+
+    <div class="ta-cols ta-cols--rail"><div class="ta-stack">
+      <!-- 1 · which check -->
+      <section class="ta-card" id="rec-type"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready('type')}"><i class="fas" ng-class="vm.ready('type') ? 'fa-check' : 'fa-wrench'"></i><span class="ta-card__step">1</span></span>
+        <div class="ta-card__ttl"><h3>Which check was it?</h3><p>This is what the history will call it</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ready('type')"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="flt-types" role="radiogroup"><button type="button" class="flt-type" ng-repeat="k in vm.typeKeys" ng-class="{'flt-type--on': vm.r.type === k}" ng-click="vm.r.type = k" role="radio" aria-checked="{{ vm.r.type === k }}" no-busy-guard data-e2e="flt-type-{{ k }}">
+          <b><i class="fas" ng-class="vm.F.CHECK[k].ic"></i>{{ vm.F.CHECK[k].t }}</b><span>{{ k === vm.p.m.next_check_type ? 'The one that is due' : vm.F.CHECK[k].hours ? 'Usually every ' + vm.F.CHECK[k].hours + ' h or ' + vm.F.CHECK[k].months + ' months' : 'Between the scheduled checks' }}</span></button></div>
+      </section>
+
+      <!-- 2 · when and who -->
+      <section class="ta-card" id="rec-when"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready('when')}"><i class="fas" ng-class="vm.ready('when') ? 'fa-check' : 'fa-user-check'"></i><span class="ta-card__step">2</span></span>
+        <div class="ta-card__ttl"><h3>When was it released, and by whom?</h3><p>The moment the aircraft was fit to fly again. Flights after it count towards the next check.</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ready('when')"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.r.date}"><span class="ta-label">Date released <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.r.date" options="vm.pastOpts" block="true" format="short"></ta-date-picker><span class="ta-hint">Not in the future.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && (!vm.r.time || vm.lateErr)}"><label class="ta-label" for="rec-f-time">Time released <em>UTC</em></label><ta-time ng-model="vm.r.time" input-id="rec-f-time" label="Time released, UTC" step="1" format="HH:mm" not-after-now utc-day="vm.r.date"></ta-time><span class="ta-field__msg" ng-if="vm.lateErr">{{ vm.lateErr }}</span><span class="ta-hint" ng-if="!vm.lateErr">Flights that took off before this time on that day belong to the old count.</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.r.by}"><label class="ta-label" for="rec-f-by">Released by <span class="ta-req">Required</span></label>
+            <mc-pick ng-model="vm.r.by" list="vm.engineers" noun="engineer" icon="fa-user" placeholder="The engineer’s name and organisation" free="A new name: it is kept for next time" wide pick-id="rec-f-by" error="vm.tried && !vm.r.by" on-change="vm.byPicked(value)"></mc-pick>
+            <span class="ta-field__msg" ng-if="vm.tried && !vm.r.by">Add who released it, such as “R. Hale (Denham Aero)”</span></div>
+          <div class="ta-field"><label class="ta-label" for="rec-f-lic">Licence or approval number <em>(optional)</em></label><input class="ta-input" id="rec-f-lic" ng-model="vm.r.lic" placeholder="UK.145.01234"><span class="ta-hint">Written beside the name in the logbooks.</span></div>
+        </div>
+      </section>
+
+      <!-- 3 · the next one -->
+      <section class="ta-card" id="rec-next"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready('next')}"><i class="fas" ng-class="vm.ready('next') ? 'fa-check' : 'fa-hourglass-half'"></i><span class="ta-card__step">3</span></span>
+        <div class="ta-card__ttl"><h3>When is the next one due?</h3><p>By hours flown or by date, whichever comes first</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ready('next')"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !(vm.F.num(vm.r.hours) > 0)}"><label class="ta-label" for="rec-f-hours">Hours until the next check <span class="ta-req">Required</span></label><span class="flt-unit"><input class="ta-input" id="rec-f-hours" ng-model="vm.r.hours" inputmode="decimal" placeholder="e.g. 50" data-e2e="flt-rec-hours"><span>hours</span></span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.r.next_date}"><span class="ta-label">Next check due by <span class="ta-req">Required</span></span><ta-date-picker ng-model="vm.r.next_date" block="true" format="short" placeholder="Pick a date"></ta-date-picker></div>
+          <div class="ta-field"><span class="ta-label">The next check will be</span><mc-pick ng-model="vm.r.next_type" list="vm.checkList()" none="Not known yet" wide icon="fa-wrench" noun="check" label="The next check will be"></mc-pick></div>
+        </div>
+        <span class="flt-suggest" ng-if="vm.tc() && vm.tc().hours"><i class="fas fa-lightbulb"></i><span>After a {{ vm.tc().t.toLowerCase() }} the usual interval is <b>{{ vm.tc().hours }} hours</b> or <b>{{ vm.tc().months }} months</b>, whichever comes first<span ng-if="vm.r.type === 'annual' || vm.r.type === '100hours'"> (UK CAA Part-ML: 100 hours or 12 months, with up to 10 hours or 1 month of tolerance)</span>. The aircraft’s maintenance programme decides. <button type="button" class="ta-link" ng-click="vm.suggest()" no-busy-guard data-e2e="flt-rec-suggest">Use {{ vm.tc().hours }} h and {{ vm.fmt.date(vm.fmt.addMonths(vm.r.date || vm.fmt.today(), vm.tc().months)) }}</button></span></span>
+        <div class="ta-note ta-note--warn" ng-if="vm.capped()"><i class="fas fa-certificate"></i><div><b>The {{ vm.arcWord() }} expires first, on {{ vm.arcExpiry() | mcDate }}.</b> Until it is renewed, that is the date {{ vm.p.reg }} is due by.<span ng-if="vm.r.type === 'annual'"> <button type="button" class="ta-link" ng-click="vm.renewArc()" no-busy-guard>Renew the {{ vm.arcWord() }} with this annual <i class="fas fa-arrow-right"></i></button></span></div></div>
+        <div class="ta-note ta-note--good" ng-if="vm.r.arcNew"><i class="fas fa-certificate"></i><div><b>{{ vm.arcWord(true) }} renewed in this check:</b> new expiry {{ vm.r.arcNew | mcDate }}. Upload the new {{ vm.arcWord() }} below, with the release certificate.</div></div>
+        <mc-delta ng-if="vm.delta().length" rows="vm.delta()" title="What this changes for {{ vm.p.reg }}"></mc-delta>
+      </section>
+
+      <!-- 4 · defects fixed -->
+      <section class="ta-card" id="rec-defects"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready('defects'), 'ta-card__icon--bad': vm.ck('defects').bad}"><i class="fas" ng-class="vm.ready('defects') ? 'fa-check' : 'fa-tools'"></i><span class="ta-card__step">4</span></span>
+        <div class="ta-card__ttl"><h3>Did it fix any reported defects?</h3><p>{{ vm.open.length ? 'Tick the ones this check dealt with' : 'There are no open defects on ' + vm.p.reg }}</p></div>
+        <span class="ta-card__right"><span class="ta-pill ta-pill--muted" ng-if="vm.ck('defects').opt">Optional</span><span class="ta-pill ta-pill--good" ng-if="vm.ready('defects')"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-stack" ng-if="vm.open.length">
+          <label class="flt-fix" ng-repeat="d in vm.open" style="--sev: {{ vm.F.sev(d.severity).c }}"><input type="checkbox" ng-model="vm.r.fix[d.id]" ng-change="vm.r.fix[d.id] || (vm.r.fixOk = false)"><span><b>{{ d.defect }}</b><span>{{ vm.F.sev(d.severity).t }} · reported {{ d.created_at | mcDay }}<span ng-if="d.reported_by"> by {{ d.reported_by.name }}</span><span ng-if="d.status === 'deferred'"> · deferred</span></span></span></label>
+          <label class="ta-toggle ta-toggle--warn" ng-if="vm.nfix()"><input type="checkbox" class="ta-toggle__input" ng-model="vm.r.fixOk"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-user-check"></i>An engineer has confirmed these are fixed</span><span class="ta-toggle__s">Required before a defect can be closed. It is recorded with your name.</span></span><span class="ta-switch"></span></label>
+        </div>
+        <span class="flt-line" ng-if="!vm.open.length">Nothing to tick.</span>
+      </section>
+
+      <!-- 5 · the workpack and the release certificate -->
+      <section class="ta-card" id="rec-paper"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready('paper'), 'ta-card__icon--bad': vm.ck('paper').bad}"><i class="fas" ng-class="vm.ready('paper') ? 'fa-check' : 'fa-folder-open'"></i><span class="ta-card__step">5</span></span>
+        <div class="ta-card__ttl"><h3>The workpack and the release certificate</h3><p>Every job has its paperwork, whatever the size: a 50-hour check, an annual, a single defect</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ready('paper')"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="ta-stack"><span class="ta-sec-k">The workpack</span>
+          <div class="ta-stack flt-wppick" role="radiogroup" aria-label="Workpack">
+            <button type="button" class="ta-opt" ng-repeat-start="w in vm.openWps()" ng-class="{'ta-opt--on': vm.r.wpMode === 'open:' + w.id}" ng-click="vm.wpPick('open:' + w.id)" role="radio" aria-checked="{{ vm.r.wpMode === 'open:' + w.id }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-folder-open"></i></span><span><span class="ta-opt__t">Add it to {{ w.number }}</span><span class="ta-opt__s">{{ w.description }}<span ng-if="w.created"> · open since {{ w.created | mcDate }}</span></span></span><span class="ta-opt__dot"></span></button>
+            <!-- owner's answer to E13 (22 Nov 2026): asked with a tick, off by default, under the open workpack chosen -->
+            <div class="flt-contents" ng-repeat-end><div class="ta-panel flt-wpdone" ng-if="vm.r.wpMode === 'open:' + w.id"><label class="ta-check"><input type="checkbox" ng-model="vm.r.wpDone" data-e2e="flt-wp-done"> This completes workpack {{ w.number }}</label>
+              <span class="ta-hint">{{ vm.r.wpDone ? 'It is marked as completed with this check, with your name, and is no longer offered for the next job.' : 'Left off, ' + w.number + ' stays open for the next job.' }}</span></div></div>
+            <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.r.wpMode === 'new'}" ng-click="vm.wpPick('new')" role="radio" aria-checked="{{ vm.r.wpMode === 'new' }}" no-busy-guard data-e2e="flt-wp-new"><span class="ta-opt__ic"><i class="fas fa-folder-plus"></i></span><span><span class="ta-opt__t">A new workpack</span><span class="ta-opt__s">Its number, and the document if you have it</span></span><span class="ta-opt__dot"></span></button>
+            <div class="ta-panel" ng-if="vm.r.wpMode === 'new'"><div class="ta-grid-2 ta-cols--2">
+              <div class="ta-field" ng-class="{'ta-field--error': vm.tried && !vm.r.wpNo}"><label class="ta-label" for="rec-wp-no">Workpack number <span class="ta-req">Required</span></label><input class="ta-input" id="rec-wp-no" ng-model="vm.r.wpNo" placeholder="{{ vm.wpNext() }}" data-e2e="flt-wp-no">
+                <span class="ta-field__msg" ng-if="vm.tried && !vm.r.wpNo">Add the number on the workpack, or choose “No workpack”</span><span class="ta-hint" ng-if="!(vm.tried && !vm.r.wpNo)">As printed on the engineer’s paperwork.</span></div>
+              <div class="ta-field"><label class="ta-label" for="rec-wp-about">What it covers</label><input class="ta-input" id="rec-wp-about" ng-model="vm.r.wpAbout" placeholder="{{ vm.about() }}"></div></div>
+              <input type="file" class="flt-file" id="rec-wp-doc" flt-file="vm.file('wpDoc', files)" accept="application/pdf,image/*">
+              <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.r.wpDoc}" ng-click="vm.r.wpDoc ? (vm.r.wpDoc = null) : vm.choose('rec-wp-doc')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.up.wpDoc ? 'fa-spinner fa-spin' : vm.r.wpDoc ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.r.wpDoc ? vm.r.wpDoc.name + ' attached' : 'Upload the workpack' }}</b><small>{{ vm.r.wpDoc ? 'Tap to remove' : 'A PDF or photos of the pages · you can add it later' }}</small></span></button></div>
+            <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.r.wpMode === 'none'}" ng-click="vm.wpPick('none')" role="radio" aria-checked="{{ vm.r.wpMode === 'none' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-ban"></i></span><span><span class="ta-opt__t">No workpack</span><span class="ta-opt__s">A small job with no paperwork. Who signed it off is still recorded.</span></span><span class="ta-opt__dot"></span></button>
+          </div>
+          <div class="flt-covers"><i class="fas fa-layer-group"></i><span>{{ vm.r.wpMode === 'none' ? 'Recorded without a workpack: ' : 'This workpack covers ' }}<b>{{ vm.tc() ? 'the ' + vm.tc().t.toLowerCase() : 'the check' }}</b><span ng-if="vm.nfix()"> and the <b>{{ vm.fmt.plural(vm.nfix(), 'defect') }}</b> ticked above</span>.</span></div>
+          <span class="ta-sec-k">The certificate of release to service</span>
+          <input type="file" class="flt-file" id="rec-crs" flt-file="vm.file('crs', files)" accept="application/pdf,image/*">
+          <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.r.crs}" ng-click="vm.r.crs ? (vm.r.crs = null) : vm.choose('rec-crs')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.up.crs ? 'fa-spinner fa-spin' : vm.r.crs ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.r.crs ? vm.r.crs.name + ' attached' : 'Upload the release certificate (CRS)' }}</b><small>{{ vm.r.crs ? 'Released ' + vm.fmt.date(vm.r.date) + ' at ' + (vm.r.time || '—') + ' · tap to remove' : 'A photo or a PDF · optional, you can add it later' }}</small></span></button>
+          <div ng-if="vm.r.arcNew"><span class="ta-sec-k">The new {{ vm.arcWord() }}</span>
+            <input type="file" class="flt-file" id="rec-arc" flt-file="vm.file('arcFile', files)" accept="application/pdf,image/*">
+            <button type="button" class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.r.arcFile, 'ta-drop--over': vm.tried && !vm.r.arcFile}" ng-click="vm.r.arcFile ? (vm.r.arcFile = null) : vm.choose('rec-arc')" no-busy-guard><span class="ta-drop__ic"><i class="fas" ng-class="vm.up.arcFile ? 'fa-spinner fa-spin' : vm.r.arcFile ? 'fa-check' : 'fa-file-upload'"></i></span><span class="ta-drop__txt"><b>{{ vm.r.arcFile ? vm.r.arcFile.name + ' attached' : 'Upload the new ' + vm.arcWord() }}</b><small>{{ vm.r.arcFile ? 'Expires ' + vm.fmt.date(vm.r.arcNew) + ' · tap to remove' : 'Required to renew it with this check' }}</small></span></button>
+            <button type="button" class="ta-link" ng-click="vm.r.arcNew = ''; vm.r.arcFile = null" no-busy-guard>Don’t renew the {{ vm.arcWord() }} now</button></div>
+        </div>
+      </section>
+
+      <!-- 6 · the logbooks -->
+      <section class="ta-card" id="rec-books"><div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.ready('books'), 'ta-card__icon--bad': vm.ck('books').bad}"><i class="fas" ng-class="vm.ready('books') ? 'fa-check' : 'fa-book'"></i><span class="ta-card__step">6</span></span>
+        <div class="ta-card__ttl"><h3>Which logbooks is it written in?</h3><p>The entry below goes into each one you choose</p></div><span class="ta-card__right"><span class="ta-pill ta-pill--good" ng-if="vm.ready('books')"><i class="fas fa-check"></i>Ready</span></span></div>
+        <div class="flt-books" role="group" aria-label="Logbooks">
+          <label class="flt-book" ng-class="{'flt-book--on': vm.r.logs.airframe}"><input type="checkbox" ng-model="vm.r.logs.airframe"><span class="flt-book__ic"><i class="fas fa-plane"></i></span><span class="flt-book__txt"><span class="flt-book__t">Airframe logbook</span><span class="flt-book__s">{{ vm.p.model }}</span><span class="flt-book__h">{{ vm.p.airframe_hours === null ? 'Hours not recorded yet' : vm.F.h1(vm.p.airframe_hours) + ' h today' }}</span></span><span class="flt-book__tick"><i class="fas fa-check"></i></span></label>
+          <label class="flt-book" ng-class="{'flt-book--on': vm.r.logs.engine, 'flt-book--off': !vm.engine}"><input type="checkbox" ng-model="vm.r.logs.engine" ng-disabled="!vm.engine"><span class="flt-book__ic"><i class="fas fa-cog"></i></span><span class="flt-book__txt"><span class="flt-book__t">Engine logbook</span><span class="flt-book__s">{{ vm.engine ? vm.engine.name : 'No engine entered yet' }}</span><span class="flt-book__h" ng-if="vm.engine">{{ vm.F.h1(vm.engine.hours) }} h today</span></span><span class="flt-book__tick"><i class="fas fa-check"></i></span></label>
+          <label class="flt-book" ng-class="{'flt-book--on': vm.r.logs.propeller, 'flt-book--off': !vm.prop}"><input type="checkbox" ng-model="vm.r.logs.propeller" ng-disabled="!vm.prop"><span class="flt-book__ic"><i class="fas fa-fan"></i></span><span class="flt-book__txt"><span class="flt-book__t">Propeller logbook</span><span class="flt-book__s">{{ vm.prop ? vm.prop.name : 'No propeller entered yet' }}</span><span class="flt-book__h" ng-if="vm.prop">{{ vm.F.h1(vm.prop.hours) }} h today</span></span><span class="flt-book__tick"><i class="fas fa-check"></i></span></label>
+        </div>
+        <div class="ta-note ta-note--bad" ng-if="vm.ck('books').bad"><i class="fas fa-exclamation-circle"></i><div>Choose at least one logbook.</div></div>
+        <div class="ta-field"><label class="ta-label" for="rec-f-notes">Work carried out <em>(optional)</em></label><textarea class="ta-textarea" id="rec-f-notes" ng-model="vm.r.notes" placeholder="Oil and filter changed. Compressions checked. Left brake pads replaced."></textarea><span class="ta-hint">What was done and what was changed. This is the text of the logbook entry.</span></div>
+        <div class="flt-entry"><span class="ta-sec-k">How the entry will read</span>
+          <div class="flt-entry__hd"><b>{{ (vm.r.date || vm.fmt.today()) | mcDate }}</b><span class="ta-pill ta-pill--info"><i class="fas fa-wrench"></i>{{ vm.tc() ? vm.tc().t : 'Check' }}</span><span class="ta-sp"></span><span class="flt-entry__tt" ng-if="vm.p.airframe_hours !== null">at {{ vm.F.h1(vm.p.airframe_hours) }} h</span></div>
+          <p class="flt-entry__work" ng-class="{'flt-entry__work--empty': !(vm.r.notes || '').trim()}">{{ (vm.r.notes || '').trim() || 'The work carried out, once you type it above.' }}</p>
+          <div class="flt-entry__sig"><span><i class="fas fa-folder"></i><span ng-if="vm.r.wpMode === 'none'">No workpack</span><span class="ta-ref" ng-if="vm.r.wpMode !== 'none' && vm.wpNo()">{{ vm.wpNo() }}</span><span ng-if="vm.r.wpMode !== 'none' && !vm.wpNo()">Workpack number to add</span></span>
+            <span><i class="fas fa-user-check"></i><span ng-if="(vm.r.by || '').trim()">Released by <b>{{ vm.r.by }}</b><span ng-if="(vm.r.lic || '').trim()"> · {{ vm.r.lic }}</span></span><span ng-if="!(vm.r.by || '').trim()">Released by: to add</span></span>
+            <span><i class="fas fa-file-signature"></i>{{ vm.r.crs ? 'Release certificate on file' : 'No release certificate yet' }}</span>
+            <span ng-if="vm.nfix()"><i class="fas fa-tools"></i>{{ vm.fmt.plural(vm.nfix(), 'defect') }} rectified</span></div>
+        </div>
+      </section>
+
+      <!-- the final card -->
+      <div class="ta-card ta-final" ng-class="{'ta-final--ready': !vm.left().length}" id="rec-final">
+        <ta-runway ng-if="vm.saving" compact="true" steps="['Recording the check', 'The workpack, the certificate and the logbooks', 'Done']" step="vm.wait" text="Recording the {{ vm.tc() ? vm.tc().t.toLowerCase() : 'check' }} for {{ vm.p.reg }}…"></ta-runway>
+        <div class="ta-sum" ng-if="!vm.saving">
+          <div class="ta-sum__row"><i class="fas fa-wrench"></i><span class="ta-sum__k">Check</span><span class="ta-sum__v"><span ng-if="vm.tc()">{{ vm.tc().t }}<span ng-if="vm.r.date"> · {{ vm.r.date | mcDate }}</span></span><em ng-if="!vm.tc()">Not chosen yet</em></span></div>
+          <div class="ta-sum__row"><i class="fas fa-hourglass-half"></i><span class="ta-sum__k">Next due</span><span class="ta-sum__v"><span ng-if="vm.ck('next').done">{{ vm.fmt.hm(vm.F.num(vm.r.hours)) }} hours or {{ vm.dueBy() | mcDate }}, whichever is first</span><em ng-if="!vm.ck('next').done">Not set yet</em></span></div>
+          <div class="ta-sum__row"><i class="fas fa-folder"></i><span class="ta-sum__k">Workpack</span><span class="ta-sum__v"><span ng-if="vm.r.wpMode === 'none'">None</span><span ng-if="vm.r.wpMode !== 'none' && vm.wpNo()">{{ vm.wpNo() }}{{ vm.r.wpMode === 'new' ? (vm.r.wpDoc ? ' · document attached' : ' · document to add later') : (vm.r.wpDone ? ' · completed with this check' : ' · already open, stays open') }}</span><em ng-if="vm.r.wpMode !== 'none' && !vm.wpNo()">Number not added yet</em></span></div>
+          <div class="ta-sum__row"><i class="fas fa-tools"></i><span class="ta-sum__k">Defects</span><span class="ta-sum__v">{{ vm.nfix() ? vm.fmt.plural(vm.nfix(), 'defect') + ' closed' : 'None closed' }}</span></div>
+        </div>
+        <ul class="ta-left" ng-if="vm.left().length && !vm.saving" ng-class="{'ta-left--bad': vm.tried}"><li ng-repeat="c in vm.left()"><button type="button" ng-click="vm.jump(c.k)" no-busy-guard><i class="fas fa-exclamation-circle"></i>{{ c.t }}<i class="fas fa-arrow-up"></i></button></li></ul>
+        <button type="button" class="ta-btn ta-btn--primary ta-cta ta-final__go" ng-class="{'ta-cta--wait': vm.left().length}" ng-click="vm.save()" ng-disabled="vm.saving || !vm.can.manage" data-e2e="flt-rec-save">
+          <span class="ta-cta__main"><i class="fas fa-clipboard-check"></i>Record the {{ vm.tc() ? vm.tc().t.toLowerCase() : 'check' }}</span>
+          <span class="ta-cta__sub">{{ vm.left().length ? vm.fmt.plural(vm.left().length, 'thing') + ' left to fill in' : vm.p.reg + ' goes from ' + vm.fmt.hm(vm.F.num(vm.p.m.hours_remaining) > 0 ? vm.p.m.hours_remaining : 0) + ' to ' + vm.fmt.hm(vm.F.num(vm.r.hours)) + ' hours' }}</span></button>
+      </div>
+    </div>
+
+    <aside class="ta-rail ta-ready-rail"><div class="ta-card ta-ready" ng-class="{'ta-ready--done': !vm.left().length}">
+      <div class="ta-ready__hd"><div class="ta-ring" ng-class="{'ta-ring--done': !vm.left().length}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle class="ta-ring__bg" cx="29" cy="29" r="23"/><circle class="ta-ring__fg" cx="29" cy="29" r="23" stroke-dasharray="{{ vm.ringC }}" stroke-dashoffset="{{ vm.ringOffset() }}"/></svg><b>{{ vm.doneN() }}/{{ vm.need().length }}</b></div>
+        <div class="ta-ready__ttl"><h3><span ng-if="vm.left().length">Before you record it</span><span ng-if="!vm.left().length"><i class="fas fa-check-circle"></i>Ready to record</span></h3><p>What the countdown needs to be right</p></div><span class="ta-ready__count">{{ vm.doneN() }} of {{ vm.need().length }}</span></div>
+      <div class="ta-meter ta-ready__meter"><div class="ta-meter__bar" style="--v: {{ vm.pctReady() }}%"></div></div>
+      <ul class="ta-cks"><li ng-repeat="c in vm.checks()"><button type="button" class="ta-ck" ng-class="{'ta-ck--bad': c.bad, 'ta-ck--done': !c.bad && c.done, 'ta-ck--part': !c.bad && !c.done && c.part, 'ta-ck--opt': c.opt}" ng-click="vm.jump(c.k)" no-busy-guard>
+        <span class="ta-ck__ic"><i class="fas" ng-class="c.bad ? 'fa-exclamation' : c.part && !c.done ? 'fa-adjust' : 'fa-check'"></i></span><span class="ta-ck__t">{{ c.t }}<small>{{ c.sub }}</small></span><i class="fas fa-chevron-right ta-ck__go"></i></button></li></ul>
+      <div class="ta-actionbar ta-ready__foot"><div class="ta-ready__row"><span>{{ vm.doneN() }} of {{ vm.need().length }} ready</span><div class="ta-meter"><div class="ta-meter__bar" style="--v: {{ vm.pctReady() }}%"></div></div></div>
+        <button type="button" class="ta-btn ta-ready__desk" ng-if="vm.left().length" ng-click="vm.jump(vm.left()[0].k)" no-busy-guard><i class="fas fa-arrow-down"></i>Next: {{ vm.left()[0].t }}</button>
+        <button type="button" class="ta-btn ta-ready__phone" ng-if="vm.left().length" ng-click="vm.jump(vm.left()[0].k)" no-busy-guard><i class="fas fa-arrow-down"></i>Next: {{ vm.left()[0].t }}</button>
+        <button type="button" class="ta-btn ta-btn--primary ta-ready__phone" ng-if="!vm.left().length" ng-click="vm.save()" ng-disabled="vm.saving || !vm.can.manage"><i class="fas fa-clipboard-check"></i>Record the {{ vm.tc() ? vm.tc().t.toLowerCase() : 'check' }}</button></div>
+      <div class="ta-ready__remind"><i class="fas fa-info-circle"></i><span>The Record button is at the end of the page, under a summary.</span></div>
+    </div></aside></div>
+  </div>
+</main>

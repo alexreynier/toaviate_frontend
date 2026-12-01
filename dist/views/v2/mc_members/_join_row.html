@@ -1,0 +1,36 @@
+<!-- one person joining (members.html vJoining row): the row, and when opened the steps, what was offered and the actions -->
+<button type="button" class="ta-row__main" ng-click="vm.toggle(r)" aria-expanded="{{ vm.open === r.request_id ? 'true' : 'false' }}" no-busy-guard>
+  <span class="ta-row__lead"><span class="ta-av ta-av--member" title="Member"><i class="fas fa-user"></i></span></span>
+  <span class="ta-row__txt"><span class="ta-row__title">{{ r._name }}</span><span class="ta-row__sub">{{ r.email }}</span></span>
+  <span class="ta-row__meta"><span class="mbr-tier"><b>{{ r._tier ? r._tier.name : 'No membership chosen' }}</b><span>{{ r._price }}{{ r.term_start ? ' · from ' + (r.term_start | mcDate) : '' }}</span></span><span class="ta-pill ta-pill--{{ r._st.tone }}"><i class="fas {{ r._st.ic }}"></i>{{ r._st.label }}</span></span>
+  <span class="ta-row__acts" ng-if="vm.canAct">
+    <span class="ta-btn ta-btn--sm" ng-if="r._st.k === 'ask'" role="button" tabindex="0" ng-click="$event.stopPropagation(); vm.open = r.request_id; vm.confirm = 'req' + r.request_id">Decline</span>
+    <span class="ta-btn ta-btn--sm ta-btn--primary" ng-if="r._st.k === 'ask'" role="button" tabindex="0" ng-click="vm.accept(r, $event)"><i class="fas fa-check"></i>Accept</span>
+    <span class="ta-btn ta-btn--sm ta-btn--primary" ng-if="r._st.k === 'failed'" role="button" tabindex="0" ng-click="vm.accept(r, $event)"><i class="fas fa-redo"></i>Try the payment again</span>
+    <span class="ta-btn ta-btn--sm" ng-if="r._st.k === 'invited' || r._st.k === 'setup'" role="button" tabindex="0" ng-click="vm.resend(r, $event)"><i class="fas fa-paper-plane"></i>Send again</span>
+  </span>
+  <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+</button>
+<div class="ta-detail" ng-if="vm.open === r.request_id">
+  <div class="mbr-steps"><mc-steps steps="r._steps.names" now="r._steps.now" bad="r._steps.bad"></mc-steps></div>
+  <div class="ta-note" ng-if="r.temp_member_id"><i class="fas fa-user-tag"></i><div><b>{{ r.first_name }} is a temporary member.</b> Accepting turns that record into their account, with the bookings and flights already on it. <button type="button" class="ta-link" ng-click="vm.openTemp(r)" no-busy-guard>Open their record <i class="fas fa-arrow-right"></i></button></div></div>
+  <div class="ta-note ta-note--bad" ng-if="r._st.k === 'failed'"><i class="fas fa-times-circle"></i><div><b>{{ r._why || 'The bank refused the first payment.' }}</b> {{ r.first_name }} is not a member yet. Try again when they have told you the money is there, or cancel the invitation.</div></div>
+  <div class="ta-panel ta-panel--white"><dl class="mc-kv mc-kv--3"><div ng-repeat="k in r._kv"><dt>{{ k[0] }}</dt><dd ng-class="{'mc-kv__v--quiet': k[2]}">{{ k[1] }}<span class="mc-kv__s" ng-if="k[3]">{{ k[3] }}</span></dd></div></dl></div>
+  <!-- change the membership or dates -->
+  <div class="mbr-edit" ng-if="vm.edit && vm.edit.id === r.request_id"><div class="mbr-edit__grid">
+    <div class="ta-field"><span class="ta-label">Membership</span><mc-pick ng-model="vm.edit.tier" list="vm.tierItems" noun="membership" icon="fa-id-card" placeholder="Choose…" wide on-change="vm.edit.own = false"></mc-pick></div>
+    <div class="ta-field"><span class="ta-label">Starts</span><span><ta-date-picker ng-model="vm.edit.start" format="short" block="true"></ta-date-picker></span></div>
+    <div class="ta-field"><span class="ta-label">Ends</span><input class="ta-input" value="{{ vm.editEnds() ? (vm.editEnds() | mcDate) : 'No end date' }}" disabled><span class="ta-hint">Worked out from the membership.</span></div>
+  </div><div class="mbr-cardfoot"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.edit = null" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.editSave(r)">Save</button></div></div>
+  <!-- decline / cancel, asked once -->
+  <div class="ta-confirm" ng-if="vm.confirm === 'req' + r.request_id"><span><b>{{ r.by === 'user' ? 'Decline ' + r.first_name + '’s request?' : 'Cancel ' + r.first_name + '’s invitation?' }}</b> {{ r.has_mandate ? 'Their direct debit set-up for the club is cancelled too. ' : '' }}{{ r.by === 'user' ? 'They can ask again.' : 'The link in their email stops working.' }}</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.del(r)">{{ r.by === 'user' ? 'Decline' : 'Cancel the invitation' }}</button></div></div>
+  <div class="ta-detail__foot" ng-if="vm.canAct && vm.confirm !== 'req' + r.request_id">
+    <button type="button" class="ta-btn" ng-if="!(vm.edit && vm.edit.id === r.request_id)" ng-click="vm.editOn(r)" no-busy-guard><i class="fas fa-pen"></i>Change the membership or dates</button>
+    <span class="ta-sp"></span>
+    <button type="button" class="ta-btn ta-btn--danger" ng-click="vm.confirm = 'req' + r.request_id" no-busy-guard>{{ r.by === 'user' ? 'Decline' : 'Cancel the invitation' }}</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._st.k === 'ask'" ng-click="vm.accept(r)"><i class="fas fa-check"></i>Accept {{ r.first_name }}</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._st.k === 'failed'" ng-click="vm.accept(r)"><i class="fas fa-redo"></i>Try the payment again</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._st.k === 'invited' || r._st.k === 'setup'" ng-click="vm.resend(r)"><i class="fas fa-paper-plane"></i>Send the invitation again</button>
+  </div>
+  <span class="mc-rule" ng-if="!vm.canAct"><i class="fas fa-info-circle"></i>Admins and super admins answer requests and invitations.</span>
+</div>

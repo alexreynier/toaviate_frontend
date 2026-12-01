@@ -1,0 +1,29 @@
+<!-- <ipr-row r blk also b> — ONE ROW: what it is, how it is charged, the price (instruction-prices.html rowHtml), or the form in
+     its place while it is the one being changed on a computer (rowOrEd; on a phone the form is a sheet and the row stays).
+     The same drawing on the Prices page and on a course's own card. Scope: r (the row), blk, also, B (the board). -->
+<div class="ipr-row" ng-if="!B.editing(r, blk)" ng-class="B.rowCls(r, blk, also)" id="ipr-r-{{ r.dom }}-{{ blk }}">
+  <button type="button" class="ipr-row__main" ng-if="B.canEdit(r)" ng-click="B.edit(r, blk)" aria-label="Change {{ r.label }}{{ also ? ', offered on every course' : '' }}" no-busy-guard>
+    <span class="ipr-row__txt"><span class="ipr-row__t">{{ r.t }}<span class="ipr-tag ipr-tag--all" ng-if="also"><i class="fas fa-layer-group"></i>Every course</span><span class="ipr-tag" ng-if="r.free && !r.price"><i class="fas fa-gift"></i>Free on purpose</span></span>
+      <span class="ipr-row__how">{{ r.how }}</span><span class="ipr-row__meta" ng-if="also ? r.meta : r.metaOwn">{{ also ? r.meta : r.metaOwn }}</span></span>
+    <span class="ipr-row__price"><b ipr-count="r.price" ipr-count-key="r.key" ipr-count-b="B" ipr-count-none="No price"></b><small>{{ r.unit }}</small></span>
+    <span class="ipr-row__go" aria-hidden="true"><i class="fas fa-pen"></i></span>
+  </button>
+  <div class="ipr-row__main" ng-if="!B.canEdit(r)" aria-label="{{ r.label }}{{ also ? ', offered on every course' : '' }}">
+    <span class="ipr-row__txt"><span class="ipr-row__t">{{ r.t }}<span class="ipr-tag ipr-tag--all" ng-if="also"><i class="fas fa-layer-group"></i>Every course</span><span class="ipr-tag" ng-if="r.free && !r.price"><i class="fas fa-gift"></i>Free on purpose</span></span>
+      <span class="ipr-row__how">{{ r.how }}</span><span class="ipr-row__meta" ng-if="also ? r.meta : r.metaOwn">{{ also ? r.meta : r.metaOwn }}</span></span>
+    <span class="ipr-row__price"><b ipr-count="r.price" ipr-count-key="r.key" ipr-count-b="B" ipr-count-none="No price"></b><small>{{ r.unit }}</small></span>
+  </div>
+  <span class="ipr-row__tick" aria-hidden="true" ng-if="B.saved(r, blk)"><i class="fas fa-check"></i></span>
+
+  <!-- what to look at on this row (not repeated on a course's copy of the club's price) -->
+  <div class="ipr-row__note ipr-row__note--warn" ng-if="r.noPrice"><i class="fas fa-exclamation-triangle"></i><span>No price yet, so these exams can’t be sold in the shop.</span><button type="button" class="ta-link" ng-if="B.canEdit(r)" ng-click="B.edit(r, blk)" no-busy-guard>Set a price</button></div>
+  <div class="ipr-row__note ipr-row__note--warn" ng-if="r.zero && !also"><i class="fas fa-exclamation-triangle"></i><span>£0.00: nothing is charged for the instructor when it is chosen.</span>
+    <button type="button" class="ta-link" ng-if="B.canEdit(r)" ng-click="B.edit(r, blk)" no-busy-guard>Set a price</button><button type="button" class="ta-link" ng-if="B.canEdit(r)" ng-click="B.free(r)" ng-disabled="r.busy">It is meant to be free</button></div>
+  <div class="ipr-row__note ipr-row__note--warn" ng-if="r.noBy && !also"><i class="fas fa-exclamation-triangle"></i><span>No way of charging: nothing is charged for the instructor when it is chosen.</span><button type="button" class="ta-link" ng-if="B.canEdit(r)" ng-click="B.edit(r, blk)" no-busy-guard>Choose one</button></div>
+  <div class="ipr-row__note ipr-row__note--warn" ng-if="r.low && !also"><i class="fas fa-search-dollar"></i><span>{{ B.lowWords(r) }}</span></div>
+  <div class="ipr-row__note ipr-row__note--warn" ng-if="r.dup && !also"><i class="fas fa-clone"></i><span>The club’s own “{{ r.dup.title }}” is offered here too, so instructors see two lines with the same name at book-in.</span><button type="button" class="ta-link" ng-if="B.canEdit(r)" ng-click="B.edit(r, blk)" no-busy-guard>Rename this one</button></div>
+  <div class="ipr-row__note ipr-row__note--warn" ng-if="r.noCode && !also"><i class="fas fa-hashtag"></i><span>No accounting code, and Instruction has none in Accounting › Codes: its lines are held back from the export.</span></div>
+  <div class="ipr-row__note ipr-row__note--chg" ng-if="r.chg && !also"><i class="fas fa-history"></i><span>{{ r.chg.words }}</span><button type="button" class="ta-link" ng-if="B.edit0()" ng-click="B.putBack(r)" ng-disabled="r.asking" no-busy-guard>Put it back</button></div>
+  <div class="ipr-row__note" ng-if="r.gone"><i class="fas fa-pause-circle"></i><span>No longer offered at book-out or book-in. The flights that used it keep it.</span><button type="button" class="ta-link" ng-if="B.edit0()" ng-click="B.reoffer(r)" ng-disabled="r.busy">Offer it again</button></div>
+</div>
+<div ng-if="B.editing(r, blk)" ng-include="'views/v2/mc_prices/_editor.html'" class="ipr-edhost"></div>

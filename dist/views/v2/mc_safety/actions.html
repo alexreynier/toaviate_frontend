@@ -1,0 +1,59 @@
+<!-- ═══ Manage Club v2 › Safety › Actions (dashboard.v2.mc_safety_actions, + mc_safety_action /action/:id, McSafetyActionsController) ═══
+     Design: safety.html page "Actions" (safety-register.js SG.vActions): one thing, one person, one date, whatever it came from; chips To do ·
+     Overdue · Due soon · Done · All; Mine / Everyone's; rows open in place with Cancel it · Change who or when · Mark it done. -->
+<main class="ta-page sfy-page" data-e2e="sfy-actions">
+  <mc-bar icon="fa-tasks" area="safety" title="Actions" sub="Who is doing what, by when" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newAction()" no-busy-guard data-e2e="sfy-new-act"><i class="fas fa-plus"></i>Add an action</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.rows && vm.st.loading && !vm.st.locked"><mc-skel n="5"></mc-skel></section>
+
+  <section class="ta-card" ng-if="vm.rows && !vm.rows.length">
+    <mc-empty icon="fa-tasks" title="No actions yet" text="An action is one thing to be done, by one person, by a date. It usually comes from a report, a risk, an audit finding or a meeting.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newAction()" no-busy-guard><i class="fas fa-plus"></i>Add an action</button></mc-empty>
+  </section>
+
+  <section class="ta-list sfy-actl" aria-label="Actions" ng-if="vm.rows && vm.rows.length && !vm.st.locked" data-e2e="sfy-actlist">
+    <div class="ta-list__tools"><div class="sfy-tools">
+      <div class="ta-chips" role="group" aria-label="Which actions"><button type="button" class="ta-chip" ng-repeat="c in vm.chips track by c[0]" ng-class="{'ta-chip--on': vm.af === c[0], 'ta-chip--attn': c[0] === 'late' && c[2]}" ng-click="vm.setAf(c[0])" no-busy-guard>{{ c[1] }}<span class="ta-chip__n">{{ c[2] }}</span></button></div>
+      <div class="sfy-tools__r">
+        <div class="ta-seg ta-seg--row sfy-scope" style="--seg-n:2" role="radiogroup" aria-label="Whose">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.scope === 'mine'}" role="radio" aria-checked="{{ vm.scope === 'mine' ? 'true' : 'false' }}" ng-click="vm.setScope('mine')" no-busy-guard>Mine</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.scope === 'all'}" role="radio" aria-checked="{{ vm.scope === 'all' ? 'true' : 'false' }}" ng-click="vm.setScope('all')" no-busy-guard>Everyone’s</button>
+        </div>
+        <label class="ta-search"><i class="fas fa-search"></i><input type="search" ng-model="vm.q" ng-change="vm.build()" placeholder="An action, a reference, a person" aria-label="An action, a reference, a person" autocomplete="off"></label>
+      </div>
+    </div></div>
+    <div class="ta-list__cols"><span></span><span>Action</span><span>Who is doing it</span><span>By</span><span>Status</span><span></span></div>
+    <div class="ta-row sfy-row" ng-repeat="a in vm.list track by a.id" ng-class="{'ta-row--open': vm.open === a.id, 'sfy-flash': vm.flash === a.id}" data-e2e="sfy-act">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(a)" aria-expanded="{{ vm.open === a.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic" ng-class="a.st.tone === 'bad' ? 'ta-ic--bad' : a.st.tone === 'good' ? 'ta-ic--good' : a.st.tone === 'warn' ? 'ta-ic--warn' : 'ta-ic--info'"><i class="fas" ng-class="a.done ? 'fa-check' : 'fa-tasks'"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ a.title }}</span><span class="ta-row__sub">{{ a.ref }}{{ a.source && a.source.ref ? ' · from ' + a.source.ref : '' }}</span></span>
+        <span class="ta-row__meta"><span class="sfy-col-who"><sfy-who p="a.owner"></sfy-who></span><span class="ta-row__date">{{ a.done ? 'Done ' + vm.date(a.done.at) : (a.due_date ? vm.date(a.due_date) : 'No date') }}</span><span class="ta-pill {{ vm.pill(a.st).cls }}"><i class="fas {{ vm.pill(a.st).ic }}"></i>{{ vm.pill(a.st).label }}</span></span>
+        <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === a.id">
+        <p class="sfy-p"><span ng-if="a.source && a.source.ref">It came from <a class="ta-ref sfy-ref" href="" ng-click="vm.goSrc(a.source)">{{ a.source.ref }}</a><span ng-if="a.source.title"> “{{ a.source.title }}”</span>. </span>How urgent: <b>{{ (vm.PR[a.priority] || 'Medium').toLowerCase() }}</b>.</p>
+        <p class="sfy-p" ng-if="a.description">{{ a.description }}</p>
+        <div class="sfy-told" ng-if="a.done"><div class="sfy-told__hd"><sfy-who p="a.done.by"></sfy-who><span>Done {{ vm.date(a.done.at) }}</span></div><p>{{ a.done.evidence }}</p></div>
+        <div class="ta-detail__foot" ng-if="!a.done && a.status !== 'cancelled' && (vm.can.manage || vm.isOwner(a))">
+          <button type="button" class="ta-btn ta-btn--danger" ng-if="vm.can.manage" ng-click="vm.cancel(a)" no-busy-guard><i class="fas fa-ban"></i>Cancel it</button>
+          <button type="button" class="ta-btn" ng-if="vm.can.manage" ng-click="vm.move(a)" no-busy-guard data-e2e="sfy-act-move"><i class="fas fa-exchange-alt"></i>Change who or when</button>
+          <span class="ta-sp"></span>
+          <button type="button" class="ta-btn" ng-if="a.status === 'open'" ng-click="vm.start(a)"><i class="fas fa-play"></i>It is under way</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.done(a)" no-busy-guard data-e2e="sfy-act-done"><i class="fas fa-check"></i>Mark it done</button>
+        </div>
+      </div>
+    </div>
+    <mc-empty ng-if="!vm.list.length" icon="{{ vm.af === 'late' ? 'fa-check-circle' : 'fa-search' }}" title="{{ vm.af === 'late' ? 'Nothing is overdue' : 'Nothing matches' }}" text="{{ vm.scope === 'mine' ? 'Nothing of yours fits. Try “Everyone’s”.' : 'No action fits what you chose.' }}"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.reset()" no-busy-guard>Show everything still to do</button></mc-empty>
+  </section>
+  <div class="ta-note" ng-if="vm.rows && vm.rows.length"><i class="fas fa-user-lock"></i><div><b>An action can be given to anyone at the club.</b> An instructor or a member who is given one sees that action, under My Account → Safety, and nothing else here.</div></div>
+
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newAction()" no-busy-guard><i class="fas fa-plus"></i>Add an action</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

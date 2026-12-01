@@ -1,0 +1,108 @@
+<!-- ═══ The CAA form ToAviate prepares (dashboard.v2.skill_test_form, /dashboard/v2/skill_tests/:id/form) — design
+     mockups/instructor-dashboard/examiner.html page 6. ExmTestController as vm (data.exmPage 'form'). The form is read from the CAA
+     form page's own read (caa_forms/v2/{id}) and drawn with its own pieces (views/v2/caa_form/_read.html + _matrix.html), so the
+     two pages never disagree on a line. The examiner signs it here, prints it or e-mails it; the student signs the applicant's
+     declaration and the Head of Training section 3 (the CAA form's own sign endpoint). ═══ -->
+<main class="ta-page" ng-class="{'ta-page--has-bar': vm.st === 'ready' && vm.fst === 'ready' && (vm.signer)}">
+
+  <div class="cff-in" ng-if="vm.st === 'loading' || (vm.st === 'ready' && vm.fst === 'loading')">
+    <div class="cff-skel cff-skel--hero" ng-if="vm.st === 'loading'"><div class="ta-skel"></div></div>
+    <section class="ta-card cff-skel" aria-busy="true"><div class="ta-skel"></div><div class="ta-skel"></div><div class="ta-skel"></div></section>
+    <div class="ta-runway-float"><ta-runway text="Opening the form…" compact="true"></ta-runway></div>
+  </div>
+  <div class="cff-in" ng-include="'views/v2/examiner/_states.html'" ng-if="vm.st === 'error' || vm.st === 'notfound' || vm.st === 'cancelled'"></div>
+
+  <div class="cff-in" ng-if="vm.st === 'ready'">
+    <div ng-include="'views/v2/examiner/_hero.html'"></div>
+
+    <!-- before the result · no form in ToAviate for this kind · not prepared yet · couldn't read it -->
+    <section class="ta-card" ng-if="vm.fst === 'noresult'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-poll"></i></span><h4>{{ vm.V.ex ? 'Save the result first' : 'Waiting for the result' }}</h4><p>The form is prepared from the result: {{ vm.V.ex ? 'mark the sections and save it.' : vm.exn + ' saves it after the flight.' }}</p>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.V.ex && vm.stage !== 'future'" ng-click="vm.act('result')" no-busy-guard><i class="fas fa-poll"></i>Enter the result</button></div></section>
+    <section class="ta-card" ng-if="vm.fst === 'noform'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-paperclip"></i></span><h4>No report form in ToAviate yet</h4><p>{{ vm.V.ex ? 'You attach your own signed form, on the result.' : 'The examiner attaches their own signed form.' }}</p>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.V.ex" ng-click="vm.act('result')" no-busy-guard><i class="fas fa-paperclip"></i>Attach the signed form</button></div></section>
+    <section class="ta-card" ng-if="vm.fst === 'paper'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-file-signature"></i></span><h4>Done on paper</h4><p>{{ vm.paperBy || vm.club.name || 'The club' }} recorded the result from the signed paper form, so there is no {{ vm.code }} to prepare or sign in ToAviate.</p>
+      <button type="button" class="ta-btn" ng-click="vm.act('result')" no-busy-guard><i class="fas fa-poll"></i>See the result</button></div></section>
+    <!-- a closed record (the test's visiting examiner 2 weeks after its paperwork): the form they signed, read as it prints through the
+         test's doc route, in the card the ready page opens with ("where it is" + its row of large buttons); the form's own read is the
+         club's again (29 Nov 2026, Fable 5.2: this page said "Not prepared yet" to the examiner who signed it) -->
+    <section class="ta-card cff-now" ng-class="'cff-now--' + vm.fc.tone" ng-if="vm.fst === 'closed' && vm.myForm" data-e2e="exm-fclosed">
+      <div class="cff-now__top"><div class="cff-now__txt"><span><span class="ta-pill ta-pill--wrap" ng-class="'ta-pill--' + vm.fc.tone"><i class="fas" ng-class="vm.fc.ic"></i>{{ vm.fc.word }}</span></span><h3>The {{ vm.code }} you signed</h3><p>{{ vm.fc.next }}</p></div></div>
+      <div class="exm-ways">
+        <button type="button" class="ta-btn ta-btn--lg ta-btn--primary" ng-click="vm.openMine()" no-busy-guard data-e2e="exm-fclosed-read"><i class="fas fa-expand"></i>Read it as it prints</button>
+        <button type="button" class="ta-btn ta-btn--lg" ng-click="vm.saveMine()" no-busy-guard><i class="fas fa-download"></i>Download</button>
+      </div>
+    </section>
+    <section class="ta-card" ng-if="vm.fst === 'closed' && !vm.myForm"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-lock"></i></span><h4>Closed{{ vm.fc.on ? ' on ' + vm.fc.on : '' }}</h4><p>{{ vm.fc.shut }} There is no form signed by you to open here.</p></div></section>
+    <section class="ta-card" ng-if="vm.fst === 'notprep' && !vm.V.ex"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-file-signature"></i></span><h4>Not prepared yet</h4><p>{{ vm.exn }} prepares the {{ vm.code }} after saving the result.</p></div></section>
+    <section class="ta-card" ng-if="vm.fst === 'error'"><div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-plug"></i></span><h4>The form could not be opened</h4><p>{{ vm.ferr || 'ToAviate did not answer. Nothing was lost.' }}</p><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></div></section>
+
+    <div class="cff-in" ng-if="vm.fst === 'ready'">
+      <!-- where it is -->
+      <section class="ta-card cff-now" ng-class="'cff-now--' + vm.fw.tone" data-e2e="exm-fnow">
+        <div class="cff-now__top"><div class="cff-now__txt"><span><span class="ta-pill ta-pill--wrap" ng-class="'ta-pill--' + vm.fw.tone"><i class="fas" ng-class="vm.fw.ic"></i>{{ vm.fw.word }}</span></span><h3>{{ vm.fw.head }}</h3><p>{{ vm.fw.next }}</p></div></div>
+        <div class="exm-ways" ng-if="vm.signer === 'examiner'">
+          <button type="button" class="ta-btn ta-btn--lg ta-btn--primary ta-desk-only" ng-click="vm.openSign('examiner')" no-busy-guard data-e2e="exm-sign"><i class="fas fa-pen-nib"></i>Sign it here</button>
+          <button type="button" class="ta-btn ta-btn--lg" ng-click="vm.openPrint()" no-busy-guard><i class="fas fa-print"></i>Print it</button>
+          <button type="button" class="ta-btn ta-btn--lg" ng-click="vm.openMail()" no-busy-guard data-e2e="exm-mail"><i class="fas fa-envelope"></i>E-mail it to me</button>
+        </div>
+        <div class="exm-ways" ng-if="vm.signer === 'applicant' || vm.signer === 'hot'">
+          <button type="button" class="ta-btn ta-btn--lg ta-btn--primary ta-desk-only" ng-click="vm.openSign(vm.signer)" no-busy-guard><i class="fas" ng-class="vm.signer === 'hot' ? 'fa-stamp' : 'fa-pen-nib'"></i>{{ vm.signer === 'hot' ? 'Complete section 3 and countersign' : 'Sign your declaration' }}</button>
+        </div>
+        <div ng-include="'views/v2/examiner/_track.html'" ng-init="nodes = vm.ftrack; trackLabel = 'Who signs it'"></div>
+      </section>
+
+      <div class="ta-cols ta-cols--rail">
+        <div class="ta-stack">
+          <div class="cff-legend"><b>Read it through.</b><span><span class="cff-src cff-src--rec"><i class="fas fa-database"></i>From ToAviate’s records</span></span><span><span class="cff-src"><i class="fas fa-keyboard"></i>From your result, or typed by you</span></span><span><span class="cff-src cff-src--miss"><i class="fas fa-exclamation-triangle"></i>Empty: prints blank</span></span></div>
+          <div class="cff-in" ng-include="'views/v2/caa_form/_read.html'"></div>
+          <div class="cff-in" ng-include="'views/v2/caa_form/_matrix.html'"></div>
+          <!-- "5 · The examiner" (examiner.html page 6): the name, the number (typed here when ToAviate has none: it goes on the form and
+               is remembered), the signature and date. The form page's own row pieces (cff-row, cff-src). -->
+          <section class="ta-card cff-sec" id="exm-f-no" data-e2e="exm-exsec">
+            <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-tie"></i></span><div class="ta-card__ttl"><h3>{{ vm.exSec.t }}</h3></div>
+              <span class="ta-card__right"><span class="ta-pill" ng-class="vm.exSec.signed ? 'ta-pill--good' : 'ta-pill--warn'"><i class="fas" ng-class="vm.exSec.signed ? 'fa-check' : 'fa-pen-nib'"></i>{{ vm.exSec.signed ? 'Signed' : 'To sign' }}</span></span></div>
+            <div class="cff-rows">
+              <div class="cff-row"><span class="cff-row__k">Name</span><span class="cff-row__v">{{ vm.exSec.name }}</span><span class="cff-src cff-src--rec"><i class="fas fa-user-tie"></i>{{ vm.exSec.src }}</span></div>
+              <div class="cff-row" ng-if="!vm.noNumber && (vm.typedNo || vm.exSec.number)"><span class="cff-row__k">Examiner number</span><span class="cff-row__v">{{ vm.typedNo || vm.exSec.number }}</span>
+                <span class="cff-src" ng-class="{'cff-src--rec': !vm.typedNo}"><i class="fas" ng-class="vm.typedNo ? 'fa-keyboard' : 'fa-user-tie'"></i>{{ vm.typedNo ? vm.exSec.typedSrc : vm.exSec.src }}</span></div>
+              <div class="cff-row" ng-if="vm.noNumber"><span class="cff-row__k">Examiner number</span>
+                <div class="ta-stack"><div class="ta-field" ng-class="{'ta-field--error': vm.noErr}"><label class="ta-label" for="exm-no">Your examiner number</label><input class="ta-input" id="exm-no" ng-model="vm.noDraft" ng-change="vm.noErr = null" placeholder="As on your examiner certificate" autocomplete="off">
+                  <span class="ta-field__msg" ng-if="vm.noErr">{{ vm.noErr }}</span><span class="ta-hint" ng-if="!vm.noErr">ToAviate does not have it yet. It goes on the form, and is remembered for your next one.</span></div>
+                  <div><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.noSave()" no-busy-guard><i class="fas fa-check"></i>Use this number</button></div></div><span></span></div>
+              <div class="cff-row cff-row--miss" ng-if="!vm.noNumber && !vm.typedNo && !vm.exSec.number"><span class="cff-row__k">Examiner number</span><span class="cff-row__v">Not filled in</span><span class="cff-src cff-src--miss"><i class="fas fa-exclamation-triangle"></i>The examiner adds it</span></div>
+              <div class="cff-row"><span class="cff-row__k">Signature and date</span><span class="cff-row__v"><span ng-if="vm.exSec.signed">{{ vm.exSec.sig }}</span><span class="ta-muted" ng-if="!vm.exSec.signed">{{ vm.exSec.when }}</span></span><span></span></div>
+            </div>
+          </section>
+        </div>
+        <aside class="ta-rail"><div class="ta-stack">
+          <section class="ta-card">
+            <div class="ta-card__hd"><span class="ta-card__icon" ng-class="{'ta-card__icon--done': vm.fs === 'done'}"><i class="fas fa-file-pdf"></i></span><div class="ta-card__ttl"><h3>{{ vm.fs === 'done' ? 'The finished PDF' : 'As it will print' }}</h3><p>The official {{ vm.code }}{{ vm.pages ? ', ' + vm.pages : '' }}</p></div></div>
+            <div class="cff-doc">
+              <button type="button" class="cff-paper" ng-click="vm.readPdf()" aria-label="Open the PDF" no-busy-guard>
+                <span class="cff-paper__sheet" aria-hidden="true"><i class="cff-paper__h"></i><i></i><i></i><i class="cff-paper__s"></i><i></i><i></i><i class="cff-paper__s"></i><i></i><i class="cff-paper__sig"></i></span>
+                <span class="cff-paper__draft" ng-if="vm.fs !== 'done'">DRAFT</span>
+              </button>
+              <div class="cff-doc__txt">
+                <span ng-if="vm.fs === 'done'"><b>Every signature is on it.</b></span>
+                <span ng-if="vm.fs !== 'done'"><b>A preview.</b> “DRAFT” is printed across it until every signature is in.</span>
+                <span class="cff-doc__btns">
+                  <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.readPdf()" ng-disabled="vm.pdfBusy" no-busy-guard><i class="fas" ng-class="vm.pdfBusy ? 'fa-spinner fa-spin' : 'fa-expand'"></i>Read it as it prints</button>
+                  <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.savePdf()" ng-disabled="vm.pdfBusy" no-busy-guard><i class="fas fa-download"></i>Download</button>
+                </span>
+              </div>
+            </div>
+          </section>
+          <section class="ta-card">
+            <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-users"></i></span><div class="ta-card__ttl"><h3>Who can see it afterwards</h3><p>It stays on the system, on the normal CAA form page</p></div></div>
+            <ul class="cff-fx"><li ng-repeat="x in vm.see track by $index"><i class="fas" ng-class="x[0]"></i><span ng-bind-html="x[1]"></span></li></ul>
+            <div ng-if="!vm.pinned"><button type="button" class="ta-link" ng-click="vm.caaPage()" no-busy-guard><i class="fas fa-external-link-alt"></i>Open it on the CAA form page</button></div>
+          </section>
+        </div></aside>
+      </div>
+      <div class="ta-actionbar ta-phone-only" ng-if="vm.signer"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.openSign(vm.signer)" no-busy-guard><i class="fas" ng-class="vm.signer === 'hot' ? 'fa-stamp' : 'fa-pen-nib'"></i>{{ vm.signer === 'examiner' ? 'Sign it here' : 'Sign' }}</button></div>
+    </div>
+  </div>
+</main>
+
+<div ng-include="'views/v2/examiner/_doc.html'"></div>
+<div ng-include="'views/v2/examiner/_answers.html'"></div>

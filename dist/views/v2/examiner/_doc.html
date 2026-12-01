@@ -1,0 +1,18 @@
+<!-- the document dialog (examiner.html 1.4 #35): the aircraft's papers, the club's documents, a CAA form (read only), a signed file —
+     drawn in place by <ta-doc-view> through the skill test's own doc route (every look by the examiner is kept by the server).
+     vm.doc = { route, file, eyebrow, title, sub, edge, pill?, expiry?, visiting }. Shared by the list and the test pages. -->
+<div class="ta-dlg-scrim" ng-if="vm.dlg === 'doc' && vm.doc" ng-click="vm.scrim($event)" ta-esc="vm.close()">
+  <div class="ta-dlg ta-dlg--wide" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="exm-dlg-t">
+    <div class="ta-dlg__hd" ng-attr-style="--edge:{{ vm.doc.edge }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.close()" aria-label="Close" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-file-alt"></i>{{ vm.doc.eyebrow }}</div>
+      <div class="ta-dlg__title" id="exm-dlg-t">{{ vm.doc.title }}</div>
+      <div class="ta-dlg__sub" ng-if="vm.doc.sub">{{ vm.doc.sub }}</div>
+    </div>
+    <div class="ta-dlg__body">
+      <ta-doc-view route="{{ vm.doc.route }}" file="vm.doc.file" title="vm.doc.title"></ta-doc-view>
+      <dl class="ta-facts" ng-if="vm.doc.pill"><div class="ta-fact"><dt>Status</dt><dd><span class="ta-pill" ng-class="'ta-pill--' + vm.doc.pill.tone"><i class="fas" ng-class="vm.doc.pill.ic" ng-if="vm.doc.pill.ic"></i>{{ vm.doc.pill.t }}</span></dd></div><div class="ta-fact"><dt>Expiry</dt><dd>{{ vm.doc.expiry }}</dd></div></dl>
+      <p class="acs-line exm-line" ng-if="vm.doc.visiting"><i class="fas fa-history"></i><span>Opening it is recorded for the club.</span></p>
+    </div>
+    <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.close()" no-busy-guard>Close</button><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.docSave()" no-busy-guard><i class="fas fa-download"></i>Download</button></div>
+  </div>
+</div>

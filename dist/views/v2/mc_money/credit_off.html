@@ -1,0 +1,52 @@
+<!-- "Take credit off" (McCreditOff, js/v2/mc_money/mc_money.js; owner, 22 Nov 2026, E1): the club paid a member back itself,
+     outside ToAviate, and takes that much off their account credit. No invoice, no payment, no money moves here. ta-base dialog
+     with the McPay header; acc-co* in css/v2/mc-money.css. Stages: pick (no member given) · loading · form · busy · done · error. -->
+<div class="ta-dlg-scrim acc-co" ng-click="co.close()" no-busy-guard data-e2e="acc-co">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="acc-co-t" ng-click="$event.stopPropagation()" no-busy-guard>
+    <div class="ta-dlg__hd mc-pay__hd" ng-class="'mc-pay__hd--' + (co.stage === 'done' ? 'good' : 'warn')"><div class="ta-dlg__grab"></div>
+      <button type="button" class="ta-dlg__x" ng-click="co.close()" aria-label="Close" ng-disabled="co.busy()" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-minus-circle"></i>Take credit off<span ng-if="co.name()"> · {{ co.name() }}</span></div>
+      <div class="ta-dlg__amt" id="acc-co-t" ng-if="co.d && co.stage !== 'loading'" data-e2e="acc-co-amt-head">{{ co.money(co.stage === 'done' ? co.res.amount : co.amt()) }}</div>
+      <div class="ta-dlg__title" id="acc-co-t" ng-if="!co.d || co.stage === 'loading'">Take credit off</div>
+      <div class="ta-dlg__sub">{{ co.d ? 'Account credit now ' + co.money(co.stage === 'done' ? co.res.credit_after : co.d.balance) : 'After the club has paid a member back itself, outside ToAviate' }}</div>
+    </div>
+
+    <!-- who (opened without a member: the Payments page) -->
+    <div class="ta-dlg__body" ng-if="co.stage === 'pick'" data-e2e="acc-co-pick">
+      <div class="ta-field"><label class="ta-label" for="acc-co-who">Member</label>
+        <mc-pick ng-model="co.who.v" pick-id="acc-co-who" on-search="co.find(q)" on-change="co.picked(value)" noun="member" icon="fa-user" placeholder="A name or an email" wide></mc-pick>
+        <span class="ta-hint">Current members of the club.</span></div>
+      <div class="ta-note ta-note--bad" ng-if="co.note" role="alert"><i class="fas fa-times-circle"></i><div>{{ co.note }}</div></div>
+      <span class="mc-rule"><i class="fas fa-university"></i><span>Use this once the club has paid money back itself, by bank transfer or in cash. ToAviate moves no money and makes no invoice.</span></span>
+    </div>
+
+    <div class="ta-dlg__body" ng-if="co.stage === 'loading'"><mc-skel n="3"></mc-skel></div>
+    <div class="ta-dlg__body" ng-if="co.stage === 'error'"><div class="ta-note ta-note--bad" role="alert"><i class="fas fa-times-circle"></i><div>{{ co.note }}</div></div></div>
+    <div class="ta-dlg__ft" ng-if="co.stage === 'error'"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="co.close()" no-busy-guard>Close</button></div>
+
+    <!-- how much, why, what it changes -->
+    <div class="ta-dlg__body" ng-if="co.stage === 'form' || co.stage === 'busy'" data-e2e="acc-co-form">
+      <div class="ta-note ta-note--info"><i class="fas fa-university"></i><div><b>Only once the club has paid {{ co.first() }} back itself,</b> outside ToAviate (a bank transfer, cash). This takes that much off the account credit, so it can’t be used as well.
+        <span ng-if="!co.opts.user_id"> <button type="button" class="ta-link" ng-click="co.again()" ng-disabled="co.busy()" no-busy-guard data-e2e="acc-co-again">Not {{ co.first() }}? Choose someone else</button></span></div></div>
+      <div class="ta-field" ng-class="{'ta-field--error': co.f.err.amount}"><label class="ta-label" for="acc-co-amt">Amount to take off <span class="ta-req">Required</span></label>
+        <span class="mc-money"><b>{{ co.money(0).charAt(0) }}</b><input class="ta-input" id="acc-co-amt" inputmode="decimal" ng-model="co.f.amount" ng-change="co.changed()" ng-disabled="co.busy()" autocomplete="off" data-e2e="acc-co-amt"></span>
+        <span class="ta-field__msg" ng-if="co.f.err.amount" data-e2e="acc-co-amt-err">{{ co.f.err.amount }}</span>
+        <span class="ta-hint" ng-if="!co.f.err.amount">Up to {{ co.money(co.d.available) }}<span ng-if="co.d.held > 0">: {{ co.money(co.d.held) }} is held for a card payment in progress</span>.</span></div>
+      <div class="ta-field" ng-class="{'ta-field--error': co.f.err.reason}"><label class="ta-label" for="acc-co-why">Why <span class="ta-req">Required</span></label>
+        <input class="ta-input" id="acc-co-why" maxlength="200" ng-model="co.f.reason" ng-change="co.f.err.reason = ''" ng-disabled="co.busy()" placeholder="For example: package refund, paid by bank transfer" autocomplete="off" data-e2e="acc-co-why">
+        <span class="ta-field__msg" ng-if="co.f.err.reason">{{ co.f.err.reason }}</span>
+        <span class="ta-hint" ng-if="!co.f.err.reason">Kept on the credit history as “{{ co.d.words }}: …”. {{ co.first() }} reads it in the email.</span></div>
+      <mc-delta rows="co.rows" title="What this changes"></mc-delta>
+      <mc-effects items="co.fx"></mc-effects>
+      <div class="ta-note ta-note--bad" ng-if="co.f.note" role="alert"><i class="fas fa-times-circle"></i><div>{{ co.f.note }}</div></div>
+    </div>
+    <div class="ta-dlg__ft" ng-if="co.stage === 'form' || co.stage === 'busy'">
+      <button type="button" class="ta-btn" ng-click="co.close()" ng-disabled="co.busy()" no-busy-guard>Cancel</button>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="co.go()" ng-disabled="co.busy()" data-e2e="acc-co-go"><span class="ta-spin" ng-if="co.busy()"></span><i class="fas fa-minus-circle" ng-if="!co.busy()"></i>{{ co.busy() ? 'Taking it off…' : 'Take ' + co.money(co.amt()) + ' off' }}</button>
+    </div>
+
+    <div ng-if="co.stage === 'done'" data-e2e="acc-co-done"><div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3>Taken off</h3><p data-e2e="acc-co-done-text">{{ co.doneText }}</p></div></div>
+    <div class="ta-dlg__ft" ng-if="co.stage === 'done'"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="co.close()" no-busy-guard data-e2e="acc-co-close">Done</button></div>
+  </div>
+</div>

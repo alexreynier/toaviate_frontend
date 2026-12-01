@@ -1,0 +1,107 @@
+<!-- Manage Club v2 › Ops › Vouchers › one voucher (dashboard.v2.mc_voucher). Design: mockups/manage-club/vouchers.html, pages
+     "One voucher" and "At the desk". McVoucherController (js/v2/mc_vouchers/mc_vouchers_work.js). Prefix vch-. -->
+<main class="ta-page vch">
+  <section class="ta-list" ng-if="vm.loading" aria-label="Loading the voucher"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-click="vm.back()" no-busy-guard><i class="fas fa-arrow-left"></i>Vouchers</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.err.retry" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button>
+    </mc-empty>
+  </section>
+
+  <div ng-if="vm.v && !vm.err" class="ta-stack">
+    <!-- the hero -->
+    <section class="ta-hero mc-hero" aria-label="Voucher {{ vm.v.code_display }}">
+      <div class="ta-hero__top"><a class="ta-hero__back" href ng-click="vm.back()"><i class="fas fa-arrow-left"></i>Vouchers</a><mc-tag area="ops"></mc-tag></div>
+      <div class="mc-hero__row">
+        <div class="ta-hero__head"><span class="ta-hero__badge"><i class="fas fa-ticket-alt"></i></span>
+          <div><div class="ta-hero__title vch-herocode">{{ vm.v.code_display }}</div><div class="mc-hero__sub">{{ vm.v.flight.title }} · {{ vm.so.t }}<span ng-if="vm.v.seller_ref"> · {{ vm.v.seller_ref }}</span></div></div></div>
+        <span class="mc-hero__st mc-hero__st--{{ vm.heroTone }}"><i></i>{{ vm.st.label }}</span>
+      </div>
+      <div class="ta-hero__facts mc-facts-4"><div class="ta-hero__fact" ng-repeat="f in vm.facts track by $index"><div class="ta-hero__fact-k">{{ f.k }}</div><div class="ta-hero__fact-v">{{ f.v }}</div></div></div>
+    </section>
+
+    <!-- the next thing to do -->
+    <div class="vch-next" ng-class="vm.next.tone ? 'vch-next--' + vm.next.tone : ''" id="vch-next">
+      <div class="vch-next__txt"><span class="vch-next__k" ng-bind-html="vm.next.k"></span><span class="vch-next__t" ng-bind-html="vm.next.t"></span><span class="vch-next__s" ng-bind-html="vm.next.s"></span></div>
+      <div class="vch-next__btns" ng-if="vm.next.btns.length">
+        <button type="button" class="ta-btn" ng-repeat="b in vm.next.btns track by $index" ng-class="{'ta-btn--primary': b.primary}" ng-click="vm.act(b)" ng-disabled="vm.busy"><i class="fas {{ b.icon }}"></i>{{ b.t }}</button>
+      </div>
+    </div>
+
+    <div class="vch-cols">
+      <div class="ta-stack">
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-route"></i></span><div class="ta-card__ttl"><h3>Where it stands</h3><p>From the sale to the flight</p></div></div>
+          <ol class="vch-line" aria-label="Where this voucher stands"><li ng-repeat="s in vm.line track by $index" class="{{ s.cls }}"><b>{{ s.t }}</b><span ng-bind-html="s.s"></span></li></ol>
+        </section>
+
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-friends"></i></span><div class="ta-card__ttl"><h3>Who it is for</h3><p>{{ vm.peopleSub }}</p></div>
+            <span class="ta-card__right" ng-if="vm.can.work && !vm.done"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.who2()" no-busy-guard><i class="fas fa-pen"></i>Change</button></span></div>
+          <dl class="ta-facts">
+            <div class="ta-fact"><dt>The person flying</dt><dd>{{ vm.v.who.name || '—' }} <small ng-if="vm.v.who.email">{{ vm.v.who.email }}</small></dd></div>
+            <div class="ta-fact"><dt>{{ vm.so.other ? 'Seller' : 'Bought by' }}</dt><dd>{{ vm.v.buyer.name || '—' }} <small ng-if="vm.v.seller_ref">their voucher {{ vm.v.seller_ref }}</small><small ng-if="!vm.so.other && vm.v.buyer.email && vm.v.gift">{{ vm.v.buyer.email }}</small></dd></div>
+            <div class="ta-fact"><dt>The flight</dt><dd>{{ vm.v.flight.title }} <small><span ng-if="vm.v.flight.air_minutes">{{ vm.M.mins(vm.v.flight.air_minutes) }} in the aircraft</span><span ng-if="vm.v.flight.types.length"> · {{ vm.v.flight.types.join(' or ') }}</span></small></dd></div>
+            <div class="ta-fact"><dt>Use it by</dt><dd>{{ vm.v.expiry | mcDate }} <small>{{ vm.left >= 0 ? vm.F.inDays(vm.left) : vm.F.plural(-vm.left, 'day') + ' ago' }}</small></dd></div>
+            <div class="ta-fact"><dt>Terms and consent</dt><dd><span ng-bind-html="vm.agr.t"></span> <small ng-if="vm.agr.s" ng-bind-html="vm.agr.s"></small></dd></div>
+          </dl>
+          <div class="ta-detail__foot" ng-if="!vm.v.agreement && vm.can.work && !vm.done"><button type="button" class="ta-btn" ng-click="vm.desk()" id="vch-desk" no-busy-guard><i class="fas fa-file-signature"></i>Get it signed at the desk</button></div>
+          <div class="ta-detail__foot" id="vch-form" ng-if="vm.v.agreement && vm.v.agreement.way === 'paper' && (vm.v.agreement.file_id || vm.can.work)">
+            <button type="button" class="ta-btn" ng-if="vm.v.agreement.file_id" ng-click="vm.formView()" ng-disabled="vm.formBusy" no-busy-guard><span class="ta-spin" ng-if="vm.formBusy"></span><i class="fas fa-file-image" ng-if="!vm.formBusy"></i>See the signed form</button>
+            <button type="button" class="ta-btn" ng-if="!vm.v.agreement.file_id && vm.can.work" ng-click="vm.scan()" no-busy-guard><i class="fas fa-file-upload"></i>Add the signed form</button>
+          </div>
+          <div class="ta-note" ng-if="vm.v.message"><i class="fas fa-comment-alt"></i><div><b>Their message:</b> “{{ vm.v.message }}”</div></div>
+        </section>
+
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-pound-sign"></i></span><div class="ta-card__ttl"><h3>Money</h3><p>What was paid, and where it is in your books</p></div></div>
+          <dl class="ta-facts">
+            <div class="ta-fact"><dt>List price</dt><dd>{{ vm.v.list_price | mcMoney }}</dd></div>
+            <div class="ta-fact"><dt>{{ vm.so.other ? vm.so.t + ' pays you' : 'Paid' }}</dt><dd>{{ vm.v.paid | mcMoney }} <small ng-if="vm.v.discount_code">with {{ vm.v.discount_code }}</small><small ng-if="!vm.v.discount_code && vm.so.other && vm.v.seller.pays_pct">{{ vm.v.seller.pays_pct }}% of the price, once flown</small><small ng-if="vm.st.k === 'unpaid'">not paid yet</small></dd></div>
+            <div class="ta-fact" ng-if="vm.v.invoice"><dt>Invoice</dt><dd><span class="ta-ref">{{ vm.v.invoice.number }}</span></dd></div>
+            <div class="ta-fact" ng-if="vm.v.billing_code"><dt>Billing code</dt><dd><span class="ta-ref">{{ vm.v.billing_code }}</span> <small>{{ vm.v.billing_kind }}</small></dd></div>
+          </dl>
+          <div class="ta-detail__foot" ng-if="vm.v.invoice && vm.canAccounting()"><button type="button" class="ta-btn" ng-click="vm.invoice()" no-busy-guard><i class="fas fa-file-invoice-dollar"></i>The invoice</button></div>
+        </section>
+
+        <section class="ta-card" ng-if="vm.v.events.length">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>What has happened</h3><p>Kept on the voucher: who did what, and when</p></div></div>
+          <ul class="vch-events"><li ng-repeat="e in vm.events track by $index"><span class="vch-events__at">{{ vm.F.day(e.at) }} · {{ vm.F.time(e.at) }}</span><span>{{ e.note }}<small ng-if="e.by"> · {{ e.by }}</small></span></li></ul>
+          <div class="ta-detail__foot" ng-if="!vm.allEvents && vm.v.events.length > 6"><button type="button" class="ta-link" ng-click="vm.showAllEvents()" no-busy-guard>Show all {{ vm.v.events.length }}</button></div>
+        </section>
+      </div>
+
+      <div class="ta-stack">
+        <!-- the certificate as MADE (vouchers_customer: UTC, the track, the PDF, email it again); the live drawing below steps aside -->
+        <vcu-made-cert club-id="vm.club" v="vm.v" can-send="vm.can.work" made="vm.madeCert"></vcu-made-cert>
+        <section class="ta-card" ng-if="vm.certCan && !vm.madeCert">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-award"></i></span><div class="ta-card__ttl"><h3>The certificate</h3><p>{{ vm.v.cert.off ? 'From the flight as it was booked in' : 'Marked flown by hand: no times on file' }}</p></div></div>
+          <button type="button" class="vch-certbtn" ng-click="vm.cert()" id="vch-cert" aria-label="See the certificate full size" no-busy-guard><vch-cert c="vm.v.cert" look="vm.v.cert_look" club="vm.v.club" club-time="true"></vch-cert></button>
+          <div class="ta-note" ng-if="!vm.v.cert.off"><i class="fas fa-info-circle"></i><div>The logbook details are left out. Book the flight in to add them.</div></div>
+          <div class="ta-detail__foot"><button type="button" class="ta-btn" ng-click="vm.cert()" no-busy-guard><i class="fas fa-print"></i>Print it</button></div>
+        </section>
+
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-gift"></i></span><div class="ta-card__ttl"><h3>The voucher</h3><p>{{ vm.mailSub }}</p></div></div>
+          <button type="button" class="vch-tk" ng-click="vm.print()" aria-label="See the voucher full size" no-busy-guard><vch-ticket v="vm.v" look="vm.v.look" club="vm.v.club"></vch-ticket></button>
+          <div class="ta-detail__foot">
+            <button type="button" class="ta-btn" ng-click="vm.print()" no-busy-guard><i class="fas fa-print"></i>Print it</button>
+            <vcu-voucher-pdf club-id="vm.club" voucher-id="vm.id" ng-if="vm.st.k !== 'unpaid' && vm.st.k !== 'cancelled'"></vcu-voucher-pdf>
+            <button type="button" class="ta-btn" ng-if="vm.can.work" ng-click="vm.resend()" ng-disabled="vm.done || vm.st.k === 'unpaid'" no-busy-guard><i class="fas fa-paper-plane"></i>Email it again</button>
+          </div>
+        </section>
+
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sliders-h"></i></span><div class="ta-card__ttl"><h3>More</h3><p>Less usual things</p></div></div>
+          <div class="vch-acts">
+            <button type="button" class="vch-act" ng-click="vm.extend()" ng-disabled="vm.over || !vm.can.work || vm.st.k === 'unpaid'" no-busy-guard><span class="ta-ic ta-ic--sm"><i class="fas fa-hourglass-start"></i></span><span><b>Give more time</b><span>{{ vm.can.work ? 'Move the “use it by” date' : 'For Ops staff, admins and super admins' }}</span></span><i class="fas fa-chevron-right"></i></button>
+            <button type="button" class="vch-act vch-act--bad" ng-click="vm.refund()" ng-disabled="vm.over || !vm.can.refund || vm.st.k === 'unpaid'" no-busy-guard><span class="ta-ic ta-ic--sm ta-ic--bad"><i class="fas fa-undo"></i></span><span><b>Refund and cancel</b><span>{{ !vm.can.refund ? 'For Accounting staff, admins and super admins' : vm.st.k === 'flown' ? 'It has been flown' : vm.st.k === 'unpaid' ? 'Not paid yet: cancel the sale instead' : 'The code stops working' }}</span></span><i class="fas fa-chevron-right"></i></button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="vch-inc" ng-if="vm.dlg" ng-include="'views/v2/mc_vouchers/_one_dialogs.html'"></div>
+</main>

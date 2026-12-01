@@ -1,0 +1,36 @@
+<!-- One instructor › What they teach › EXAMINING (the third card of the main column). Design: mockups/manage-club/instructors.html,
+     page "Instructor · what they teach" (instructors-examiners.js insCard()). McExaminingController as xm
+     (js/v2/mc_instructors/mc_examiners.js) inside the instructor page's scope (vm). Off by default. -->
+<section class="ta-card mci-exanchor" id="mci-exam" ng-controller="McExaminingController as xm" ng-show="!xm.hidden" aria-label="Examining">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-tie"></i></span><div class="ta-card__ttl"><h3>Examining</h3><p>Skill tests and checks {{ xm.first || vm.first }} may examine. The same as on Examiners.</p></div>
+    <span class="ta-card__right"><button type="button" class="ta-btn ta-btn--sm" ng-click="xm.all()" no-busy-guard>All examiners <i class="fas fa-arrow-right"></i></button></span></div>
+
+  <mc-skel n="2" ng-if="xm.loading"></mc-skel>
+  <div class="mc-rule" ng-if="!xm.loading && xm.err"><i class="fas fa-exclamation-triangle"></i><span>Examining could not be loaded. {{ xm.err.text }} <button type="button" class="ta-link" ng-if="xm.err.retry" ng-click="xm.retry()" no-busy-guard>Try again</button></span></div>
+
+  <div class="mci-inc" ng-if="xm.d && !xm.err">
+    <label class="mci-crs mci-crs--whole" ng-class="{'mci-crs--off': !xm.e, 'mci-crs--ro': !xm.can}">
+      <input type="checkbox" class="ta-toggle__input" ng-model="xm.sw" ng-change="xm.switched()" ng-disabled="!xm.can" aria-label="{{ xm.first }} is an examiner">
+      <span class="ta-ic" ng-class="{'ta-ic--good': xm.e}"><i class="fas fa-user-tie"></i></span>
+      <span class="mci-crs__txt"><b>{{ xm.e ? xm.first + ' is an examiner' : 'Examiner' }}</b><span>{{ xm.e ? 'May examine the tests below at ' + xm.clubTitle : 'Off: ' + xm.first + ' examines nothing here' }}</span></span><span class="ta-switch"></span></label>
+    <span class="mci-line" ng-if="!xm.e && xm.can">Switch it on to choose what {{ xm.first }} may examine and, if you know it, the examiner number.</span>
+
+    <div class="mci-inc" ng-if="xm.e">
+      <div class="ta-panel mci-exno">
+        <dl class="mc-kv">
+          <div><dt>Examiner number</dt><dd ng-class="{'mc-kv__v--quiet': !xm.e.number}">{{ xm.e.number || 'Not entered' }}<span class="mc-kv__s">Fills in the examiner’s box on the CAA forms {{ xm.first }} signs</span></dd></div>
+          <div><dt>Skill tests arranged</dt><dd ng-class="{'mc-kv__v--quiet': !xm.up.length}">{{ xm.up.length || 'None' }}<span class="mc-kv__s">{{ xm.nextLine }}</span></dd></div>
+        </dl>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="xm.can" ng-click="xm.dl.edit(xm.e, xm.arranged)" no-busy-guard><i class="fas fa-pen"></i>Change the number</button>
+      </div>
+      <div class="mci-co__kinds mci-co__kinds--flat" role="group" aria-label="What {{ xm.first }} may examine">
+        <button type="button" class="mci-kind" ng-repeat="k in xm.K.list track by k.key" ng-class="{'mci-kind--on': xm.e._on[k.key], 'mci-kind--ro': !xm.can}" ng-click="xm.dl.tick(xm.e, k.key, xm.arranged)" ng-disabled="!xm.can" aria-pressed="{{ xm.e._on[k.key] ? 'true' : 'false' }}"><i class="fas" ng-class="xm.e._on[k.key] ? 'fa-check' : 'fa-plus'"></i><span><b>{{ k.title }}</b><small>{{ k._formWords }}</small></span></button>
+      </div>
+      <div class="mci-slots" ng-if="xm.up.length"><mci-ex-test class="mci-inc" ng-repeat="x in xm.up track by x.id" x="x"></mci-ex-test></div>
+      <span class="mci-line" ng-if="xm.can">Each tick saves as you make it. Taking away a test that has a skill test arranged asks first: that skill test is cancelled.</span>
+    </div>
+    <span class="mci-line" ng-if="!xm.can"><i class="fas fa-user-lock"></i> <b>Only the club’s staff can change who examines.</b></span>
+  </div>
+
+  <mci-ex-dialogs class="mci-inc" api="xm.dl" club="xm.club" club-title="xm.clubTitle" kinds="xm.K" can="xm.can" today="xm.today" on-saved="xm.saved()" on-close="xm.sync()"></mci-ex-dialogs>
+</section>

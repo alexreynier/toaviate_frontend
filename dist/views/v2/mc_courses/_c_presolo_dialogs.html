@@ -1,0 +1,130 @@
+<!-- "Before the first solo": its dialogs (course-presolo.js addDlg / delDlg / usualDlg). Scope: vm (vm.ps = the list, vm.ps.x = the
+     draft). The same three on a course, a solo lesson and a ToAviate template. Esc = the × (ta-esc). ta-dlg-trap (the built
+     keyboard piece, js/v2/core/dlgtrap.js): the focus goes into the dialog, Tab stays inside, and comes back on close. -->
+<div class="ta-dlg-scrim" ng-click="vm.ps.close()" ta-esc="vm.ps.close()">
+  <div class="ta-dlg crs-ps__dlg" ta-dlg-trap role="dialog" aria-modal="true" aria-labelledby="crs-ps-t" ng-click="$event.stopPropagation()">
+
+    <!-- ═══ Add / change a requirement ═══ -->
+    <div class="crs-inc" ng-if="vm.ps.dlg === 'ps'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.ps.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas {{ vm.ps.x.kind ? vm.ps.kindIc(vm.ps.x.kind) : 'fa-user-check' }}" aria-hidden="true"></i>{{ vm.ps.eyebrow() }}</div>
+        <div class="ta-dlg__title" id="crs-ps-t">{{ vm.ps.x.id ? 'Change ' + vm.ps.x.row.name : 'Add a requirement' }}</div><div class="ta-dlg__sub">{{ vm.ps.dlgSub() }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.ps.x.err === 'kind'}"><span class="ta-label" id="crs-ps-kind">What is it?</span>
+          <div class="crs-kinds crs-kinds--4 crs-kinds--compact" role="radiogroup" aria-labelledby="crs-ps-kind">
+            <button type="button" class="ta-opt" ng-repeat="k in vm.ps.kinds()" ng-class="{'ta-opt--on': vm.ps.x.kind === k}" role="radio" aria-checked="{{ vm.ps.x.kind === k ? 'true' : 'false' }}" ng-click="vm.ps.pickKind(k)" ng-disabled="vm.ps.x.id && vm.ps.x.kind !== k" no-busy-guard>
+              <span class="ta-opt__ic"><i class="fas {{ vm.ps.kindIc(k) }}" aria-hidden="true"></i></span><span><span class="ta-opt__t">{{ vm.ps.kindWord(k) }}</span></span><span class="ta-opt__dot"></span></button></div>
+          <span class="ta-hint" ng-if="vm.ps.x.kind"><i class="fas fa-magic" ng-if="vm.ps.x.kind !== 'signoff'" aria-hidden="true"></i> {{ vm.ps.KIND[vm.ps.x.kind][2] }}.</span>
+          <span class="ta-hint" ng-if="!vm.ps.x.kind">Choose one: what it is linked to decides how it is ticked.</span>
+          <span class="ta-field__msg" ng-if="vm.ps.x.err === 'kind'">{{ vm.ps.x.kind && vm.ps.x.msg ? vm.ps.x.msg : 'Choose what it is' }}</span></div>
+
+        <!-- a medical -->
+        <div class="ta-field" ng-if="vm.ps.x.kind === 'medical'" ng-class="{'ta-field--error': vm.ps.x.err === 'classes'}"><span class="ta-label" id="crs-ps-cls">Medicals you accept</span>
+          <div class="ta-chips crs-wrapchips" role="group" aria-labelledby="crs-ps-cls"><button type="button" class="ta-chip" ng-repeat="w in vm.ps.classWords()" ng-class="{'ta-chip--on': vm.ps.x.classes.indexOf(w) > -1}" aria-pressed="{{ vm.ps.x.classes.indexOf(w) > -1 ? 'true' : 'false' }}" ng-click="vm.ps.cls(w)" no-busy-guard>{{ w }}</button></div>
+          <span class="ta-hint">{{ vm.ps.x.err === 'classes' ? (vm.ps.x.msg || 'Tick at least one') : 'In date on the day of the flight. Class 1 covers both kinds of Class 1 the app keeps.' }}</span></div>
+
+        <!-- a written exam -->
+        <div class="crs-contents" ng-if="vm.ps.x.kind === 'exam'">
+          <div class="ta-field" ng-if="vm.ps.examOpts.length" ng-class="{'ta-field--error': vm.ps.x.err === 'exam'}"><label class="ta-label" for="crs-ps-exam">Which exam on {{ vm.ps.where() }}</label>
+            <mc-pick ng-model="vm.ps.x.exam" list="vm.ps.examOpts" pick-id="crs-ps-exam" noun="exam" icon="fa-graduation-cap" error="vm.ps.x.err === 'exam'" wide></mc-pick>
+            <span class="ta-hint">{{ vm.ps.x.err === 'exam' ? (vm.ps.x.msg || 'Choose the exam') : 'Its pass mark is the exam’s own, set under Written exams.' }}</span></div>
+          <div class="ta-note ta-note--warn" ng-if="!vm.ps.examOpts.length"><i class="fas fa-graduation-cap" aria-hidden="true"></i><div><b>{{ vm.ps.scope === 'tpl' ? 'This course' : vm.ps.short() }} has no written exams.</b> Add them under Written exams on the Requirements tab first.</div></div>
+        </div>
+
+        <!-- a questionnaire (never on a ToAviate template) -->
+        <div class="crs-contents" ng-if="vm.ps.x.kind === 'questionnaire'">
+          <div class="ta-field" ng-if="vm.ps.qOpts.length" ng-class="{'ta-field--error': vm.ps.x.err === 'q'}"><label class="ta-label" for="crs-ps-q">Which questionnaire on {{ vm.ps.short() }}</label>
+            <mc-pick ng-model="vm.ps.x.q" list="vm.ps.qOpts" pick-id="crs-ps-q" noun="questionnaire" icon="fa-clipboard-list" error="vm.ps.x.err === 'q'" wide></mc-pick>
+            <span class="ta-hint">{{ vm.ps.x.err === 'q' ? (vm.ps.x.msg || 'Choose the questionnaire') : 'The ones attached to ' + vm.ps.short() + ' or its lessons. It ticks only when an instructor marks the attempt Passed.' }}</span></div>
+          <div class="ta-note ta-note--warn" ng-if="!vm.ps.qOpts.length"><i class="fas fa-clipboard-list" aria-hidden="true"></i><div><b>No questionnaire is attached to {{ vm.ps.short() }} yet.</b> Add one under Before and after, then ask for it here.</div></div>
+        </div>
+
+        <!-- a minimum age -->
+        <div class="ta-field" ng-if="vm.ps.x.kind === 'age'"><span class="ta-label">At least this old, in years</span>
+          <div class="ta-stepper"><button type="button" class="ta-stepper__b" ng-click="vm.ps.age(-1)" ng-disabled="vm.ps.x.age <= 14" aria-label="A year younger" no-busy-guard><i class="fas fa-minus" aria-hidden="true"></i></button><span class="ta-stepper__n">{{ vm.ps.x.age }}</span><button type="button" class="ta-stepper__b" ng-click="vm.ps.age(1)" ng-disabled="vm.ps.x.age >= 21" aria-label="A year older" no-busy-guard><i class="fas fa-plus" aria-hidden="true"></i></button></div>
+          <span class="ta-hint">From the date of birth, on the day of the flight. 16 is the youngest a student may fly solo.</span></div>
+
+        <!-- a licence or rating -->
+        <div class="crs-form__row" ng-if="vm.ps.x.kind === 'licence'">
+          <div class="ta-field"><label class="ta-label" for="crs-ps-lic">Which licence</label><mc-pick ng-model="vm.ps.x.lic" list="vm.ps.licOpts" pick-id="crs-ps-lic" noun="licence" icon="fa-id-card" wide></mc-pick><span class="ta-hint">Held, and checked by the club</span></div>
+          <div class="ta-field"><label class="ta-label" for="crs-ps-rat">With</label><mc-pick ng-model="vm.ps.x.rating" list="vm.ps.ratOpts" pick-id="crs-ps-rat" noun="rating" icon="fa-certificate" wide></mc-pick><span class="ta-hint">A rating must be in date</span></div>
+        </div>
+
+        <!-- flying hours -->
+        <div class="crs-contents" ng-if="vm.ps.x.kind === 'hours'">
+          <div class="crs-form__row">
+            <div class="ta-field" ng-class="{'ta-field--error': vm.ps.x.err === 'hrs'}"><label class="ta-label" for="crs-ps-hrs">At least this many hours</label><input class="ta-input" id="crs-ps-hrs" ng-model="vm.ps.x.hrs" placeholder="10" inputmode="decimal" maxlength="7" autocomplete="off">
+              <span class="ta-field__msg" ng-if="vm.ps.x.err === 'hrs'">{{ vm.ps.x.msg || 'How many hours?' }}</span></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.ps.x.err === 'of'}"><label class="ta-label" for="crs-ps-of">Of what</label><mc-pick ng-model="vm.ps.x.of" list="vm.ps.ofOpts" pick-id="crs-ps-of" noun="kind of flying or flight tag" icon="fa-clock" wide></mc-pick>
+              <span class="ta-hint">{{ vm.ps.x.err === 'of' ? vm.ps.x.msg : 'The kinds of flying, then ' + vm.ps.short() + '’s own flight tags' }}</span></div>
+          </div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.ps.x.err === 'since'}"><label class="ta-label" for="crs-ps-since">Counted from</label><mc-pick ng-model="vm.ps.x.since" list="vm.ps.SINCE_LIST" pick-id="crs-ps-since" noun="choice" icon="fa-calendar-alt" wide></mc-pick>
+            <span class="ta-hint">{{ vm.ps.x.since === 'course' ? 'From the day they were enrolled on ' + vm.ps.short() + ', as on its Students tab' : 'Read from the student’s logbook in ToAviate' }}</span></div>
+        </div>
+
+        <!-- a skill test (its kinds and forms: the server's list) -->
+        <div class="crs-contents" ng-if="vm.ps.x.kind === 'skill_test'">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.ps.x.err === 'test'}"><label class="ta-label" for="crs-ps-test">Which test</label><mc-pick ng-model="vm.ps.x.test" list="vm.ps.testOpts" pick-id="crs-ps-test" noun="skill test" icon="fa-clipboard-check" error="vm.ps.x.err === 'test'" wide></mc-pick>
+            <span class="ta-hint">{{ vm.ps.x.err === 'test' ? (vm.ps.x.msg || 'Choose the test') : 'The tests, and who may examine each, are kept in Instructors' }}</span></div>
+          <div class="ta-note"><i class="fas fa-user-tie" aria-hidden="true"></i><div>Met only by a <b>Pass</b>, or by passing the sections still to fly after a <b>partial pass</b>. The examiner records the result on their own page, or an admin from a paper form under Skill test, on this tab: it never ticks itself. A Pass also marks the student’s course complete.</div></div>
+          <div class="ta-note" ng-if="vm.ps.scope !== 'lesson'"><i class="fas fa-flag-checkered" aria-hidden="true"></i><div>A skill test usually comes <b>before finishing</b> the course; it can be asked here if the club wants one before a solo.</div></div>
+        </div>
+
+        <!-- an instructor's sign-off -->
+        <div class="ta-field" ng-if="vm.ps.x.kind === 'signoff'"><label class="ta-label" for="crs-ps-desc">What the instructor is signing for <em>(optional)</em></label><textarea class="ta-input ta-textarea" id="crs-ps-desc" ng-model="vm.ps.x.desc" placeholder="The instructor has seen an engine failure after take-off flown well" maxlength="1000"></textarea></div>
+
+        <!-- its name -->
+        <div class="ta-field" ng-if="vm.ps.x.kind" ng-class="{'ta-field--error': vm.ps.x.err === 'name'}"><label class="ta-label" for="crs-ps-name">What it is called <em ng-if="vm.ps.x.kind !== 'signoff'">(optional)</em></label>
+          <input class="ta-input" id="crs-ps-name" ng-model="vm.ps.x.name" placeholder="{{ vm.ps.auto() || 'Circuit emergencies' }}" maxlength="120" autocomplete="off">
+          <span class="ta-hint" ng-if="vm.ps.x.err !== 'name'">{{ vm.ps.x.kind === 'signoff' ? 'Students and instructors see this name' : 'Left empty, it is called “' + (vm.ps.auto() || vm.ps.kindWord(vm.ps.x.kind)) + '”' }}</span>
+          <span class="ta-field__msg" ng-if="vm.ps.x.err === 'name'">{{ vm.ps.x.msg || 'Give it a name' }}</span></div>
+
+        <!-- what this changes -->
+        <div class="ta-note" ng-if="vm.ps.valid() && vm.ps.same"><i class="fas fa-equals" aria-hidden="true"></i><div>Nothing is changed yet.</div></div>
+        <div class="ta-stack" ng-if="vm.ps.valid() && !vm.ps.same && vm.ps.delta.length">
+          <mc-delta rows="vm.ps.delta" mod="stack" title="What this changes"></mc-delta>
+          <mc-effects items="vm.ps.fx" ng-if="vm.ps.fx.length"></mc-effects>
+          <mc-skel n="2" ng-if="!vm.ps.fx.length && vm.ps.pvBusy"></mc-skel>
+        </div>
+        <div class="ta-note ta-note--bad" ng-if="vm.ps.x.err === '_'"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><div>{{ vm.ps.x.msg }}</div></div>
+      </div>
+      <div class="ta-dlg__ft"><span class="crs-line"><i class="fas fa-lock" aria-hidden="true"></i> {{ vm.ps.ftWords() }}</span><span class="ta-sp"></span>
+        <button type="button" class="ta-btn" ng-click="vm.ps.close()" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.ps.save()" ng-disabled="vm.ps.busy || (vm.ps.valid() && vm.ps.same)"><i class="fas fa-check" aria-hidden="true"></i>{{ vm.ps.x.id ? 'Save the change' : 'Add it' }}</button></div>
+    </div>
+
+    <!-- ═══ Remove a requirement ═══ -->
+    <div class="crs-inc" ng-if="vm.ps.dlg === 'psdel'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.ps.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-trash" aria-hidden="true"></i>{{ vm.ps.eyebrow() }}</div>
+        <div class="ta-dlg__title" id="crs-ps-t">Remove {{ vm.ps.x.row.name }}?</div><div class="ta-dlg__sub">It can be put back straight afterwards</div></div>
+      <div class="ta-dlg__body">
+        <mc-delta rows="vm.ps.delta" mod="stack" title="What removing it changes"></mc-delta>
+        <mc-effects items="vm.ps.fx" ng-if="vm.ps.fx.length"></mc-effects>
+        <mc-skel n="2" ng-if="!vm.ps.fx.length && vm.ps.pvBusy"></mc-skel>
+      </div>
+      <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.ps.close()" no-busy-guard>Keep it</button>
+        <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.ps.delGo()" ng-disabled="vm.ps.busy"><i class="fas fa-trash" aria-hidden="true"></i>Remove it</button></div>
+    </div>
+
+    <!-- ═══ Add the usual ones ═══ -->
+    <div class="crs-inc" ng-if="vm.ps.dlg === 'psusual'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.ps.close()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-magic" aria-hidden="true"></i>{{ vm.ps.short() }} · Before the first solo</div>
+        <div class="ta-dlg__title" id="crs-ps-t">Add the usual ones?</div><div class="ta-dlg__sub">Built from what {{ vm.ps.short() }} has</div></div>
+      <div class="ta-dlg__body">
+        <div class="crs-contents" ng-if="vm.ps.u.rows.length">
+          <ul class="crs-means crs-means--tight"><li ng-repeat="z in vm.ps.u.rows"><i class="fas {{ vm.ps.kindIc(z.kind) }}" aria-hidden="true"></i><span><b>{{ z.name }}</b> · {{ z.detail }}</span></li></ul>
+          <div class="ta-note" ng-if="!vm.ps.r.usual_air_law"><i class="fas fa-info-circle" aria-hidden="true"></i><div>{{ vm.ps.short() }} has no Air Law exam, so none is added. Add it under Written exams to ask for it.</div></div>
+          <div class="ta-note"><i class="fas fa-user-shield" aria-hidden="true"></i><div>No “solo briefing” is added: the instructor’s authorisation at the book-out is that step.</div></div>
+          <mc-delta rows="vm.ps.u.delta" mod="stack" title="What this changes"></mc-delta>
+          <mc-effects items="vm.ps.u.fx" ng-if="vm.ps.u.fx.length"></mc-effects>
+          <mc-skel n="2" ng-if="vm.ps.u.busy"></mc-skel>
+        </div>
+        <div class="ta-note ta-note--good" ng-if="!vm.ps.u.rows.length"><i class="fas fa-check-circle" aria-hidden="true"></i><div>The usual ones are already there.</div></div>
+      </div>
+      <div class="ta-dlg__ft"><span class="ta-sp"></span><button type="button" class="ta-btn" ng-click="vm.ps.close()" no-busy-guard>Cancel</button>
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.ps.u.rows.length" ng-click="vm.ps.usualGo()" ng-disabled="vm.ps.busy || vm.ps.u.busy"><i class="fas fa-check" aria-hidden="true"></i>{{ vm.ps.u.rows.length === 1 ? 'Add it' : 'Add these ' + vm.ps.u.rows.length }}</button></div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,126 @@
+<!-- My Account → Packages (dashboard.v2.packages / packages_one / packages_offers). Design: mockups/my-account/packages.html:
+     what I hold (on hold / running out / ran out said first, a pass per package), one package (every flight it paid for, the
+     rules as bought), what the club offers ("ask at the desk"), and "Pay by card instead". PkgMineController (js/v2/mc_packages). -->
+<main class="ta-page pkg pkg-mine-page" data-e2e="pkg-mine">
+  <section class="ta-bar">
+    <div class="ta-bar__row">
+      <div class="ta-bar__title"><span class="ta-bar__icon"><i class="fas fa-box-open"></i></span><div><h2>Packages</h2><p>Hours you have paid for ahead, and the time you have to fly them</p></div></div>
+      <a class="ta-back" href="" ng-click="vm.page === 'one' ? vm.go('mine') : vm.home()" aria-label="Back to {{ vm.page === 'one' ? 'My packages' : 'My Account' }}"><i class="fas fa-arrow-left"></i><span class="ta-back__txt">{{ vm.page === 'one' ? 'My packages' : 'My Account' }}</span></a>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools">
+      <div class="ta-tabs" role="tablist" aria-label="Packages">
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page !== 'offer'}" role="tab" aria-selected="{{ vm.page !== 'offer' ? 'true' : 'false' }}" ng-click="vm.go('mine')" no-busy-guard data-e2e="pkg-tab-mine"><i class="fas fa-box-open"></i>My packages<span class="ta-tab__n">{{ vm.live.length }}</span></button>
+        <button type="button" class="ta-tab" ng-class="{'ta-tab--on': vm.page === 'offer'}" role="tab" aria-selected="{{ vm.page === 'offer' ? 'true' : 'false' }}" ng-click="vm.go('offer')" no-busy-guard data-e2e="pkg-tab-offer"><i class="fas fa-tags"></i>What the club offers<span class="ta-tab__n" ng-if="vm.offers">{{ vm.offers.offers.length }}</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="ta-card" ng-if="vm.loading" aria-label="Loading"><mc-skel n="3"></mc-skel></section>
+  <section class="ta-card" ng-if="!vm.loading && vm.err">
+    <mc-empty icon="{{ vm.err.icon }}" title="{{ vm.err.title }}" text="{{ vm.err.text }}">
+      <button type="button" class="ta-btn" ng-if="vm.err.back" ng-click="vm.go('mine')" no-busy-guard><i class="fas fa-arrow-left"></i>My packages</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.err.back" ng-click="vm.retry()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <!-- what needs saying first: on hold, payment failed, not paid, running out, ran out -->
+  <div class="pkg-contents" ng-if="!vm.loading && !vm.err && vm.page !== 'offer'">
+    <div class="ta-note" ng-repeat="n in (vm.page === 'one' ? vm.oneNotices : vm.notices) track by $index" ng-class="'ta-note--' + n.tone" data-e2e="pkg-notice-{{ n.kind }}">
+      <i class="fas {{ n.icon }}"></i><div><b>{{ n.b }}</b><span ng-if="n.kind !== 'running_out'"> {{ n.t }}</span><span ng-if="n.kind === 'running_out'">{{ n.t }}</span><b ng-if="n.tb">{{ n.tb }}</b><span ng-if="n.ta">{{ n.ta }}</span>
+        <div class="pkg-notebtns" ng-if="(n.card && n.can_card) || n.book || n.desk || n.more">
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="n.card && n.can_card" ng-click="vm.card(n.held_id)" no-busy-guard data-e2e="pkg-paycard"><i class="fas fa-credit-card"></i>{{ n.card }}</button>
+          <button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="n.book" ng-click="vm.book()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book a flight</button>
+          <span class="ta-hint" ng-if="n.desk">{{ n.desk }}</span><span class="ta-hint" ng-if="n.more">{{ n.more }}</span></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ My packages ═══ -->
+  <div class="pkg-contents" ng-if="!vm.loading && !vm.err && vm.page === 'mine'">
+    <section class="ta-card" ng-if="!vm.items.length">
+      <div class="ta-empty"><span class="ta-empty__ic"><i class="fas fa-box-open"></i></span><h4>You don’t have a package</h4>
+        <p>A package is a block of flying hours you pay for ahead and fly within a set time, usually for a little less than the same hours cost one at a time.<span ng-if="vm.offers.club"> {{ vm.offers.club }} sells them at the desk.</span></p>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.go('offer')" no-busy-guard><i class="fas fa-tags"></i>See what {{ vm.offers.club || 'the club' }} offers</button></div>
+    </section>
+    <div class="pkg-mine" ng-if="vm.live.length" ng-class="{'pkg-mine--two': vm.live.length > 1}">
+      <button type="button" class="pkg-passbtn" ng-repeat="h in vm.live track by h.id" ng-click="vm.see(h)" aria-label="{{ h.name }}: see every flight" no-busy-guard data-e2e="pkg-passbtn">
+        <pkg-pass held="h" anim="true"><div class="pkg-pass__go"><span>{{ vm.flights(h) }}</span><b class="pkg-pass__see">See every flight <i class="fas fa-arrow-right"></i></b></div></pkg-pass>
+      </button>
+    </div>
+    <section class="ta-list" ng-if="vm.old.length" aria-label="Finished packages">
+      <div class="ta-list__tools"><span class="ta-sec-k">Finished</span></div>
+      <div class="ta-row" ng-repeat="h in vm.old track by h.id"><button type="button" class="ta-row__main" ng-click="vm.see(h)" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic"><i class="fas fa-box"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ h.name }}</span><span class="ta-row__sub">Bought {{ h.bought | mcDate }}</span></span>
+        <span class="ta-row__meta"><span class="ta-pill ta-pill--{{ h.status.tone }}"><i class="fas {{ h.status.icon }}"></i>{{ h.status.words }}</span></span>
+        <span class="ta-row__chev"><i class="fas fa-chevron-right"></i></span></button></div>
+    </section>
+    <div class="ta-note" ng-if="vm.items.length"><i class="fas fa-info-circle"></i><div><b>How a package is used.</b> When you book a flight in on an aircraft it covers, the hours come off by themselves and that part of the flight costs nothing more. A package pays for the aircraft, and the instructor on hours of instruction; landing fees are invoiced as usual. If you hold two that fit, the one that runs out first is used first. Hours not flown by the use-by date are lost.</div></div>
+  </div>
+
+  <!-- ═══ One package ═══ -->
+  <div class="pkg-contents" ng-if="!vm.loading && !vm.err && vm.page === 'one' && vm.h">
+    <div class="pkg-dgrid">
+      <pkg-pass held="vm.h" anim="true"></pkg-pass>
+      <div class="pkg-side">
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>Every flight it has paid for</h3><p>{{ vm.h.uses ? (vm.h.uses === 1 ? '1 flight' : vm.h.uses + ' flights') + ' · ' + vm.flown(vm.h) + ' flown' : 'Nothing flown on it yet' }}</p></div></div>
+          <pkg-history held="vm.h"></pkg-history>
+        </section>
+        <section class="ta-card">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-list-ul"></i></span><div class="ta-card__ttl"><h3>The rules of this package</h3><p>As they were when you bought it</p></div></div>
+          <ul class="pkg-terms"><li ng-repeat="r in vm.rules track by $index"><i class="fas {{ r.ic }}"></i><span><b ng-if="r.b">{{ r.b }}</b>{{ r.t }}</span></li></ul>
+        </section>
+      </div>
+    </div>
+    <div class="ta-actionbar ta-phone-only pkg-phonebar" ng-if="vm.h.usable"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.book()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book a flight</button></div>
+  </div>
+
+  <!-- ═══ What the club offers ═══ -->
+  <div class="pkg-contents" ng-if="!vm.loading && !vm.err && vm.page === 'offer'">
+    <div class="ta-note ta-note--info"><i class="fas fa-cash-register"></i><div><b>Packages are sold at the desk.</b> Ask next time you are in<span ng-if="vm.offers.email">, or email {{ vm.offers.email }}</span><span ng-if="vm.offers.phone">{{ vm.offers.email ? ' or ring ' : ', or ring ' }}{{ vm.offers.phone }}</span>. You can pay by card and fly on it the same day; paid by direct debit, the hours unlock once it has been collected, a few working days later.</div></div>
+    <section class="ta-card" ng-if="vm.offers && !vm.offers.offers.length"><mc-empty icon="fa-tags" title="Nothing on offer at the moment" text="{{ (vm.offers.club || 'The club') + ' has no packages on sale. Ask at the desk if you are thinking of one.' }}"></mc-empty></section>
+    <mc-skel n="2" ng-if="!vm.offers"></mc-skel>
+    <div class="pkg-offers" ng-if="vm.offers.offers.length">
+      <pkg-offer ng-repeat="o in vm.offers.offers track by o.id" offer="o" fleet="vm.offers.fleet" cur="vm.offers.currency" anim="true" i="$index"><span class="ta-hint"><i class="fas fa-cash-register"></i> Ask at the desk</span></pkg-offer>
+    </div>
+    <div class="ta-note" ng-if="vm.offers.offers.length"><i class="fas fa-info-circle"></i><div>“Less than by the hour” compares with {{ vm.offers.club || 'the club' }}’s price list today. Each package has its own date to fly it by, fixed the day you buy it; hours not flown by then are lost.</div></div>
+  </div>
+
+  <!-- ═══ paying by card instead of waiting for the direct debit ═══ -->
+  <div class="ta-dlg-scrim" ng-if="vm.cd" ng-click="$event.target === $event.currentTarget && vm.cdClose()" no-busy-guard>
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="pkg-cd-t" data-e2e="pkg-card-dlg">
+      <div class="ta-dlg__hd" ng-class="vm.cd.stage === 'done' ? 'pkg-edge--good' : vm.cd.stage === 'unrecorded' ? 'pkg-edge--bad' : 'pkg-edge--brand'"><div class="ta-dlg__grab"></div>
+        <button type="button" class="ta-dlg__x" ng-click="vm.cdClose()" aria-label="Close" ng-disabled="vm.cd.stage === 'paying'" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas" ng-class="vm.cd.stage === 'done' ? 'fa-check-circle' : vm.cdFromCredit() ? 'fa-wallet' : 'fa-credit-card'"></i>{{ vm.cd.stage === 'done' ? 'Paid' : vm.cdFromCredit() ? 'Pay from your credit' : vm.cd.stage === 'paying' ? 'Pay by card' : 'Pay by card instead' }}</div>
+        <div class="ta-dlg__title" id="pkg-cd-t">{{ vm.cd.h.name }}</div><div class="ta-dlg__sub">{{ vm.cd.stage === 'done' ? 'You can fly on it now' : vm.cd.stage === 'paying' ? vm.fmt.money(vm.cd.h.price) : 'So you can fly on it today' }}</div></div>
+      <div class="ta-dlg__body" ng-if="vm.cd.stage === 'loading'"><mc-skel n="2"></mc-skel></div>
+      <div class="ta-dlg__body" ng-if="vm.cd.stage === 'paying'"><ta-runway text="Keep this page open." steps="vm.cdSteps" step="vm.cd.step" compact="true"></ta-runway></div>
+      <div class="ta-dlg__body" ng-if="vm.cd.stage === 'done'"><div class="pkg-done">
+        <span class="pkg-done__ring"><span class="pkg-ring pkg-ring--in" style="--c:213.6;--o:0"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="pkg-ring__bg" cx="40" cy="40" r="34"></circle><circle class="pkg-ring__fg" cx="40" cy="40" r="34"></circle></svg><span class="pkg-ring__in"><b>{{ (vm.cd.h.dual + vm.cd.h.solo) | pkgHm }}</b><span>to fly</span></span></span></span>
+        <h3>{{ vm.P.hrs(vm.cd.h.dual + vm.cd.h.solo) }} are yours to fly</h3>
+        <p><span ng-if="vm.cd.h.use_by">Fly them by <b>{{ vm.cd.h.use_by | mcDayLong }}</b>. </span>The direct debit for this package has been withdrawn, so nothing more is collected for it. The receipt is under Invoices &amp; payments.</p></div></div>
+      <div class="ta-dlg__body" ng-if="vm.cd.stage === 'unrecorded'"><div class="ta-note ta-note--bad"><i class="fas fa-exclamation-triangle"></i><div><b>Your card was charged, but the package wasn’t updated.</b> {{ vm.cd.err }}</div></div></div>
+      <div class="ta-dlg__body" ng-if="vm.cd.stage === 'ask'">
+        <div class="pkg-buy__sum">
+          <div class="pkg-sum__row"><span>{{ vm.cd.h.name }}<small>{{ vm.P.inside(vm.cd.h) }}</small></span><b>{{ vm.fmt.money(vm.cd.h.price) }}</b></div>
+          <!-- the account credit is used first (owner, Q26): the server's split -->
+          <div class="pkg-sum__row" ng-if="vm.cdFromCredit() || vm.cdPart()" data-e2e="pkg-cd-credit"><span>From your account credit<small>{{ vm.cd.credit.words }}</small></span><b>−{{ vm.fmt.money(vm.cd.credit.from_credit) }}</b></div>
+          <div class="pkg-sum__row pkg-sum__row--tot" ng-if="vm.cdFromCredit()"><span>Charged to a card<small>Nothing: your credit pays it all</small></span><b>{{ vm.fmt.money(0) }}</b></div>
+          <div class="pkg-sum__row pkg-sum__row--tot" ng-if="!vm.cdFromCredit() && vm.cdCard()"><span>Charged now to<small>{{ vm.cdCard().t }}</small></span><b>{{ vm.fmt.money(vm.cdToPay()) }}</b></div></div>
+        <div class="pkg-ends" ng-if="!vm.cdFromCredit() && vm.cd.cards.length > 1" role="radiogroup" aria-label="Which card">
+          <button type="button" class="ta-opt" ng-repeat="k in vm.cd.cards track by k.id" ng-class="{'ta-opt--on': vm.cd.card === k.id}" ng-click="vm.cd.card = k.id" role="radio" aria-checked="{{ vm.cd.card === k.id ? 'true' : 'false' }}" no-busy-guard>
+            <span class="ta-opt__ic"><i class="fas fa-credit-card"></i></span><span><span class="ta-opt__t">{{ k.t }}</span><span class="ta-opt__s">{{ k.s }}</span></span><span class="ta-opt__dot"></span></button></div>
+        <div class="ta-note ta-note--warn" ng-if="!vm.cdFromCredit() && !vm.cd.cards.length" data-e2e="pkg-nocard"><i class="fas fa-credit-card"></i><div><b>You have no card saved with {{ vm.cd.h.club || 'the club' }}.</b> Add one under Payment methods, then come back here, or pay at the desk.
+          <div class="pkg-notebtns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.cd = null; vm.payMethods()" no-busy-guard><i class="fas fa-plus"></i>Add a card</button></div></div></div>
+        <ul class="pkg-terms" ng-if="vm.cdFromCredit() || vm.cd.cards.length">
+          <li><i class="fas fa-unlock"></i><span><b>The hours unlock straight away.</b></span></li>
+          <li><i class="fas fa-university"></i><span>The direct debit for this package is withdrawn: you are not charged twice.</span></li>
+          <li ng-if="vm.cd.h.use_by"><i class="fas fa-hourglass-end"></i><span>The date to fly them by stays {{ vm.cd.h.use_by | mcDate }}.</span></li></ul>
+        <div class="ta-note ta-note--bad" ng-if="vm.cd.err"><i class="fas fa-times-circle"></i><div>{{ vm.cd.err }}</div></div>
+      </div>
+      <div class="ta-dlg__ft" ng-if="vm.cd.stage === 'ask'"><button type="button" class="ta-btn" ng-click="vm.cdClose()" no-busy-guard>Not now</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary ta-cta" ng-if="vm.cdFromCredit() || vm.cd.cards.length" ng-click="vm.cdGo()" no-busy-guard data-e2e="pkg-card-go"><span class="ta-cta__main"><i class="fas" ng-class="vm.cdFromCredit() ? 'fa-wallet' : 'fa-lock'"></i>{{ vm.cdFromCredit() ? 'Pay ' + vm.fmt.money(vm.cd.credit.from_credit) + ' from your credit' : 'Pay ' + vm.fmt.money(vm.cdToPay()) }}</span></button></div>
+      <div class="ta-dlg__ft" ng-if="vm.cd.stage === 'done' || vm.cd.stage === 'unrecorded'"><button type="button" class="ta-btn" ng-click="vm.cdClose()" no-busy-guard>Close</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.cd.stage === 'done'" ng-click="vm.cdClose(); vm.book()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book a flight</button></div>
+    </div>
+  </div>
+</main>

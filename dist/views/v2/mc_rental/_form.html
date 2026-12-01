@@ -1,0 +1,47 @@
+<!-- the form: the same for a change and for a new item (mockup: rental-ui.js form). vm.draft is what is being typed; i = the item being
+     changed (none for a new one). Its hints are the server's: the most taken at once, what a new count would double-book. -->
+<div class="ta-grid-2 rnt-form">
+  <div class="ta-stack rnt-form__col">
+    <div class="ta-field" ng-class="{'ta-field--error': vm.errs.photo}">
+      <span class="ta-label">Its picture</span>
+      <div class="rnt-picrow">
+        <span class="rnt-pic rnt-pic--photo rnt-pic--lg" ng-if="vm.draftSrc()"><img ng-src="{{ vm.draftSrc() }}" alt=""></span><span class="ta-ic ta-ic--lg rnt-pic rnt-pic--lg" aria-hidden="true" ng-if="!vm.draftSrc()"><i class="fas {{ vm.draft.ic }}"></i></span>
+        <div class="rnt-picrow__r">
+          <div class="rnt-icons" role="group" aria-label="Its picture"><button type="button" class="rnt-icon" ng-repeat="x in vm.W.ICONS track by x[0]" ng-class="{'rnt-icon--on': !vm.draft.hasPhoto && vm.draft.ic === x[0]}" aria-pressed="{{ !vm.draft.hasPhoto && vm.draft.ic === x[0] }}" title="{{ x[1] }}" aria-label="{{ x[1] }}" ng-click="vm.dIcon(x[0])" no-busy-guard><i class="fas {{ x[0] }}"></i></button></div>
+          <div class="rnt-photo-acts">
+            <label class="ta-btn ta-btn--sm rnt-upload"><i class="fas fa-camera"></i>{{ vm.draft.hasPhoto ? 'Use another photo' : 'Use a photo' }}<input type="file" accept="image/png,image/jpeg,image/webp" class="rnt-upload__in" id="rnt-f-photo" mc-rental-file on-pick="vm.dPhoto(data)" on-bad="vm.dBadPhoto()" aria-label="Choose a photo"></label>
+            <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-if="vm.draft.hasPhoto" ng-click="vm.dNoPhoto()" no-busy-guard><i class="fas fa-times"></i>Remove the photo</button>
+          </div>
+        </div>
+      </div>
+      <span class="ta-field__msg" ng-if="vm.errs.photo">{{ vm.errs.photo }}</span><span class="ta-hint" ng-if="!vm.errs.photo">Members see it beside the name on the booking form.</span>
+    </div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.errs.title}" id="rnt-fld-title"><label class="ta-label" for="rnt-f-title">Name</label><input class="ta-input" id="rnt-f-title" ng-model="vm.draft.title" ng-change="vm.dCh('title')" placeholder="Headset" autocomplete="off" maxlength="120"><span class="ta-field__msg" ng-if="vm.errs.title">{{ vm.errs.title }}</span></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.errs.description}" id="rnt-fld-desc"><label class="ta-label" for="rnt-f-desc">What members read <em>optional</em></label><input class="ta-input" id="rnt-f-desc" ng-model="vm.draft.description" ng-change="vm.dCh('description')" placeholder="David Clark, with a cloth cover" autocomplete="off" maxlength="255"><span class="ta-field__msg" ng-if="vm.errs.description">{{ vm.errs.description }}</span><span class="ta-hint" ng-if="!vm.errs.description">One line under the name on the booking form.</span></div>
+  </div>
+  <div class="ta-stack rnt-form__col">
+    <div class="ta-field"><span class="ta-label">How it is charged</span>
+      <div class="ta-seg ta-seg--row rnt-seg3" role="radiogroup" aria-label="How it is charged"><button type="button" class="ta-seg__opt" ng-repeat="k in vm.W.SCHED_ORDER track by k" ng-class="{'ta-seg__opt--on': vm.draft.sched === k}" role="radio" aria-checked="{{ vm.draft.sched === k }}" ng-click="vm.dSched(k)" no-busy-guard><i class="fas {{ vm.W.SCHED[k].ic }}"></i>{{ vm.W.SCHED[k].k }}</button></div>
+      <span class="ta-hint">{{ vm.W.SCHED[vm.draft.sched].s }}, times how many were taken.</span>
+    </div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.errs.cost}" id="rnt-fld-cost"><label class="ta-label" for="rnt-f-cost">Price</label><span class="mc-money"><b>{{ vm.fmt.money(0).charAt(0) }}</b><input class="ta-input" id="rnt-f-cost" ng-model="vm.draft.cost" ng-change="vm.dCh('cost')" inputmode="decimal" placeholder="0.00" autocomplete="off" maxlength="9"></span><span class="ta-field__msg" ng-if="vm.errs.cost">{{ vm.errs.cost }}</span></div>
+    <p class="rnt-words" id="rnt-words" ng-if="vm.example()"><i class="fas fa-equals"></i><span><b>{{ vm.example().words }}</b>, for each one taken. <span ng-if="vm.example().free">Nothing is charged for it.</span><span ng-if="!vm.example().free">Two on a 1h30 booking: {{ vm.example().sum }} = <b>{{ vm.example().total }}</b>.</span></span></p>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.errs.vat_rate}" id="rnt-fld-vat" ng-if="vm.clubInfo.vat_on"><span class="ta-label">VAT in that price</span>
+      <div class="ta-seg rnt-seg4" role="radiogroup" aria-label="VAT rate"><button type="button" class="ta-seg__opt" ng-repeat="x in vm.W.RATES track by x[0]" ng-class="{'ta-seg__opt--on': vm.draft.vat === x[0]}" role="radio" aria-checked="{{ vm.draft.vat === x[0] }}" ng-click="vm.dVat(x[0])" no-busy-guard>{{ x[1] }}</button></div>
+      <span class="rnt-vatother" ng-if="vm.draft.vat === 'other'"><input class="ta-input" id="rnt-f-vat" ng-model="vm.draft.vatOther" ng-change="vm.dCh('vat_rate')" inputmode="decimal" placeholder="12.5" autocomplete="off" maxlength="6" aria-label="The VAT rate"><b>%</b></span>
+      <span class="ta-field__msg" ng-if="vm.errs.vat_rate">{{ vm.errs.vat_rate }}</span><span class="ta-hint" ng-if="!vm.errs.vat_rate">{{ vm.vatLine() }}</span>
+    </div>
+    <div class="ta-note" ng-if="!vm.clubInfo.vat_on"><i class="fas fa-info-circle"></i><div>The club is not VAT registered, so no VAT is asked for here.</div></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.errs.code}" id="rnt-fld-code" ng-if="vm.clubInfo.codes_on"><label class="ta-label" for="rnt-f-code">Accounting code <em>optional</em></label><input class="ta-input" id="rnt-f-code" ng-model="vm.draft.code" ng-change="vm.dCh('code')" placeholder="{{ vm.clubInfo.default_code || '4020' }}" autocomplete="off" maxlength="50"><span class="ta-field__msg" ng-if="vm.errs.code">{{ vm.errs.code }}</span><span class="ta-hint" ng-if="!vm.errs.code">{{ vm.codeHint(i) }}</span></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.errs.have}" id="rnt-fld-have"><span class="ta-label" id="rnt-have-lbl">How many the club has</span>
+      <div class="rnt-have"><span class="ta-stepper ta-stepper--joined" role="group" aria-labelledby="rnt-have-lbl"><button type="button" class="ta-stepper__b" ng-click="vm.dHave(-1)" ng-disabled="vm.draft.have <= 1" aria-label="One fewer" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n" id="rnt-f-have" tabindex="-1" aria-live="polite">{{ vm.draft.have }}</span><button type="button" class="ta-stepper__b" ng-click="vm.dHave(1)" ng-disabled="vm.draft.have >= 99" aria-label="One more" no-busy-guard><i class="fas fa-plus"></i></button></span></div>
+      <span class="ta-field__msg" ng-if="vm.errs.have">{{ vm.errs.have }}</span>
+      <span class="ta-hint" id="rnt-have-hint" ng-if="!vm.errs.have">
+        <span class="rnt-warn" ng-if="vm.haveHint.tone === 'warn'"><i class="fas fa-exclamation-triangle"></i>{{ vm.haveHint.t }}</span>
+        <span class="rnt-good" ng-if="vm.haveHint.tone === 'good'"><i class="fas fa-check"></i>{{ vm.haveHint.t }}</span>
+        <span ng-if="!vm.haveHint && i.peak7">The most taken at once in the next seven days: {{ i.peak7.n }}, {{ i.peak7.day_low }} at {{ i.peak7.at }}.</span>
+        <span ng-if="!vm.haveHint && !i.peak7">Each one can go with one booking at a time.</span>
+      </span>
+    </div>
+  </div>
+</div>

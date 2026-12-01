@@ -28,7 +28,9 @@
 	  <!-- Club switcher — multi-club admins, on Manage Club pages.
 	       Reuses the same ui-select component as the Manage Club landing;
 	       onClubSelected persists the choice and reloads the current page. -->
-	  <div class="header-club-switch" ng-if="vm.showClubSwitcher()">
+	  <!-- …and on the Manage Club v2 pages ($root.mcV2Page, design.js): McClub.id() follows the selected club -->
+	  <!-- …never for a visiting examiner (access.examiner_only, 28 Nov 2026 build): they belong to no club -->
+	  <div class="header-club-switch" ng-if="!vm.user.access.examiner_only && (vm.showClubSwitcher() || ($root.mcV2Page && vm.clubs.length > 1))">
 	    <i class="fas fa-building header-club-switch__icon"></i>
 	    <ui-select ng-model="vm.club" on-select="vm.onClubSelected($item)" theme="bootstrap"
 	               title="Switch club" append-to-body="true" id="header_club_select">
@@ -72,7 +74,7 @@
 	    </li>
 
 	    <!-- Club switcher for mobile (the header bar one is hidden on phones) -->
-	    <li class="menu_club_switch" ng-if="vm.showClubSwitcher()">
+	    <li class="menu_club_switch" ng-if="vm.showClubSwitcher() && !vm.user.access.examiner_only">
 	      <span class="menu_club_switch__label"><i class="fas fa-building"></i> Club</span>
 	      <ui-select ng-model="vm.club" on-select="vm.onClubSelected($item)" theme="bootstrap"
 	                 title="Switch club" append-to-body="false" id="menu_club_select">
@@ -83,15 +85,23 @@
 	      </ui-select>
 	    </li>
 
-	    <li ng-if="vm.user.access.show_manager"><a ui-sref="dashboard.manage_club" ng-click="closeMenu()">Manage Club</a></li>
+	    <!-- A visiting examiner (access.examiner_only; 28 Nov 2026 build, CONTRACT §7.3-8): no membership anywhere, so ONLY their
+	         skill tests, Help (the main website) and Sign out — app.js pins every other /dashboard path to their tests -->
+	    <li ng-if="vm.user.access.examiner_only"><a ui-sref="dashboard.v2.skill_tests" ng-click="closeMenu()">Skill tests</a></li>
+	    <li ng-if="vm.user.access.examiner_only"><a href="https://toaviate.com" target="_blank" rel="noopener" ng-click="closeMenu()">Help</a></li>
+	    <li ng-if="vm.user.access.examiner_only"><a ng-click="closeMenu(); vm.logout()">Sign out</a></li>
+	    <!-- v2 switch on: Manage Club role holders (Ops / Accounting / Admin staff — access.show_mc) see it too -->
+	    <li ng-if="!vm.user.access.examiner_only && (vm.user.access.show_manager || ($root.designV2 && vm.user.access.show_mc))"><a ui-sref="dashboard.manage_club" ng-click="closeMenu()">Manage Club</a></li>
 	    <!-- SMS post holders who aren't club admins: straight to Manage Club's SMS screens (admins get there via Manage Club) -->
-	    <li ng-if="vm.user.access.show_sms && !vm.user.access.show_manager"><a ui-sref="dashboard.manage_club.sms" ng-click="closeMenu()">Safety Management</a></li>
-	    <li ng-if="vm.user.access.show_instructor"><a ui-sref="dashboard.manage_user" ng-click="closeMenu()">Instructor Dashboard</a></li>
-	    <li><a ui-sref="dashboard.my_account" ng-click="closeMenu()">My Account</a></li>
-	    <li ng-if="vm.hasClub()"><a ui-sref="dashboard.add_booking" ng-click="closeMenu()">Scheduler</a></li>
-	    <li ng-if="vm.hasClub()"><a ui-sref="dashboard.slot_search" ng-click="closeMenu()">Find a Slot</a></li>
-	    <li ng-if="isToAviateStaff()"><a ui-sref="dashboard.super_admin" ng-click="closeMenu()">ToAviate Admin</a></li>
-	    <li><a ng-click="closeMenu(); vm.logout()">Logout</a></li>
+	    <li ng-if="!vm.user.access.examiner_only && vm.user.access.show_sms && !vm.user.access.show_manager && !($root.designV2 && vm.user.access.show_mc)"><a ui-sref="dashboard.manage_club.sms" ng-click="closeMenu()">Safety Management</a></li>
+	    <li ng-if="!vm.user.access.examiner_only && vm.user.access.show_instructor"><a ui-sref="dashboard.manage_user" ng-click="closeMenu()">Instructor Dashboard</a></li>
+	    <!-- an instructor who examines, a Head of Training or an admin of a club with skill tests (access.show_examiner, 28 Nov 2026) -->
+	    <li ng-if="!vm.user.access.examiner_only && vm.user.access.show_examiner"><a ui-sref="dashboard.v2.skill_tests" ng-click="closeMenu()">Skill tests</a></li>
+	    <li ng-if="!vm.user.access.examiner_only"><a ui-sref="dashboard.my_account" ng-click="closeMenu()">My Account</a></li>
+	    <li ng-if="!vm.user.access.examiner_only && vm.hasClub()"><a ui-sref="dashboard.add_booking" ng-click="closeMenu()">Scheduler</a></li>
+	    <li ng-if="!vm.user.access.examiner_only && vm.hasClub()"><a ui-sref="dashboard.slot_search" ng-click="closeMenu()">Find a Slot</a></li>
+	    <li ng-if="!vm.user.access.examiner_only && isToAviateStaff()"><a ui-sref="dashboard.super_admin" ng-click="closeMenu()">ToAviate Admin</a></li>
+	    <li ng-if="!vm.user.access.examiner_only"><a ng-click="closeMenu(); vm.logout()">Logout</a></li>
 	  </ul>
 
 	</div>
@@ -133,6 +143,7 @@
 
     <!-- v2 designs beside v1 (js/v2/core/design.js): the ONE switch. A pill fixed bottom-right on every page; on a phone,
          on a v2 page, a quiet button at the end of the page instead (`foot`) — so it is the last thing in here. -->
-    <design-switch foot></design-switch>
+    <!-- …never for a visiting examiner (access.examiner_only: their pages are v2 only, 28 Nov 2026 build) -->
+    <design-switch foot ng-if="!vm.user.access.examiner_only"></design-switch>
 
 </div>

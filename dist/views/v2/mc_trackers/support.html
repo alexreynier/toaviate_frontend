@@ -1,0 +1,76 @@
+<!-- ToAviate Admin · Support · trackers — McTrackerSupportController as vm (js/v2/mc_trackers/mc_trackers.js).
+     Every club's "Tell ToAviate" messages (the mockup's Support · trackers card, as the staff area's own list). A child of the
+     super-admin hub (its controller keeps non-staff out; the server answers FORBIDDEN to anyone else). The .v2-host wrapper gives
+     the v2 baseline; css/v2/mc-trackers.css (mtk-). -->
+<div class="v2-host">
+<main class="ta-page mtk-page mtk-supportpage" data-e2e="mtk-support-page">
+  <section class="ta-bar">
+    <div class="ta-bar__row">
+      <div class="ta-bar__title"><span class="ta-bar__icon"><i class="fas fa-headset"></i></span>
+        <div><span class="mc-tag"><i class="fas fa-user-shield" aria-hidden="true"></i>ToAviate Admin</span><h2>Support · trackers</h2><p>What clubs have told ToAviate about their trackers. Each also arrived by e-mail.</p></div></div>
+      <a class="ta-back" ui-sref="dashboard.super_admin" aria-label="Back to ToAviate Admin"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="ta-back__txt">ToAviate Admin</span></a>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="ta-chips">
+        <button type="button" class="ta-chip" ng-repeat="c in vm.CHIPS track by c[0]" ng-class="{'ta-chip--on': vm.status === c[0]}" ng-click="vm.setStatus(c[0])" no-busy-guard data-e2e="mtk-sup-{{ c[0] }}">{{ c[1] }}</button>
+      </div>
+      <label class="ta-search"><i class="fas fa-search"></i><input type="search" placeholder="Words, a club, a name or a reference" ng-model="vm.q" ng-change="vm.search()" aria-label="Search the messages"></label>
+    </div>
+  </section>
+
+  <div class="ta-note ta-note--warn"><i class="fas fa-user-shield"></i><div><b>ToAviate staff only.</b> A club sees its own messages as a line on the tracker’s row. Closing one asks for the line the club will read; reply by e-mail first if they are waiting for an answer.</div></div>
+
+  <section class="ta-list" ng-if="vm.load === 'loading'" aria-busy="true"><mc-skel n="5"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.load === 'failed'"><mc-empty icon="fa-plug" title="The messages could not be loaded" text="{{ vm.failWhy || 'ToAviate did not answer. Try again in a moment.' }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.reload()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+
+  <section class="ta-card" ng-if="vm.load !== 'loading' && vm.load !== 'failed' && !vm.rows.length">
+    <mc-empty icon="fa-check-circle" title="{{ vm.q ? 'Nothing matches' : vm.status === 'open' ? 'Nothing open' : 'No messages' }}" text="{{ vm.ready === false ? 'The messages table is not on this server yet.' : vm.q ? 'Search looks at the words, the club, the contact’s name and the reference.' : 'A club’s message lands here and by e-mail.' }}"></mc-empty>
+  </section>
+
+  <section class="ta-list mtk-suplist" ng-if="vm.rows.length" aria-label="Messages">
+    <div class="ta-row" ng-repeat="r in vm.rows track by r.x.id" ng-class="{'ta-row--open': vm.open === r.x.id}" id="mtk-sup-{{ r.x.id }}">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(r)" aria-expanded="{{ vm.open === r.x.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic ta-ic--sm" ng-class="r.open ? 'ta-ic--warn' : 'ta-ic--good'"><i class="fas {{ r.ic }}"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ r.club }} · {{ r.about }}</span><span class="ta-row__sub">{{ r.meta }}</span></span>
+        <span class="ta-row__meta"><span class="ta-pill" ng-class="r.open ? 'ta-pill--warn' : 'ta-pill--good'"><i class="fas" ng-class="r.open ? 'fa-inbox' : 'fa-check'"></i>{{ r.open ? 'Open' : 'Closed' }}</span></span>
+        <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === r.x.id">
+        <div class="mtk-msg mtk-msg--club" ng-if="r.x.text">{{ r.x.text }}</div>
+        <dl class="ta-facts ta-facts--3" ng-if="r.facts.length"><div class="ta-fact" ng-repeat="f in r.facts"><dt>{{ f[0] }}</dt><dd ng-bind-html="f[1]"></dd></div></dl>
+        <div class="ta-note ta-note--good" ng-if="!r.open && r.x.closed"><i class="fas fa-check-circle"></i><div><b>Closed on {{ r.x.closed.at | mcDay }}</b> by {{ r.x.closed.by.name || r.x.closed.by }}{{ r.x.closed.staff ? ' (ToAviate)' : ' (the club)' }}<span ng-if="r.x.closed.line">: “{{ r.x.closed.line }}”</span></div></div>
+        <div class="ta-detail__foot">
+          <a class="ta-btn" ng-if="r.mail" ng-href="{{ r.mail }}"><i class="fas fa-reply"></i>Reply by e-mail</a>
+          <span class="ta-hint" ng-if="r.mail">{{ r.x.by.email }}</span>
+          <span class="ta-sp"></span>
+          <button type="button" class="ta-btn" ng-click="vm.clubPage(r)" no-busy-guard><i class="fas fa-satellite-dish"></i>Open the club’s trackers</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="r.open" ng-click="vm.openClose(r)" no-busy-guard data-e2e="mtk-sup-close"><i class="fas fa-check"></i>Close it</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="ta-dlg-scrim" ng-if="vm.dlg === 'close'" ng-click="vm.closeDlg()">
+    <div class="ta-dlg mtk-dlg" role="dialog" aria-modal="true" aria-labelledby="mtk-scl-t" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd" style="--edge: var(--ta-good)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-shield"></i>ToAviate staff only · close a message</div>
+        <div class="ta-dlg__title" id="mtk-scl-t">{{ vm.cl.r.x.ref }} · {{ vm.cl.r.club }}</div>
+        <div class="ta-dlg__sub">{{ vm.cl.r.x.by.name }} · {{ vm.cl.r.x.at | mcDay }} · {{ vm.cl.r.about }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.cl.err}">
+          <label class="ta-label" for="mtk-scl-line">What was done <span class="ta-req">Required</span></label>
+          <input class="ta-input" id="mtk-scl-line" maxlength="160" placeholder="One line the club will read" ng-model="vm.cl.line" ng-change="vm.cl.err = false">
+          <span class="ta-field__msg" ng-if="vm.cl.err">Say in a line what was done: the club sees it</span>
+        </div>
+        <ul class="mc-effects">
+          <li ng-if="vm.cl.r.x.tracker_id"><i class="fas fa-eye mc-ok" aria-hidden="true"></i><span><b>The club sees this line</b> on the tracker’s row for a week. After that it is gone from their view; it stays in the log.</span></li>
+          <li ng-if="!vm.cl.r.x.tracker_id"><i class="fas fa-eye-slash mc-quiet" aria-hidden="true"></i><span><b>The club has no screen for this line in v2:</b> what they read is your e-mail. It stays in the log.</span></li>
+          <li><i class="fas fa-envelope mc-quiet" aria-hidden="true"></i><span>Closing does not send an e-mail: reply first if they are waiting for an answer.</span></li>
+        </ul>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.closeGo()" ng-disabled="vm.cl.busy"><i class="fas fa-check"></i>Close it and tell the club</button></div>
+    </div>
+  </div>
+</main>
+</div>

@@ -1,0 +1,303 @@
+<!-- Manage Club v2 — Schedule display (the club-house TV) · McDisplayController as vm (js/v2/mc_display/mc_display.js)
+     mockups/manage-club/schedule-display.html (approved 17 Nov 2026): ONE scrolling page. css/v2/mc-display.css, every rule under .sdx--v2
+     (the classic page and its global css/schedule-display-settings.css are untouched). The small drawings are the classic page's
+     directives (sdx-mini, sdx-sample, sdx-tv). -->
+<main class="ta-page sdx--v2" data-e2e="sdx-v2">
+
+  <mc-bar icon="fa-tv" area="ops" title="Schedule display" sub="What your club-house TV shows. Saved changes reach every TV within 30 seconds.">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools" ng-if="vm.load === 'done'">
+      <nav class="sdx-jump" aria-label="On this page"><span class="sdx-jump__k">On this page</span>
+        <button type="button" class="ta-chip sdx-jump__a" ng-repeat="t in vm.SECTIONS track by t[0]" ng-click="vm.sec(t[0])" no-busy-guard>{{ t[1] }}</button></nav>
+      <span class="mc-baracts">
+        <button type="button" class="ta-btn sdx-act" ng-click="vm.openTv()" ng-disabled="!vm.link.on" title="{{ vm.link.on ? '' : 'Pair a TV or create the link first' }}" no-busy-guard><i class="fas fa-expand"></i><span>Open full screen</span></button>
+        <button type="button" class="ta-btn sdx-act" id="sdx-reset" ng-click="vm.resetAsk()" ng-disabled="!vm.fromDef.length" title="{{ vm.fromDef.length ? '' : 'Already the default view' }}" no-busy-guard data-e2e="sdx-reset"><i class="fas fa-undo"></i><span>Return to default</span></button>
+      </span>
+    </div>
+    <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.load === 'done'"><mc-needs items="vm.needs" ok-text="{{ vm.okText }}" on-go="vm.needGo(item)"></mc-needs></div>
+  </mc-bar>
+
+  <section class="ta-card" ng-if="vm.load === 'loading'" aria-busy="true"><div class="ta-list"><mc-skel n="5"></mc-skel></div></section>
+  <section class="ta-card" ng-if="vm.load === 'failed'">
+    <mc-empty icon="fa-plug" title="The TV’s options could not be loaded" text="{{ vm.failWhy || 'ToAviate did not answer. Nothing has changed on your TVs.' }}">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.failWhy" ng-click="vm.reload()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty>
+  </section>
+
+  <div class="sdx-page" ng-if="vm.load === 'done'">
+    <mc-who rows="vm.who"></mc-who>
+    <div class="ta-note ta-note--warn" ng-if="!vm.ready"><i class="fas fa-exclamation-triangle"></i><div><b>The TV options are not switched on for this club yet.</b> The preview and pairing work; saving options waits until they are.</div></div>
+
+    <!-- arrived from the square on the TV: the code is already here, above everything else -->
+    <section class="ta-card" id="sdx-paired" ng-if="vm.paired" data-e2e="sdx-paired">
+      <div class="sdx-paired"><span class="sdx-paired__ic"><i class="fas fa-check"></i></span><div><b>TV paired</b><span>It shows the schedule now. You can put this phone away.</span></div></div>
+    </section>
+    <section class="ta-card sdx-arrive" id="sdx-arrive" ng-if="vm.arrive && !vm.paired" data-e2e="sdx-arrive">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-qrcode"></i></span><div class="ta-card__ttl"><h3>Pair the TV you scanned?</h3><p>Check the code below is the one on its screen.</p></div></div>
+      <div class="sdx-arrive__row"><span class="sdx-arrive__code" id="sdx-arrive-code">{{ vm.fmtCode(vm.arrive) }}</span>
+        <span class="sdx-arrive__btns"><button type="button" class="ta-btn ta-btn--primary" id="sdx-arrive-go" ng-click="vm.pairArrive()" ng-disabled="vm.pairing"><i class="fas fa-tv"></i>Pair this TV</button>
+          <button type="button" class="ta-link" ng-click="vm.arriveNo()" no-busy-guard>Not this code</button></span></div>
+      <div class="ta-note ta-note--bad" ng-if="vm.arriveErr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.arriveErr }}</div></div>
+      <span class="ta-hint">The TV switches to the schedule by itself. Nothing is typed on the TV.</span>
+    </section>
+
+    <div class="sdx-grid">
+      <aside class="sdx-side">
+        <!-- the preview, what is not saved -->
+        <section class="ta-card sdx-prev" id="sdx-preview">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-eye"></i></span><div class="ta-card__ttl"><h3>Preview</h3><p>{{ vm.previewDay }} at {{ vm.clubTitle }}, with these options</p></div></div>
+          <div>
+            <div class="sdx-tv"><div class="sdx-tv__screen" sdx-tv id="sdx-tv">
+              <iframe ng-if="vm.frameSrc()" title="TV preview" ng-src="{{ vm.frameSrc() }}" mc-dsp-frame="vm.frameLoaded()"></iframe>
+            </div></div>
+            <div class="sdx-tv__stand"></div>
+          </div>
+          <div class="sdx-prev__meta">
+            <span class="ta-pill ta-pill--info" ng-if="vm.fromDef.length" id="sdx-differs">{{ vm.plural(vm.fromDef.length, 'option differs', 'options differ') }} from the default</span>
+            <span class="sdx-diff" ng-if="vm.fromDef.length"><button type="button" ng-repeat="k in vm.fromDef track by k" ng-click="vm.jump(k)" no-busy-guard>{{ vm.LABEL[k] }}</button></span>
+            <span class="ta-pill ta-pill--good" ng-if="!vm.fromDef.length" id="sdx-default"><i class="fas fa-check"></i>Default view</span>
+            <span ng-if="!vm.fromDef.length">The view most clubs start with: instructors, then shared hire lines, over the whole day.</span>
+          </div>
+          <div class="mc-delta sdx-unsaved" id="sdx-savebox" ng-if="vm.unsaved.length" data-e2e="sdx-savebox">
+            <span class="mc-delta__k">Not saved yet · {{ vm.plural(vm.unsaved.length, 'change', 'changes') }}</span>
+            <div class="mc-delta__row" ng-repeat="r in vm.unsavedRows track by $index"><span>{{ r[0] }}</span><b><s>{{ r[1] }}</s><i class="fas fa-arrow-right" aria-hidden="true"></i>{{ r[2] }}</b></div>
+            <div class="mc-delta__row" ng-if="vm.unsaved.length > 6"><span>and {{ vm.unsaved.length - 6 }} more</span></div>
+            <div class="sdx-save__btns ta-desk-only"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.discard()" no-busy-guard>Discard</button>
+              <button type="button" class="ta-btn ta-btn--primary ta-btn--sm" id="sdx-save" ng-click="vm.save()" ng-disabled="vm.saving" data-e2e="sdx-save"><i class="fas fa-check"></i>Save changes</button></div>
+          </div>
+        </section>
+        <!-- on the TV now: the day every TV shows, changed at once -->
+        <section class="ta-card sdx-nowcard" id="sdx-now" ng-if="vm.link.on" data-e2e="sdx-now">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-day"></i></span><div class="ta-card__ttl"><h3>On the TV now</h3><p>The day every TV shows. These buttons act at once: the TVs follow within 30 seconds.</p></div></div>
+          <div class="sdx-now__day"><span class="sdx-now__d" id="sdx-now-d">{{ vm.nowWord }}</span>
+            <span class="ta-pill" ng-class="vm.showDate ? 'ta-pill--info' : 'ta-pill--muted'" id="sdx-now-pill"><i class="fas fa-thumbtack" ng-if="vm.showDate"></i>{{ vm.showDate ? 'Pinned by you' : 'By the rule' }}</span></div>
+          <div class="sdx-now__acts">
+            <span class="ta-stepper ta-stepper--joined" role="group" aria-label="Day shown">
+              <button type="button" class="ta-stepper__b" id="sdx-now-prev" ng-click="vm.step(-1)" ng-disabled="vm.showBusy || !vm.canPrev" aria-label="A day earlier"><i class="fas fa-chevron-left"></i></button>
+              <span class="ta-stepper__n sdx-now__n">{{ vm.stepWord }}</span>
+              <button type="button" class="ta-stepper__b" id="sdx-now-next" ng-click="vm.step(1)" ng-disabled="vm.showBusy || !vm.canNext" aria-label="A day later" data-e2e="sdx-now-next"><i class="fas fa-chevron-right"></i></button></span>
+            <button type="button" class="ta-btn ta-btn--sm" id="sdx-now-tomorrow" ng-click="vm.showTomorrow()" ng-disabled="vm.showBusy || vm.showDate === vm.tomorrow" data-e2e="sdx-now-tomorrow"><i class="fas fa-forward"></i>Show tomorrow now</button>
+            <button type="button" class="ta-btn ta-btn--sm" id="sdx-now-rule" ng-click="vm.showRule()" ng-disabled="vm.showBusy || !vm.showDate" data-e2e="sdx-now-rule"><i class="fas fa-undo"></i>Back to the rule</button>
+          </div>
+          <span class="ta-hint">{{ vm.showDate ? 'A pinned day stays up until it is over, then the TV follows the rule again.' : 'Pin a day when you want it up early, say tomorrow’s flying at the end of the afternoon.' }}</span>
+          <div class="sdx-now__rule"><span>The rule: the TV moves on to tomorrow <b>{{ vm.ruleWord }}</b>.</span><button type="button" class="ta-link" ng-click="vm.jump('day_switch')" no-busy-guard>Change the rule</button></div>
+        </section>
+      </aside>
+
+      <div class="sdx-main">
+        <!-- ── Layout ── -->
+        <section class="ta-card" id="sdx-layout">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-columns"></i></span><div class="ta-card__ttl"><h3>Layout</h3><p>How the screen is laid out.</p></div></div>
+          <div class="sdx-choices" id="sdx-f-layout">
+            <button type="button" class="sdx-choice" ng-class="{'sdx-choice--on': vm.draft.layout === 'timeline'}" aria-pressed="{{ vm.draft.layout === 'timeline' }}" ng-click="vm.set('layout', 'timeline')" no-busy-guard>
+              <span class="sdx-choice__tick"><i class="fas fa-check"></i></span><span sdx-mini="timeline"></span>
+              <span class="sdx-choice__body"><span class="sdx-choice__t">{{ vm.VAL.layout.timeline }}<span class="ta-tag sdx-def" ng-if="vm.isDef('layout', 'timeline')">Default</span></span><span class="sdx-choice__s">Every booking on one screen; free aircraft in the bottom line.</span></span></button>
+            <button type="button" class="sdx-choice" ng-class="{'sdx-choice--on': vm.draft.layout === 'split'}" aria-pressed="{{ vm.draft.layout === 'split' }}" ng-click="vm.set('layout', 'split')" no-busy-guard data-e2e="sdx-layout-split">
+              <span class="sdx-choice__tick"><i class="fas fa-check"></i></span><span sdx-mini="split"></span>
+              <span class="sdx-choice__body"><span class="sdx-choice__t">{{ vm.VAL.layout.split }}<span class="ta-tag sdx-def" ng-if="vm.isDef('layout', 'split')">Default</span></span><span class="sdx-choice__s">A side panel: who is flying, what is next.</span></span></button>
+            <button type="button" class="sdx-choice" ng-class="{'sdx-choice--on': vm.draft.layout === 'board'}" aria-pressed="{{ vm.draft.layout === 'board' }}" ng-click="vm.set('layout', 'board')" no-busy-guard>
+              <span class="sdx-choice__tick"><i class="fas fa-check"></i></span><span sdx-mini="board"></span>
+              <span class="sdx-choice__body"><span class="sdx-choice__t">{{ vm.VAL.layout.board }}<span class="ta-tag sdx-def" ng-if="vm.isDef('layout', 'board')">Default</span></span><span class="sdx-choice__s">One line per booking with big times. For small or far-away screens.</span></span></button>
+          </div>
+          <div class="sdx-field" id="sdx-f-pageturn">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.pageturn }}</span><span class="sdx-changed" ng-if="vm.changed('pageturn')">Changed from default</span></div>
+            <div class="sdx-turn">
+              <span class="ta-stepper ta-stepper--joined" role="group" aria-label="Page turn in seconds">
+                <button type="button" class="ta-stepper__b" ng-click="vm.turnBy(-1)" ng-disabled="+vm.draft.pageturn <= vm.turn.min" aria-label="{{ vm.turn.step }} seconds less" no-busy-guard><i class="fas fa-minus"></i></button>
+                <span class="ta-stepper__n sdx-turn__n" id="sdx-turn-n" aria-live="polite">{{ vm.draft.pageturn }} s</span>
+                <button type="button" class="ta-stepper__b" id="sdx-turn-more" ng-click="vm.turnBy(1)" ng-disabled="+vm.draft.pageturn >= vm.turn.max" aria-label="{{ vm.turn.step }} seconds more" no-busy-guard data-e2e="sdx-turn-more"><i class="fas fa-plus"></i></button></span>
+              <span class="ta-tag sdx-def" ng-if="vm.isDef('pageturn', vm.draft.pageturn)">Default</span>
+              <button type="button" class="ta-link sdx-turn__def" ng-if="!vm.isDef('pageturn', vm.draft.pageturn)" ng-click="vm.set('pageturn', vm.DEF.pageturn)" no-busy-guard>Back to {{ vm.DEF.pageturn }} s</button>
+            </div>
+            <span class="ta-hint">When there are more rows than fit on the screen, they split into pages; each one stays up this long ({{ vm.turn.min }}–{{ vm.turn.max }} seconds) before the next. Nothing ever scrolls.</span>
+          </div>
+        </section>
+
+        <!-- ── Rows ── -->
+        <section class="ta-card" id="sdx-rows">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-stream"></i></span><div class="ta-card__ttl"><h3>Rows</h3><p>{{ vm.board() ? 'The departures board lists bookings, so these apply to the timeline only.' : 'What each line of the timeline is.' }}</p></div></div>
+          <div class="sdx-choices" id="sdx-f-rows" ng-class="{'sdx-field--off': vm.board()}">
+            <button type="button" class="sdx-choice" ng-class="{'sdx-choice--on': vm.draft.rows === 'packed'}" aria-pressed="{{ vm.draft.rows === 'packed' }}" ng-click="vm.set('rows', 'packed')" no-busy-guard>
+              <span class="sdx-choice__tick"><i class="fas fa-check"></i></span><span sdx-mini="packed"></span>
+              <span class="sdx-choice__body"><span class="sdx-choice__t">{{ vm.VAL.rows.packed }}<span class="ta-tag sdx-def" ng-if="vm.isDef('rows', 'packed')">Default</span></span><span class="sdx-choice__s">A row per instructor; hire, solo and maintenance packed into as few lines as fit.</span></span></button>
+            <button type="button" class="sdx-choice" ng-class="{'sdx-choice--on': vm.draft.rows === 'instructors'}" aria-pressed="{{ vm.draft.rows === 'instructors' }}" ng-click="vm.set('rows', 'instructors')" no-busy-guard>
+              <span class="sdx-choice__tick"><i class="fas fa-check"></i></span><span sdx-mini="instructors"></span>
+              <span class="sdx-choice__body"><span class="sdx-choice__t">{{ vm.VAL.rows.instructors }}<span class="ta-tag sdx-def" ng-if="vm.isDef('rows', 'instructors')">Default</span></span><span class="sdx-choice__s">A row per instructor, then a row per aircraft for bookings without one.</span></span></button>
+            <button type="button" class="sdx-choice" ng-class="{'sdx-choice--on': vm.draft.rows === 'aircraft'}" aria-pressed="{{ vm.draft.rows === 'aircraft' }}" ng-click="vm.set('rows', 'aircraft')" no-busy-guard data-e2e="sdx-rows-aircraft">
+              <span class="sdx-choice__tick"><i class="fas fa-check"></i></span><span sdx-mini="aircraft"></span>
+              <span class="sdx-choice__body"><span class="sdx-choice__t">{{ vm.VAL.rows.aircraft }}<span class="ta-tag sdx-def" ng-if="vm.isDef('rows', 'aircraft')">Default</span></span><span class="sdx-choice__s">A row per aircraft; instructors as initials on the bookings.</span></span></button>
+          </div>
+          <div class="sdx-field" id="sdx-f-insrows" ng-class="{'sdx-field--off': vm.board() || vm.draft.rows === 'aircraft'}">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.insrows }}</span><span class="sdx-changed" ng-if="vm.changed('insrows')">Changed from default</span></div>
+            <div class="ta-seg ta-seg--row sdx-seg" style="--seg-n: 2" role="radiogroup" aria-label="{{ vm.LABEL.insrows }}">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.insrows === 'booked'}" role="radio" aria-checked="{{ vm.draft.insrows === 'booked' }}" ng-disabled="vm.board() || vm.draft.rows === 'aircraft'" ng-click="vm.set('insrows', 'booked')" no-busy-guard><i class="fas fa-eye-slash"></i>{{ vm.VAL.insrows.booked }} <span class="ta-tag sdx-def" ng-if="vm.isDef('insrows', 'booked')">Default</span></button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.insrows === 'working'}" role="radio" aria-checked="{{ vm.draft.insrows === 'working' }}" ng-disabled="vm.board() || vm.draft.rows === 'aircraft'" ng-click="vm.set('insrows', 'working')" no-busy-guard><i class="fas fa-user-clock"></i>{{ vm.VAL.insrows.working }} <span class="ta-tag sdx-def" ng-if="vm.isDef('insrows', 'working')">Default</span></button>
+            </div>
+            <span class="ta-hint">{{ vm.draft.rows === 'aircraft' ? 'Only with instructor rows.' : '"Show" keeps an empty row for each instructor working today, so you can see who is free.' }}</span>
+          </div>
+          <div class="sdx-field" id="sdx-f-idle" ng-class="{'sdx-field--off': vm.board() || vm.draft.rows !== 'aircraft'}">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.idle }}</span><span class="sdx-changed" ng-if="vm.changed('idle')">Changed from default</span></div>
+            <div class="ta-seg ta-seg--row sdx-seg" style="--seg-n: 2" role="radiogroup" aria-label="{{ vm.LABEL.idle }}">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.idle === 'strip'}" role="radio" aria-checked="{{ vm.draft.idle === 'strip' }}" ng-disabled="vm.board() || vm.draft.rows !== 'aircraft'" ng-click="vm.set('idle', 'strip')" no-busy-guard><i class="fas fa-th-large"></i>{{ vm.VAL.idle.strip }} <span class="ta-tag sdx-def" ng-if="vm.isDef('idle', 'strip')">Default</span></button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.idle === 'rows'}" role="radio" aria-checked="{{ vm.draft.idle === 'rows' }}" ng-disabled="vm.board() || vm.draft.rows !== 'aircraft'" ng-click="vm.set('idle', 'rows')" no-busy-guard><i class="fas fa-bars"></i>{{ vm.VAL.idle.rows }} <span class="ta-tag sdx-def" ng-if="vm.isDef('idle', 'rows')">Default</span></button>
+            </div>
+            <span class="ta-hint">{{ vm.draft.rows === 'aircraft' ? 'One block at the bottom keeps the rows for aircraft that are flying.' : 'Only for Aircraft only: with instructor rows, free aircraft always sit in the bottom line.' }}</span>
+          </div>
+        </section>
+
+        <!-- ── Bookings ── -->
+        <section class="ta-card" id="sdx-bookings">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-id-badge"></i></span><div class="ta-card__ttl"><h3>Bookings</h3><p>How each booking reads from across the room.</p></div></div>
+          <div class="sdx-field" id="sdx-f-names">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.names }}</span><span class="sdx-changed" ng-if="vm.changed('names')">Changed from default</span></div>
+            <div class="ta-seg ta-seg--row sdx-seg sdx-seg--many" style="--seg-n: 4" role="radiogroup" aria-label="{{ vm.LABEL.names }}">
+              <button type="button" class="ta-seg__opt" ng-repeat="o in vm.NAME_OPTS track by o" ng-class="{'ta-seg__opt--on': vm.draft.names === o}" role="radio" aria-checked="{{ vm.draft.names === o }}" ng-click="vm.set('names', o)" no-busy-guard data-e2e="sdx-names-{{ o }}">{{ vm.VAL.names[o] }} <span class="ta-tag sdx-def" ng-if="vm.isDef('names', o)">Default</span></button>
+            </div>
+            <span class="ta-hint">{{ vm.namesHint[vm.draft.names] }}</span>
+          </div>
+          <div class="sdx-field" id="sdx-f-reg">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.reg }}</span><span class="sdx-changed" ng-if="vm.changed('reg')">Changed from default</span></div>
+            <div class="sdx-opts" role="radiogroup" aria-label="{{ vm.LABEL.reg }}">
+              <button type="button" class="ta-opt sdx-regopt" ng-repeat="o in vm.REG_OPTS track by o[0]" ng-class="{'ta-opt--on': vm.draft.reg === o[0]}" role="radio" aria-checked="{{ vm.draft.reg === o[0] }}" ng-click="vm.set('reg', o[0])" no-busy-guard data-e2e="sdx-reg-{{ o[0] }}">
+                <span sdx-sample="{{ o[0] }}" pos="vm.draft.regpos" aria-hidden="true"></span>
+                <span><span class="ta-opt__t">{{ vm.VAL.reg[o[0]] }}<span class="ta-tag sdx-def" ng-if="vm.isDef('reg', o[0])">Default</span></span><span class="ta-opt__s">{{ o[1] }}</span></span><span class="ta-opt__dot"></span></button>
+            </div>
+            <span class="ta-hint">Two aircraft ending in the same letters get three (MTJ, BTJ).</span>
+          </div>
+          <div class="sdx-field" id="sdx-f-regpos">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.regpos }}</span><span class="sdx-changed" ng-if="vm.changed('regpos')">Changed from default</span></div>
+            <div class="ta-seg ta-seg--row sdx-seg" style="--seg-n: 2" role="radiogroup" aria-label="{{ vm.LABEL.regpos }}">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.regpos === 'right'}" role="radio" aria-checked="{{ vm.draft.regpos === 'right' }}" ng-click="vm.set('regpos', 'right')" no-busy-guard><i class="fas fa-align-right"></i>{{ vm.VAL.regpos.right }} <span class="ta-tag sdx-def" ng-if="vm.isDef('regpos', 'right')">Default</span></button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.regpos === 'under'}" role="radio" aria-checked="{{ vm.draft.regpos === 'under' }}" ng-click="vm.set('regpos', 'under')" no-busy-guard><i class="fas fa-level-down-alt"></i>{{ vm.VAL.regpos.under }} <span class="ta-tag sdx-def" ng-if="vm.isDef('regpos', 'under')">Default</span></button>
+            </div>
+          </div>
+          <div class="sdx-field" id="sdx-f-times">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.times }}</span><span class="sdx-changed" ng-if="vm.changed('times')">Changed from default</span></div>
+            <label class="ta-toggle"><input class="ta-toggle__input" type="checkbox" ng-checked="vm.draft.times === 'on'" ng-click="vm.toggle('times')" no-busy-guard>
+              <span class="ta-toggle__txt"><span class="ta-toggle__t">Show start and end times <span class="ta-tag sdx-def" ng-if="vm.isDef('times', vm.draft.times)">Default</span></span><span class="ta-toggle__s">Off: the hour axis gives the times and the screen stays calm. Long bookings show them when there is room.</span></span><span class="ta-switch"></span></label>
+          </div>
+        </section>
+
+        <!-- ── The day ── -->
+        <section class="ta-card" id="sdx-day">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clock"></i></span><div class="ta-card__ttl"><h3>The day</h3><p>How much of the day is on the screen, and when it moves on.</p></div></div>
+          <div class="sdx-field" id="sdx-f-window">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.window }}</span><span class="sdx-changed" ng-if="vm.changed('window')">Changed from default</span></div>
+            <div class="ta-seg ta-seg--row sdx-seg" style="--seg-n: 2" role="radiogroup" aria-label="{{ vm.LABEL.window }}">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.window === 'day'}" role="radio" aria-checked="{{ vm.draft.window === 'day' }}" ng-click="vm.set('window', 'day')" no-busy-guard><i class="fas fa-sun"></i>{{ vm.VAL.window.day }} <span class="ta-tag sdx-def" ng-if="vm.isDef('window', 'day')">Default</span></button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.window === 'rest'}" role="radio" aria-checked="{{ vm.draft.window === 'rest' }}" ng-click="vm.set('window', 'rest')" no-busy-guard><i class="fas fa-hourglass-half"></i>{{ vm.VAL.window.rest }} <span class="ta-tag sdx-def" ng-if="vm.isDef('window', 'rest')">Default</span></button>
+            </div>
+            <span class="ta-hint">{{ vm.draft.window === 'day' ? 'From opening to closing; finished bookings fade.' : 'From an hour ago to closing: fewer hours, wider bookings.' }}</span>
+          </div>
+          <div class="sdx-field" id="sdx-f-day_switch" ng-if="vm.options.day_switch">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.day_switch }}</span><span class="sdx-changed" ng-if="vm.changed('day_switch')">Changed from default</span></div>
+            <div class="sdx-opts" role="radiogroup" aria-label="{{ vm.LABEL.day_switch }}">
+              <button type="button" class="ta-opt" ng-repeat="o in vm.SWITCH_OPTS track by o[0]" ng-class="{'ta-opt--on': vm.draft.day_switch === o[0]}" role="radio" aria-checked="{{ vm.draft.day_switch === o[0] }}" ng-click="vm.set('day_switch', o[0])" no-busy-guard data-e2e="sdx-dayswitch-{{ o[0] }}">
+                <span class="ta-opt__ic"><i class="fas {{ o[1] }}"></i></span><span><span class="ta-opt__t">{{ vm.VAL.day_switch[o[0]] }}<span class="ta-tag sdx-def" ng-if="vm.isDef('day_switch', o[0])">Default</span></span><span class="ta-opt__s">{{ o[2] }}</span></span><span class="ta-opt__dot"></span></button>
+            </div>
+            <span class="ta-hint">To put another day up right now, use <b>On the TV now</b>, by the preview.</span>
+          </div>
+        </section>
+
+        <!-- ── Extras ── -->
+        <section class="ta-card" id="sdx-extras">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sliders-h"></i></span><div class="ta-card__ttl"><h3>Extras</h3><p>What else is on the screen.</p></div></div>
+          <div class="sdx-field" id="sdx-f-notices">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.notices }}</span><span class="sdx-changed" ng-if="vm.changed('notices')">Changed from default</span></div>
+            <label class="ta-toggle"><input class="ta-toggle__input" type="checkbox" ng-checked="vm.draft.notices === 'on'" ng-click="vm.toggle('notices')" no-busy-guard>
+              <span class="ta-toggle__txt"><span class="ta-toggle__t">Safety notices <span class="ta-tag sdx-def" ng-if="vm.isDef('notices', vm.draft.notices)">Default</span></span><span class="ta-toggle__s">Safety bulletins valid today run along the bottom. Nothing shows when there are none.</span></span><span class="ta-switch"></span></label>
+          </div>
+          <div class="sdx-field" id="sdx-f-weather">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.weather }}</span><span class="sdx-changed" ng-if="vm.changed('weather')">Changed from default</span></div>
+            <label class="ta-toggle"><input class="ta-toggle__input" type="checkbox" ng-checked="vm.draft.weather === 'on'" ng-click="vm.toggle('weather')" no-busy-guard>
+              <span class="ta-toggle__txt"><span class="ta-toggle__t">Weather <span class="ta-tag sdx-def" ng-if="vm.isDef('weather', vm.draft.weather)">Default</span></span><span class="ta-toggle__s">Wind, visibility, cloud, QNH and temperature from the latest METAR for your airfield, or the nearest station that reports.</span></span><span class="ta-switch"></span></label>
+          </div>
+          <div class="sdx-field" id="sdx-f-badge" ng-if="vm.options.badge">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.badge }}</span><span class="sdx-changed" ng-if="vm.changed('badge')">Changed from default</span></div>
+            <div class="ta-seg ta-seg--row sdx-seg" style="--seg-n: 2" role="radiogroup" aria-label="{{ vm.LABEL.badge }}">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.badge === 'initials'}" role="radio" aria-checked="{{ vm.draft.badge === 'initials' }}" ng-click="vm.set('badge', 'initials')" no-busy-guard><i class="fas fa-font"></i>{{ vm.VAL.badge.initials }} <span class="ta-tag sdx-def" ng-if="vm.isDef('badge', 'initials')">Default</span></button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.badge === 'logo'}" role="radio" aria-checked="{{ vm.draft.badge === 'logo' }}" ng-click="vm.set('badge', 'logo')" no-busy-guard data-e2e="sdx-badge-logo"><i class="far fa-image"></i>{{ vm.VAL.badge.logo }} <span class="ta-tag sdx-def" ng-if="vm.isDef('badge', 'logo')">Default</span></button>
+            </div>
+            <span class="ta-hint" ng-if="vm.draft.badge !== 'logo'">The club’s initials in a colour tile, top left of the screen.</span>
+            <span class="ta-hint sdx-logo-hint" ng-if="vm.draft.badge === 'logo' && vm.logo"><img class="sdx-logo-thumb" ng-src="{{ vm.logo }}" alt="">Your club logo, top left of the screen, in place of the initials.</span>
+            <div class="ta-note ta-note--warn" id="sdx-nologo" ng-if="vm.draft.badge === 'logo' && !vm.logo"><i class="fas fa-exclamation-triangle"></i><span><b>No club logo uploaded yet.</b> The TV keeps the initials until one is added. <a class="ta-link" ui-sref="dashboard.manage_club.settings">Upload a logo</a></span></div>
+          </div>
+          <div class="sdx-field" id="sdx-f-theme">
+            <div class="sdx-k"><span class="ta-label">{{ vm.LABEL.theme }}</span><span class="sdx-changed" ng-if="vm.changed('theme')">Changed from default</span></div>
+            <div class="ta-seg ta-seg--row sdx-seg" style="--seg-n: 2" role="radiogroup" aria-label="{{ vm.LABEL.theme }}">
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.theme === 'light'}" role="radio" aria-checked="{{ vm.draft.theme === 'light' }}" ng-click="vm.set('theme', 'light')" no-busy-guard><i class="fas fa-sun"></i>{{ vm.VAL.theme.light }} <span class="ta-tag sdx-def" ng-if="vm.isDef('theme', 'light')">Default</span></button>
+              <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.draft.theme === 'dark'}" role="radio" aria-checked="{{ vm.draft.theme === 'dark' }}" ng-click="vm.set('theme', 'dark')" no-busy-guard data-e2e="sdx-theme-dark"><i class="fas fa-moon"></i>{{ vm.VAL.theme.dark }} <span class="ta-tag sdx-def" ng-if="vm.isDef('theme', 'dark')">Default</span></button>
+            </div>
+            <span class="ta-hint">Dark is calmer on a big screen in a dim room.</span>
+          </div>
+        </section>
+
+        <!-- ── TVs: pairing and the link ── -->
+        <section class="ta-card" id="sdx-pair">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plus-circle"></i></span><div class="ta-card__ttl"><h3>{{ vm.link.on ? 'Pair another TV' : 'Pair a TV' }}</h3><p>{{ vm.link.on ? 'Every TV in the club uses the same link, so they all show the same thing.' : 'A club-house TV, the reception monitor, the briefing room: any screen with a browser.' }}</p></div></div>
+          <div class="sdx-pair">
+            <ol class="sdx-pair__steps"><li><span>On the TV, open <b>{{ vm.pairHost }}</b>. It shows a 6-digit code and a square to scan.</span></li>
+              <li><span>Type the code here, or scan the square with your phone: it opens this page with the code already there.</span></li>
+              <li><span>{{ vm.link.on ? 'The TV switches to the schedule by itself.' : 'The TV switches to the schedule by itself. The link is created for you.' }}</span></li></ol>
+            <div class="sdx-code" ng-class="{'ta-field--error': vm.codeErr}">
+              <label class="ta-label" for="sdx-code">Code on the TV</label>
+              <input class="ta-input" id="sdx-code" inputmode="numeric" maxlength="7" placeholder="000 000" autocomplete="off" ng-model="vm.code" ng-change="vm.codeTyped()" ng-keydown="$event.keyCode === 13 && vm.pair()">
+              <span class="ta-field__msg" ng-if="vm.codeErr">{{ vm.codeErr }}</span>
+              <button type="button" class="ta-btn ta-btn--primary" id="sdx-pair-go" ng-click="vm.pair()" ng-disabled="vm.pairing" data-e2e="sdx-pair-go"><i class="fas fa-tv"></i>Pair this TV</button>
+            </div>
+          </div>
+        </section>
+        <section class="ta-card" id="sdx-link" ng-if="vm.link.on" data-e2e="sdx-link">
+          <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-link"></i></span><div class="ta-card__ttl"><h3>The TV link</h3><p>One link for every TV. No login on the TV: the link shows the schedule and nothing else.</p></div></div>
+          <div class="sdx-url"><span class="sdx-url__v" title="{{ vm.fullUrl }}"><i class="fas fa-circle"></i>{{ vm.shortUrl }}</span>
+            <button type="button" class="ta-btn" id="sdx-copy" ng-click="vm.copy()" no-busy-guard><i class="far fa-copy"></i>Copy</button>
+            <button type="button" class="ta-btn" ng-click="vm.openTv()" no-busy-guard><i class="fas fa-external-link-alt"></i>Open</button></div>
+          <ul class="mc-effects"><li><i class="fas fa-sync-alt mc-quiet" aria-hidden="true"></i><span>The screen updates within 30 seconds when a booking changes.</span></li>
+            <li><i class="fas fa-wifi mc-quiet" aria-hidden="true"></i><span>If the TV loses its connection it keeps the last schedule up and says how old it is.</span></li></ul>
+          <div class="sdx-off"><span>Lost a TV, or someone has the link who shouldn’t?</span><button type="button" class="ta-btn ta-btn--danger ta-btn--sm" id="sdx-off" ng-click="vm.offAsk()" no-busy-guard data-e2e="sdx-off"><i class="fas fa-ban"></i>Turn off the link</button></div>
+        </section>
+        <section class="ta-card" id="sdx-link" ng-if="!vm.link.on" data-e2e="sdx-nolink">
+          <mc-empty icon="fa-link" title="No TV link yet" text="Pairing a TV creates it. No TV to hand? Create the link now and open it on any screen.">
+            <button type="button" class="ta-btn" id="sdx-create" ng-click="vm.create()" data-e2e="sdx-create"><i class="fas fa-plus"></i>Create a TV link</button></mc-empty>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="ta-actionbar ta-phone-only" id="sdx-phonebar" ng-if="vm.load === 'done' && vm.unsaved.length">
+    <span class="ta-actionbar__hint">{{ vm.unsaved.length }} not saved</span>
+    <button type="button" class="ta-btn sdx-seeit" ng-click="vm.seeIt()" aria-label="See the preview" no-busy-guard><i class="fas fa-eye"></i></button>
+    <button type="button" class="ta-btn" ng-click="vm.discard()" no-busy-guard>Discard</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.save()" ng-disabled="vm.saving"><i class="fas fa-check"></i>Save</button>
+  </div>
+
+  <!-- ══ dialogs: anything that reaches every TV at once, or undoes your choices, asks first ══ -->
+  <div class="ta-dlg-scrim" ng-if="vm.dlg === 'reset'" ng-click="vm.dlg = null">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="sdx-dlg-reset-t" id="sdx-dlg-reset" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.dlg = null" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-undo"></i>Schedule display</div><div class="ta-dlg__title" id="sdx-dlg-reset-t">Return to the default view?</div>
+        <div class="ta-dlg__sub">{{ vm.plural(vm.fromDef.length, 'option goes', 'options go') }} back to the default.</div></div>
+      <div class="ta-dlg__body">
+        <mc-delta rows="vm.resetRows" title="What changes" mod="stack"></mc-delta>
+        <div class="ta-note ta-note--info"><i class="fas fa-info-circle"></i><span>Nothing changes on your TVs until you press <b>Save changes</b>. The preview shows the default view first.</span></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.dlg = null" no-busy-guard>Keep my options</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" id="sdx-reset-yes" ng-click="vm.resetYes()" no-busy-guard data-e2e="sdx-reset-yes"><i class="fas fa-undo"></i>Return to default</button></div>
+    </div>
+  </div>
+  <div class="ta-dlg-scrim" ng-if="vm.dlg === 'off'" ng-click="vm.offBusy || (vm.dlg = null)">
+    <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="sdx-dlg-off-t" id="sdx-dlg-off" ng-click="$event.stopPropagation()">
+      <div class="ta-dlg__hd" style="--edge: var(--ta-zone)"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.dlg = null" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-ban"></i>The TV link</div><div class="ta-dlg__title" id="sdx-dlg-off-t">Turn off the TV link?</div>
+        <div class="ta-dlg__sub">For a lost TV, or a link someone has who shouldn’t.</div></div>
+      <div class="ta-dlg__body">
+        <ul class="mc-effects">
+          <li><i class="fas fa-times-circle mc-no" aria-hidden="true"></i><span><b>Every TV using the link stops showing the schedule straight away.</b> They go back to the pairing code.</span></li>
+          <li><i class="fas fa-redo mc-careful" aria-hidden="true"></i><span>Pair each TV again afterwards. They get a <b>new link</b>; the old one never works again.</span></li>
+          <li><i class="fas fa-check-circle mc-ok" aria-hidden="true"></i><span>Your options are kept: the TVs come back looking the same.</span></li>
+          <li ng-if="vm.showDate"><i class="fas fa-thumbtack mc-quiet" aria-hidden="true"></i><span>The pinned day ({{ vm.day(vm.showDate) }}) is cleared.</span></li>
+        </ul>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.dlg = null" no-busy-guard>Keep it on</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" id="sdx-off-yes" ng-click="vm.offYes()" ng-disabled="vm.offBusy" data-e2e="sdx-off-yes"><i class="fas fa-ban"></i>Turn off the link</button></div>
+    </div>
+  </div>
+</main>

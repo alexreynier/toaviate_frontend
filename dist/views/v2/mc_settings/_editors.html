@@ -1,0 +1,156 @@
+<!-- Settings › what opens under a row (settings-ui.js detail + EDS): R = the row, vm.ed = its draft -->
+
+<!-- ToAviate's own (locked) -->
+<div class="cst-inc" ng-if="R.lock">
+  <div class="ta-note"><i class="fas fa-lock"></i><div><b>ToAviate sets this for the club.</b> To change it, ask ToAviate: it is changed the same day and the change is listed under “Changed recently”.</div></div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.askToaviate(R.t, 'Please change “' + R.t + '” for the club: ')" no-busy-guard><i class="fas fa-comment"></i>Ask ToAviate</button></div>
+</div>
+
+<!-- 23 Nov 2026: the two panels that moved in. The same panel is the tab's page (settings.html) -->
+<div class="cst-inc" ng-if="R.type === 'reminders'"><cst-reminders where="row" on-changed="vm.panelChanged()"></cst-reminders></div>
+<div class="cst-inc" ng-if="R.type === 'emails'"><cst-emails where="row"></cst-emails></div>
+
+<!-- a choice: each option says what it means -->
+<div class="cst-inc" ng-if="R.type === 'choice'">
+  <div class="cst-opts" role="radiogroup" aria-label="{{ R.t }}">
+    <button type="button" class="ta-opt" ng-repeat="o in R.opts" ng-class="{'ta-opt--on': R.srv.value === o[0]}" role="radio" aria-checked="{{ R.srv.value === o[0] ? 'true' : 'false' }}" ng-click="vm.pick(R, o[0])"><span class="ta-opt__ic"><i class="fas {{ o[3] || R.ic }}"></i></span><span><span class="ta-opt__t">{{ o[1] }} <span class="ta-tag" ng-if="vm.isDefault(R, o[0])">Default</span></span><span class="ta-opt__s" ng-if="o[2]">{{ o[2] }}</span></span><span class="ta-opt__dot"></span></button>
+  </div>
+  <div class="mc-rule"><i class="fas fa-info-circle"></i><span>{{ R.ask ? 'Choosing one shows what it changes before anything is saved.' : 'Saved as soon as you choose.' }}</span></div>
+</div>
+
+<!-- a line of text -->
+<div class="cst-inc" ng-if="R.type === 'text'">
+  <div class="ta-field" ng-class="{'ta-field--error': vm.ed.err}"><label class="ta-label" for="cst-ed-in">{{ R.t }}</label>
+    <input class="ta-input" id="cst-ed-in" ng-model="vm.ed.val" ng-change="vm.edIn(R)" autocomplete="off" ng-attr-maxlength="{{ R.srv.max || undefined }}" ng-attr-inputmode="{{ R.id === 'club-phone' ? 'tel' : undefined }}" ng-keydown="$event.keyCode === 13 && vm.edSave(R)">
+    <span class="ta-field__msg" ng-if="vm.ed.err">{{ vm.ed.err }}</span>
+    <span class="ta-hint" ng-if="R.id === 'invoice-prefix' && vm.ed.next">The next invoice would be {{ vm.ed.next }}.</span>
+    <span class="ta-hint" ng-if="R.id === 'club-phone' && !vm.ed.err">As people should dial it, e.g. 01895 833 327 or +44 1895 833327. Empty = no number.</span></div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.edSave(R)" ng-disabled="!vm.edChanged(R)"><i class="fas fa-check"></i>Save</button><span class="cst-foot__hint" ng-if="R.ask"><i class="fas fa-info-circle"></i>You’ll see what it changes before it is saved</span></div>
+</div>
+
+<!-- an address: the lookup only saves typing; the box is always yours to edit -->
+<div class="cst-inc" ng-if="R.type === 'addr'">
+  <div class="cst-lookup"><address-lookup on-select="vm.addrPicked(address)" placeholder="Start typing the address or postcode"></address-lookup></div>
+  <div class="ta-field" ng-class="{'ta-field--error': vm.ed.err}"><label class="ta-label" for="cst-ed-in">Or type it</label>
+    <textarea class="ta-textarea" id="cst-ed-in" rows="3" ng-model="vm.ed.val" ng-change="vm.edIn(R)"></textarea>
+    <span class="ta-field__msg" ng-if="vm.ed.err">{{ vm.ed.err }}</span><span class="ta-hint">The search only saves typing: the box is always yours to edit.</span></div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.edSave(R)" ng-disabled="!vm.edChanged(R)"><i class="fas fa-check"></i>Save</button><span class="cst-foot__hint" ng-if="R.ask"><i class="fas fa-info-circle"></i>You’ll see what it changes before it is saved</span></div>
+</div>
+
+<!-- a number -->
+<div class="cst-inc" ng-if="R.type === 'num'">
+  <div class="cst-numrow"><div class="ta-stepper ta-stepper--joined"><button type="button" class="ta-stepper__b" ng-click="vm.edStep(R, -1)" aria-label="One fewer" ng-disabled="vm.ed.val <= (R.srv.min || 0)" no-busy-guard><i class="fas fa-minus"></i></button><span class="ta-stepper__n" id="cst-ed-n">{{ vm.ed.val }}</span><button type="button" class="ta-stepper__b" ng-click="vm.edStep(R, 1)" aria-label="One more" ng-disabled="vm.ed.val >= R.srv.max" no-busy-guard><i class="fas fa-plus"></i></button></div>
+    <span class="cst-numrow__w">{{ vm.numWords(R) }}</span></div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.edSave(R)" ng-disabled="!vm.edChanged(R)"><i class="fas fa-check"></i>Save</button><span class="cst-foot__hint" ng-if="R.ask"><i class="fas fa-info-circle"></i>You’ll see what it changes before it is saved</span></div>
+</div>
+
+<!-- an amount of money -->
+<div class="cst-inc" ng-if="R.type === 'money'">
+  <div class="ta-field" ng-class="{'ta-field--error': vm.ed.err}"><label class="ta-label" for="cst-ed-in">Amount</label>
+    <span class="mc-money"><b>{{ vm.sym }}</b><input class="ta-input" id="cst-ed-in" inputmode="decimal" ng-model="vm.ed.val" ng-change="vm.edIn(R)" ng-keydown="$event.keyCode === 13 && vm.edSave(R)"></span>
+    <span class="ta-field__msg" ng-if="vm.ed.err">{{ vm.ed.err }}</span><span class="ta-hint" ng-if="R.cat.zero">0 = {{ vm.lc(R.cat.zero) }}.</span></div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.edSave(R)" ng-disabled="!vm.edChanged(R)"><i class="fas fa-check"></i>Save</button><span class="cst-foot__hint" ng-if="R.ask"><i class="fas fa-info-circle"></i>You’ll see what it changes before it is saved</span></div>
+</div>
+
+<!-- a picture -->
+<div class="cst-inc" ng-if="R.type === 'file'">
+  <div class="cst-file">
+    <div class="cst-file__now" ng-class="{'cst-file__now--none': !vm.ed.preview && !R.srv.url}">
+      <img class="cst-file__img" ng-if="vm.ed.preview || R.srv.url" ng-src="{{ vm.ed.preview || R.srv.url }}" alt="{{ R.t }}">
+      <i class="fas fa-ban" ng-if="!vm.ed.preview && !R.srv.url"></i><span>{{ vm.ed.preview ? 'The new picture' : R.srv.url ? 'Now' : 'None yet' }}</span></div>
+    <label class="ta-drop ta-drop--row" ng-class="{'ta-drop--done': vm.ed.val, 'ta-drop--busy': vm.ed.busy}"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="cst-fileinput" cst-file="vm.fileChosen(file)" aria-label="Choose a picture"><span class="ta-drop__ic"><i class="fas" ng-class="vm.ed.busy ? 'fa-circle-notch fa-spin' : vm.ed.val ? 'fa-check' : 'fa-cloud-upload-alt'"></i></span><span><span class="ta-drop__t">{{ vm.ed.busy ? 'Uploading ' + vm.ed.name + '…' : vm.ed.val ? vm.ed.name : 'Choose a picture, or drop it here' }}</span> <span class="ta-drop__s">PNG or JPG. It is shown as it is, never stretched.</span></span></label>
+  </div>
+  <span class="ta-field__msg cst-file__err" ng-if="vm.ed.err" role="alert">{{ vm.ed.err }}</span>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.edSave(R)" ng-disabled="!vm.ed.val || vm.ed.busy"><i class="fas fa-check"></i>Use this picture</button></div>
+</div>
+
+<!-- how long after it ends a booking can be changed: a role per line -->
+<div class="cst-inc" ng-if="R.type === 'limits'">
+  <div class="cst-lims">
+    <div class="cst-lim" ng-repeat="x in vm.LIM_ROLES"><span class="ta-ic ta-ic--sm"><i class="fas {{ x[1] }}"></i></span><span class="cst-lim__who"><b>{{ x[2] }}</b><small>{{ x[3] }}</small></span>
+      <span class="cst-lim__ctl"><mc-pick pick-id="cst-lim-{{ x[0] }}" ng-model="vm.ed.sel[x[0]]" list="vm.LIMS" noun="length" icon="fa-hourglass-half" bar label="How long for {{ x[2] }}" on-change="vm.limSel(x[0], value)"></mc-pick><span class="cst-lim__mins" ng-if="vm.ed.sel[x[0]] === 'custom'"><input class="ta-input" id="cst-limc-{{ x[0] }}" inputmode="numeric" ng-model="vm.ed['m_' + x[0]]" ng-change="vm.limIn(x[0])" aria-label="Minutes for {{ x[2] }}"><span>minutes</span></span></span></div>
+  </div>
+  <div class="mc-rule"><i class="fas fa-info-circle"></i><span>“No limit” = that role can change a booking however long ago it ended. Club super admins can always change any booking.</span></div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.limSave(R)" ng-disabled="!vm.limChanged(R)" no-busy-guard><i class="fas fa-check"></i>Save the limits</button><span class="cst-foot__hint"><i class="fas fa-info-circle"></i>You’ll see what it changes before it is saved</span></div>
+</div>
+
+<!-- cancellation fees: what may be charged · who decides -->
+<div class="cst-inc" ng-if="R.type === 'fees'">
+  <div class="cst-fees">
+    <div class="cst-fees__col"><span class="ta-sec-k">The club may charge</span>
+      <div class="cst-fee" ng-repeat="x in vm.REASONS" ng-class="{'cst-fee--set': +vm.ed.f[x[0]] > 0, 'cst-fee--bad': vm.ed.err[x[0]]}"><label class="cst-fee__n" for="cst-fee-{{ x[0] }}"><b>{{ x[1] }}</b><small ng-if="x[2]">{{ x[2] }}</small></label><span class="mc-money cst-fee__amt"><b>{{ vm.sym }}</b><input class="ta-input" id="cst-fee-{{ x[0] }}" inputmode="decimal" placeholder="No fee" ng-model="vm.ed.f[x[0]]" ng-change="vm.feeIn(x[0])"></span><span class="cst-fee__err" ng-if="vm.ed.err[x[0]]">An amount from 0 to 10,000, or empty for no fee</span></div>
+      <div class="cst-never"><span class="cst-never__k"><i class="fas fa-shield-alt"></i>Never charged</span><span class="ta-tag" ng-repeat="n in vm.NEVER">{{ n }}</span></div>
+    </div>
+    <div class="cst-fees__col"><span class="ta-sec-k">Who can charge or waive a fee</span>
+      <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="Who can charge or waive a fee">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.ed.who === 'staff'}" role="radio" aria-checked="{{ vm.ed.who === 'staff' ? 'true' : 'false' }}" ng-click="vm.feeWho('staff')" no-busy-guard>Instructors and admins</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.ed.who === 'admins'}" role="radio" aria-checked="{{ vm.ed.who === 'admins' ? 'true' : 'false' }}" ng-click="vm.feeWho('admins')" no-busy-guard>Admins only</button></div>
+      <span class="ta-hint">Taking a charge back is always admins only.</span>
+      <div class="ta-panel ta-panel--white"><span class="ta-sec-k">When a fee is charged</span><mc-effects items="vm.FEE_FX"></mc-effects></div>
+    </div>
+  </div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.feeSave(R)" ng-disabled="!vm.feeChanged(R)" no-busy-guard><i class="fas fa-check"></i>Save the fees</button><span class="cst-foot__hint"><i class="fas fa-info-circle"></i>You’ll see what it changes before it is saved</span></div>
+</div>
+
+<!-- VAT -->
+<div class="cst-inc" ng-if="R.type === 'vat'">
+  <div class="ta-toggle cst-tog" role="switch" tabindex="0" aria-checked="{{ vm.ed.on ? 'true' : 'false' }}" ng-click="vm.vatOnFlip()" ng-keydown="($event.keyCode === 13 || $event.keyCode === 32) && vm.vatOnFlip()" no-busy-guard><span class="ta-toggle__txt"><span class="ta-toggle__t">The club is VAT registered</span><span class="ta-toggle__s">{{ vm.ed.on ? 'VAT is added to every invoice, and shown on it.' : 'No VAT is charged or shown.' }}</span></span><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': vm.ed.on}" aria-hidden="true"></span></div>
+  <div class="ta-grid-2 cst-two" ng-if="vm.ed.on">
+    <div class="ta-field" ng-class="{'ta-field--error': vm.ed.err === 'num'}"><label class="ta-label" for="cst-vat-num">VAT number</label><input class="ta-input" id="cst-vat-num" ng-model="vm.ed.num" ng-change="vm.ed.err = ''" placeholder="GB 123 4567 89" maxlength="30"><span class="ta-field__msg" ng-if="vm.ed.err === 'num'">Give the VAT number</span></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.ed.err === 'rate'}"><label class="ta-label" for="cst-vat-rate">Standard rate</label><span class="cst-pct"><input class="ta-input" id="cst-vat-rate" inputmode="decimal" ng-model="vm.ed.rate" ng-change="vm.ed.err = ''"><b>%</b></span><span class="ta-field__msg" ng-if="vm.ed.err === 'rate'">A rate from 0 to 100</span></div>
+  </div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Cancel</button><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.vatSave(R)" ng-disabled="!vm.vatChanged(R)" no-busy-guard><i class="fas fa-check"></i>Save the VAT answer</button><span class="cst-foot__hint"><i class="fas fa-info-circle"></i>You’ll see what it changes before it is saved</span></div>
+</div>
+
+<!-- pre-flight check types -->
+<div class="cst-inc" ng-if="R.type === 'checks'">
+  <section class="ta-list" ng-if="!vm.ck || !vm.ck.list"><mc-skel n="2"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="vm.ck.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.ck.err }}</div></div>
+  <div class="cst-cks" ng-if="vm.ck.list.length">
+    <div class="cst-ckrow" ng-repeat="c in vm.ck.list track by c.id" ng-class="{'cst-ckrow--off': !c.on, 'cst-ckrow--ro': !vm.ck.can}">
+      <span class="cst-ckrow__ord" ng-if="vm.ck.can"><button type="button" class="cst-arrow" ng-click="vm.ckMove(c, -1)" ng-disabled="$first" aria-label="Move {{ c.name }} up"><i class="fas fa-chevron-up"></i></button><button type="button" class="cst-arrow" ng-click="vm.ckMove(c, 1)" ng-disabled="$last" aria-label="Move {{ c.name }} down"><i class="fas fa-chevron-down"></i></button></span>
+      <span class="cst-ckrow__t"><b>{{ c.name }}</b> <span class="ta-pill ta-pill--{{ vm.CK_PILL[c.role || 'custom'][0] }}" ng-if="vm.ck.rolesReady">{{ vm.CK_PILL[c.role || 'custom'][1] }}</span><small>{{ c.desc || ('Code ' + c.code) }}</small></span>
+      <span class="cst-ckrow__acts"><span class="ta-pill ta-pill--muted" ng-if="!vm.ck.can && !c.on">Off</span><button type="button" class="cst-swbtn" ng-if="vm.ck.can" role="switch" aria-checked="{{ c.on ? 'true' : 'false' }}" aria-label="{{ c.name }} in use" ng-click="vm.ckOn(c)"><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': c.on}"></span></button><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.ck.can" ng-click="vm.ckEdit(c)" no-busy-guard><i class="fas fa-pen"></i><span>Edit</span></button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="vm.ck.can" ng-click="vm.ckDel(c)" aria-label="Delete {{ c.name }}" no-busy-guard><i class="fas fa-trash"></i></button></span>
+    </div>
+  </div>
+  <mc-empty ng-if="vm.ck.list && !vm.ck.list.length && !vm.ck.err" cls="ta-empty--box" icon="fa-tasks" title="No check types yet" text="Most clubs have two: a full check before the first flight of the day, and a shorter one between flights."><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.ck.can" ng-click="vm.ckSeed()"><i class="fas fa-magic"></i>Add the usual two</button></mc-empty>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Done</button><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.ck.can" ng-click="vm.ckEdit(null)" no-busy-guard><i class="fas fa-plus"></i>Add a check type</button></div>
+  <div class="mc-rule"><i class="fas fa-info-circle"></i><span>A check is only asked for on an aircraft that has “Needs a first-flight check” switched on (Ops → Aircraft → one aircraft). There is one “first flight” and one “later flights” check: giving the role to another check takes it from the one that had it.</span></div>
+  <div class="mc-rule" ng-if="vm.ck.list && !vm.ck.can"><i class="fas fa-lock"></i><span>{{ R.who }} change the check types.</span></div>
+</div>
+
+<!-- the nightly aircraft report: each switch saves by itself -->
+<div class="cst-inc" ng-if="R.type === 'report'">
+  <section class="ta-list" ng-if="!vm.das"><mc-skel n="2"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="vm.das.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.das.err }}</div></div>
+  <div class="cst-inc" ng-if="vm.das && !vm.das.err">
+    <div class="ta-toggle cst-tog" ng-class="{'cst-tog--dis': !vm.das.can_change || (!vm.das.to.length && !vm.das.on)}" role="switch" tabindex="0" aria-checked="{{ vm.das.on ? 'true' : 'false' }}" ng-click="vm.dasOn()" ng-keydown="($event.keyCode === 13 || $event.keyCode === 32) && vm.dasOn()"><span class="ta-toggle__txt"><span class="ta-toggle__t">Email it every night at {{ vm.das.runs_at || 'night' }}</span><span class="ta-toggle__s">{{ vm.das.to.length ? 'To the ' + (vm.das.to.length === 1 ? 'person' : vm.das.to.length + ' people') + ' below.' : 'Add at least one person first.' }}</span></span><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': vm.das.on, 'cst-sw--dis': !vm.das.can_change}" aria-hidden="true"></span></div>
+    <div class="ta-field" ng-class="{'ta-field--error': vm.das.msg}"><label class="ta-label" for="cst-das-in">Who gets it</label>
+      <div class="cst-tags"><span class="cst-tagm" ng-repeat="m in vm.das.to track by m">{{ m }}<button type="button" ng-if="vm.das.can_change" ng-click="vm.dasDel(m)" aria-label="Remove {{ m }}">×</button></span><input class="cst-tags__in" id="cst-das-in" type="email" ng-if="vm.das.can_change" placeholder="{{ vm.das.to.length ? 'Add another' : 'name@yourclub.com' }}" ng-model="vm.das.mail" ng-model-options="{allowInvalid: true}" ng-change="vm.das.msg = ''" ng-keydown="vm.dasKey($event)"><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.das.can_change" ng-click="vm.dasAdd()"><i class="fas fa-plus"></i>Add</button><span class="ta-muted cst-tags__none" ng-if="!vm.das.to.length && !vm.das.can_change">Nobody yet</span></div>
+      <span class="ta-field__msg" ng-if="vm.das.msg">{{ vm.das.msg }}</span></div>
+    <div class="cst-three"><div class="ta-toggle cst-tog" ng-repeat="x in vm.DAS_INC" ng-class="{'cst-tog--dis': !vm.das.can_change}" role="switch" tabindex="0" aria-checked="{{ vm.das.inc[x[0]] ? 'true' : 'false' }}" ng-click="vm.dasInc(x[0])" ng-keydown="($event.keyCode === 13 || $event.keyCode === 32) && vm.dasInc(x[0])"><span class="ta-toggle__txt"><span class="ta-toggle__t">{{ x[1] }}</span><span class="ta-toggle__s">{{ x[2] }}</span></span><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': vm.das.inc[x[0]], 'cst-sw--dis': !vm.das.can_change}" aria-hidden="true"></span></div></div>
+    <div class="ta-panel ta-panel--white cst-last" ng-if="vm.das.last"><span class="cst-last__l"><span class="ta-pill ta-pill--{{ (vm.DAS_ST[vm.das.last.status] || ['muted'])[0] }}">{{ (vm.DAS_ST[vm.das.last.status] || ['', vm.das.last.status])[1] }}</span><span><b>Last sent {{ vm.lcWhen(vm.das.last.at) }}</b><small>{{ vm.das.last.message || vm.das.last.type }}</small></span></span>
+      <span class="cst-last__f"><button type="button" class="ta-btn ta-btn--sm" ng-repeat="x in vm.DAS_FILES" ng-show="vm.das.files[x[0]]" ng-click="vm.dasPdf(x[0], x[1])" no-busy-guard><i class="fas fa-file-pdf"></i>{{ x[1] }}</button></span></div>
+    <div class="ta-note" ng-if="!vm.das.last"><i class="fas fa-info-circle"></i><div>It has not been sent yet. Switch it on and it goes tonight, or send it now.</div></div>
+    <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Done</button><button type="button" class="ta-btn" ng-click="vm.dasHist()" no-busy-guard><i class="fas fa-list"></i>{{ vm.das.hist ? 'Hide the earlier nights' : 'Earlier nights' }}</button><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.das.can_change" ng-click="vm.dasSend()" ng-disabled="!vm.das.to.length" no-busy-guard><i class="fas fa-paper-plane"></i>Send it now</button></div>
+    <div class="cst-runs" ng-if="vm.das.hist && vm.das.runs.length"><div class="cst-run" ng-repeat="x in vm.das.runs"><span>{{ vm.whenLocal(x.at) }}</span><span class="ta-muted">{{ x.type }}</span><span class="ta-pill ta-pill--{{ (vm.DAS_ST[x.status] || ['muted'])[0] }}">{{ (vm.DAS_ST[x.status] || ['', x.status])[1] }}</span><span class="ta-muted">{{ x.sent }} sent<span ng-if="x.failed"> · {{ x.failed }} failed</span></span></div></div>
+    <p class="ta-hint" ng-if="vm.das.hist && !vm.das.runs.length">No nights yet.</p>
+    <div class="mc-rule" ng-if="!vm.das.can_change"><i class="fas fa-lock"></i><span>{{ R.who }} change the report.</span></div>
+  </div>
+</div>
+
+<!-- when the automatic emails and jobs run -->
+<div class="cst-inc" ng-if="R.type === 'jobs'">
+  <section class="ta-list" ng-if="!vm.jobs"><mc-skel n="3"></mc-skel></section>
+  <div class="ta-note ta-note--bad" ng-if="vm.jobs.err"><i class="fas fa-exclamation-circle"></i><div>{{ vm.jobs.err }}</div></div>
+  <div class="cst-jobs" ng-if="vm.jobs.jobs">
+    <div class="cst-job" ng-repeat="j in vm.jobs.jobs track by j.id" ng-class="{'cst-job--off': !j.on}"><span class="cst-job__t"><b>{{ j.name }}</b><small>{{ j.sentence }}</small><small class="cst-job__last"><i class="fas fa-check-circle mc-ok" ng-if="j.lineOk"></i><i class="fas fa-exclamation-circle mc-careful" ng-if="j.lineBad"></i><i class="fas fa-pause-circle mc-careful" ng-if="!j.on"></i>{{ j.line }}</small></span>
+      <span class="cst-job__ctl"><label class="ta-sec-k" for="cst-job-{{ j.id }}">Runs at</label><mc-pick pick-id="cst-job-{{ j.id }}" ng-model="j.pick" list="vm.HOURS" noun="time" icon="fa-clock" bar disabled="!j.on || !vm.jobs.can_change" on-change="vm.jobTime(j, value)"></mc-pick><button type="button" class="cst-swbtn" role="switch" aria-checked="{{ j.on ? 'true' : 'false' }}" aria-label="{{ j.name }} runs" ng-click="vm.jobOn(j)" ng-disabled="!vm.jobs.can_change"><span class="ta-switch cst-sw" ng-class="{'cst-sw--on': j.on, 'cst-sw--dis': !vm.jobs.can_change}"></span></button></span></div>
+  </div>
+  <div class="mc-rule" ng-if="vm.jobs.jobs"><i class="fas fa-globe-europe"></i><span ng-bind-html="vm.jobs.zoneWords"></span></div>
+  <div class="mc-rule" ng-if="vm.jobs.zones_differ"><i class="fas fa-exclamation-triangle"></i><span>The jobs were on different clocks: saving any of them puts them all on the club’s one.</span></div>
+  <div class="mc-rule" ng-if="vm.jobs.jobs"><i class="fas fa-clock"></i><span>Jobs run on the hour.</span></div>
+  <div class="mc-rule" ng-if="vm.jobs.system_note"><i class="fas fa-lock"></i><span>{{ vm.jobs.system_note }}</span></div>
+  <div class="mc-rule" ng-if="vm.jobs.jobs && !vm.jobs.can_change"><i class="fas fa-lock"></i><span>{{ R.who }} change when the jobs run.</span></div>
+  <div class="ta-detail__foot cst-foot"><button type="button" class="ta-btn" ng-click="vm.shut()" no-busy-guard>Done</button></div>
+</div>

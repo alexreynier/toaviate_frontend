@@ -1,0 +1,75 @@
+<!-- A course › Requirements › Skill test (course-skilltest.js card; 28 Nov 2026 build, package skilltests). Scope: st
+     (McCrsStCardController). The test · who can examine it (read from Instructors) · arranged · results. Built on .ta-card,
+     .crs-chks / .crs-chk (the rows), .crs-foot, .crs-line, .crs-el__empty, .ta-tag / .ta-pill / .ta-ic, .ta-seg, <mc-pick>,
+     .crs-confirm + .ta-confirm--inline; the crs-st* section of css/v2/mc-courses.css only for what nothing else draws. -->
+<section class="ta-card" ng-if="st.err"><mc-empty icon="fa-exclamation-triangle" title="The skill test could not be read" text="{{ st.err }}"><button type="button" class="ta-btn ta-btn--primary" ng-click="st.load()" no-busy-guard><i class="fas fa-redo"></i>Try again</button></mc-empty></section>
+<section class="ta-card crs-st" data-card="st" ng-if="st.d && st.d.shown">
+  <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-check"></i></span><div class="ta-card__ttl"><h3>Skill test</h3><p>What {{ st.C }} ends with, who can examine it, and each student’s test</p></div></div>
+
+  <!-- the test -->
+  <h4 class="ta-sec-k crs-st__h">The test</h4>
+  <div class="crs-chks">
+    <div class="crs-chk crs-st__top" ng-if="st.d.test">
+      <span class="ta-ic ta-ic--brand"><i class="fas fa-clipboard-check"></i></span>
+      <span class="crs-chk__txt"><b>{{ st.d.test.title }}</b><span>{{ st.W.formOf(st.d.test) }}</span>
+        <span class="crs-chk__tags"><span class="ta-tag" ng-if="st.d.requirement"><i class="fas fa-flag-checkered"></i>Asked for {{ st.W.moment(st.d.requirement.moment) }}</span><span class="ta-tag crs-tag--warn" ng-if="!st.d.requirement"><i class="fas fa-flag-checkered"></i>Not asked for before finishing yet</span><span class="ta-tag">{{ st.d.test.has_partial ? 'Pass · Partial pass · Fail' : 'Pass · Fail' }}</span><span class="ta-tag">Only a Pass meets it</span><span class="ta-tag">A Pass completes the course</span></span></span>
+      <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-if="st.d.can.requirement && st.reqRow()" ng-click="st.changeReq()" no-busy-guard>Change the test</button><button type="button" class="ta-btn ta-btn--sm" ng-if="st.d.can.requirement && !st.d.requirement" ng-click="st.askReq()" no-busy-guard><i class="fas fa-plus"></i>Ask for it before finishing</button></span>
+    </div>
+    <!-- The aircraft is booked for (admins and super admins change it; saved at once) -->
+    <div class="crs-chk crs-st__top" ng-if="st.d.minutes_ready">
+      <span class="ta-ic"><i class="fas fa-hourglass-half"></i></span>
+      <span class="crs-chk__txt"><b>The aircraft is booked for{{ st.d.can.length ? '' : ' ' + st.W.hm(st.d.minutes) }}</b><span>Arranging a skill test on {{ st.C }} books the aircraft for this long to start with. Any length can still be chosen for one test.</span>
+        <span class="crs-st__lenset" ng-if="st.d.can.length"><span class="ta-seg ta-seg--row" style="--seg-n:5" role="radiogroup" aria-label="The aircraft is booked for"><button type="button" class="ta-seg__opt" ng-repeat="o in st.LENS track by o[0]" ng-class="{'ta-seg__opt--on': st.lenSel() === o[0]}" role="radio" aria-checked="{{ st.lenSel() === o[0] ? 'true' : 'false' }}" ng-click="st.lenPick(o[0])" ng-disabled="st.busy">{{ o[1] }}</button></span>
+          <span class="crs-st__lenx" ng-if="st.lenSel() === 'other'"><mc-pick ng-model="st.lenX" list="st.LEN_ALL" pick-id="crs-st-len" noun="length" icon="fa-hourglass-half" label="The aircraft is booked for" on-change="st.lenPicked(value)"></mc-pick></span></span>
+        <span class="crs-line crs-st__lenhint" ng-if="st.d.can.length"><i class="fas fa-check ta-good" ng-if="st.lenSaved"></i>{{ st.lenSaved ? 'Saved. ' : '' }}{{ +st.d.minutes === +st.d.default_minutes ? 'ToAviate’s default.' : 'ToAviate’s default is ' + st.W.hm(st.d.default_minutes) + '.' }}</span>
+        <span class="crs-chk__tags" ng-if="!st.d.can.length"><span class="ta-tag"><i class="fas fa-hourglass-half"></i>{{ st.W.hm(st.d.minutes) }}{{ +st.d.minutes === +st.d.default_minutes ? ', ToAviate’s default' : '' }}</span></span></span>
+      <span class="crs-chk__acts"><span class="crs-line crs-st__ro" ng-if="!st.d.can.length"><i class="fas fa-lock"></i>Only admins and super admins change this</span></span>
+    </div>
+  </div>
+
+  <!-- who can examine it: read from Instructors, never named here -->
+  <h4 class="ta-sec-k crs-st__h">Who can examine it</h4>
+  <div class="crs-chks" ng-if="st.exs.length">
+    <div class="crs-chk crs-st__top" ng-repeat="x in st.exs track by x.e.id" data-ex="{{ x.e.id }}">
+      <span class="ta-av" ng-if="x.e.kind === 'member'" ng-attr-style="{{ x.e.colour ? '--av:' + x.e.colour : undefined }}">{{ x.e.initials }}</span><span class="ta-ic" ng-if="x.e.kind !== 'member'"><i class="fas fa-user-tie"></i></span>
+      <span class="crs-chk__txt"><b>{{ x.e.name }}</b><span>{{ x.line }}</span>
+        <span class="crs-chk__tags"><span class="ta-tag" ng-if="x.e.kind === 'member'"><i class="fas fa-signature"></i>Signs in the app</span><span class="ta-tag" ng-if="x.e.kind === 'visiting'"><i class="fas fa-envelope"></i>Visiting · gets an e-mail to sign in</span><span class="ta-tag" ng-if="x.e.kind === 'visiting' && x.last">Last signed in on {{ x.last }}</span><span class="ta-tag" ng-if="x.e.kind === 'visiting' && x.e.access === 'invited'">Invited, not signed in yet</span><span class="ta-tag ta-tag--wrap" ng-if="x.also">Also examines {{ x.also }}</span></span></span>
+      <span class="crs-chk__acts"></span>
+    </div>
+  </div>
+  <div class="crs-el__empty" ng-if="!st.exs.length">Nobody at {{ st.clubTitle }} examines the {{ st.d.test.title }} yet. An examiner and the tests they may examine are added in Instructors.</div>
+  <div class="crs-foot"><span class="crs-line"><i class="fas fa-id-badge"></i>The same examiners for every course: instructors who examine, and visiting examiners.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-click="st.toInstructors()" no-busy-guard><i class="fas fa-user-tie"></i>Change who examines in Instructors</button></div>
+
+  <!-- arranged (soonest first) -->
+  <h4 class="ta-sec-k crs-st__h">Arranged</h4>
+  <div class="crs-chks" ng-if="st.arr.length">
+    <div class="crs-chk crs-st__top crs-st__arr" ng-repeat="a in st.arr track by a.t.id" ng-class="{'ta-flash': st.flash === a.t.id}" data-rec="{{ a.t.id }}">
+      <span class="ta-ic ta-ic--info"><i class="fas fa-calendar-check"></i></span>
+      <span class="crs-chk__txt"><b><a class="crs-st__go" ng-if="a.href" ng-href="{{ a.href }}">{{ a.title }}</a><span ng-if="!a.href">{{ a.title }}</span></b><span>{{ a.line }}</span>
+        <span class="crs-chk__tags"><span class="ta-pill ta-pill--info"><i class="fas fa-calendar-check"></i>Arranged</span><span class="ta-tag ta-tag--wrap"><i class="fas fa-hourglass-half"></i>{{ a.waiting }}</span></span>
+        <span class="crs-st__next crs-st__next--carry" ng-if="a.carry"><i class="fas fa-file-signature"></i><span>{{ a.carry }} <button type="button" class="ta-link" ng-if="a.seeIt" ng-click="st.openForm(a.seeIt)" no-busy-guard>See it</button></span></span>
+        <span class="crs-st__next"><i class="fas fa-arrow-right"></i><span>{{ a.next }}</span></span>
+        <span class="crs-st__next crs-st__next--move" ng-if="a.move"><i class="fas fa-random"></i><span>{{ a.move }} · <button type="button" class="ta-link" ng-click="st.scheduler(a.t)" no-busy-guard>Open the scheduler</button></span></span></span>
+      <span class="crs-chk__acts" ng-if="a.t.can.change"><button type="button" class="ta-btn ta-btn--sm" ng-click="st.change(a.t)" no-busy-guard><i class="fas fa-pen"></i>Change</button><button type="button" class="ta-btn ta-btn--sm" ng-if="a.t.can.paper" ng-click="st.paper(a.t)" no-busy-guard><i class="fas fa-file-alt"></i>Paper result</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-if="a.t.can.call_off" ng-click="st.offAsk(a.t)" aria-label="Call off {{ a.t.student.name }}’s skill test" aria-expanded="{{ st.ask === 'off:' + a.t.id ? 'true' : 'false' }}" data-st-off="{{ a.t.id }}" no-busy-guard><i class="fas fa-times"></i>Call off</button></span>
+      <span class="crs-chk__acts" ng-if="!a.t.can.change"><span class="crs-line crs-st__ro"><i class="fas fa-lock"></i>{{ a.ro }}</span></span>
+      <div class="crs-confirm" ng-if="st.ask === 'off:' + a.t.id"><div class="ta-confirm ta-confirm--inline"><span>{{ a.q }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="st.keep(a.t)" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="st.callOff(a.t)" ng-disabled="st.busy">Call it off</button></div>
+        <span class="crs-line">{{ a.told }}</span></div>
+    </div>
+  </div>
+  <div class="crs-el__empty" ng-if="!st.arr.length">No skill test is arranged on {{ st.C }}.</div>
+  <div class="crs-foot"><span class="crs-line"><i class="fas fa-calendar-plus"></i>A booking for the student, the aircraft and the examiner. The examiner sees it on their own page.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-if="st.d.can.arrange" ng-click="st.arrange()" no-busy-guard><i class="fas fa-calendar-plus"></i>Arrange a skill test</button></div>
+
+  <!-- results (newest first) -->
+  <h4 class="ta-sec-k crs-st__h">Results</h4>
+  <div class="crs-chks" ng-if="st.res.length">
+    <div class="crs-chk crs-st__top" ng-repeat="r in st.res track by r.t.id" ng-class="{'ta-flash': st.flash === r.t.id}" data-rec="{{ r.t.id }}">
+      <span class="ta-ic ta-ic--{{ r.tone }}"><i class="fas fa-clipboard-check"></i></span>
+      <span class="crs-chk__txt"><b><a class="crs-st__go" ng-if="r.href" ng-href="{{ r.href }}">{{ r.title }}</a><span ng-if="!r.href">{{ r.title }}</span></b><span>{{ r.line }}</span>
+        <span class="crs-chk__tags"><span class="ta-pill ta-pill--{{ r.pill[0] }}"><i class="fas {{ r.pill[2] }}"></i>{{ r.pill[1] }}</span><button type="button" class="ta-tag ta-tag--brand ta-tag--wrap crs-st__paper" ng-repeat="f in r.forms track by f.f.id" ng-click="st.openForm(f.f)" no-busy-guard><i class="fas fa-file-signature"></i>{{ f.words }}</button><button type="button" class="ta-tag ta-tag--brand ta-tag--wrap crs-st__paper" ng-repeat="f in r.files track by f.f.id" ng-click="st.openFile(f.f)" no-busy-guard><i class="fas {{ f.ic }}"></i>{{ f.f.name }}</button><span class="ta-tag ta-tag--wrap" ng-if="r.retestOn"><i class="fas fa-calendar-check"></i>{{ r.retestOn }}</span><span class="ta-tag ta-tag--wrap crs-tag--good" ng-if="r.t.completed_course"><i class="fas fa-flag-checkered"></i>{{ st.C }} completed</span></span>
+        <span class="crs-st__next" ng-if="r.rec"><i class="fas fa-pen"></i><span>{{ r.rec }}</span></span></span>
+      <span class="crs-chk__acts"><button type="button" class="ta-btn ta-btn--sm" ng-if="r.again" ng-click="st.arrange(r.t.user_id)" no-busy-guard><i class="fas fa-redo"></i>{{ r.again }}</button><span class="crs-line crs-st__ro" ng-if="r.ro"><i class="fas fa-lock"></i>{{ r.ro }}</span></span>
+    </div>
+  </div>
+  <div class="crs-el__empty" ng-if="!st.res.length">No result on {{ st.C }} yet.</div>
+  <div class="crs-foot"><span class="crs-line"><i class="fas fa-file-alt"></i>The examiner records the result on their own page. Given a paper form instead? An admin records it here, with the signed form attached.</span><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--sm" ng-if="st.d.can.paper" ng-click="st.paper()" no-busy-guard><i class="fas fa-plus"></i>Record a skill test</button><span class="crs-line crs-st__ro" ng-if="!st.d.can.paper"><i class="fas fa-lock"></i>Only admins record a paper result</span></div>
+</section>

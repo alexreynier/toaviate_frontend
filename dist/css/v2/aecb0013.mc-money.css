@@ -1,0 +1,220 @@
+/* ═══ Manage Club v2 — Invoices, Payments, Direct debit, Ops Take payment (Accounting) (package `money`) ═══
+   Prefix acc-. Tokens only, on css/ta-base.css + css/v2/mc-core.css; night = ta-night tokens (no body.night-mode here).
+   Pre-registered by the foundation (19 Nov 2026) in index.html and the Gruntfile concat.css list.
+   Sections 1–6 are the mockup's css/club-accounts.css verbatim (mockups/manage-club/invoices-payments.html); section 7 is
+   the app's own (paging foot, a list reloading, an opened row still loading, the period menu's dates, row buttons).
+   Shared pieces are the shared ones: figures in a row = <mc-tiles> (.ta-tiles / .ta-tile), "nothing here" = <mc-empty>,
+   "what this changes" = <mc-delta> / <mc-effects>, "Not a member" = .ta-tag, Take payment + the card machine = McPay
+   (css/v2/mc-core.css section 8). ═══ */
+
+/* ═════ 1. "Where the money is": one figure, one bar, one legend. The legend is also the filter. ═════ */
+.acc-sum { gap: 14px; }
+.acc-sum__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.acc-sum__fig { display: grid; gap: 2px; min-width: 0; flex: 1 1 420px; }
+.acc-sum__k { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.acc-sum__v { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; color: var(--ta-ink); font-variant-numeric: tabular-nums; }
+.acc-sum__s { font-size: 13px; line-height: 1.45; color: var(--ta-muted); max-width: 62ch; }
+.acc-sum__s b { color: var(--ta-ink-2); font-weight: 700; }
+
+/* the bar: status colours (each also has an icon and a label in the legend, in the same order), 2px between
+   segments. "Next direct debit" is hatched: dashed / hatched = not final, as on the pills. */
+.acc-bar { display: flex; gap: 2px; height: 14px; border-radius: var(--ta-r-pill); overflow: hidden; background: var(--ta-paper-3); }
+.acc-seg { flex: var(--w, 1) 1 0; min-width: 8px; height: 100%; padding: 0; border: 0; border-radius: 2px; background: var(--c); cursor: pointer; transition: filter 0.15s ease; }
+.acc-seg:hover, .acc-seg:focus-visible { filter: brightness(1.12); outline: none; }
+.acc-k--paid { --c: var(--ta-good); }
+.acc-k--bank { --c: var(--ta-brand-2); }
+.acc-k--dd { --c: repeating-linear-gradient(135deg, var(--ta-brand-2) 0 3px, var(--ta-group) 3px 7px); }
+.acc-k--due { --c: var(--ta-warn); }
+.acc-k--failed { --c: var(--ta-grad-bad); }   /* dark red where it meets the amber "To pay": plain red beside amber is too close to tell apart */
+.acc-bar--none { background: var(--ta-paper-3); }
+
+.acc-legend { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 769px) { .acc-legend { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; } }
+.acc-leg { display: grid; gap: 1px; align-content: start; min-width: 0; padding: 10px 12px; border: 1px solid var(--ta-line); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.acc-leg:hover { border-color: var(--ta-line-2); background: var(--ta-paper); }
+.acc-leg__k { display: flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); }
+.acc-leg__sw { flex: none; width: 11px; height: 11px; border-radius: 3px; background: var(--c); }
+.acc-leg__k i { font-size: 10.5px; color: var(--ta-faint); }
+.acc-leg__v { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: var(--ta-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc-leg__s { font-size: 12px; line-height: 1.35; color: var(--ta-muted); }
+.acc-leg--zero .acc-leg__v { color: var(--ta-faint); }
+.acc-leg--zero .acc-leg__sw { opacity: 0.35; }
+.acc-leg--on, .acc-leg--on:hover { border-color: var(--ta-brand-2); background: var(--ta-paper); box-shadow: var(--ta-focus); }
+@media (max-width: 768px) {
+  .acc-sum__v { font-size: 32px; }
+  .acc-legend > .acc-leg:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .acc-leg { min-height: 44px; }
+}
+.acc-out { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ta-muted); }
+.acc-out i { color: var(--ta-faint); }
+
+/* the period: one button, the quick choices and two dates in its menu (a sheet on phones, as every picker) */
+.acc-periodf { flex: none; }
+.acc-period { min-height: 40px; gap: 9px; font-variant-numeric: tabular-nums; }
+.acc-period i:first-child { color: var(--ta-accent); }
+.acc-period i:last-child { font-size: 10px; color: var(--ta-faint); }
+.acc-periodmenu__dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px 4px; border-top: 1px solid var(--ta-paper-3); }
+.acc-periodmenu .ta-pickmenu__foot { justify-content: space-between; }
+@media (min-width: 769px) { .acc-periodf .ta-pickmenu { left: auto; right: 0; width: 372px; max-height: 540px; } }
+@media (max-width: 768px) { .acc-periodf { width: 100%; } .acc-period { width: 100%; justify-content: flex-start; min-height: 44px; } .acc-period i:last-child { margin-left: auto; } }
+
+/* ═════ 2. the lists ═════ */
+.acc-inv { --ta-row-cols: 34px minmax(0, 1.5fr) 112px 92px 204px 96px 150px; }
+.acc-pay { --ta-row-cols: 34px minmax(0, 1.3fr) minmax(0, 0.9fr) 132px 168px 104px 30px; }
+@media (min-width: 769px) and (max-width: 1099px) {   /* narrow desktop: the aircraft chip moves into the opened row */
+  .acc-inv { --ta-row-cols: 34px minmax(0, 1.5fr) 92px 196px 96px 150px; }
+  .acc-inv .ta-list__cols > :nth-child(3), .acc-inv .ta-row__meta > :first-child { display: none; }
+  .acc-pay { --ta-row-cols: 34px minmax(0, 1.3fr) 132px 168px 104px 30px; }
+  .acc-pay .ta-list__cols > :nth-child(3), .acc-pay .ta-row__meta > :first-child { display: none; }
+}
+.acc-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; }
+.acc-tools .ta-chips { min-width: 0; }
+.acc-tools .ta-search { max-width: none; width: 100%; }
+@media (min-width: 769px) { .acc-tools__top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); align-items: center; gap: 12px; } }
+.acc-tools__row { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12.5px; color: var(--ta-muted); }
+.acc-tools__row b { color: var(--ta-ink-2); }
+.acc-tools__end { margin-left: auto; }
+@media (max-width: 768px) {
+  .acc-tools__top { display: grid; gap: 10px; }
+  .acc-tools .ta-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; }
+  .acc-tools .ta-chips::-webkit-scrollbar { display: none; }
+  .acc-tools .ta-chip { flex: none; }
+  /* Ops › Take payment: the period button drops to its own full-width line under the count (it ran past the screen) */
+  .acc-tools__row { flex-wrap: wrap; }
+  .acc-tools__end { flex: 1 1 100%; margin-left: 0; min-width: 0; }
+}
+.acc-list .ta-row__main { cursor: pointer; }
+.acc-list .ta-row__acts { justify-content: flex-end; align-items: center; gap: 12px; }
+.acc-chev { font-size: 11px; color: var(--ta-faint); transition: transform 0.15s ease; }
+.acc-list .ta-row--open .acc-chev { transform: rotate(180deg); }
+/* a row's name and the line under it are the list's own .ta-row__title / .ta-row__sub */
+.acc-list .acc-guest { margin-left: 7px; vertical-align: 1px; }   /* a .ta-tag beside the name */
+.acc-row--out .ta-row__title, .acc-row--out .ta-row__end { color: var(--ta-faint); }
+.acc-row--out .ta-row__end { text-decoration: line-through; }
+.acc-for { font-size: 12.5px; color: var(--ta-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc-amt small { display: block; font-size: 11.5px; font-weight: 700; color: var(--ta-bad-ink); }
+.acc-amt small.acc-of { font-weight: 600; color: var(--ta-muted); }
+
+/* ═════ 3. an opened invoice or payment ═════ */
+.acc-dgrid { display: grid; gap: 10px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 769px) { .acc-dgrid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } }
+.acc-items td:first-child { color: var(--ta-ink); font-weight: 600; }
+.acc-items td, .acc-items th { white-space: nowrap; }
+.acc-items td:first-child, .acc-items th:first-child { white-space: normal; }
+.acc-items tfoot tr.acc-items__vat td { font-weight: 500; color: var(--ta-muted); font-size: 12.5px; border-top: 0; padding-top: 0; }
+@media (max-width: 768px) { .acc-items th:nth-child(3), .acc-items td:nth-child(3) { display: none; } }
+/* what paid it / what it paid: one line each, a button that goes there */
+.acc-links { display: grid; }
+.acc-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; width: 100%; min-height: 48px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--ta-paper-3); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.acc-link:last-child { border-bottom: 0; }
+.acc-link:hover .acc-link__t { color: var(--ta-accent); text-decoration: underline; }
+.acc-link__t { display: block; font-size: 13.5px; font-weight: 700; color: var(--ta-ink); }
+.acc-link__s { display: block; font-size: 12px; color: var(--ta-muted); }
+.acc-link > i { font-size: 10px; color: var(--ta-faint); }
+@media (max-width: 480px) { .acc-link { grid-template-columns: auto minmax(0, 1fr) auto; } .acc-link > .ta-pill { grid-column: 2; justify-self: start; grid-row: 2; } .acc-link > i { display: none; } }
+.acc-nolink { font-size: 12.5px; color: var(--ta-muted); line-height: 1.45; }
+/* the money of one payment: what was taken, what it cost, what reaches the club */
+.acc-fees { display: grid; gap: 5px; margin: 0; }
+.acc-fees > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ta-ink-2); }
+.acc-fees dt { min-width: 0; } .acc-fees dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ta-ink); }
+.acc-fees__sum { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--ta-line); }
+.acc-fees__sum dt { font-weight: 800; color: var(--ta-ink); } .acc-fees__sum dd { font-size: 15px; font-weight: 800; }
+.acc-fees dd.acc-quiet { font-weight: 500; color: var(--ta-muted); }
+/* a direct debit's three moments. Own piece, not .ta-steps (<mc-steps>): each moment carries its DATE on a second line
+   ("Requested · Mon 2 Nov"), and the three share the panel's width; .ta-steps is one line of short labels. */
+.acc-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; }
+.acc-step { position: relative; display: grid; gap: 1px; padding-top: 18px; font-size: 12px; color: var(--ta-faint); cursor: default; }
+.acc-step::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 3px; border-radius: 2px; background: var(--ta-paper-3); }
+.acc-step::after { content: ""; position: absolute; left: 0; top: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--ta-paper); border: 3px solid var(--ta-line-2); }
+.acc-step b { font-size: 12.5px; font-weight: 700; color: inherit; }
+.acc-step--done { color: var(--ta-ink-2); } .acc-step--done::before { background: var(--ta-good); } .acc-step--done::after { border-color: var(--ta-good); background: var(--ta-good); }
+.acc-step--on { color: var(--ta-ink); } .acc-step--on::after { border-color: var(--ta-brand-2); box-shadow: var(--ta-focus); }
+.acc-step--bad { color: var(--ta-bad-ink); } .acc-step--bad::before { background: var(--ta-bad-bg); } .acc-step--bad::after { border-color: var(--ta-bad); background: var(--ta-bad); }
+.acc-step:last-child::before { right: 30%; }
+
+/* a held direct debit: the invoice beside the payment it may duplicate, then one of three answers */
+.acc-match { display: grid; gap: 8px; align-items: stretch; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 769px) { .acc-match { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+.acc-match__q { display: grid; place-items: center; }
+.acc-match__q span { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--ta-warn-bg); color: var(--ta-warn-ink); font-size: 15px; font-weight: 800; }
+.acc-match .ta-panel { align-content: start; }
+.acc-match__amt { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ta-ink); }
+.acc-match__k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); }
+.acc-match__s { font-size: 12.5px; line-height: 1.45; color: var(--ta-muted); }
+.acc-hold { display: grid; gap: 10px; }
+.acc-hold__q { font-size: 14.5px; font-weight: 800; color: var(--ta-ink); }
+
+/* ═════ 4. Payments: what came in, by how, and what reaches the bank ═════
+   "By method" and "on its way / not paid / refunded" are the shared tiles (<mc-tiles> → .ta-tiles.acc-methods / .acc-also):
+   only the count beside a method's figure is set here. */
+.acc-methods .ta-tile__v small { font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--ta-muted); }
+/* came in − fees = reaches the club */
+.acc-net { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--ta-r-tile); background: var(--ta-zone-wash); border: 1px solid var(--ta-zone-line); }
+.acc-net__t { display: grid; gap: 0; min-width: 0; }
+.acc-net__t small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-muted); }
+.acc-net__t b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ta-ink); white-space: nowrap; }
+.acc-net__op { font-size: 16px; font-weight: 700; color: var(--ta-faint); }
+.acc-net__t--sum b { font-size: 20px; color: var(--ta-zone-ink); }
+.acc-net__hint { flex: 1 1 240px; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--ta-muted); }
+@media (max-width: 768px) { .acc-net { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; } .acc-net__op { display: none; } .acc-net__t { display: contents; } .acc-net__t small { align-self: center; } .acc-net__t b { text-align: right; } .acc-net__hint { grid-column: 1 / -1; } }
+
+/* ═════ 5. dialogs ═════ */
+.acc-sure { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--ta-r-tile); background: var(--ta-bad-wash); border: 1px solid var(--ta-bad-line); font-size: 13.5px; line-height: 1.45; color: var(--ta-bad-ink); }
+.acc-sure b { font-size: 15px; }
+
+/* ═════ 6. Direct debit: the next collection before it goes, and the runs so far ═════ */
+.acc-run { gap: 14px; border-left: 5px solid var(--ta-zone); }
+.acc-run__top { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; }
+.acc-run__when { display: grid; gap: 2px; min-width: 0; }
+.acc-run__v { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; color: var(--ta-ink); }
+.acc-run__v small { font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--ta-muted); }
+/* the three figures are the shared tiles (<mc-tiles>); here only their place in the row, and the first one (what the banks are asked for) in the zone's colour */
+.acc-run__figs { flex: 1 1 420px; max-width: 620px; min-width: 0; }
+.acc-run__figs .acc-run__main { background: var(--ta-zone-wash); border-color: var(--ta-zone-line); }
+@media (max-width: 768px) { .acc-run__v { font-size: 28px; } .acc-run__figs { flex-basis: 100%; max-width: none; } }
+/* how a collection goes: four moments on one line (a column on phones). Own piece: an explanation with a sentence under each moment, not a progress track. */
+.acc-how { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 769px) { .acc-how { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } }
+.acc-how li { position: relative; display: grid; gap: 2px; align-content: start; padding-top: 20px; font-size: 12.5px; line-height: 1.45; color: var(--ta-ink-2); cursor: default; }
+.acc-how li::before { content: ""; position: absolute; left: 0; right: -14px; top: 6px; height: 3px; border-radius: 2px; background: var(--ta-zone-line); }
+.acc-how li:last-child::before { right: 0; }
+.acc-how li::after { content: ""; position: absolute; left: 0; top: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--ta-zone); border: 3px solid var(--ta-paper); outline: 1px solid var(--ta-zone-line); }
+.acc-how b { font-size: 13px; color: var(--ta-ink); }
+.acc-how small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ta-zone-ink); }
+@media (max-width: 768px) { .acc-how li { padding: 0 0 0 26px; } .acc-how li::before { left: 6px; right: auto; top: 4px; bottom: -12px; width: 3px; height: auto; } .acc-how li:last-child::before { display: none; } }
+.acc-going { --ta-row-cols: 34px minmax(0, 1.3fr) minmax(0, 1.2fr) 190px 104px 30px; }
+.acc-notgoing { --ta-row-cols: 34px minmax(0, 1.1fr) minmax(0, 1.6fr) 96px 150px; }
+.acc-runs { --ta-row-cols: 34px minmax(0, 1fr) minmax(0, 1.8fr) 104px 30px; }
+.acc-list__hd { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; width: 100%; }
+.acc-list__hd h3 { font-size: 15.5px; font-weight: 800; color: var(--ta-ink); }
+.acc-list__hd span { font-size: 12.5px; color: var(--ta-muted); }
+.acc-why { font-size: 12.5px; line-height: 1.4; color: var(--ta-ink-2); }
+.acc-split { display: flex; flex-wrap: wrap; gap: 5px 6px; }
+@media (min-width: 769px) and (max-width: 1099px) { .acc-going { --ta-row-cols: 34px minmax(0, 1.3fr) 190px 104px 30px; } .acc-going .ta-list__cols > :nth-child(3), .acc-going .ta-row__meta > :first-child { display: none; } }
+.acc-locked { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ta-muted); }
+.acc-locked i { color: var(--ta-faint); }
+.acc-run__now { justify-self: start; margin-top: 8px; }
+@media (max-width: 768px) { .acc-run__now { justify-self: stretch; } }
+
+/* ═════ 7. the app's own ═════ */
+/* the shared partials (page bar, an opened row) come in through <ng-include>: the element itself takes no box */
+.acc ng-include { display: contents; }
+/* the Direct debit tab's body (shown once the club is connected) keeps the page's own rhythm between cards */
+.acc-ddbody { display: contents; }
+/* "Show 50 more" under a paged list, and "Show earlier ones" under the collections (the members list's .mbr-more look) */
+.acc-more { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--ta-line); background: var(--ta-paper-2); font-size: 12.5px; color: var(--ta-muted); }
+/* a list being read again (a filter, a search, a period): the rows stay, dimmed, until the answer is in */
+.acc-list--busy .ta-row, .acc-list--busy .ta-group, .acc-sum--busy .acc-bar, .acc-sum--busy .acc-legend, .acc-sum--busy .ta-tiles { opacity: 0.55; transition: opacity 0.15s ease; }
+/* an opened row while its detail is read */
+.acc-skel { display: grid; gap: 10px; }
+.acc-skel .ta-skel { height: 64px; border-radius: var(--ta-r-tile); }
+/* "Take payment" on a row is a span (a button can't sit inside the row's button); keep it the size of a small button */
+.acc-list .ta-row__acts .ta-btn { flex: none; white-space: nowrap; }
+/* the period menu's two dates: the date picker's button fills its cell */
+.acc-periodmenu__dates .ta-field { min-width: 0; }
+.acc-periodmenu__dates .tadp-field { display: block; width: 100%; }
+.acc-periodmenu__err { padding: 0 14px 6px; font-size: 12px; color: var(--ta-bad-ink); }
+/* the notes at the top of the page (test mode, collection switched off) sit in the page's own rhythm */
+.acc-pagenote { margin: 0; }
+/* a refusal said in a dialog or an opened row */
+.acc-fail { margin-top: 2px; }

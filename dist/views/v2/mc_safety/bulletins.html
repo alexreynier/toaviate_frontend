@@ -1,0 +1,50 @@
+<!-- ═══ Manage Club v2 › Safety › Bulletins (dashboard.v2.mc_safety_bulletins ?open, McSafetyBulletinsController) ═══
+     Design: safety.html page "Bulletins" (safety-assurance.js SA.vBulletins): write (saved as a draft), publish to members (confirm or not,
+     by when, who gets it), withdraw; how many have confirmed. -->
+<main class="ta-page sfy-page" data-e2e="sfy-bulletins">
+  <mc-bar icon="fa-bullhorn" area="safety" title="Bulletins" sub="What the club tells its members" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newBul()" no-busy-guard data-e2e="sfy-new-bul"><i class="fas fa-pen"></i>Write a bulletin</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.rows && vm.st.loading && !vm.st.locked"><mc-skel n="4"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.rows && !vm.rows.length">
+    <mc-empty icon="fa-bullhorn" title="No bulletins yet" text="A bulletin tells every member something: a hazard to watch for, a lesson learned, a notice, a change to the rules. Start with how to send a report, and that it can be anonymous.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newBul()" no-busy-guard><i class="fas fa-pen"></i>Write a bulletin</button></mc-empty>
+  </section>
+  <section class="ta-list sfy-bull" aria-label="Bulletins" ng-if="vm.rows && vm.rows.length && !vm.st.locked" data-e2e="sfy-bullist">
+    <div class="ta-list__tools"><div class="sfy-tools"><span class="ta-hint">Members read these under My Account → Safety → Bulletins.</span>
+      <div class="sfy-tools__r"><label class="ta-search"><i class="fas fa-search"></i><input type="search" ng-model="vm.q" ng-change="vm.build()" placeholder="A bulletin" aria-label="A bulletin" autocomplete="off"></label></div></div></div>
+    <div class="ta-list__cols"><span></span><span>Bulletin</span><span>Confirmed</span><span>Status</span><span></span></div>
+    <div class="ta-row sfy-row" ng-repeat="b in vm.list track by b.id" ng-class="{'ta-row--open': vm.open === b.id, 'sfy-flash': vm.flash === b.id}" data-e2e="sfy-bul">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(b)" aria-expanded="{{ vm.open === b.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic" ng-class="{'ta-ic--warn': b.type === 'safety_bulletin'}"><i class="fas {{ vm.BUL_IC[b.type] || 'fa-info-circle' }}"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ b.title }}</span><span class="ta-row__sub">{{ vm.BUL_T[b.type] || 'Notice' }}{{ b.by ? ' · ' + b.by.name : '' }}{{ b.published_at ? ' · ' + vm.date(b.published_at) : '' }}</span></span>
+        <span class="ta-row__meta"><span class="sfy-prog" ng-if="b.ack"><span class="ta-meter {{ vm.meterCls(b.ack) }}"><span class="ta-meter__bar" ng-attr-style="{{ '--v:' + vm.pct(b.ack) + '%' }}"></span></span><span><b>{{ b.ack.done }}</b> of {{ b.ack.of }}</span></span><span class="sfy-next" ng-if="!b.ack">{{ b.requires_ack ? 'Confirmation asked for' : 'No confirmation asked' }}</span><span class="ta-pill {{ vm.pill(b.st).cls }}"><i class="fas {{ vm.pill(b.st).ic }}"></i>{{ vm.pill(b.st).label }}</span></span>
+        <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === b.id">
+        <blockquote class="sfy-quote">{{ b.body }}</blockquote>
+        <dl class="ta-facts">
+          <div class="ta-fact"><dt>Written by</dt><dd><sfy-who p="b.by"></sfy-who></dd></div>
+          <div class="ta-fact"><dt>Shows</dt><dd>{{ vm.shows(b) }}</dd></div>
+          <div class="ta-fact"><dt>Members confirm they read it</dt><dd>{{ b.ack ? b.ack.done + ' of ' + b.ack.of + ' so far' : (b.requires_ack ? 'Yes, once published' : 'Not asked') }}</dd></div>
+        </dl>
+        <div class="ta-confirm ta-confirm--inline" ng-if="vm.confirm === 'pull:' + b.id"><span><b>Withdraw this bulletin?</b> Members stop seeing it. Who confirmed it stays on record.</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.confirm = null" no-busy-guard>Keep it</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.withdraw(b)">Withdraw it</button></div>
+        <div class="ta-detail__foot" ng-if="vm.can.manage && b.status !== 'archived'">
+          <span class="ta-sp" ng-if="b.status === 'draft'"></span>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="b.status === 'draft'" ng-click="vm.pub(b)" no-busy-guard data-e2e="sfy-bul-pub"><i class="fas fa-paper-plane"></i>Publish to members</button>
+          <button type="button" class="ta-btn ta-btn--danger" ng-if="b.status === 'published'" ng-click="vm.ask('pull:' + b.id)" no-busy-guard><i class="fas fa-archive"></i>Withdraw</button>
+          <span class="ta-sp" ng-if="b.status === 'published'"></span>
+          <button type="button" class="ta-btn" ng-if="b.status === 'published' && b.ack" ng-click="vm.seeAcks(b)" no-busy-guard><i class="fas fa-signature"></i>See who has confirmed</button></div>
+      </div>
+    </div>
+    <mc-empty ng-if="!vm.list.length" icon="fa-search" title="Nothing matches" text="No bulletin has those words in its title."></mc-empty>
+  </section>
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newBul()" no-busy-guard><i class="fas fa-pen"></i>Write a bulletin</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>

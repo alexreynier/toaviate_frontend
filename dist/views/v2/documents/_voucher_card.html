@@ -12,6 +12,8 @@
   </div>
 
   <p class="vd-vc__covers" ng-if="v._covers && v._st.k !== 'used' && v._st.k !== 'expired'">{{ v._covers }}</p>
+  <!-- N39 (23 Nov 2026): how long to allow, in the server's words, while the flight is still ahead -->
+  <p class="vd-vc__allow" data-e2e="vd-allow" ng-if="v.experience_allow && (v._st.k === 'ready' || v._st.k === 'booked')"><i class="far fa-clock" aria-hidden="true"></i><span>{{ v.experience_allow }}</span></p>
 
   <!-- booked / flown: the flight comes first -->
   <div class="ta-panel vd-flight" ng-if="v._st.k === 'booked' || v._st.k === 'flown'">
@@ -62,6 +64,8 @@
     <div class="ta-fact"><dt>Booked for</dt><dd>{{ vm.F.fDayLong(v.booking.start) }}, {{ vm.F.fTime(v.booking.start) }}</dd></div>
   </dl>
   <div class="ta-note" ng-if="v._st.k === 'used' && !v.flight && !v.booking"><i class="fas fa-info-circle" aria-hidden="true"></i><div>The club marked this voucher as used.</div></div>
+  <!-- the flight certificate (vouchers_customer): "After the flight" -->
+  <div class="vd-vc__acts" ng-if="vm.certOf(v)"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.seeCert(v)" data-e2e="vd-cert" no-busy-guard><i class="fas fa-award" aria-hidden="true"></i>See your certificate</button></div>
 
   <!-- expired -->
   <div class="ta-note ta-note--bad" ng-if="v._st.k === 'expired'"><i class="fas fa-times-circle" aria-hidden="true"></i><div><b>Expired on {{ vm.F.fDate(v.expiry_date) }}.</b> It can't be booked online any more — contact {{ v.club_title }} if you'd like to ask about extending it.</div></div>

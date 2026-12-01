@@ -1,0 +1,19 @@
+<!-- Manage Club v2 › money — the page bar shared by Invoices, Payments, Direct debit and Ops → Take payment (McMoneyPage).
+     Design: invoices-payments.html pageBar(): row 1 = the bar itself; row 2 = the three tabs (not for Ops) + Export / New sale;
+     row 3 = "Needs you". Ops → Take payment has no tabs and no Export. -->
+<mc-bar icon="{{ vm.bar.icon }}" area="{{ vm.bar.area }}" title="{{ vm.bar.title }}" sub="{{ vm.bar.sub }}">
+  <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+    <div class="mc-tabs3" ng-if="!vm.ops">
+      <div class="ta-tabs" role="tablist" aria-label="Invoices, payments and direct debit">
+        <button type="button" class="ta-tab" ng-repeat="t in vm.tabs" ng-class="{'ta-tab--on': t.k === vm.page}" role="tab" aria-selected="{{ t.k === vm.page ? 'true' : 'false' }}" ng-click="vm.tab(t)" no-busy-guard data-e2e="acc-tab" data-tab="{{ t.k }}"><i class="fas {{ t.ic }}"></i>{{ t.t }}</button>
+      </div>
+    </div>
+    <span class="mc-baracts">
+      <button type="button" class="ta-btn" ng-if="vm.creditOff && vm.can.credit_off" ng-click="vm.creditOff()" title="After the club has paid a member back itself, outside ToAviate" aria-label="Take credit off" no-busy-guard data-e2e="acc-creditoff"><i class="fas fa-minus-circle"></i><span>Take credit off</span></button>
+      <button type="button" class="ta-btn" ng-if="!vm.ops" ng-click="vm.exportGo()" title="The accounting export for this period" no-busy-guard data-e2e="acc-export"><i class="fas fa-file-export"></i><span>Export</span></button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newSale()" no-busy-guard data-e2e="acc-newsale"><i class="fas fa-plus"></i><span>New sale</span></button>
+    </span>
+  </div>
+  <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.needs && !vm.fresh"><mc-needs items="vm.needs" ok-text="Nothing is waiting for you" on-go="vm.needGo(item)"></mc-needs></div>
+</mc-bar>
+<div class="ta-note ta-note--warn acc-pagenote" ng-if="vm.mode === 'sandbox'" data-e2e="acc-test"><i class="fas fa-flask"></i><div><b>Test mode.</b> These are test invoices and payments: no real money moves. Your real ones appear here once ToAviate switches the club to live.</div></div>

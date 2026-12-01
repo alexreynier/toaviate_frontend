@@ -27,7 +27,7 @@
   </div>
   <div class="ta-note ta-note--info"><i class="fas fa-hands-helping"></i><div>No report is too small. Every one is reviewed by {{ vm.clubName || 'your club' }}’s safety team.</div></div>
 
-  <div class="ta-cols ta-cols--rail">
+  <div class="ta-cols ta-cols--rail" ng-controller="SfyMemberController as sm">
     <div class="ta-stack">
 
       <!-- Needs your acknowledgement -->
@@ -48,6 +48,9 @@
           </button>
         </div>
       </section>
+
+      <!-- Safety: yours to do (Manage Club v2 safety package: views/v2/mc_safety/_member_work.html) -->
+      <div class="saf-contents" ng-include="'views/v2/mc_safety/_member_work.html'"></div>
 
       <!-- Your reports (C25) — hidden when the read isn't available for this club -->
       <section class="ta-list saf-replist" ng-if="vm.club_id && !vm.forbidden && (vm.loading || vm.reportsOk)" data-e2e="saf-reports">
@@ -94,13 +97,20 @@
               <div class="saf-quote" ng-if="!x._actions.length && x.closure_notes">{{ x.closure_notes }}<small ng-show="x.closed_at">Closed {{ vm.fDate(x.closed_at) }}</small></div>
               <span class="saf-dstat__line" ng-if="!x._actions.length && !x.closure_notes">{{ x._step === 3 ? 'Closed' + (x.closed_at ? ' ' + vm.fDate(x.closed_at) : '') + ' — nothing more needs doing.' : 'No update yet. When the safety team decides what to do, you’ll see it here.' }}</span>
             </div>
+            <div class="ta-panel" ng-if="x.told && x.told.length" data-e2e="saf-rep-told">
+              <span class="ta-sec-k">What the safety team told you</span>
+              <div class="saf-quote" ng-repeat="t in x.told track by $index">{{ t.text }}<small>{{ t.by ? t.by + ' · ' : '' }}{{ vm.fDate(t.at) }}</small></div>
+            </div>
           </div>
         </div>
-        <div class="saf-lfoot"><i class="fas fa-user-secret"></i><span>Anonymous reports aren’t linked to you, so they don’t appear here.</span></div>
+        <div class="saf-lfoot"><i class="fas fa-user-secret"></i><span>Anonymous reports don’t appear here: nobody at the club can see who sent them.</span></div>
       </section>
 
     </div>
     <div class="ta-rail ta-stack">
+
+      <!-- Who to ring in an emergency · Look up a reference (Manage Club v2 safety package: views/v2/mc_safety/_member_rail.html) -->
+      <div class="saf-contents" ng-include="'views/v2/mc_safety/_member_rail.html'" ng-if="vm.club_id"></div>
 
       <!-- Latest bulletins -->
       <section class="ta-list saf-blatest" data-e2e="saf-home-bulletins">

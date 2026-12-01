@@ -1,0 +1,75 @@
+<!-- One instructor › the dialogs: time off (add, change, "Mark as away") and an extra date (add several, change one) -->
+<div class="ta-dlg-scrim" ng-click="vm.closeDlg()">
+  <div class="ta-dlg" role="dialog" aria-modal="true" aria-labelledby="mci-dlg-t" ng-click="$event.stopPropagation()">
+
+    <!-- ═══ time off ═══ -->
+    <div class="mci-inc" ng-if="vm.dlg === 'off' && vm.x">
+      <div class="ta-dlg__hd" ng-attr-style="--edge:{{ vm.i._c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-umbrella-beach"></i>{{ vm.x.isNew ? 'Add time off' : 'Change time off' }}</div>
+        <div class="ta-dlg__title" id="mci-dlg-t">{{ vm.i.name }}</div><div class="ta-dlg__sub">{{ vm.xSub() }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-field"><span class="ta-label">When</span>
+          <div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="q in vm.quick" ng-class="{'ta-chip--on': vm.xIsRange(q)}" ng-click="vm.xRange(q)" no-busy-guard>{{ q[0] }}</button></div></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.from}" id="field-off-from"><span class="ta-label">From</span>
+            <ta-date-picker ng-model="vm.x.from" ng-change="vm.xDates('from')" options="vm.offOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker>
+            <span class="ta-field__msg" ng-if="vm.x.err.from">{{ vm.x.err.from }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.to}" id="field-off-to"><span class="ta-label">To</span>
+            <ta-date-picker ng-model="vm.x.to" ng-change="vm.xDates('to')" options="vm.offOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker>
+            <span class="ta-field__msg" ng-if="vm.x.err.to">{{ vm.x.err.to }}</span></div>
+        </div>
+        <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="Whole days or part of the day">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.x.whole}" ng-click="vm.xWhole(1)" role="radio" aria-checked="{{ vm.x.whole ? 'true' : 'false' }}" no-busy-guard><i class="fas fa-sun"></i>Whole days</button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': !vm.x.whole}" ng-click="vm.xWhole(0)" role="radio" aria-checked="{{ vm.x.whole ? 'false' : 'true' }}" no-busy-guard><i class="fas fa-clock"></i>Part of the day</button>
+        </div>
+        <div class="ta-grid-2 ta-cols--2" ng-if="!vm.x.whole">
+          <div class="ta-field"><label class="ta-label" for="mci-off-a">From</label><mc-pick pick-id="mci-off-a" ng-model="vm.x.a" list="vm.offTimes" noun="time" icon="fa-clock" placeholder="Time" wide on-change="vm.xT()"></mc-pick></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.b}"><label class="ta-label" for="mci-off-b">To</label><mc-pick pick-id="mci-off-b" ng-model="vm.x.b" list="vm.offTimes" noun="time" icon="fa-clock" placeholder="Time" wide on-change="vm.xT()" error="vm.x.err.b"></mc-pick>
+            <span class="ta-field__msg" ng-if="vm.x.err.b">{{ vm.x.err.b }}</span></div>
+        </div>
+        <span class="ta-hint" ng-if="!vm.x.whole && vm.x.from !== vm.x.to">Part of the day over several days is one stretch: from {{ vm.dayOf(vm.x.from) }} at {{ vm.x.a }} to {{ vm.dayOf(vm.x.to) }} at {{ vm.x.b }}, nights included.</span>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.title}"><label class="ta-label" for="mci-off-title">What for <em>(optional)</em></label>
+          <input class="ta-input" id="mci-off-title" ng-model="vm.x.title" placeholder="Holiday" maxlength="255" autocomplete="off">
+          <div class="ta-chips"><button type="button" class="ta-chip" ng-repeat="q in ['Holiday', 'Sick', 'Training day', 'Appointment']" ng-class="{'ta-chip--on': vm.x.title === q}" ng-click="vm.xTitleQ(q)" no-busy-guard>{{ q }}</button></div>
+          <span class="ta-field__msg" ng-if="vm.x.err.title">{{ vm.x.err.title }}</span>
+          <span class="ta-hint">Only {{ vm.first }}, Ops staff and admins see the reason. Members see “not available”.</span></div>
+
+        <div class="mci-clash" ng-if="vm.xClash && vm.xClash.rows.length">
+          <span class="mci-clash__k"><i class="fas fa-calendar-times"></i> {{ vm.xClash.rows.length }} {{ vm.xClash.rows.length === 1 ? 'lesson' : 'lessons' }} already booked with {{ vm.first }} in this time</span>
+          <div class="mci-clash__r" ng-repeat="l in vm.xClash.rows | limitTo: 4"><span><b>{{ l.day }}</b> {{ l.from }}</span><span>{{ l.who }}{{ l.reg ? ' · ' + l.reg : '' }}</span><span></span></div>
+          <span class="mci-line" ng-if="vm.xClash.rows.length > 4">and {{ vm.xClash.rows.length - 4 }} more</span>
+          <span class="mci-line">They stay booked. After saving they are listed on Time off for you to move or give to another instructor.</span>
+        </div>
+        <div class="ta-note ta-note--good" ng-if="vm.xClash && !vm.xClash.rows.length"><i class="fas fa-check-circle"></i><div>No lessons are booked with {{ vm.first }} in this time at {{ vm.clubTitle }}.</div></div>
+        <span class="ta-hint" ng-if="vm.xClash && vm.xClash.elsewhere">{{ vm.first }} also has {{ vm.xClash.elsewhere }} {{ vm.xClash.elsewhere === 1 ? 'lesson' : 'lessons' }} at another club in this time: that club sees them.</span>
+        <mc-delta rows="vm.xDeltaRows"></mc-delta>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.offSave()" ng-disabled="vm.xSaving"><i class="fas fa-check"></i>{{ vm.x.isNew ? 'Add the time off' : 'Save' }}</button></div>
+    </div>
+
+    <!-- ═══ an extra date ═══ -->
+    <div class="mci-inc" ng-if="vm.dlg === 'extra' && vm.x">
+      <div class="ta-dlg__hd" ng-attr-style="--edge:{{ vm.i._c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-calendar-plus"></i>{{ vm.x.isNew ? 'Add a date' : 'Change a date' }}</div>
+        <div class="ta-dlg__title" id="mci-dlg-t">{{ vm.i.name }}</div><div class="ta-dlg__sub">A day {{ vm.first }} teaches at {{ vm.clubTitle }}{{ vm.mode === 'weekly' ? ', outside the weekly hours' : '' }}</div></div>
+      <div class="ta-dlg__body">
+        <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.date}"><span class="ta-label">{{ vm.x.isNew ? 'Dates' : 'Date' }}</span>
+          <ta-date-picker ng-model="vm.x.pick" ng-change="vm.xPick()" options="vm.exOpts" block="true" format="short" placeholder="Pick a date"></ta-date-picker>
+          <div class="ta-chips mci-xdates" ng-if="vm.x.isNew && vm.x.dates.length"><span class="ta-chip ta-chip--on" ng-repeat="d in vm.x.dates">{{ vm.dayOf(d) }}<button type="button" class="mci-xdates__x" ng-click="vm.xDrop(d)" aria-label="Take {{ vm.dayOf(d) }} off" no-busy-guard><i class="fas fa-times"></i></button></span></div>
+          <span class="ta-field__msg" ng-if="vm.x.err.date">{{ vm.x.err.date }}</span>
+          <span class="ta-hint" ng-if="vm.x.isNew">Each date you pick joins the list, so several can be added at once. × takes one off.<span ng-if="vm.mode === 'weekly'"> Days in the weekly hours are greyed out: they are already covered.</span></span></div>
+        <div class="ta-grid-2 ta-cols--2">
+          <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.a}"><label class="ta-label" for="mci-ex-a">From</label><mc-pick pick-id="mci-ex-a" ng-model="vm.x.a" list="vm.exTimes" noun="time" icon="fa-clock" placeholder="Time" wide on-change="vm.xET()" error="vm.x.err.a"></mc-pick>
+            <span class="ta-field__msg" ng-if="vm.x.err.a">{{ vm.x.err.a }}</span></div>
+          <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.b}"><label class="ta-label" for="mci-ex-b">To</label><mc-pick pick-id="mci-ex-b" ng-model="vm.x.b" list="vm.exTimes" noun="time" icon="fa-clock" placeholder="Time" wide on-change="vm.xET()" error="vm.x.err.b"></mc-pick>
+            <span class="ta-field__msg" ng-if="vm.x.err.b">{{ vm.x.err.b }}</span></div>
+        </div>
+        <div class="ta-field" ng-class="{'ta-field--error': vm.x.err.title}"><label class="ta-label" for="mci-ex-n">Note <em>(optional)</em></label><input class="ta-input" id="mci-ex-n" ng-model="vm.x.title" placeholder="Trial lessons" autocomplete="off">
+          <span class="ta-field__msg" ng-if="vm.x.err.title">{{ vm.x.err.title }}</span></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.exSave()" ng-disabled="vm.xSaving || !vm.x.dates.length"><i class="fas fa-check"></i>{{ vm.exSaveLabel() }}</button></div>
+    </div>
+  </div>
+</div>

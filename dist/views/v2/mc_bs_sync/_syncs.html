@@ -1,0 +1,54 @@
+<!-- BookedScheduler › Syncs (bs-sync.js vSync): run one now, the result, the history, "Start again" -->
+<section class="ta-card" data-card="result" ng-if="vm.result && !vm.running">
+  <div class="ta-card__hd"><span class="ta-card__icon" ng-class="vm.result.status.k === 'failed' ? 'ta-card__icon--bad' : 'ta-card__icon--done'"><i class="fas" ng-class="vm.result.status.k === 'failed' ? 'fa-times' : 'fa-check'"></i></span><div class="ta-card__ttl"><h3>{{ vm.result.status.k === 'failed' ? 'The sync failed' : 'The sync finished' }}</h3><p>{{ vm.LKIND[vm.result.kind] }} · just now</p></div></div>
+  <mc-tiles items="vm.resTiles" cls="mc-tiles--5 bsy-count"></mc-tiles>
+  <div class="ta-note ta-note--bad" ng-if="vm.result.why"><i class="fas fa-times-circle"></i><div>{{ vm.result.why }}</div></div>
+</section>
+<div class="bsy-two bsy-two--sync">
+  <div class="bsy-col">
+    <section class="ta-card" data-card="run">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-sync-alt"></i></span><div class="ta-card__ttl"><h3>Run a sync now</h3><p>ToAviate does this by itself; use it after you match something</p></div></div>
+      <div class="ta-field"><span class="ta-label">What to bring in</span><div class="bsy-opts" role="radiogroup">
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.sf.kind === 'full'}" ng-click="vm.sf.kind = 'full'" role="radio" aria-checked="{{ vm.sf.kind === 'full' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-layer-group"></i></span><span><span class="ta-opt__t">Everything in the dates</span><span class="ta-opt__s">Every reservation, new or not. Use this after matching an aircraft, an instructor or a person. A few minutes.</span></span><span class="ta-opt__dot"></span></button>
+        <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.sf.kind === 'incr'}" ng-click="vm.sf.kind = 'incr'" role="radio" aria-checked="{{ vm.sf.kind === 'incr' }}" no-busy-guard><span class="ta-opt__ic"><i class="fas fa-bolt"></i></span><span><span class="ta-opt__t">Changes only</span><span class="ta-opt__s">What changed in BookedScheduler since the last sync. Seconds.</span></span><span class="ta-opt__dot"></span></button>
+      </div></div>
+      <div class="ta-grid-2 ta-cols--2">
+        <div class="ta-field"><span class="ta-label">From</span><ta-date-picker ng-model="vm.sf.from" format="short" placeholder="The club’s own" block="true"></ta-date-picker><span class="ta-hint" ng-if="!vm.sf.from">Empty: the club’s own dates{{ vm.conf.sync_start_date ? ', from ' + (vm.conf.sync_start_date | mcDate) : '' }}.</span></div>
+        <div class="ta-field"><span class="ta-label">To</span><ta-date-picker ng-model="vm.sf.to" format="short" placeholder="The club’s own" block="true"></ta-date-picker>
+          <span class="ta-hint" ng-if="!vm.sf.to">Empty: {{ vm.conf.sync_end_date ? 'to ' + (vm.conf.sync_end_date | mcDate) : 'no end' }}.</span><button type="button" class="ta-link" ng-if="vm.sf.from || vm.sf.to" ng-click="vm.sClear()" no-busy-guard>Use the club’s dates</button></div>
+      </div>
+      <div class="mbr-cardfoot bsy-foot"><span class="ta-sp"></span><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.sRun()" ng-disabled="vm.running || vm.starting"><i class="fas fa-sync-alt"></i>{{ vm.running ? 'Syncing…' : 'Run the sync' }}</button></div>
+    </section>
+
+    <section class="ta-card bsy-dz" data-card="danger">
+      <div class="ta-card__hd"><span class="ta-card__icon ta-card__icon--bad"><i class="fas fa-exclamation-triangle"></i></span><div class="ta-card__ttl"><h3>Start again</h3><p>For a set-up that went wrong. Neither can be undone.</p></div></div>
+      <div class="ta-confirm" ng-if="vm.confirm === 'dzbook'"><span><b>Remove {{ vm.nf(vm.pp.bookings.go) }} bookings?</b> Every ToAviate booking that came from BookedScheduler is deleted<span ng-if="+vm.pp.bookings.kept">, except the {{ vm.pp.bookings.kept }} that have been flown or invoiced</span>, and so is the time off it brought in for instructors. The matches and the temporary members stay, so a sync of everything brings the bookings and the time off back.</span>
+        <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.ask(null)" no-busy-guard>Keep them</button><button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.dzBook()" ng-disabled="vm.dzBusy">Remove the bookings</button></div></div>
+      <div class="bsy-dz__row" ng-if="vm.confirm !== 'dzbook'"><span><b>Remove the bookings that came from BookedScheduler</b><small>{{ vm.nf(vm.pp.bookings.total) }} bookings. The matches and the temporary members stay; a sync of everything brings them back.</small></span>
+        <button type="button" class="ta-btn ta-btn--danger" ng-click="vm.ask('dzbook')" ng-disabled="!vm.pp" no-busy-guard>Remove the bookings…</button></div>
+      <div class="bsy-dz__row"><span><b>Remove everything that was brought in</b><small>The bookings, every match, the sync history and the temporary members that nothing names. Anyone with a flight, a training record, an invoice or an open invitation is kept, and so is the connection.</small></span>
+        <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.purgeOpen()" no-busy-guard><i class="fas fa-trash-alt"></i>Remove everything…</button></div>
+    </section>
+  </div>
+
+  <section class="ta-list bsy-list bsy-list--log" aria-label="Sync history">
+    <div class="ta-group"><span><i class="fas fa-history"></i>The last syncs</span><span>{{ vm.syncs.rows.length || 0 }}</span></div>
+    <div class="ta-list__cols"><span></span><span>When</span><span>Read</span><span>New</span><span>Changed</span><span>Result</span><span></span></div>
+    <mc-skel n="5" ng-if="!vm.syncs"></mc-skel>
+    <div class="ta-row" ng-repeat="l in vm.syncs.rows track by l.id" ng-class="{'ta-row--open': vm.lopen === l.id, 'bsy-row--bad': l.status.k === 'failed'}" data-row="{{ l.id }}">
+      <button type="button" class="ta-row__main" ng-click="vm.lOpen(l)" aria-expanded="{{ vm.lopen === l.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="bsy-ic" ng-class="l.status.k === 'failed' ? 'bsy-ic--bad' : 'bsy-ic--log'"><i class="fas" ng-class="l.kind === 'full' ? 'fa-layer-group' : l.kind === 'manual' ? 'fa-hand-pointer' : 'fa-bolt'"></i></span></span>
+        <span class="ta-row__txt bsy-who"><b>{{ vm.when(l.at) }}</b><span>{{ vm.LKIND[l.kind] || l.kind }}</span></span>
+        <span class="ta-row__meta"><span class="bsy-num"><b>{{ vm.nf(l.counts.read) }}</b><small>read</small></span><span class="bsy-num"><b>{{ vm.nf(l.counts.new) }}</b><small>new</small></span><span class="bsy-num"><b>{{ vm.nf(l.counts.changed) }}</b><small>changed</small></span>
+          <span class="ta-pill ta-pill--{{ vm.tone(l.status.tone) }}"><i class="fas" ng-class="l.status.k === 'failed' ? 'fa-times-circle' : l.status.k === 'running' ? 'fa-sync-alt' : l.status.k === 'problems' ? 'fa-exclamation-triangle' : 'fa-check'"></i>{{ l.status.label }}</span></span>
+        <span class="ta-row__end"><i class="fas fa-chevron-down ta-muted"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.lopen === l.id">
+        <mc-tiles items="l._tiles" cls="mc-tiles--5 bsy-count"></mc-tiles>
+        <div class="ta-note" ng-if="l.why" ng-class="l.status.k === 'failed' ? 'ta-note--bad' : 'ta-note--warn'"><i class="fas" ng-class="l.status.k === 'failed' ? 'fa-times-circle' : 'fa-exclamation-triangle'"></i><div><b>{{ l.status.k === 'failed' ? 'Why it failed.' : 'What went wrong.' }}</b> {{ l.why }}</div></div>
+        <span class="mbr-line" ng-if="!l.why">Nothing went wrong.</span>
+      </div>
+    </div>
+    <div class="ta-empty" ng-if="vm.syncs && !vm.syncs.rows.length"><span class="ta-empty__ic"><i class="fas fa-history"></i></span><h4>No sync yet</h4><p>Run the first one from here.</p></div>
+  </section>
+</div>

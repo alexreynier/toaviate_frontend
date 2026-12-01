@@ -1,0 +1,44 @@
+<!-- ═══ Manage Club v2 › Safety › Meetings (dashboard.v2.mc_safety_meetings ?open, McSafetyMeetingsController) ═══
+     Design: safety.html page "Meetings" (safety-assurance.js SA.vMeetings): the safety review board — to talk about, what was decided, who
+     came, apologies, actions raised; Plan a meeting · It was held: write the minutes · Add an action · Close it. -->
+<main class="ta-page sfy-page" data-e2e="sfy-meetings">
+  <mc-bar icon="fa-users" area="safety" title="Meetings" sub="The safety review board" back-state="{{ vm.back.state }}" back-label="{{ vm.back.label }}">
+    <div class="ta-bar__row ta-bar__row--tools mc-bartools">
+      <div class="sfy-contents" ng-include="'views/v2/mc_safety/_tabs.html'"></div>
+      <span class="mc-baracts ta-desk-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newMeet()" no-busy-guard data-e2e="sfy-new-meet"><i class="fas fa-plus"></i>Plan a meeting</button></span>
+    </div>
+    <div class="sfy-contents" ng-include="'views/v2/mc_safety/_sub.html'"></div>
+  </mc-bar>
+  <mc-who rows="vm.who"></mc-who>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_states.html'"></div>
+  <section class="ta-list" ng-if="!vm.rows && vm.st.loading && !vm.st.locked"><mc-skel n="3"></mc-skel></section>
+  <section class="ta-card" ng-if="vm.rows && !vm.rows.length">
+    <mc-empty icon="fa-users" title="No meetings yet" text="The safety review board meets a few times a year: the post holders look at the reports, the risks and what is overdue, and write down what they decide.">
+      <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.newMeet()" no-busy-guard><i class="fas fa-plus"></i>Plan a meeting</button></mc-empty>
+  </section>
+  <section class="ta-list sfy-meetl" aria-label="Meetings" ng-if="vm.rows && vm.rows.length && !vm.st.locked" data-e2e="sfy-meetlist">
+    <div class="ta-list__cols"><span></span><span>Meeting</span><span>When</span><span>What came of it</span><span>Status</span><span></span></div>
+    <div class="ta-row sfy-row" ng-repeat="m in vm.rows track by m.id" ng-class="{'ta-row--open': vm.open === m.id, 'sfy-flash': vm.flash === m.id}" data-e2e="sfy-meet">
+      <button type="button" class="ta-row__main" ng-click="vm.toggle(m)" aria-expanded="{{ vm.open === m.id ? 'true' : 'false' }}" no-busy-guard>
+        <span class="ta-row__lead"><span class="ta-ic" ng-class="{'ta-ic--warn': m.st.tone === 'warn'}"><i class="fas fa-users"></i></span></span>
+        <span class="ta-row__txt"><span class="ta-row__title">{{ m.title }}</span><span class="ta-row__sub">{{ m.ref }}{{ m.where ? ' · ' + m.where : '' }}{{ m.chair ? ' · chaired by ' + m.chair.name : '' }}</span></span>
+        <span class="ta-row__meta"><span class="ta-row__date">{{ vm.dt(m.at) }}</span><span class="sfy-next">{{ vm.came(m) ? vm.came(m) + ' came' : 'Not held yet' }}{{ m.actions.length ? ' · ' + vm.plural(m.actions.length, 'action') : '' }}</span><span class="ta-pill {{ vm.pill(m.st).cls }}"><i class="fas {{ vm.pill(m.st).ic }}"></i>{{ vm.pill(m.st).label }}</span></span>
+        <span class="sfy-chev"><i class="fas fa-chevron-down"></i></span><span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+      </button>
+      <div class="ta-detail" ng-if="vm.open === m.id">
+        <dl class="ta-facts sfy-facts1">
+          <div class="ta-fact"><dt>To talk about</dt><dd><span ng-if="m.agenda">{{ m.agenda }}</span><span class="ta-muted" ng-if="!m.agenda">Nothing written</span></dd></div>
+          <div class="ta-fact"><dt>What was decided</dt><dd><span ng-if="m.minutes">{{ m.minutes }}</span><span class="ta-muted" ng-if="!m.minutes">No minutes yet</span></dd></div>
+          <div class="ta-fact"><dt>Who came</dt><dd><span ng-if="m.here.length"><span class="ta-tag" ng-repeat="p in m.here track by $index">{{ p.name }}</span></span><span class="ta-muted" ng-if="!m.here.length">Nobody recorded</span></dd></div>
+          <div class="ta-fact"><dt>Sent apologies</dt><dd><span ng-if="m.sorry.length"><span class="ta-tag" ng-repeat="p in m.sorry track by $index">{{ p.name }}</span></span><span ng-if="!m.sorry.length">Nobody</span></dd></div>
+        </dl>
+        <div class="sfy-linkrow" ng-if="m.actions.length"><i class="fas fa-tasks"></i><span>Actions it raised: <span ng-repeat="a in m.actions track by a.id"><a class="ta-ref sfy-ref" ui-sref="dashboard.v2.mc_safety_action({ id: a.id })">{{ a.ref }}</a> </span></span></div>
+        <div class="ta-detail__foot" ng-if="vm.can.manage && m.status !== 'closed'"><button type="button" class="ta-btn" ng-click="vm.addAct(m)" no-busy-guard><i class="fas fa-plus"></i>Add an action</button><span class="ta-sp"></span>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="m.status === 'minuted'" ng-click="vm.close(m)"><i class="fas fa-check-double"></i>Close it</button>
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="m.status !== 'minuted'" ng-click="vm.minutes(m)" no-busy-guard data-e2e="sfy-meet-minutes"><i class="fas fa-pen"></i>{{ m.status === 'held' ? 'Write the minutes' : 'It was held: write the minutes' }}</button></div>
+      </div>
+    </div>
+  </section>
+  <div class="ta-actionbar ta-phone-only" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.newMeet()" no-busy-guard><i class="fas fa-plus"></i>Plan a meeting</button></div>
+  <div class="sfy-contents" ng-include="'views/v2/mc_safety/_dialogs.html'"></div>
+</main>
