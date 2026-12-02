@@ -1,4 +1,12 @@
 <!-- one member › Money (member-money.js tMoney). Take payment and the card machine are the shared McPay (js/v2/mc_core/mc_pay.js). -->
+<!-- final fix 11 (1 Dec 2026): two views. "The account now" = this tab as it was; "Invoices and payments" = every invoice and payment of a
+     period with its figures (_money_statement.html, js/v2/mc_members/mc_member_statement.js). The view is kept in the URL (?money=all). -->
+<div class="ta-seg ta-seg--row mbr-st__views" role="group" aria-label="What to show">
+  <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.st.view === 'now'}" aria-pressed="{{ vm.st.view === 'now' ? 'true' : 'false' }}" ng-click="vm.st.setView('now')" data-e2e="mbr-money-now" no-busy-guard><i class="fas fa-wallet"></i>The account now</button>
+  <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.st.view === 'all'}" aria-pressed="{{ vm.st.view === 'all' ? 'true' : 'false' }}" ng-click="vm.st.setView('all')" data-e2e="mbr-money-all" no-busy-guard><i class="fas fa-chart-bar"></i>Invoices and payments</button>
+</div>
+<div class="mbr-dc" ng-if="vm.st.view === 'all'" ng-include="'views/v2/mc_members/_money_statement.html'"></div>
+<div class="mbr-dc" ng-if="vm.st.view !== 'all'">
 <section class="ta-list" ng-if="vm.moneyLoading && !vm.moneyD" aria-label="Loading the money"><mc-skel n="4"></mc-skel></section>
 <div class="ta-note ta-note--bad" ng-if="vm.moneyErr && !vm.moneyD"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.moneyErr }}</div></div>
 <div class="mbr-dc" ng-if="vm.moneyD">
@@ -35,45 +43,9 @@
             <button type="button" class="ta-chip" ng-if="vm.invCount('unpaid')" ng-class="{'ta-chip--attn': vm.due > 0, 'ta-chip--on': vm.invF === 'unpaid'}" ng-click="vm.invFilter('unpaid')" no-busy-guard>Not paid yet<span class="ta-chip__n">{{ vm.invCount('unpaid') }}</span></button>
             <button type="button" class="ta-chip" ng-if="vm.invCount('paid')" ng-class="{'ta-chip--on': vm.invF === 'paid'}" ng-click="vm.invFilter('paid')" no-busy-guard>Paid<span class="ta-chip__n">{{ vm.invCount('paid') }}</span></button>
           </div>
-          <button type="button" class="ta-link mbr-inv__all" ng-click="vm.openInAccounting({number: vm.m._name})" no-busy-guard>All of {{ vm.first }}’s invoices <i class="fas fa-arrow-right"></i></button></div></div>
+          <button type="button" class="ta-link mbr-inv__all" ng-click="vm.st.seeAll()" no-busy-guard data-e2e="mbr-inv-all">All of {{ vm.first }}’s invoices <i class="fas fa-arrow-right"></i></button></div></div>
         <div class="ta-list__cols"><span></span><span>Invoice</span><span>Aircraft</span><span>Date</span><span>Status</span><span class="ta-r">Amount</span><span></span></div>
-        <div class="ta-row" ng-repeat="i in vm.moneyD.invoices track by i.id" ng-class="{'ta-row--open': vm.invOpen === i.id}">
-          <button type="button" class="ta-row__main" ng-click="vm.invToggle(i)" aria-expanded="{{ vm.invOpen === i.id ? 'true' : 'false' }}" no-busy-guard>
-            <span class="ta-row__lead"><span class="ta-kind ta-kind--{{ i._k }}"><i class="fas" ng-class="i._k === 'membership' ? 'fa-id-card' : i._k === 'hire' ? 'fa-key' : 'fa-receipt'"></i></span></span>
-            <span class="ta-row__txt"><span class="ta-row__title">{{ i.title || 'Invoice' }}</span><span class="ta-row__sub">{{ i.number }}</span></span>
-            <span class="ta-row__meta"><span class="ta-ac" ng-if="i.registration">{{ i.registration }}</span><span class="ta-muted ta-desk-only" ng-if="!i.registration">—</span><span class="ta-row__date">{{ i.created_at | mcDate }}</span><span class="ta-pill ta-pill--{{ i._w[0] }}"><i class="fas {{ i._w[2] }}"></i>{{ i._w[1] }}</span></span>
-            <span class="ta-row__end ta-money">{{ vm.F.money(i.total) }}</span>
-            <span class="ta-row__acts"><span class="ta-btn ta-btn--sm ta-btn--primary" ng-if="i.st === 'issued' || i.st === 'failed'" role="button" tabindex="0" ng-click="$event.stopPropagation(); vm.take([i.id])">Take payment</span><i class="fas fa-chevron-down mbr-inv__chev" aria-hidden="true"></i></span>
-            <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
-          </button>
-          <div class="ta-detail" ng-if="vm.invOpen === i.id">
-            <div class="ta-note ta-note--{{ vm.invNote(i).tone }}"><i class="fas {{ vm.invNote(i).ic }}"></i><div><b ng-if="vm.invNote(i).b">{{ vm.invNote(i).b }}</b>{{ vm.invNote(i).t }}</div></div>
-            <mc-skel n="2" ng-if="i._det === null"></mc-skel>
-            <div class="mbr-ivd" ng-if="i._det && !i._det.failed">
-              <div class="ta-panel ta-panel--white">
-                <div class="ta-panel__hd"><span class="ta-ac" ng-if="i.registration">{{ i.registration }}</span><span class="ta-kind ta-kind--sm ta-kind--{{ i._k }}" ng-if="!i.registration"><i class="fas fa-receipt"></i></span><span>{{ (i._det.flights[0] && i._det.flights[0].what) || i.title }}</span></div>
-                <dl class="ta-facts">
-                  <div class="ta-fact" ng-if="i._det.flights[0]"><dt>Flown</dt><dd>{{ i._det.flights[0].date | mcDayLong }}</dd></div>
-                  <div class="ta-fact" ng-if="i._det.flights[0].brakes_off"><dt>Brakes</dt><dd>{{ i._det.flights[0].brakes_off.slice(0, 5) }} to {{ i._det.flights[0].brakes_on.slice(0, 5) }}</dd></div>
-                  <div class="ta-fact" ng-if="i._det.flights[0].crew.instructor"><dt>Instructor</dt><dd>{{ i._det.flights[0].crew.instructor.name }}</dd></div>
-                  <div class="ta-fact"><dt>Invoice</dt><dd><span class="ta-ref">{{ i.number }}</span> · {{ i.created_at | mcDate }}</dd></div>
-                </dl>
-              </div>
-              <div class="ta-panel ta-panel--white"><div class="ta-panel__hd">Billing summary</div>
-                <table class="ta-table ta-table--plain mbr-items"><thead><tr><th>Item</th><th>Units</th><th>Each</th><th>Total</th></tr></thead>
-                  <tbody><tr ng-repeat="x in i._det.items"><td>{{ x.title }}</td><td>{{ x.units }}</td><td>{{ vm.F.money(x.each) }}</td><td>{{ vm.F.money(x.total) }}</td></tr></tbody>
-                  <tfoot><tr><td colspan="3">Total</td><td>{{ vm.F.money(i.total) }}</td></tr></tfoot></table>
-                <span class="ta-hint" ng-if="i._det.vat"><i class="fas fa-info-circle"></i> {{ +i._det.vat.amount ? 'Of which VAT ' + vm.F.money(i._det.vat.amount) : 'No VAT on this invoice' }}</span></div>
-            </div>
-            <span class="mbr-line" ng-if="i._det && i._det.failed">The billing summary could not be loaded here: open it in Accounting.</span>
-            <div class="ta-detail__foot">
-              <button type="button" class="ta-btn" ng-click="vm.pdf(i)" no-busy-guard><i class="fas fa-download"></i>Download PDF</button>
-              <button type="button" class="ta-btn" ng-click="vm.openInAccounting(i)" no-busy-guard><i class="fas fa-external-link-alt"></i>Open in Accounting</button>
-              <span class="ta-sp"></span>
-              <button type="button" class="ta-btn ta-btn--primary" ng-if="i._payable" ng-click="vm.take([i.id])" no-busy-guard><i class="fas fa-hand-holding-usd"></i>{{ i.st === 'dd' ? 'Take ' + vm.F.money(i.total) + ' now' : 'Take payment · ' + vm.F.money(i.total) }}</button>
-            </div>
-          </div>
-        </div>
+        <div class="ta-row" ng-repeat="i in vm.moneyD.invoices track by i.id" ng-class="{'ta-row--open': vm.invOpen === i.id}"><div class="mbr-ir" ng-include="'views/v2/mc_members/_money_inv_row.html'"></div></div>
         <div ng-if="!vm.moneyD.invoices.length"><mc-empty icon="fa-file-invoice" title="Nothing here" text="No invoice matches this filter."></mc-empty></div>
       </section>
       <section class="ta-card" ng-if="!vm.invCount('all')"><mc-empty icon="fa-file-invoice" title="No invoices yet" text="Flights, memberships and fees for {{ vm.first }} appear here as they are invoiced."></mc-empty></section>
@@ -117,4 +89,5 @@
     </div>
     <div class="mbr-cardfoot" ng-if="!vm.ro"><button type="button" class="ta-btn" ng-class="{'ta-btn--primary': vm.refsChanged()}" ng-disabled="!vm.refsChanged()" ng-click="vm.refsSave()">Save</button></div>
   </section>
+</div>
 </div>

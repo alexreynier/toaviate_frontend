@@ -78,7 +78,8 @@ function McHomeIndex($state) {
                 p('trackers', 'Trackers', 'fa-map-marker-alt', v('mc_trackers'), 'fox, tracker, gps, units, track, replay, tracker returns, tracker orders, tracker activity, quiet tracker', { also: ['accounting'] })   // also Accounting (E25, 22 Nov): the page and its server let them in (read)
             ]),
             sec('people', 'Members', 'fa-users', [
-                p('members', 'Members', 'fa-users', v('mc_members'), 'people, pilots, students, member list, approve, licence, medical, documents, contact, phone number', { states: ['mc_member', 'mc_import'] }),
+                // also Accounting (final fix 12, 2 Dec 2026, owner: "yes all staff"): the list and one member open for Accounting staff
+                p('members', 'Members', 'fa-users', v('mc_members'), 'people, pilots, students, member list, approve, licence, medical, documents, contact, phone number', { states: ['mc_member', 'mc_import'], also: ['accounting'] }),
                 p('joining', 'Joining', 'fa-user-plus', v('mc_joining'), 'requests, asked to join, applications, invitations, invited, new members', { states: ['mc_invite'] }),
                 p('temps', 'Temporary members', 'fa-user-clock', v('mc_members', { filter: 'temp' }), 'imported, temporary, bookedscheduler users, convert')
             ]),
@@ -121,6 +122,7 @@ function McHomeIndex($state) {
             sec('rates', 'Fees and rates', 'fa-tags', [
             ], ['instructor-charges', 'rental-items', 'packages', 'voucher-flights', 'courses']),   // instructor-charges: Instruction prices, read with their codes (23 Nov); rental-items: the v2 page lives in Ops › Shop (23 Nov); courses: Accounting staff open a course to refund its fee (E25, 22 Nov)
             sec('payouts', 'Payouts', 'fa-university', [], ['card-payments', 'accounting-links', 'invoice-details']),
+            sec('people', 'Members', 'fa-users', [], ['members']),   // final fix 12: a member's money and flights, from their own page
             sec('reports', 'Reports', 'fa-chart-bar', [
                 p('statistics', 'Statistics', 'fa-chart-bar', v('mc_statistics'), 'stats, numbers, hours flown, revenue, report, utilisation, chart, figures, how busy, aircraft figures, instructor figures', { v1: 'dashboard.manage_club.club_stats', also: ['ops'] }),
                 p('voucher-sales', 'Voucher sales', 'fa-ticket-alt', v('mc_vouchers', { tab: 'sales' }), 'vouchers sold, billing codes, still to fly')

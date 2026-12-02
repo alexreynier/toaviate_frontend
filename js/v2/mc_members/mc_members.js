@@ -17,21 +17,23 @@
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, DesignRoutesProvider) {
     $stateProvider
+        /* final fix 12 (2 Dec 2026, owner: "yes all staff"): Accounting staff open the list and one member too (the server's
+           MembersV2::READ_AREAS); on one member they get Overview, Money and Logbook (can.ops false hides the rest) */
         .state('dashboard.v2.mc_members', {
             url: '/manage_club/members?filter&q&tf',
             templateUrl: 'views/v2/mc_members/list.html',
             controller: 'McMembersController',
             controllerAs: 'vm',
             reloadOnSearch: false,
-            data: { mcArea: 'ops' }
+            data: { mcArea: 'ops', mcOpen: ['accounting'] }
         })
         .state('dashboard.v2.mc_member', {
-            url: '/manage_club/edit_member/:member_id?tab&document_type',
+            url: '/manage_club/edit_member/:member_id?tab&document_type&money',   // money=all: the Money tab's "Invoices and payments" view (final fix 11)
             templateUrl: 'views/v2/mc_members/member.html',
             controller: 'McMemberController',
             controllerAs: 'vm',
             reloadOnSearch: false,
-            data: { mcArea: 'ops' }
+            data: { mcArea: 'ops', mcOpen: ['accounting'] }
         })
         .state('dashboard.v2.mc_joining', {
             url: '/manage_club/member_requests',
@@ -61,6 +63,17 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
     DesignRoutesProvider.map('dashboard.manage_club.add_member', 'dashboard.v2.mc_invite');
     DesignRoutesProvider.map('dashboard.manage_club.import_members', 'dashboard.v2.mc_import');
 }]);
+
+/* ═════════════ the club these pages work on, and the area they are drawn under (final fix 12, 2 Dec 2026) ═════════════
+   The Ops club when the person holds Ops somewhere (or is ToAviate staff), else the club where they are Accounting staff
+   (an Accounting-only person has no Ops club: McClub.id('ops') fell back to 0). The area: 'ops', or 'accounting' for someone
+   who reaches the members pages through Accounting only (the page's zone tag and the tag menu say so). */
+function mbrClub(McClub) {
+    var c = McClub.id('ops');
+    if (!McClub.staff() && !McClub.holds(c, 'ops')) { var a = McClub.id('accounting'); if (McClub.holds(a, 'accounting')) { c = a; } }
+    return c;
+}
+function mbrArea(McClub, club) { return McClub.staff() || McClub.holds(club, 'ops') || !McClub.holds(club, 'accounting') ? 'ops' : 'accounting'; }
 
 /* ═════════════ McMbrData — the package's API (members-be.md). Every call resolves, never rejects: the body, or
    { success: false, error, message } when the request failed. ═════════════ */
@@ -246,9 +259,10 @@ McMembersController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '
 function McMembersController($scope, $state, $stateParams, $timeout, $q, McMbrData, McMbrModel, McClub, McFmt, ToastService) {
     var vm = this, M = McMbrModel, PER = 50, FILTERS = ['all', 'attn', 'unapproved', 'ending', 'staff', 'pax', 'ended', 'temp'], TFS = ['all', 'soon', 'invited', 'noemail'];
     vm.M = M;
-    vm.club = McClub.id('ops');
+    vm.club = mbrClub(McClub);
+    vm.area = mbrArea(McClub, vm.club);
     vm.clubTitle = String(McClub.title(vm.club) || 'your club').trim();
-    /* role holders (Ops / Admin staff) have no club row in memory: the title comes with McClub.load() */
+    /* role holders (Ops / Admin / Accounting staff) have no club row in memory: the title comes with McClub.load() */
     McClub.load().then(function () { var t = String(McClub.title(vm.club) || '').trim(); if (t) { vm.clubTitle = t; } });
     vm.filter = FILTERS.indexOf($stateParams.filter) > -1 ? $stateParams.filter : 'all';
     vm.tf = TFS.indexOf($stateParams.tf) > -1 ? $stateParams.tf : 'all';
@@ -272,7 +286,8 @@ function McMembersController($scope, $state, $stateParams, $timeout, $q, McMbrDa
         ['manager', '<b>See every member</b> of their own club, invite and import people, answer requests, approve members to book, change a membership and its dates, permissions and aircraft access, add credit, make someone an admin or an instructor.'],
         ['superadmin', 'Everything an admin can, plus: <b>change another super admin</b> and make or remove a super admin, and give or take away the Ops staff and Accounting staff roles.', 'part'],
         ['ops', '<b>See every member</b> and who is joining, and take payments. Changing a member, checking their documents, approving them, inviting and importing is for admins and super admins.', 'part'],
-        ['accounts', 'Don’t open this page (Accounting staff work from Invoices and Payments); they can take a payment from a member there.', 'no'],
+        // final fix 12 (owner, 2 Dec 2026: "yes all staff")
+        ['accounts', '<b>See every member</b>, their money and the flights they fly here, and take payments. Their documents, aircraft and training records, and changing a member, are for others.', 'part'],
         ['instructor', 'Can’t open this page. They find students in the Instructor Dashboard and get a name-and-email picker when booking.', 'no'],
         ['member', 'See only their own membership, in My Account.', 'no'],
         ['staff', 'ToAviate staff can do everything here, and are the only ones who can switch off all of a member’s emails at once.', 'part']
@@ -280,6 +295,8 @@ function McMembersController($scope, $state, $stateParams, $timeout, $q, McMbrDa
     vm.hubTabs = [{ k: 'members', ic: 'fa-users', t: 'Members' }, { k: 'joining', ic: 'fa-user-plus', t: 'Joining', st: 'dashboard.manage_club.member_requests' },
         { k: 'instructors', ic: 'fa-chalkboard-teacher', t: 'Instructors', st: 'dashboard.manage_instructor_bookings' }];
     vm.hub = function (t) { if (t.st) { $state.go(t.st); } };
+    /* Joining and Instructors are the Ops area's pages: not drawn for Accounting staff (the list's can.ops, final fix 12) */
+    vm.hubShown = function (t) { return t.k === 'members' || (vm.area === 'ops' && !(vm.d && vm.d.can && vm.d.can.ops === false)); };
     vm.chips = [['all', 'All'], ['attn', 'Needs you'], ['unapproved', 'Can’t book yet'], ['ending', 'Renewing or ending soon'], ['staff', 'Staff'], ['pax', 'Passengers'], ['ended', 'Ended'], ['temp', 'Temporary']];
     vm.tfChips = [['all', 'All temporary', 'total'], ['soon', 'Bookings coming up', 'soon'], ['invited', 'Invited', 'invited'], ['noemail', 'No email yet', 'noemail']];
 

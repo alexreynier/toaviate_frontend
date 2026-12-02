@@ -1,0 +1,29 @@
+<!-- one member › Logbook › the headline figures (My Logbook's tiles for the dates), recent flying and the currency checks -->
+<section class="mbr-lb-head" aria-label="Headline figures" ng-if="!vm.lb.nonePeriod">
+  <div class="ta-tiles mc-tiles--lead {{ vm.lb.tilesCls }}">
+    <div class="ta-tile" ng-repeat="x in vm.lb.tiles track by x.k" data-tile="{{ x.k }}"><span class="ta-tile__k"><i class="fas {{ x.ic }}"></i>{{ x.k }}</span><span class="ta-tile__v ta-num">{{ x.v }}</span><span class="ta-tile__s">{{ x.s }}</span></div>
+  </div>
+  <p class="mbr-line mbr-lb-split" ng-if="vm.lb.split">
+    <span ng-if="!vm.lb.split.added"><i class="fas fa-check-circle mbr-lb-split__ok" aria-hidden="true"></i>All of it verified by a club.</span>
+    <span ng-if="vm.lb.split.added"><span ng-if="!vm.lb.split.all"><i class="fas fa-check-circle mbr-lb-split__ok" aria-hidden="true"></i><b class="ta-num">{{ vm.lb.split.ver }}</b> verified by a club · </span><i class="fas fa-pen mbr-lb-split__own" aria-hidden="true"></i><b class="ta-num">{{ vm.lb.split.added }}</b> added by {{ vm.first }}, not verified by a club.</span>
+  </p>
+  <p class="mbr-line mbr-lb-also" ng-if="vm.lb.also.length">Also logged: <span ng-repeat="a in vm.lb.also track by a.k"><i class="fas {{ a.ic }}" aria-hidden="true"></i><b class="ta-num">{{ a.v }}</b> {{ a.k }}<span ng-if="!$last"> · </span></span></p>
+</section>
+<section class="ta-card" ng-if="vm.lb.nonePeriod">
+  <mc-empty icon="fa-calendar-times" title="{{ vm.lb.noneText }}" text="{{ vm.lb.recent.lastLong ? vm.first + ' last flew on ' + vm.lb.recent.lastLong + '.' : '' }}">
+    <button type="button" class="ta-btn" ng-click="vm.lb.seeAll()" ng-if="vm.lb.P.sel.key !== 'all'" no-busy-guard><i class="fas fa-history"></i>See all time</button>
+  </mc-empty>
+</section>
+
+<div class="mbr-lb-two" ng-class="{'mbr-lb-two--one': !vm.lb.cur}">
+  <!-- recent flying: always from today, whatever the period -->
+  <section class="ta-card mbr-lb-recent" aria-label="Recent flying">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>Recent flying</h3><p>Counted back from today, whatever the dates above</p></div></div>
+    <div class="mbr-lb-recent__last"><span class="mbr-lb-recent__v">{{ vm.lb.recent.agoWord }}</span><span class="mbr-lb-recent__k">{{ vm.lb.recent.lastWord }}</span></div>
+    <div class="mbr-lb-recent__wins">
+      <div class="ta-tile mbr-lb-win" ng-repeat="w in vm.lb.recent.wins track by w.k"><span class="ta-tile__k">{{ w.k }}</span><span class="ta-tile__v ta-num" ng-class="{'ta-tile__v--quiet': w.none}">{{ w.hours }}</span><span class="ta-tile__s">{{ w.flights }} · {{ w.ldg }}</span></div>
+    </div>
+  </section>
+  <!-- the currency checks, as the member sees them (_logbook_currency.html: also beside the empty states) -->
+  <div class="mbr-dc" ng-if="vm.lb.cur" ng-include="'views/v2/mc_members/_logbook_currency.html'"></div>
+</div>

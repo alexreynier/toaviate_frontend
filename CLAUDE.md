@@ -1529,6 +1529,51 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   only) and a hex field (Enter / leaving); stored as before (`colour` rgba 0.75, `bg_colour` rgba 0.25); McFleet refuses a
   non-colour (`DisplayColours::storable`, `VALIDATION_ERROR` field `colour`); a quiet hint under 1.5 : 1 against the light or
   night card.
+- **One member › Money › "Invoices and payments"** (final fix 11, 1–2 Dec 2026; owner: "view all invoices / payments for that one
+  user from within the member's section, including headline figures, and various breakdowns"): the Money tab starts with a
+  `.ta-seg` "The account now" (the tab as it was) · "Invoices and payments" (`vm.st`, `McMbrStatement.mount(vm, $scope)` in
+  js/v2/mc_members/mc_member_statement.js, `_money_statement.html`; the view is kept in the URL, `?tab=money&money=all`). Period
+  chips, four figures (Invoiced · Paid · Still to pay · Refunded or credited) + a month's average, "What it was for" (line kinds),
+  "How it was paid" (methods, cards by `McFmt.card`), "Over time" (one series, `<mc-view>` Chart | Table), every invoice and every
+  payment ("Show more", 25 a time; an invoice row is ONE partial `_money_inv_row.html` for both views) and a CSV download. Server:
+  `manage_club/v2/members/{club}/statement/{member_id}[/invoices|/payments|/export]` (`Models\MembersV2Statement`, the Money tab's
+  gate). **The figures are Accounting's**, read through `MemberStatementMoney extends McMoney` (its word per invoice, its
+  payment rows; fees never read): an invoice counts on the day it was raised, a payment on the day the money was taken (a direct
+  debit: the day it was asked of the bank); voided / refunded invoices are not in Invoiced; Paid is before refunds; account
+  credit used is said apart, never in Paid; only the club's current payment mode; kinds add up to Invoiced to the penny
+  (`InvoicePennies::split`). Never write a second definition of these.
+- **One member › Logbook** (final fix 11; owner: "their total logbook / flights taken, again with headline figures as seen from
+  within their account"): a sixth tab, READ ONLY (`vm.lb`, `McMbrLogbook.mount`, js/v2/mc_members/mc_member_logbook.js,
+  `_logbook*.html`, css/v2/mc-member-logbook.css, blocks `.mbr-lb*`). Server `GET manage_club/v2/members/{club}/logbook/{member_id}
+  ?period&from&to&scope=club|all|elsewhere&q&page&per_page[&part=rows]` (`Models\MembersV2Logbook`). Every figure is
+  the member's own My Logbook read, `PersonalLogbook::build($user_id)`, and its own `totals()` (called by reflection on purpose):
+  never a second count. **Whose flights (owner, 2 Dec 2026):** everyone starts on the member's flights AT THIS CLUB (`scope`
+  default `club`); only the admin tier (McAccess `admin`: admins, super admins, ToAviate staff) may ask for `all` ("Whole
+  logbook") or `elsewhere`, and anyone else asking gets `club` with no row, count, search hit or breakdown from elsewhere
+  (`can_whole` in the answer; `MembersV2Logbook::ELSEWHERE = false`, read through `elsewhere()`, switches the whole logbook off
+  for admins too: `whole_on`). The currency card is shown to every viewer in every scope, always worked out from the WHOLE
+  logbook, and says so. Tiles = My Logbook's five (+ Instructor when there is any), recent flying from today (30 / 90 days, 12 months),
+  the member's currency checks (`MembersV2LogbookCurrency`, nothing saved), by type / aircraft / role / over time, every line
+  (search, 50 a page). A flight at this club opens in v2 Flights (`dashboard.v2.mc_flights {day, open}`, Ops area only); Replay
+  where `FlightReplay::sees_every_track` says so (asked, never re-stated). Never sent: e-mails, IPs, signature images, licence numbers. ⚠️ `build()` fills the night
+  cache table as it reads, as My Logbook does.
+- **The member page's period = `Models\MemberPeriod` + `McMbrPeriod` / `<mbr-period on-change>`** (js/v2/mc_members/
+  mc_member_period.js; `.mbr-period*` in mc-members.css): keys `30d` · `3m` · `6m` · `12m` (default) · `ytd` · `last_year` · `all` ·
+  `custom` (+ `from`, `to`); `range($params)` → `{key, from, to, label}` (UK day; N months = from the day after the same date N
+  months ago), `buckets($from, $to)` = months up to 24, years beyond. ONE `McMbrPeriod.sel` for the page visit, so Money and
+  Logbook show the same dates; it resets when another member is opened. Any new dated view on the member page uses it.
+- **Who opens Members and one member (final fix 12, owner 2 Dec 2026: "yes all staff"):** reads of the list, one member's head
+  and Overview, Money (both views) and Logbook are `MembersV2::READ_AREAS` = `ops` + `accounting` (states carry `mcArea: 'ops',
+  mcOpen: ['accounting']`; the page's club and zone tag come from `mbrClub` / `mbrArea`). Accounting-only staff get three tabs
+  (Overview read only, Money, Logbook): the read's `can.ops` false hides Documents (admin area), Aircraft, Flying & training,
+  Joining, Instructors, Student records and "Open this flight", whose reads stay FORBIDDEN for them; every write is where it
+  was; a next of kin's contact details go to the Ops area only (`nok` empty + `nok_on_file`). Instructors with no staff role
+  are still turned away. `member_packages/member/{user}/{club}` takes Accounting staff for that one read.
+- **Club staff for a flight's replay = `FlightReplay::is_club_staff`** (owner, 2 Dec 2026: "ops staff are staff"): ToAviate
+  staff, the club's instructors / admins / super admins, and holders of its Ops area (not Accounting staff). They pass
+  `can_view_overlay` on every flight of the club (track, photos, notes, adding their own, listing and switching off share
+  links) whatever `clubs.flight_tracks` says. Changing someone else's photo or note stays instructors and admins; making a
+  share link stays the crew's. A list that offers Replay on a club's flights asks `FlightReplay::sees_every_track`.
 - **A solo still to record** (`Models\SoloToRecord`, no table): Send solo pressed, then the dual part booked in on its own. Read by
   `bookings/for_bookout` (`solo_to_record`, `can_record`), `bookings/v2/upcoming` (`solos_to_record`, after `declined`),
   `scheduler/v2/booking/{id}`, `instructor_dashboard/v2/summary` (`today[].solo_to_record`). Its v2 book-out opens set up as that solo

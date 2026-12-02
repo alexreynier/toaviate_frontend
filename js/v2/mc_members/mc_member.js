@@ -9,13 +9,14 @@
    _docs / _dialogs. Who may do what: the read's `can` (members-be.md "Who may do what").
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('McMemberController', McMemberController);
-McMemberController.$inject = ['$scope', '$rootScope', '$http', '$state', '$stateParams', '$timeout', '$q', '$window', 'McMbrData', 'McMbrModel', 'McClub', 'McFmt', 'McFleet', 'McPay', 'McPayData', 'EmailLogService', 'ToastService', 'McCreditOff', 'McMoneyData'];
-function McMemberController($scope, $rootScope, $http, $state, $stateParams, $timeout, $q, $window, McMbrData, McMbrModel, McClub, McFmt, McFleet, McPay, McPayData, EmailLogService, ToastService, McCreditOff, McMoneyData) {
-    var vm = this, M = McMbrModel, TABS = ['overview', 'docs', 'access', 'money', 'activity'];
+McMemberController.$inject = ['$scope', '$rootScope', '$http', '$state', '$stateParams', '$timeout', '$q', '$window', 'McMbrData', 'McMbrModel', 'McClub', 'McFmt', 'McFleet', 'McPay', 'McPayData', 'EmailLogService', 'ToastService', 'McCreditOff', 'McMoneyData', 'McMbrStatement', 'McMbrLogbook'];
+function McMemberController($scope, $rootScope, $http, $state, $stateParams, $timeout, $q, $window, McMbrData, McMbrModel, McClub, McFmt, McFleet, McPay, McPayData, EmailLogService, ToastService, McCreditOff, McMoneyData, McMbrStatement, McMbrLogbook) {
+    var vm = this, M = McMbrModel, TABS = ['overview', 'docs', 'access', 'money', 'activity', 'logbook'];
     var DOC_TYPES = { poids: 'poid', poid: 'poid', medicals: 'medical', medical: 'medical', licences: 'licence', licence: 'licence', differences: 'differences' };
     vm.M = M;
     vm.F = McFmt;
-    vm.club = McClub.id('ops');
+    vm.club = mbrClub(McClub);            // the Ops club, else the Accounting club (final fix 12; mc_members.js)
+    vm.area = mbrArea(McClub, vm.club);   // the hero's zone tag: Accounting for someone who holds only that area
     vm.clubTitle = String(McClub.title(vm.club) || 'your club').trim();
     McClub.load().then(function () { var t = String(McClub.title(vm.club) || '').trim(); if (t) { vm.clubTitle = t; } });
     vm.mid = +$stateParams.member_id || 0;
@@ -60,6 +61,9 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
             vm.first = M.first(vm.m);
             vm.temp = !!vm.m.temporary;
             vm.can = d.can || {};
+            /* final fix 12 (2 Dec 2026): Accounting staff with no Ops role read the head, Overview, Money and Logbook only
+               (the server answers can.ops false; their Aircraft / Flying & training / Documents reads are FORBIDDEN) */
+            vm.opsArea = vm.can.ops !== false;
             vm.ro = !vm.can.write || !vm.can.edit_row;
             vm.lock = vm.can.write && !vm.can.edit_row;     // a club super admin's row, seen by someone who is not one
             build();
@@ -95,6 +99,7 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
         vm.why = whyOf();
         vm.noPay = noPay();
         vm.nok = (d.nok || []).map(function (k) { return { name: k.name, phone: k.phone, line: [k.relationship, k.phone, k.email].filter(Boolean).join(' · ') }; });
+        vm.nokHeld = !vm.nok.length && +d.nok_on_file > 0;   // on file, kept from Accounting-only staff (the server sends no contact details)
         // mail3, 24 Nov 2026: the mail service could not deliver to the address in the head ("possibly incorrect"). Only the
         // member changes or confirms it (My Account); the club is told, quietly, so it can mention it
         vm.doubt = d.email_doubt && !vm.temp ? (d.email_doubt.kind === 'refused'
@@ -113,15 +118,21 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
                 x.sub = i.state === 'ok' ? (vm.tier ? vm.tier.name : 'Membership') + (i.ends && !M.farEnd(i.ends) ? ' · to ' + McFmt.date(i.ends) : ' · no end date') : i.state === 'ended' ? 'Ended ' + McFmt.date(vm.m.membership_ends) : 'Needs an end date';
                 x.act = 'membership';
             } else if (i.k === 'licence' || i.k === 'medical') {
+                /* "yours to check" / "You asked" only to whoever checks documents (the Admin area); Ops and Accounting staff read it
+                   about the club (final fix 12) */
                 x.sub = i.state === 'verified' ? 'Checked by your club' + (i.checked_by && i.checked_by.name ? ' · ' + i.checked_by.name : '')
-                    : i.state === 'check' ? 'Uploaded · yours to check' : i.state === 'asked' ? 'You asked ' + f + ' to fix it · waiting for ' + f : 'Not uploaded yet · waiting for ' + f;
+                    : i.state === 'check' ? 'Uploaded · ' + (vm.can.documents ? 'yours to check' : 'for an admin to check')
+                    : i.state === 'asked' ? (vm.can.documents ? 'You asked ' : 'The club asked ') + f + ' to fix it · waiting for ' + f : 'Not uploaded yet · waiting for ' + f;
                 x.act = 'docs';
+                x.go = !!vm.can.documents;      // the Documents tab is the Admin area's: no way in, no chevron (final fix 12)
             } else if (i.k === 'nok') {
                 x.sub = i.done ? 'On file' : 'Not given yet · waiting for ' + f; x.act = 'nok';
             } else if (i.k === 'pay') {
                 x.sub = i.state === 'dd' ? 'Direct debit on file' : i.state === 'card' ? 'Card on file' : i.state === 'dd_failed' ? 'The last payment failed' : 'None on file · waiting for ' + f;
                 x.act = 'money';
             }
+            if (x.act === 'membership') { x.go = !vm.ro; }
+            if (x.go === undefined) { x.go = true; }
             x.cls = x.done ? 'ta-ck--done' : x.bad ? 'ta-ck--bad' : x.mine ? 'ta-ck--part' : '';
             x.ic = x.done ? 'fa-check' : x.bad ? 'fa-exclamation' : x.mine ? 'fa-eye' : 'fa-check';
             return x;
@@ -171,9 +182,15 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
     }
 
     /* ── tabs ── */
-    vm.tabs = [['overview', 'fa-th-large', 'Overview'], ['docs', 'fa-file-alt', 'Documents'], ['access', 'fa-plane', 'Aircraft'], ['money', 'fa-pound-sign', 'Money'], ['activity', 'fa-graduation-cap', 'Flying & training']];
+    vm.tabs = [['overview', 'fa-th-large', 'Overview'], ['docs', 'fa-file-alt', 'Documents'], ['access', 'fa-plane', 'Aircraft'], ['money', 'fa-pound-sign', 'Money'], ['activity', 'fa-graduation-cap', 'Flying & training'], ['logbook', 'fa-book-open', 'Logbook']];
     vm.tabN = function (k) { return k === 'docs' ? (vm.docsD && vm.docsD.counts ? +vm.docsD.counts.to_check || 0 : 0) : k === 'money' ? (vm.dueN || 0) : 0; };
-    vm.tabShown = function (k) { return k !== 'docs' || !!vm.can.documents; };
+    /* Documents = the Admin area (can.documents); Aircraft and Flying & training = the Ops area (can.ops: false for Accounting
+       staff with no Ops role, final fix 12). Overview, Money and Logbook are every reader's. */
+    vm.tabShown = function (k) {
+        if (k === 'docs') { return !!vm.can.documents; }
+        if (k === 'access' || k === 'activity') { return vm.opsArea !== false; }
+        return true;
+    };
     vm.setTab = function (k, focus) {
         vm.tab = k; vm.confirm = null;
         if (focus) { vm.docFocus = focus; }
@@ -182,16 +199,18 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
     };
     function ensureTab() {
         if (!vm.d) { return; }
-        if (vm.tab === 'docs' && !vm.can.documents) { vm.tab = 'overview'; }
+        /* a tab this person does not have (a deep link, an old bookmark): Overview, quietly, and the address says so */
+        if (!vm.tabShown(vm.tab)) { vm.tab = 'overview'; sync(); }
         if (vm.tab === 'access' && !vm.acD) { loadAircraft(); }
         if (vm.tab === 'money') { if (!vm.moneyD) { loadMoney(vm.invF); } loadMoneyExtras(); }
         if (vm.tab === 'activity' && !vm.trD) { loadTraining(); }
+        if (vm.tab === 'logbook') { vm.lb.ensure(); }   // final fix 11: the member's logbook, read only (mc_member_logbook.js)
         if (vm.tab === 'overview' && !vm.temp && !vm.em) { loadEmails(); }
     }
 
     /* ── the "before they can book" rail ── */
     vm.ck = function (i) {
-        if (i.act === 'docs') { vm.setTab('docs', i.k); return; }
+        if (i.act === 'docs') { if (vm.tabShown('docs')) { vm.setTab('docs', i.k); } return; }
         if (i.act === 'money') { vm.setTab('money'); return; }
         if (i.act === 'membership') { if (!vm.ro) { vm.openDlg(vm.m.membership_ends ? 'tier' : 'dates'); } return; }
         if (i.act === 'nok') { ToastService.warning('Only ' + vm.first + ' can add a next of kin', 'In My Account → Profile. Remind them with the button below.'); }
@@ -717,6 +736,8 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
         }, function () { ToastService.error('Not downloaded', 'This invoice could not be opened.'); });
     }
     vm.openInAccounting = function (i) { $state.go('dashboard.manage_club.invoices', { q: i.number }); };
+    /* final fix 11 (1 Dec 2026): the Money tab's second view, "Invoices and payments" (vm.st; js/v2/mc_members/mc_member_statement.js) */
+    McMbrStatement.mount(vm, $scope);
     vm.take = function (ids) {
         McPay.take({ club_id: vm.club, user_id: vm.m.user_id, invoices: ids || undefined, name: vm.m._name,
             onDone: function () { vm.moneyD = null; loadMoney(vm.invF); load(true); } });
@@ -792,6 +813,8 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
         $state.go('dashboard.manage_user.student_records', p);
     };
     vm.toFile = function () { $state.go('dashboard.manage_club.records_to_file'); };
+    /* final fix 11 (1 Dec 2026): the Logbook tab (vm.lb; js/v2/mc_members/mc_member_logbook.js), read only */
+    McMbrLogbook.mount(vm, $scope);
     vm.book = function () { $state.go('dashboard.bookings'); };
 
     /* ═════════ the Documents tab's data (McMemberDocsController reads vm.docsD and calls vm.reloadDocs) ═════════ */

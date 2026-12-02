@@ -139,6 +139,7 @@ module.exports = function (grunt) {
                     'css/v2/mc-instructors.css',
                     // mc · members · Members, joining, invite, import, temporary members (Ops)
                     'css/v2/mc-members.css',
+                    'css/v2/mc-member-logbook.css',   // final fix 11 · Members › one member › Logbook
                     // mc · memberships_packages · Membership types (Admin)
                     'css/v2/mc-memberships.css',
                     // mc · memberships_packages · Packages (office) + My Account Packages

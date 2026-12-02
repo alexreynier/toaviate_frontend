@@ -86,7 +86,7 @@ function McFmt(McClub) {
     var SYM = { GBP: '£', EUR: '€', USD: '$' };
     var f = {
         money: money, pd: pd, ymd: ymd, today: today, addDays: addDays, addMonths: addMonths, daysFrom: daysFrom,
-        day: day, dayLong: dayLong, date: date, time: time, inDays: inDays, plural: plural, hm: hm, areaWord: areaWord, p2: p2, card: card
+        day: day, dayLong: dayLong, date: date, time: time, inDays: inDays, plural: plural, hm: hm, areaWord: areaWord, p2: p2, card: card, sym: sym
     };
     return f;
 
@@ -102,9 +102,10 @@ function McFmt(McClub) {
     function money(n, cur) {
         var x = parseFloat(n);
         if (isNaN(x)) { return ''; }
-        var sym = SYM[cur || McClub.currency()] || '';
-        return (x < 0 ? '−' : '') + sym + Math.abs(x).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return (x < 0 ? '−' : '') + sym(cur) + Math.abs(x).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
+    /* the symbol money() writes for a currency ('' for one it does not know): for a shortened figure such as "£12.4k" */
+    function sym(cur) { return SYM[cur || McClub.currency()] || ''; }
     /* 'YYYY-MM-DD[ HH:MM[:SS]]' → a local Date, never shifted (club wall-clock time) */
     function pd(s) {
         if (!s) { return null; }

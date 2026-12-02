@@ -380,7 +380,7 @@ function mchFindDirective($rootScope, $state, $stateParams, $timeout, $window, $
                 var inv = { id: 'in:invoices', k: 'in', t: num ? 'Invoice ' + q : 'Invoices matching “' + q + '”', ic: 'fa-file-invoice-dollar', area: holds('accounting') ? 'accounting' : 'ops', w: 'Look in Invoices', d: '',
                     to: { state: 'dashboard.v2.mc_invoices', params: { q: q } } };
                 if (num && (holds('accounting') || holds('ops'))) { o.push(inv); }
-                if (holds('ops') || holds('admin')) { o.push({ id: 'in:members', k: 'in', t: 'Members matching “' + q + '”', ic: 'fa-users', area: holds('ops') ? 'ops' : 'admin', d: '',
+                if (holds('ops') || holds('admin') || holds('accounting')) { o.push({ id: 'in:members', k: 'in', t: 'Members matching “' + q + '”', ic: 'fa-users', area: holds('ops') ? 'ops' : holds('admin') ? 'admin' : 'accounting', d: '',
                     w: mt != null ? 'Look through all ' + mt + ' members' : 'Look through the members', to: { state: 'dashboard.v2.mc_members', params: { q: q } } }); }
                 if (!num && holds('accounting')) { o.push(inv); }
                 if (holds('ops')) {
