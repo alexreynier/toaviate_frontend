@@ -47,10 +47,8 @@
         <!-- a 2-slot request the backend could not pair with the club slot next door (needs_double, double_free false): staff check by hand -->
         <div class="wrp__dbl-warn" ng-show="r.needs_double && r.double_free === false"><i class="fas fa-exclamation-triangle"></i> Needs two slots — only one is free</div>
         <div class="wrp__reasons"><span class="wrp__reason" ng-repeat="x in r.reasons track by $index">{{ x }}</span></div>
-        <div class="wrp__contact">
-          <span ng-show="r.user.phone"><i class="fas fa-phone-alt"></i> {{ r.user.phone }} <a ng-href="{{ vm.telHref(r.user.phone) }}">Call</a></span>
-          <span ng-show="r.user.email"><i class="fas fa-envelope"></i> {{ r.user.email }} <a ng-href="{{ vm.mailHref(r.user.email) }}">Email</a></span>
-        </div>
+        <!-- how to reach them (final fix 16): the server's MemberContact — a temporary member's real details, never a placeholder -->
+        <ta-contact contact="r.user" first="{{ vm.firstName(r.user.name) }}" size="inline"></ta-contact>
         <div class="wrp__req-notes" ng-show="r.notes">{{ r.notes }}</div>
         <div class="wrp__stamp" ng-show="r.day.status === 'contacted'"><i class="fas fa-phone-alt"></i> Contacted{{ vm.stamp(r.day) }} <a class="wrp__undo" ng-click="vm.undo(r, r.day)" no-busy-guard>Undo</a></div>
       </div>
@@ -122,10 +120,7 @@
             </span>
             <span class="wrp__muted wrp__dates-note" ng-show="vm.isLive(r) && vm.isSettled(r) && vm.otherLive(r) > 0">still waiting on {{ vm.otherLive(r) }} other day{{ vm.otherLive(r) == 1 ? '' : 's' }}</span>
           </div>
-          <div class="wrp__contact">
-            <span ng-show="r.user.phone"><i class="fas fa-phone-alt"></i> {{ r.user.phone }} <a ng-href="{{ vm.telHref(r.user.phone) }}">Call</a></span>
-            <span ng-show="r.user.email"><i class="fas fa-envelope"></i> {{ r.user.email }} <a ng-href="{{ vm.mailHref(r.user.email) }}">Email</a></span>
-          </div>
+          <ta-contact contact="r.user" first="{{ vm.firstName(r.user.name) }}" size="inline"></ta-contact>
           <div class="wrp__req-notes" ng-show="r.notes">{{ r.notes }}</div>
           <!-- contacted: who / when, with Undo; the member stays in the queue -->
           <div class="wrp__stamp wrp__req-foot" ng-show="vm.isLive(r) && vm.isContacted(r)"><i class="fas fa-phone-alt"></i> Contacted{{ vm.stamp(vm.rowDay(r)) }} <a class="wrp__undo" ng-click="vm.undo(r)" no-busy-guard>Undo</a></div>
@@ -186,10 +181,7 @@
               {{ vm.dateLabel(d.date) }}<em ng-show="d.preference !== 'any'"> · {{ vm.labelOf.pref(d.preference) }}</em><em class="wrp__chip-state">— {{ vm.labelOf.dateStatus(d) }}</em>
             </button>
           </div>
-          <div class="wrp__contact">
-            <span ng-show="r.user.phone"><i class="fas fa-phone-alt"></i> {{ r.user.phone }} <a ng-href="{{ vm.telHref(r.user.phone) }}">Call</a></span>
-            <span ng-show="r.user.email"><i class="fas fa-envelope"></i> {{ r.user.email }} <a ng-href="{{ vm.mailHref(r.user.email) }}">Email</a></span>
-          </div>
+          <ta-contact contact="r.user" first="{{ vm.firstName(r.user.name) }}" size="inline"></ta-contact>
           <div class="wrp__req-notes" ng-show="r.notes">{{ r.notes }}</div>
           <div class="wrp__pickline" ng-show="vm.rowDay(r)">
             <span>Acting on <strong>{{ vm.dateLabel(vm.rowDay(r).date) }}</strong> · <span class="wrp__pick-state" ng-class="'wrp__pick-state--' + vm.dayTone(r)">{{ vm.dayPill(r) }}</span><span ng-show="vm.isContacted(r)">{{ vm.stamp(vm.rowDay(r)) }}</span></span>

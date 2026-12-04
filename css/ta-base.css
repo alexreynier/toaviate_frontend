@@ -1217,3 +1217,66 @@ body.ta-docfull-open { overflow: hidden; }
   .ta-contact__acts--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ta-contact .ta-contact__btn { min-height: 44px; }   /* ta-base gives --sm 36px on phones: these are finger targets */
 }
+
+/* ── A person's contact card on their name, ta-person-pop (js/v2/core/person_pop.js; 4 Dec 2026, Alex) ─────────────────
+   .ta-person = the name as a button (the page's own avatar + name inside it, .ta-person__n on the name): a dotted underline says
+   there is more, the hover / open state is the brand's wash. .ta-pp = the card, put on <body> (position: fixed, placed by the
+   directive; --pp-arrow = where the arrow meets it): an initials avatar, the name and one line, then Call (Text, Copy) and
+   E-mail (Copy) as wide rows. Tokens only, so body.night-mode swaps it with the page; its own box-sizing / p / b / focus rules,
+   because it lives outside .ta-page. */
+.ta-person { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin: -3px -7px -3px -3px; padding: 3px 7px 3px 3px; border: 0; border-radius: var(--ta-r-pill); background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; transition: background 0.15s ease, box-shadow 0.15s ease; }
+.ta-person__n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline dotted var(--ta-line-2); text-decoration-thickness: 1.5px; text-underline-offset: 3px; transition: color 0.15s ease, text-decoration-color 0.15s ease; }
+.ta-person__hint { flex: none; font-size: 10px; color: var(--ta-faint); transition: color 0.15s ease; }
+.ta-person:hover, .ta-person--open { background: var(--ta-tint); }
+.ta-person--open { box-shadow: 0 0 0 1px var(--ta-brand-line); }
+.ta-person:hover .ta-person__n, .ta-person--open .ta-person__n { color: var(--ta-accent); text-decoration-color: currentColor; }
+.ta-person:hover .ta-person__hint, .ta-person--open .ta-person__hint { color: var(--ta-accent); }
+.ta-person:focus-visible { outline: 2px solid var(--ta-focus-outline); outline-offset: 2px; }
+@media (max-width: 768px) { .ta-person { min-height: 34px; } }   /* a finger target, inside a row that wraps */
+
+.ta-pp { position: fixed; top: 0; left: 0; z-index: 10045; width: 360px; max-width: calc(100vw - 24px); display: grid; background: var(--ta-paper); color: var(--ta-ink); border: 1px solid var(--ta-line); border-radius: var(--ta-r-dialog); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), var(--ta-shadow-3); font-family: var(--ta-font); font-size: 14px; font-weight: 400; line-height: 1.45; text-align: left; transform-origin: var(--pp-arrow, 50%) 0; animation: ta-pp-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards; }
+.ta-pp, .ta-pp *, .ta-pp *::before, .ta-pp *::after { box-sizing: border-box; }
+.ta-pp :where(p) { margin: 0; }
+.ta-pp :where(b, strong) { font-weight: 700; }
+.ta-pp :focus-visible { outline: 2px solid var(--ta-focus-outline); outline-offset: 2px; }
+.ta-pp--above { transform-origin: var(--pp-arrow, 50%) 100%; animation-name: ta-pp-in-up; }
+.ta-pp--out { animation: ta-pp-out 0.12s ease-in forwards; pointer-events: none; }
+@keyframes ta-pp-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
+@keyframes ta-pp-in-up { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+@keyframes ta-pp-out { to { opacity: 0; transform: scale(0.97); } }
+.ta-pp__arrow { position: absolute; top: -7px; left: var(--pp-arrow, 50%); width: 14px; height: 14px; margin-left: -7px; background: var(--ta-tint-2); border-top: 1px solid var(--ta-line); border-left: 1px solid var(--ta-line); border-top-left-radius: 3px; transform: rotate(45deg); }
+.ta-pp--above .ta-pp__arrow { top: auto; bottom: -7px; background: var(--ta-paper); border: 0; border-right: 1px solid var(--ta-line); border-bottom: 1px solid var(--ta-line); border-radius: 0 0 3px 0; }
+.ta-pp__hd { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 8px 10px 14px; border-radius: var(--ta-r-dialog) var(--ta-r-dialog) 0 0; background: linear-gradient(180deg, var(--ta-tint-2) 0%, var(--ta-paper) 100%); }
+.ta-pp__av { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ta-grad); color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 0.02em; box-shadow: 0 0 0 3px var(--ta-paper), 0 6px 14px rgba(30, 58, 95, 0.28); }
+.ta-pp__who { display: grid; gap: 1px; min-width: 0; }
+.ta-pp__n { font-size: 15.5px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; color: var(--ta-ink); overflow-wrap: anywhere; }
+.ta-pp__s { font-size: 12.5px; line-height: 1.35; color: var(--ta-muted); font-variant-numeric: tabular-nums; }
+.ta-pp__x { align-self: start; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--ta-faint); font-size: 13px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.ta-pp__x:hover { background: var(--ta-paper-3); color: var(--ta-ink-2); }
+.ta-pp__body { display: grid; gap: 4px; padding: 2px 10px 12px; }
+.ta-pp__row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ta-pp__main, .ta-pp__main:visited { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 8px 7px 6px; border-radius: var(--ta-r-tile); color: var(--ta-ink); text-decoration: none; transition: background 0.15s ease; }
+.ta-pp__main:hover, .ta-pp__main:focus { background: var(--ta-tint-2); color: var(--ta-ink); text-decoration: none; }
+.ta-pp__ic { width: 36px; height: 36px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--ta-tint); color: var(--ta-accent); font-size: 14px; transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease; }
+.ta-pp__main:hover .ta-pp__ic, .ta-pp__main:focus .ta-pp__ic { background: var(--ta-accent); color: #fff; transform: scale(1.05); }
+.ta-pp__txt { display: grid; min-width: 0; }
+.ta-pp__k { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ta-muted); line-height: 1.5; }
+.ta-pp__from { padding: 0 6px; border-radius: var(--ta-r-sm); background: var(--ta-paper-3); font-size: 10.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ta-muted); }
+.ta-pp__v { font-size: 14.5px; font-weight: 700; line-height: 1.3; color: var(--ta-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ta-pp__act, .ta-pp__act:visited { flex: none; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--ta-line); border-radius: 10px; background: var(--ta-paper); color: var(--ta-accent); font-size: 13px; text-decoration: none; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.ta-pp__act:hover, .ta-pp__act:focus { background: var(--ta-tint-2); border-color: var(--ta-brand-line); color: var(--ta-accent); text-decoration: none; }
+.ta-pp__act--done, .ta-pp__act--done:hover, .ta-pp__act--done:focus { background: var(--ta-good-wash); border-color: var(--ta-good-line); color: var(--ta-good); }
+.ta-pp__line { display: flex; align-items: flex-start; gap: 8px; margin: 2px 6px 0; font-size: 12.5px; line-height: 1.4; color: var(--ta-muted); }
+.ta-pp__line > i { flex: none; margin-top: 2px; color: var(--ta-faint); }
+.ta-pp__line--warn { color: var(--ta-warn-ink); font-weight: 600; }
+.ta-pp__line--warn > i { color: var(--ta-warn); }
+.ta-pp__line--none { margin: 2px 0 0; padding: 10px 12px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); }
+.ta-pp__copied { display: flex; align-items: center; gap: 7px; padding: 8px 14px; border-top: 1px solid var(--ta-good-line); border-radius: 0 0 var(--ta-r-dialog) var(--ta-r-dialog); background: var(--ta-good-wash); color: var(--ta-good-ink); font-size: 12.5px; font-weight: 700; animation: ta-open 0.16s ease-out backwards; }
+.ta-pp__copied > i { color: var(--ta-good); }
+.ta-pp__copied--bad { border-top-color: var(--ta-warn-line); background: var(--ta-warn-wash); color: var(--ta-warn-ink); }
+@media (max-width: 768px) {
+  .ta-pp__main { min-height: 52px; }
+  .ta-pp__act { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
+  .ta-pp__x { width: 40px; height: 40px; margin: -4px -2px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ta-pp, .ta-pp--out, .ta-pp__copied { animation: none; } .ta-pp__main:hover .ta-pp__ic { transform: none; } }

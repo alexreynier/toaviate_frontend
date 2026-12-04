@@ -147,6 +147,9 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         VALIDATION_ERROR: 1, NO_PRIMARY: 1, ALREADY_ON_ACCOUNT: 1, CASE_CLOSED: 1,
         ALREADY_APPROVED: 1, COMPLETION_FAILED: 1,
         CANNOT_REACTIVATE: 1, NOT_REACTIVATED: 1,   // mail4: "This address is right" (account_emails/{id}/is_right) — v2 Profile / Security say it in the line
+        // a new mobile number's 6-digit code (final fix 20, 4 Dec 2026: POST my_account/v2/phone_change/start | confirm | resend | cancel —
+        // not a V2_URL): the v2 Profile's code dialog and Contact card say each (WRONG_CODE, EXPIRED, TOO_MANY_ATTEMPTS, SEND_FAILED are above)
+        NOTHING_PENDING: 1, TOO_MANY_REQUESTS: 1, NO_NUMBER: 1, ALREADY_CONFIRMED: 1, NOT_MOBILE: 1,
         // Track data (FRONTEND_TRACK_DATA_GUIDE.md): reconciliation Apply + admin link tools
         // render these inline / as their own toasts.
         NOTHING_TO_APPLY: 1, BAD_FIELDS: 1, NO_TRACK: 1, UNAVAILABLE: 1, BAD_DECISION: 1,

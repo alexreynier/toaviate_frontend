@@ -39,7 +39,7 @@
     <div class="mct-cmp__c"><span>What happens</span><b>
       <span ng-if="r.state === 'in'">Flight <span class="ta-ref">#{{ r.applied_pls_id }}</span> {{ r._ot ? (r.applied_training_record_id ? 'has its student, instructor and record' : 'has its student and instructor') : 'was made from this row' }}</span>
       <span ng-if="r.state !== 'in' && r._ot">The workbook’s people{{ r.record_plan === 'record' ? ' and record go' : ' go' }} onto flight <span class="ta-ref">#{{ r._pls }}</span>. The tracker’s times and recording are kept.</span>
-      <span ng-if="r.state !== 'in' && !r._ot">{{ r._look.indexOf('unknown_aircraft') > -1 ? 'Nothing, until the aircraft is in the fleet' : 'A new flight is made from this row, with these times' }}</span></b></div>
+      <span ng-if="r.state !== 'in' && !r._ot">{{ r._look.indexOf('unknown_aircraft') > -1 ? 'Nothing, until the aircraft is added (to the fleet, or for training records only)' : 'A new flight is made from this row, with these times' }}</span></b></div>
   </div>
 </div>
 
@@ -50,6 +50,32 @@
   <label class="ta-check"><input type="checkbox" ng-model="vm.fix.all" no-busy-guard><span>Use them for every row that says “{{ vm.fix.kind === 'student' ? (r.first_name + ' ' + r.last_name) : r.instructor_name }}”</span></label>
   <button type="button" class="ta-link mct-res__new" ng-if="vm.fix.kind === 'student'" ng-click="vm.fixNew(r)" no-busy-guard><i class="fas fa-user-plus"></i>They are not a member: add them as a temporary member</button>
 </div>
+
+<!-- an aircraft for training records only (owner, 4 Dec 2026): never in the fleet; every row that names it is checked again.
+     "super-smooth entry, path of least resistance": it opens on what the UK register says (type and engines filled in), the
+     Add button has the focus and Enter adds; the fields only show when it isn't on the register or on "Change" -->
+<form class="mct-res" data-slot="recac" ng-if="vm.rec.id === r.id" ng-submit="vm.recGo()" novalidate>
+  <div class="mct-res__hd"><b>Add {{ vm.rec.reg }} for training records only</b><small>Not added to the fleet: it can’t be booked, and needs no documents, engines or maintenance. The rows that name it can then go in with their training records.</small></div>
+  <div class="mct-rec__look" ng-if="vm.rec.looking"><i class="fas fa-spinner fa-spin"></i>Looking {{ vm.rec.reg }} up on the register…</div>
+  <div class="mct-rec__card" ng-if="vm.rec.card" data-e2e="mct-rec-card">
+    <span class="mct-rec__ic"><i class="fas fa-plane"></i></span>
+    <div class="mct-rec__t"><b>{{ vm.rec.card.title || vm.rec.reg }}<span ng-if="vm.rec.card.type_name"> · {{ vm.rec.card.type_name }}</span></b><small>{{ vm.rec.type || 'No ICAO type' }} · {{ vm.rec.engines === 2 ? 'two engines' : 'one engine' }}<span ng-if="vm.rec.card.year_built"> · built {{ vm.rec.card.year_built }}</span></small></div>
+    <span class="ta-pill ta-pill--good"><i class="fas fa-check"></i>On the UK register</span>
+  </div>
+  <div class="ta-note ta-note--warn" ng-if="!vm.rec.looking && !vm.rec.card"><i class="fas fa-search"></i><div><b>{{ vm.rec.reg }} isn’t on the UK register we hold.</b> It may be a foreign aircraft, or no longer registered. Add the type if you know it; it can go in without.</div></div>
+  <button type="button" class="ta-link mct-rec__chg" ng-if="vm.rec.card && !vm.rec.change" ng-click="vm.rec.change = true" no-busy-guard><i class="fas fa-pen"></i>Change the type or engines</button>
+  <div class="mct-mvgrid" ng-if="vm.rec.change">
+    <div class="ta-field" ng-class="{'ta-field--error': vm.rec.err}"><label class="ta-label" for="mct-rec-type">Type <small>(if you know it)</small></label><input class="ta-input" id="mct-rec-type" ng-model="vm.rec.type" placeholder="e.g. P28A" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <div class="ta-field"><span class="ta-label">Engines</span>
+      <div class="ta-seg ta-seg--row" role="radiogroup" aria-label="Engines">
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.rec.engines === 1}" ng-click="vm.rec.engines = 1" role="radio" aria-checked="{{ vm.rec.engines === 1 }}" no-busy-guard>One</button>
+        <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.rec.engines === 2}" ng-click="vm.rec.engines = 2" role="radio" aria-checked="{{ vm.rec.engines === 2 }}" no-busy-guard>Two</button>
+      </div>
+    </div>
+  </div>
+  <span class="ta-field__msg" ng-if="vm.rec.err">{{ vm.rec.err }}</span>
+  <div class="mct-res__btns"><button type="submit" class="ta-btn ta-btn--primary" id="mct-rec-go" ng-disabled="vm.rec.busy"><i class="fas" ng-class="vm.rec.busy ? 'fa-spinner fa-spin' : 'fa-check'"></i>Add it for training records</button><button type="button" class="ta-btn" ng-click="vm.recOpen(null)" ng-disabled="vm.rec.busy" no-busy-guard>Cancel</button></div>
+</form>
 
 <!-- change what the row says (only this import's copy; the workbook file is not touched) -->
 <div class="mct-res" data-slot="rowedit" ng-if="vm.edit.id === r.id">
@@ -77,7 +103,8 @@
     <button type="button" class="ta-btn" ng-if="r._look.indexOf('time_review') > -1" ng-click="vm.fresh(r)" ng-disabled="r._busy"><i class="fas fa-plus"></i>It is another flight: make a new one</button>
     <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('student_unresolved') > -1 && vm.fix.id !== r.id" ng-click="vm.fixOpen(r, 'student')" no-busy-guard><i class="fas fa-user-tag"></i>Find the student</button>
     <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('instructor_unresolved') > -1 && vm.fix.id !== r.id" ng-click="vm.fixOpen(r, 'instructor')" no-busy-guard><i class="fas fa-user-tie"></i>Find the instructor</button>
-    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('unknown_aircraft') > -1" ng-click="vm.addPlane()" no-busy-guard><i class="fas fa-plane"></i>Add {{ r.registration }} to the fleet</button>
+    <button type="button" class="ta-btn ta-btn--primary" ng-if="r._look.indexOf('unknown_aircraft') > -1 && vm.rec.id !== r.id" ng-click="vm.recOpen(r)" no-busy-guard><i class="fas fa-plane"></i>Add {{ r.registration }} for training records only</button>
+    <button type="button" class="ta-btn" ng-if="r._look.indexOf('unknown_aircraft') > -1" ng-click="vm.addPlane()" no-busy-guard><i class="fas fa-plane-departure"></i>Add it to the fleet</button>
     <button type="button" class="ta-btn ta-btn--primary" ng-if="r.state === 'ready'" ng-click="vm.apply(r)"><i class="fas fa-check"></i>{{ r._split && r._split.partner_row_id ? 'Put both rows in' : 'Put this row in' }}</button>
     <button type="button" class="ta-btn" ng-if="r._ot && r._look.indexOf('time_review') < 0 && !r._split" ng-click="vm.fresh(r)" ng-disabled="r._busy"><i class="fas fa-unlink"></i>Not this flight: make a new one</button>
     <button type="button" class="ta-btn" ng-if="r._split" ng-click="vm.unsplit(r)" ng-disabled="r._busy"><i class="fas fa-unlink"></i>They are two separate flights</button>

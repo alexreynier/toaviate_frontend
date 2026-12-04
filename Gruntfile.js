@@ -33,6 +33,10 @@ module.exports = function (grunt) {
               // includes files within path and its sub-directories
               {expand: true, src: [ 'views/**', 'js/directives/*.html', 'js/app.js', 'images/**', 'css/**', 'favicon/**', 'index.html', 'libs/img/**', '.htaccess', 'share.php'], dest: 'dist/'},
 
+              // the phone field's number checker: intl-tel-input fetches it by this address after the page has loaded
+              // (utilsScript in js/app.js). Without it every phone number is refused (4 Dec 2026).
+              {expand: true, src: [ 'libs/js/phone_utils.js'], dest: 'dist/'},
+
               {expand: true, flatten: true, src: [ 'libs/css/fonts/**'], dest: 'dist/css/fonts'},
               {expand: true, flatten: true, src: [ 'libs/css/webfonts/**'], dest: 'dist/css/webfonts'},
               {expand: true, flatten: true, src: [ 'libs/css/images/**'], dest: 'dist/css/images'},

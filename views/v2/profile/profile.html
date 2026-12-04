@@ -127,8 +127,24 @@
                 <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-phone-alt"></i></span><div class="ta-card__ttl"><h3>Contact</h3><p>How your clubs reach you</p></div></div>
                 <dl class="ta-facts">
                     <div class="ta-fact pro-span"><dt>Email</dt><dd>{{ vm.user.email }}</dd></div>
-                    <div class="ta-fact pro-span"><dt>Mobile number</dt><dd ng-if="vm.user.phone_number">{{ vm.user.phone_number }}</dd><dd ng-if="!vm.user.phone_number"><span class="pro-none">Not added</span></dd></div>
+                    <div class="ta-fact pro-span"><dt>Mobile number</dt><dd ng-if="vm.user.phone_number"><span class="pro-phone">{{ vm.user.phone_number }}</span>
+                        <!-- confirmed with a code texted to it, or not (final fix 20, owner 4 Dec 2026): only here, never on staff screens -->
+                        <span class="ta-pill ta-pill--good" ng-if="vm.phoneNow.has_number && vm.phoneNow.confirmed" title="Confirmed with a code texted to it"><i class="fas fa-check"></i>Confirmed</span>
+                        <span class="ta-pill ta-pill--muted" ng-if="vm.phoneNow.has_number && !vm.phoneNow.confirmed">Not confirmed</span></dd>
+                        <dd ng-if="!vm.user.phone_number"><span class="pro-none">Not added</span></dd></div>
                 </dl>
+                <div class="pro-phconf" ng-if="vm.phoneNow.has_number && !vm.phoneNow.confirmed && !vm.pending">
+                    <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.phoneNow.mobile" ng-click="vm.pcStart()" ng-disabled="vm.startBusy"><i class="fas fa-mobile-alt"></i>Confirm this number</button>
+                    <p class="pro-phconf__line" ng-if="!vm.phoneNow.mobile"><i class="fas fa-info-circle"></i><span>Only mobile numbers can be confirmed with a text, so this number stays not confirmed.</span></p>
+                </div>
+                <!-- a new number waiting for the 6-digit code texted to it (final fix 20, 4 Dec 2026): the number above stays until the code is entered -->
+                <div class="ta-note pro-pending" ng-if="vm.pending" role="status"><i class="fas fa-mobile-alt"></i>
+                    <div><span ng-if="!vm.pending.same_as_current">Waiting for you to confirm <b class="ta-nowrap">{{ vm.pending.to_masked }}</b>. {{ vm.user.phone_number ? 'Your current number stays until you enter the code we texted.' : 'It is saved once you enter the code we texted.' }}</span>
+                        <span ng-if="vm.pending.same_as_current">Waiting for the code we texted to <b class="ta-nowrap">{{ vm.pending.to_masked }}</b>. Your number shows as confirmed once you enter it.</span>
+                        <div class="pro-pending__acts">
+                            <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.pcFromCard()" no-busy-guard><i class="fas fa-key"></i>Enter the code</button>
+                            <button type="button" class="ta-btn ta-btn--sm ta-btn--quiet" ng-click="vm.pcCancel()" ng-disabled="vm.pendingBusy"><i class="fas fa-times"></i>{{ vm.pending.same_as_current ? 'Not now' : 'Cancel the change' }}</button>
+                        </div></div></div>
                 <!-- "possibly incorrect" (mail3, 24 Nov 2026): the mail service could not deliver to your address -->
                 <div class="ta-note pro-doubt" ng-class="vm.doubt.err ? 'ta-note--warn' : 'ta-note--info'" ng-if="vm.doubt" role="status"><i class="fas" ng-class="vm.doubt.err ? 'fa-exclamation-circle' : 'fa-envelope'"></i>
                     <div><span>{{ vm.doubt.text }}</span>
@@ -277,6 +293,44 @@
         <div class="ta-dlg__ft">
             <button type="button" class="ta-btn" ng-click="vm.close()" ng-disabled="vm.saving" no-busy-guard>Cancel</button><span class="ta-sp"></span>
             <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="vm.saving"><i class="fas" ng-class="vm.saving ? 'fa-circle-notch fa-spin' : 'fa-key'"></i>{{ vm.saving ? 'Changing…' : 'Change password' }}</button>
+        </div>
+    </form>
+</div>
+
+<!-- a new mobile number and the 6-digit code texted to it (final fix 20, 4 Dec 2026; ProfilePhoneV2 → my_account/v2/phone_change). Close keeps the change: the Contact card offers the code again -->
+<div class="ta-dlg-scrim pro-scrim" ng-if="vm.dlg === 'phone_code' && vm.pc" ng-click="vm.scrim($event)" ta-esc="vm.close()">
+    <form class="ta-dlg pro-pc" role="dialog" aria-modal="true" aria-labelledby="pro-pc-t" aria-describedby="pro-pc-s" ng-submit="vm.pcConfirm()" novalidate ta-dlg-trap>
+        <div class="ta-dlg__hd">
+            <div class="ta-dlg__grab"></div>
+            <button type="button" class="ta-dlg__x" ng-click="vm.close()" ng-disabled="vm.pc.busy" aria-label="Close" no-busy-guard>×</button>
+            <div class="ta-dlg__eyebrow"><i class="fas fa-mobile-alt"></i>Mobile number</div>
+            <div class="ta-dlg__title" id="pro-pc-t">{{ vm.pc.same ? 'Confirm your mobile number' : 'Confirm your new mobile number' }}</div>
+            <div class="ta-dlg__sub" id="pro-pc-s" ng-if="vm.pc.state !== 'unsent'">We texted a 6-digit code to <b class="ta-nowrap">{{ vm.pc.to }}</b>.</div>
+            <div class="ta-dlg__sub" id="pro-pc-s" ng-if="vm.pc.state === 'unsent'">To confirm <b class="ta-nowrap">{{ vm.pc.to }}</b>, we text it a 6-digit code.</div>
+        </div>
+        <div class="ta-dlg__body">
+            <div class="ta-note ta-note--good" ng-if="vm.pc.saved" role="status"><i class="fas fa-check-circle"></i><div>Your other details are saved. Your new number is saved once you enter the code.</div></div>
+            <div class="ta-note ta-note--info" ng-if="vm.pc.state === 'before'" role="status"><i class="fas fa-comment-dots"></i><div>We texted you a code a moment ago. Enter that one.</div></div>
+            <div class="ta-note ta-note--info" ng-if="vm.pc.state === 'resent'" role="status"><i class="fas fa-paper-plane"></i><div>A new code is on its way. The code before it no longer works.</div></div>
+            <div class="ta-note ta-note--warn" ng-if="vm.pc.state === 'unsent'" role="alert"><i class="fas fa-exclamation-circle"></i><div>We couldn't text the code just now.<span ng-if="vm.pc.why"> {{ vm.pc.why }}</span></div></div>
+            <div class="ta-note ta-note--warn" ng-if="vm.pc.state === 'expired'" role="status"><i class="fas fa-hourglass-end"></i><div>That code has run out: a code works for 10 minutes. Send a new code.</div></div>
+            <div class="ta-note ta-note--warn" ng-if="vm.pc.state === 'locked'" role="status"><i class="fas fa-lock"></i><div>That code had too many wrong tries. Send a new code to try again.</div></div>
+            <div class="ta-field" ng-class="{'ta-field--error': vm.pc.err}">
+                <label class="ta-label" for="pro-code">The code from the text</label>
+                <input class="ta-input pro-code" type="text" id="pro-code" ng-model="vm.pc.code" ng-change="vm.pcTyped()" ng-disabled="vm.pc.busy" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="••••••" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="pro-code-msg">
+                <span class="ta-field__msg" id="pro-code-msg" ng-if="vm.pc.err" role="alert">{{ vm.pc.err }}</span>
+                <span class="ta-hint" id="pro-code-msg" ng-if="!vm.pc.err">{{ vm.pc.same ? 'Your number shows as confirmed once you enter it.' : (vm.user.phone_number ? 'Until you enter it, your clubs still see ' + vm.user.phone_number + '.' : 'Your new number is saved once you enter it.') }}</span>
+            </div>
+            <div class="pro-pc__more">
+                <span class="ta-hint" ng-if="vm.pc.wait > 0">Send a new code in {{ vm.pc.wait }}s</span>
+                <button type="button" class="ta-link" ng-if="!(vm.pc.wait > 0)" ng-click="vm.pcResend()" ng-disabled="vm.pc.resending || vm.pc.busy"><i class="fas fa-redo"></i>{{ vm.pc.resending ? 'Sending…' : 'Send a new code' }}</button>
+                <button type="button" class="ta-link" ng-click="vm.pcOther()" ng-disabled="vm.pc.busy || vm.pc.resending"><i class="fas fa-pen"></i>Use a different number</button>
+            </div>
+            <p class="pro-pc__said" ng-if="vm.pc.resendErr" role="alert">{{ vm.pc.resendErr }}</p>
+        </div>
+        <div class="ta-dlg__ft">
+            <button type="button" class="ta-btn" ng-click="vm.close()" ng-disabled="vm.pc.busy" no-busy-guard>Close</button><span class="ta-sp"></span>
+            <button type="submit" class="ta-btn ta-btn--primary" ng-disabled="vm.pc.busy"><i class="fas" ng-class="vm.pc.busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>{{ vm.pc.busy ? 'Checking…' : 'Confirm number' }}</button>
         </div>
     </form>
 </div>

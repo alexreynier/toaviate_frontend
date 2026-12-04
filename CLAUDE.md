@@ -338,6 +338,14 @@ rev (cache-bust) → usemin → clean. Output goes to `dist/`. See [README.md](R
 3. Environment config (API URLs, Stripe keys) lives in
    [js/services/envConfigService.js](js/services/envConfigService.js); the build swaps the
    `environment` value in the **output only**, never the source.
+4. **A file the app fetches by address at run time must be in the Gruntfile's `copy` list** (it is in no bundle).
+   `libs/js/phone_utils.js` is the phone field's number checker (`intl-tel-input`, `utilsScript` in js/app.js): the build
+   never shipped it, `.htaccess` answered its address with index.html, and the field then refused EVERY number (v2 Profile:
+   "That number doesn't look right"; classic account page, read in code only: the number is left out of the save). Copied to
+   `dist/libs/js/phone_utils.js` since 4 Dec 2026. The v2 Profile also no longer depends on it: `phoneOut(d)` in
+   js/v2/profile/profile.js is THE number that is validated and saved (no checker = the typed number with the chosen
+   country's code when it reads as a whole number; checker loaded = its answer for UK numbers, the right length for other
+   countries, whose number plans in that file are from 2016). Walks: scratch `b28/final-fix19/save.js` (24), `guard.js` (12).
 
 ---
 
@@ -1679,6 +1687,29 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   sheet there is read as club time). NOT yet: My Logbook (v2 and classic) and its exports read `PersonalLogbook::build` as kept;
   v2 My Logbook's opened flight says "Times are UTC" for every club line, which is wrong for a hand-entered one in summer. Never
   convert inside `build()` (the tab and the certificate would convert twice). Tests `SheetClockTest` (3).
+- **A new mobile number waits for its 6-digit code = `Models\PhoneChange`** (final fix 20, owner 4 Dec 2026: "when updating your
+  telephone number it doesn't ask you for confirmation / 6 digit code?"; models/phone_change.model.php, table `user_phone_changes`,
+  migration `2026_12_04_100000`; without the table everything is as before). `PUT users/{id}` asks `PhoneChange::plan()` before
+  anything is written. With the v2 key `phone_verify`: a DIFFERENT MOBILE number is not written; the rest of the body is saved, a
+  code is texted to the new number and the answer carries `phone_change {required, sent, to_masked, expires_in, resend_in,
+  attempts_remaining, same_as_current}`; a different number that is NOT a mobile (owner: "only mobiles get text messages /
+  confirmation") is written at once with `phone_number_verified = 0` (`{required: false, saved: true, confirmed: false, reason:
+  'not_mobile'}`). Without the key (classic, frozen): written as before, but a different number becomes `phone_number_verified = 0`.
+  Mobile = `PhoneChange::is_mobile`: a UK number only in the UK mobile ranges (`McExaminers::uk_mobile`, the one UK rule); another
+  country's unless the page sends `phone_kind: 'landline'` (the field's checker said fixed line; safe to trust, the result is only
+  ever an unconfirmed number). "The same number" = `PhoneChange::canon()` equal ("07…" = "+44…" = "0044…"): written directly,
+  verified state kept; NEVER by the last digits alone (another country's number with the same last ten digits is another number).
+  `GET my_account/v2/phone_change` → `{available, pending, current {has_number, confirmed, mobile}}`; `POST …/confirm {code}`
+  (WRONG_CODE + `attempts_remaining`, EXPIRED after 10 minutes, TOO_MANY_ATTEMPTS at 6, NOTHING_PENDING), `…/resend`, `…/cancel`,
+  `…/start` ("Confirm this number": the STORED unconfirmed mobile; NO_NUMBER, ALREADY_CONFIRMED, NOT_MOBILE). Texts: 45 s apart, 5 a
+  day per person, 20 a day per internet address (`signup_rate_limit('phone_change', 'user:<id>')`); the code is kept only as a salted
+  HMAC. The account's own address is e-mailed when a different number is really written (`tell_changed`: an account e-mail, no
+  club; never for a format-only change or "Confirm this number"). Page: v2 Profile only (`vm.dlg === 'phone_code'`, `vm.pc`,
+  `ProfilePhoneV2` in js/v2/profile/profile.js; the Contact card's "Confirmed" / "Not confirmed" pill, "Confirm this number",
+  "Waiting for you to confirm …"); the codes are in the write guard's `HANDLED_CODES` (`my_account/v2` is not a V2 URL). The pill is
+  the person's own Profile only, never a staff screen. On a local copy the code is read from `sms_log` (log-only rows keep the
+  text). Tests `PhoneChangeTest` (18); walk scratch `b28/final-fix20/walk.js <uid> <password> <width> <light|night> [full]` (54–57 a
+  run; fixture `fix.php make | clean`).
 - **A solo still to record** (`Models\SoloToRecord`, no table): Send solo pressed, then the dual part booked in on its own. Read by
   `bookings/for_bookout` (`solo_to_record`, `can_record`), `bookings/v2/upcoming` (`solos_to_record`, after `declined`),
   `scheduler/v2/booking/{id}`, `instructor_dashboard/v2/summary` (`today[].solo_to_record`). Its v2 book-out opens set up as that solo

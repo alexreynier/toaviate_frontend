@@ -324,8 +324,8 @@ function ProfileV2Util($timeout, $state, $window, ToastService, DesignRoutes, De
 
 /* ═══ Profile (My details → Profile) ═══ */
 app.controller('ProfileV2Controller', ProfileV2Controller);
-ProfileV2Controller.$inject = ['$rootScope', '$scope', '$q', '$state', '$window', 'UserService', 'NokService', 'PoidService', 'ToastService', 'ProfileV2Util', 'SecurityV2Doubt'];
-function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserService, NokService, PoidService, ToastService, U, Doubt) {
+ProfileV2Controller.$inject = ['$rootScope', '$scope', '$q', '$state', '$window', '$interval', 'UserService', 'NokService', 'PoidService', 'ToastService', 'ProfileV2Util', 'SecurityV2Doubt', 'ProfilePhoneV2'];
+function ProfileV2Controller($rootScope, $scope, $q, $state, $window, $interval, UserService, NokService, PoidService, ToastService, U, Doubt, Phone) {
     var vm = this;
     vm.me = $rootScope.globals.currentUser;
     vm.U = U;
@@ -338,8 +338,11 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
     vm.edit = false;
     vm.draft = null;
     vm.errs = {};
-    vm.dlg = null;              // 'confirm' | 'pw'
+    vm.dlg = null;              // 'confirm' | 'pw' | 'phone_code'
     vm.saving = false;
+    vm.pending = null;          // a new mobile number waiting for its 6-digit code (GET my_account/v2/phone_change), or null
+    vm.phoneNow = null;         // the stored number as the Contact card shows it: {has_number, confirmed, mobile} (same GET), or null
+    vm.pc = null;               // the code dialog: {to, state: sent | before | resent | unsent | expired | locked, code, err, busy, wait, …}
     vm.dobOptions = { max: U.today(), shortcuts: false, dots: false, value: '1990-01-01' };
     vm.rules = U.PW_RULES;
 
@@ -361,6 +364,13 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
     vm.pwSave = pwSave;
     vm.close = close;
     vm.scrim = function ($event) { if ($event.target === $event.currentTarget) { close(); } };
+    vm.pcTyped = pcTyped;
+    vm.pcConfirm = pcConfirm;
+    vm.pcResend = pcResend;
+    vm.pcOther = pcOther;
+    vm.pcFromCard = function () { if (vm.pending) { pcOpen(vm.pending); } };
+    vm.pcCancel = pcCancel;
+    vm.pcStart = pcStart;
     vm.goSecurity = function () { U.go('dashboard.my_account.security'); };
     vm.doubt = null;
     /* "This address is right": only you can say so; the line goes (mail3) */
@@ -380,7 +390,7 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
     U.onEscape($scope, close);
     // edit mode asks before typed changes are lost (Cancel, the tabs, the menu, back, switching design)
     var EDIT_KEYS = ['dob', 'address_line1', 'address_line2', 'address_line3', 'address_line4', 'address_locality', 'address_city', 'address_county', 'address_postcode', 'address_country', 'caa_reference_number'];
-    function editSnap(d) { return U.snap(d, EDIT_KEYS) + '|' + String((d && d.phone_number) || '').replace(/\D/g, '').slice(-9); }
+    function editSnap(d) { return U.snap(d, EDIT_KEYS) + '|' + String(phoneOut(d) || (document.getElementById('phone_number') || {}).value || '').replace(/\D/g, '').slice(-9); }
     U.guardLeave($scope, vm, function () { return vm.edit && vm.draft && (vm.newPhoto || vm.photoBusy || editSnap(vm.draft) !== vm.editSnap0); });
     load();
 
@@ -390,7 +400,8 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
         $q.all([
             UserService.GetById(vm.me.id),
             NokService.GetByUserId(vm.me.id),
-            vm.clubMember ? PoidService.GetByUserId(vm.me.id) : $q.when({ success: true, poids: [] })
+            vm.clubMember ? PoidService.GetByUserId(vm.me.id) : $q.when({ success: true, poids: [] }),
+            Phone.get()
         ]).then(function (r) {
             vm.loading = false;
             if (!r[0] || !r[0].success || !r[0].user) { vm.loadError = true; return; }
@@ -400,9 +411,19 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
             vm.doubt = r[0].email_doubt ? { id: r[0].email_doubt.address_id, email: r[0].email_doubt.address, text: Doubt.words(r[0].email_doubt), busy: false } : null;
             vm.noks = (r[1] && r[1].noks) || [];
             vm.poids = (r[2] && r[2].poids) || [];
-            vm.todoList = todos();
-            vm.openList = vm.todoList.filter(function (t) { return !t.done; });
+            setPhone(r[3]);
+            refreshTodos();
         });
+    }
+    function refreshTodos() {
+        vm.todoList = todos();
+        vm.openList = vm.todoList.filter(function (t) { return !t.done; });
+    }
+    // GET my_account/v2/phone_change → vm.pending + vm.phoneNow (nothing drawn while the server has no such thing: available false)
+    function setPhone(d) {
+        var on = !!(d && d.success && d.available);
+        vm.pending = (on && d.pending) ? angular.extend({ _at: Date.now() }, d.pending) : null;
+        vm.phoneNow = (on && d.current) ? d.current : null;
     }
 
     function addrLines(u) {
@@ -415,7 +436,11 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
     function todos() {
         var u = vm.user, list = [];
         if (!u) { return list; }
-        list.push({ k: 'phone', done: !!u.phone_number, t: 'Mobile number', s: 'Your club uses it to reach you about bookings', go: 'edit', ic: 'fa-mobile-alt', verb: 'Add' });
+        if (!u.phone_number && vm.pending) {
+            list.push({ k: 'phone', done: false, t: 'Mobile number', attnT: 'Confirm your new mobile number', s: 'Enter the code we texted to ' + vm.pending.to_masked, go: 'code', ic: 'fa-mobile-alt', verb: 'Enter the code' });
+        } else {
+            list.push({ k: 'phone', done: !!u.phone_number, t: 'Mobile number', s: 'Your club uses it to reach you about bookings', go: 'edit', ic: 'fa-mobile-alt', verb: 'Add' });
+        }
         list.push({ k: 'dob', done: !!U.day(u.dob), t: 'Date of birth', s: 'It prefills the CAA forms your club prepares', go: 'edit', ic: 'fa-birthday-cake', verb: 'Add' });
         list.push({ k: 'addr', done: !!u.address_line1, t: 'Home address', s: 'Kept on your membership record', go: 'edit', ic: 'fa-home', verb: 'Add' });
         list.push({ k: 'nok', done: vm.noks.length > 0, t: 'Emergency contact', attnT: 'No emergency contact', s: 'Someone your club can call if something happens while you\'re flying', go: 'nok', ic: 'fa-user-friends', verb: 'Add contact', tone: 'warn' });
@@ -430,6 +455,7 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
     }
     function todoGo(t) {
         if (t.go === 'edit') { startEdit(); return; }
+        if (t.go === 'code') { vm.pcFromCard(); return; }
         if (t.go === 'nok') { U.go('dashboard.my_account.nok.add'); return; }
         U.go('dashboard.my_account.poid');
     }
@@ -487,12 +513,54 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
         if ($flow) { $flow.cancel(); }
     }
 
+    // The mobile number to save. The country field (intl-tel-input) leaves the model EMPTY for any number its checker does not
+    // take, and the checker is a file of its own (libs/js/phone_utils.js, the number plans of 2016) fetched after the page:
+    // where that file did not arrive, every number was refused, a correct one included (the built site never shipped it:
+    // final fix 19, 4 Dec 2026). So a correct number never depends on it:
+    //   no checker        : the typed number is kept when it reads as a whole number, with the chosen country's code;
+    //   checker, UK number : its answer stands (it knows every UK mobile range);
+    //   checker, elsewhere : a number of the right length for its country is kept (ranges opened since 2016).
+    function phoneOut(d) {
+        var m = String((d && d.phone_number) || '').trim();
+        if (m) { return m; }
+        var el = document.getElementById('phone_number');
+        var raw = String((el && el.value) || '').trim();
+        if (!raw || /[^\d\s+().\-]/.test(raw)) { return ''; }
+        var $el = angular.element(el), country = {};
+        try { country = $el.intlTelInput('getSelectedCountryData') || {}; } catch (e1) { country = {}; }
+        if ($window.intlTelInputUtils) {
+            if (country.iso2 === 'gb') { return ''; }
+            try {
+                var out = String($el.intlTelInput('getNumber') || '');
+                return ($el.intlTelInput('getValidationError') === 0 && /^\+\d{8,15}$/.test(out)) ? out : '';
+            } catch (e2) { return ''; }
+        }
+        var abroad = /^(\+|00)/.test(raw);
+        var n = raw.replace(/\(0\)/g, '').replace(/\D/g, '');
+        if (/^00/.test(raw)) { n = n.replace(/^00/, ''); }
+        if (!abroad) {
+            var dial = String(country.dialCode || '44');
+            if (dial !== '39') { n = n.replace(/^0/, ''); }      // the leading 0 is dropped behind a country code (not in Italy)
+            n = dial + n;
+        }
+        return (n.length >= 9 && n.length <= 15) ? '+' + n : '';
+    }
+
+    // 'landline' when the field's number checker is loaded and classes the number as a fixed line, else null (no checker: say
+    // nothing). Only mobiles are texted a code (owner, 4 Dec 2026); the server decides UK numbers by itself.
+    function phoneKind() {
+        var utils = $window.intlTelInputUtils, el = document.getElementById('phone_number');
+        if (!utils || !utils.numberType || !el) { return null; }
+        try { return angular.element(el).intlTelInput('getNumberType') === utils.numberType.FIXED_LINE ? 'landline' : null; } catch (e) { return null; }
+    }
+
     function validate(d) {
         var e = {};
         // UX pass 2b: intl-tel-input leaves the model empty while the typed number is invalid — say that, not "add a number"
         var typed = String(((document.getElementById('phone_number') || {}).value) || '').trim();
-        if (!d.phone_number || !String(d.phone_number).trim()) { e.phone_number = typed ? 'That number doesn\'t look right — pick the country, then type the whole number, e.g. +44 7700 900123.' : 'Add a mobile number — your club uses it to reach you.'; }
-        else if (U.digits(d.phone_number) < 7) { e.phone_number = 'That number looks too short — include the country code, e.g. +44 7700 900123.'; }
+        var phone = phoneOut(d);
+        if (!phone) { e.phone_number = typed ? 'That number doesn\'t look right — pick the country, then type the whole number, e.g. +44 7700 900123.' : 'Add a mobile number — your club uses it to reach you.'; }
+        else if (U.digits(phone) < 7) { e.phone_number = 'That number looks too short — include the country code, e.g. +44 7700 900123.'; }
         if (d.dob && U.daysBetween(d.dob, U.today()) < 365 * 5) { e.dob = 'Check the year — that date is too recent.'; }
         return e;
     }
@@ -506,6 +574,8 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
             U.scrollToError();
             return;
         }
+        vm.phoneToSave = phoneOut(vm.draft);     // read now: the field is the source when its checker kept the model empty
+        vm.phoneKind = phoneKind();
         vm.cpw = ''; vm.cpwErr = null; vm.dlg = 'confirm';
         U.focus('pro-cur-pw', 120);
     }
@@ -516,7 +586,8 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
         var d = vm.draft;
         var p = {
             id: vm.user.id, password: vm.cpw,
-            phone_number: d.phone_number,
+            phone_number: vm.phoneToSave || d.phone_number,
+            phone_verify: true,     // final fix 20: a DIFFERENT mobile number waits for the 6-digit code texted to it (answer: phone_change)
             address_line1: d.address_line1 || '', address_line2: d.address_line2 || '', address_line3: d.address_line3 || '', address_line4: d.address_line4 || '',
             address_city: d.address_city || '', address_county: d.address_county || '', address_postcode: d.address_postcode || '',
             address_country: d.address_country || '', address_locality: d.address_locality || ''
@@ -525,20 +596,33 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
         // GET users/{id} doesn't return the CAA reference: only send it when it was shown or typed, never a blank over a stored one
         if (vm.hasCaa() || (vm.caaTouched && d.caa_reference_number)) { p.caa_reference_number = d.caa_reference_number || ''; }
         if (vm.newPhoto) { p.avatar = vm.newPhoto.path; p.update_avatar = true; }
+        if (vm.phoneKind) { p.phone_kind = vm.phoneKind; }
+        // anything besides the number in this save (said in the toast when the number waits for its code)
+        var others = !!vm.newPhoto || U.snap(d, EDIT_KEYS) !== U.snap(vm.user, EDIT_KEYS);
         vm.saving = true;
         UserService.Update(p).then(function (data) {
             vm.saving = false;
             if (data && data.success) {
+                var held = (data.phone_change && data.phone_change.required) ? data.phone_change : null;
                 vm.dlg = null; vm.cpw = '';
                 vm.edit = false; vm.draft = null; vm.newPhoto = null; vm.lookFilled = false;
-                ToastService.success('Your details are saved', 'Your clubs see the changes straight away.');
                 $window.scrollTo(0, 0);
+                if (held) {
+                    pcOpen(held);
+                    vm.pc.saved = others;    // said in the dialog, not a toast: on a phone a toast covers the sheet's buttons
+                } else if (data.phone_change && data.phone_change.reason === 'not_mobile') {
+                    ToastService.success('Your details are saved', 'Only mobile numbers are texted a code, so this number is not confirmed.');
+                } else {
+                    ToastService.success('Your details are saved', 'Your clubs see the changes straight away.');
+                }
                 load();
                 return;
             }
             var msg = data && data.message;
             if (msg === 'Password entered failed') { vm.cpwErr = 'That password isn\'t right — try again.'; vm.cpw = ''; U.focus('pro-cur-pw'); ToastService.error('Not saved', 'That password isn\'t right.'); return; }
             vm.dlg = null; vm.cpw = '';
+            // a number a text cannot go to (the server's own check): nothing was saved
+            if (data && data.error === 'VALIDATION_ERROR' && data.field === 'phone_number') { vm.errs.phone_number = U.msg(data, 'That number doesn\'t look right — include the country code, e.g. +44 7700 900123.'); ToastService.error('Not saved', vm.errs.phone_number); U.scrollToError(); return; }
             if (data && data.error === 'VALIDATION_ERROR' && /birth/i.test(msg || '')) { vm.errs.dob = 'That date of birth isn\'t a valid date.'; ToastService.error('Not saved', vm.errs.dob); U.scrollToError(); return; }
             if (data && data.error === 'INVALID_UPLOAD') { vm.errs.avatar = 'The photo didn\'t upload properly — add it again.'; vm.newPhoto = null; ToastService.error('Not saved', vm.errs.avatar); return; }
             ToastService.error('Not saved', U.msg(data, 'Your changes could not be saved — try again.'));
@@ -574,8 +658,195 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, UserServic
 
     function close() {
         if (vm.saving || !vm.dlg) { return; }
+        if (vm.dlg === 'phone_code') {
+            if (vm.pc && vm.pc.busy) { return; }
+            pcShut();
+            Phone.get().then(function (d) { if (d && d.success) { setPhone(d); refreshTodos(); } });   // the change stays open: the Contact card says so
+            return;
+        }
         vm.dlg = null; vm.cpw = ''; vm.pw = null;
     }
+
+    /* ── a new mobile number and its 6-digit code (final fix 20, owner 4 Dec 2026: "also when updating your telephone number it
+       doesn't ask you for confirmation / 6 digit code?"). The save (phone_verify) keeps a DIFFERENT number on the server
+       (Models\PhoneChange) and texts the new one a code; this dialog takes the code (POST …/confirm), sends a new one (…/resend,
+       45 s apart: the countdown) or drops the change (…/cancel). Every refusal is said in the dialog; the write guard's generic
+       toast is kept quiet (ToastService.handledInline). ── */
+    var waitTimer = null, waitUntil = 0;
+    $scope.$on('$destroy', stopWait);
+
+    // a — the PUT's phone_change, a resend's, or vm.pending (the GET's, stamped _at when it arrived)
+    function pcOpen(a) {
+        var gone = a._at ? Math.max(0, Math.floor((Date.now() - a._at) / 1000)) : 0;
+        vm.pc = { to: a.to_masked || 'your new number', same: !!a.same_as_current, state: pcState(a, gone), why: '', code: '', err: null, busy: false, resending: false, resendErr: '', wait: 0 };
+        if (vm.pc.state === 'unsent' && a.error) { vm.pc.why = U.msg(a, ''); }
+        pcWait(Math.max(0, (+a.resend_in || 0) - gone));
+        vm.dlg = 'phone_code';
+        U.focus('pro-code', 140);
+    }
+    // what the dialog says above the field
+    function pcState(a, gone) {
+        if (a.sent === false) { return a.sent_before ? 'before' : 'unsent'; }   // the PUT: no text went out now (the earlier code may still work)
+        if (a.attempts_remaining === 0) { return 'locked'; }
+        if (a.expires_in !== undefined && (+a.expires_in || 0) - (gone || 0) <= 0) { return 'expired'; }
+        return 'sent';
+    }
+    function pcShut() {
+        stopWait();
+        vm.pc = null;
+        if (vm.dlg === 'phone_code') { vm.dlg = null; }
+    }
+    function pcWait(sec) {
+        waitUntil = Date.now() + sec * 1000;
+        tick();
+        if (sec > 0 && !waitTimer) { waitTimer = $interval(tick, 1000); }
+    }
+    function tick() {
+        if (!vm.pc) { stopWait(); return; }
+        vm.pc.wait = Math.max(0, Math.ceil((waitUntil - Date.now()) / 1000));
+        if (vm.pc.wait <= 0) { stopWait(); }
+    }
+    function stopWait() { if (waitTimer) { $interval.cancel(waitTimer); waitTimer = null; } }
+
+    // digits only, six at most; the sixth digit sends it (not while the code is known to be dead: the press still can)
+    function pcTyped() {
+        var pc = vm.pc; if (!pc) { return; }
+        var d = String(pc.code || '').replace(/\D/g, '').slice(0, 6);
+        if (d !== pc.code) { pc.code = d; }
+        pc.err = null;
+        if (d.length === 6 && !pc.busy && (pc.state === 'sent' || pc.state === 'before' || pc.state === 'resent')) { pcConfirm(); }
+    }
+
+    function pcConfirm() {
+        var pc = vm.pc; if (!pc || pc.busy) { return; }
+        var code = String(pc.code || '').replace(/\D/g, '');
+        if (code.length !== 6) { pc.err = 'Enter the 6 digits from the text.'; U.focus('pro-code'); return; }
+        pc.busy = true;
+        Phone.confirm(code).then(function (d) {
+            if (vm.pc !== pc) { return; }
+            pc.busy = false;
+            if (d && d.success) {
+                pcShut();
+                vm.pending = null;
+                ToastService.success('Your mobile number is confirmed', d.changed === false ? 'It now shows as confirmed on your account.' : 'Your clubs see the new number straight away.');
+                load();
+                return;
+            }
+            var e = d && d.error;
+            if (e === 'NOTHING_PENDING') { pcGone(); return; }
+            ToastService.handledInline();
+            pc.code = '';
+            if (e === 'WRONG_CODE') {
+                var n = +d.attempts_remaining || 0;
+                pc.err = 'That code isn\'t right. You have ' + n + ' more ' + (n === 1 ? 'try' : 'tries') + '.';
+            } else if (e === 'TOO_MANY_ATTEMPTS') {
+                pc.state = 'locked'; pc.err = 'That was the last try with this code. Send a new code.';
+            } else if (e === 'EXPIRED') {
+                pc.state = 'expired'; pc.err = 'That code has run out. Send a new code.';
+            } else if (e === 'VALIDATION_ERROR') {
+                pc.err = 'Enter the 6 digits from the text.';
+            } else {
+                pc.err = U.msg(d, 'That didn\'t go through. Check your connection and try again.');
+            }
+            U.focus('pro-code');
+        });
+    }
+
+    function pcResend() {
+        var pc = vm.pc; if (!pc || pc.resending || pc.busy || pc.wait > 0) { return; }
+        pc.resending = true;
+        pc.resendErr = '';
+        Phone.resend().then(function (d) {
+            if (vm.pc !== pc) { return; }
+            pc.resending = false;
+            if (d && d.success && d.phone_change) {
+                pc.state = 'resent'; pc.why = ''; pc.err = null; pc.code = '';
+                pc.to = d.phone_change.to_masked || pc.to;
+                pcWait(+d.phone_change.resend_in || 0);
+                U.focus('pro-code');
+                return;
+            }
+            if (d && d.error === 'NOTHING_PENDING') { pcGone(); return; }
+            ToastService.handledInline();
+            pc.resendErr = U.msg(d, 'The text couldn\'t be sent just now. Try again in a moment.');
+            if (d && d.resend_in) { pcWait(+d.resend_in); }
+        });
+    }
+
+    // "Use a different number": the change is dropped and the editor opens with the cursor in the number
+    function pcOther() {
+        var pc = vm.pc; if (!pc || pc.busy) { return; }
+        pc.busy = true;
+        Phone.cancel().then(function (d) {
+            if (vm.pc !== pc) { return; }
+            pc.busy = false;
+            if (!(d && (d.success || d.error === 'NOTHING_PENDING'))) {
+                ToastService.handledInline();
+                pc.err = U.msg(d, 'That didn\'t go through. Check your connection and try again.');
+                return;
+            }
+            pcShut();
+            vm.pending = null;
+            refreshTodos();
+            startEdit();
+            U.focus('phone_number', 350);
+        });
+    }
+
+    // the Contact card's "Cancel the change"
+    function pcCancel() {
+        if (vm.pendingBusy) { return; }
+        vm.pendingBusy = true;
+        Phone.cancel().then(function (d) {
+            vm.pendingBusy = false;
+            if (d && (d.success || d.error === 'NOTHING_PENDING')) {
+                vm.pending = null;
+                refreshTodos();
+                ToastService.success('Change cancelled', vm.user && vm.user.phone_number ? 'Your mobile number stays ' + vm.user.phone_number + '.' : 'Your mobile number stays as it was.');
+                return;
+            }
+            ToastService.error('Not cancelled', U.msg(d, 'Check your connection and try again.'));
+        });
+    }
+
+    // the Contact card's "Confirm this number" (owner, 4 Dec 2026): the stored mobile, not yet confirmed, is texted a code
+    function pcStart() {
+        if (vm.startBusy) { return; }
+        vm.startBusy = true;
+        Phone.start().then(function (d) {
+            vm.startBusy = false;
+            if (d && d.success && d.phone_change) { pcOpen(d.phone_change); return; }
+            ToastService.warning('Not sent', U.msg(d, 'The code couldn\'t be sent just now. Try again in a moment.'));
+            if (d && (d.error === 'ALREADY_CONFIRMED' || d.error === 'NOT_MOBILE' || d.error === 'NO_NUMBER')) { load(); }
+        });
+    }
+
+    // the change was confirmed or dropped somewhere else (another tab)
+    function pcGone() {
+        pcShut();
+        ToastService.warning('Nothing to confirm', 'That change was already confirmed or cancelled.');
+        load();
+    }
+}
+
+
+/* ═══ ProfilePhoneV2 — a new mobile number waits for the 6-digit code texted to it (final fix 20, 4 Dec 2026). The profile
+   save (PUT users/{id} with phone_verify) opens the change; these are the rest: GET my_account/v2/phone_change → {available,
+   pending, current}, POST …/start ("Confirm this number") | …/confirm {code} | …/resend | …/cancel (Models\PhoneChange). Each answers the server's body; an HTTP failure
+   answers {success: false, status} (the global interceptor owns a 401). ═══ */
+app.factory('ProfilePhoneV2', ProfilePhoneV2);
+ProfilePhoneV2.$inject = ['$http'];
+function ProfilePhoneV2($http) {
+    var URL = '/api/v1/my_account/v2/phone_change';
+    function ok(res) { return res.data; }
+    function bad(res) { return (res && res.data && typeof res.data === 'object') ? res.data : { success: false, status: res && res.status }; }
+    return {
+        get: function () { return $http.get(URL).then(ok, bad); },
+        confirm: function (code) { return $http.post(URL + '/confirm', { code: code }).then(ok, bad); },
+        resend: function () { return $http.post(URL + '/resend', {}).then(ok, bad); },
+        start: function () { return $http.post(URL + '/start', {}).then(ok, bad); },
+        cancel: function () { return $http.post(URL + '/cancel', {}).then(ok, bad); }
+    };
 }
 
 

@@ -56,6 +56,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     var PM_SWITCH_RECENT_DAYS = 30;
     var COMING_UP_MAX = 8;
     var knownAc = {}, knownIns = {};     // aircraft by registration / instructors by id, from the v2 rows
+    var contacts = {};                   // club id + '_' + user id → how to reach a student (loadContacts, 4 Dec 2026)
 
     vm.user = $rootScope.globals.currentUser;
     vm.today = moment().format('YYYY-MM-DD');
@@ -146,8 +147,45 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
             if (!up.success && !bo.success && !td.bookings) { vm.loadFailed = true; }
             build(bo.bookouts || [], td, up.success ? (up.bookings || []) : [], up.success ? (up.solos_to_record || []) : []);
             buildGroups();
+            loadContacts();
         }, function () { vm.loading = false; vm.loadFailed = true; });
     }
+
+    /* ═══ the student's phone / e-mail on their name (owner, 4 Dec 2026: "hover over / click the name of the student ... a
+       stunning tooltip with the telephone number & email address"; a tap on phones) — ta-person-pop, js/v2/core/person_pop.js.
+       This page's own read (bookings/v2/upcoming without role) never carries anyone's contact (MyScheduleV2Test pins that), so
+       when a row here is a lesson the caller teaches, the instructor's read of the same list is asked once
+       (role=instructor: the booking's instructor or the club's staff get pilot.phone / email / email_from / email_doubt /
+       phone_from / temporary — Models\MemberContact, decision D10), and the details are kept per club and person: a row of
+       today's list, a solo to record or a booked-out lesson finds its student's details whichever booking carried them.
+       temporary is true / false only when the server sent a contact (null otherwise): that is the "sent" test. Quietly: if
+       the read fails the names stay plain text, as before. ═══ */
+    function loadContacts() {
+        var need = vm.rows.some(function (r) { return r.role === 'instructor' && r.b && r.b.pilot && r.b.pilot.id > 0; });
+        if (!need) { contacts = {}; return; }
+        D.Upcoming({ role: 'instructor', include_done_today: 1, per_page: 50 }).then(function (d) {
+            if (!d || !d.success) { return; }
+            var m = {};
+            (d.bookings || []).forEach(function (b) {
+                var p = b && b.pilot;
+                if (!p || !(+p.id > 0) || typeof p.temporary !== 'boolean') { return; }
+                m[(+b.club_id) + '_' + (+p.id)] = {
+                    phone: p.phone || '', email: p.email || '', email_from: p.email_from || null, email_doubt: p.email_doubt || null,
+                    phone_from: p.phone_from || null, temporary: !!p.temporary, student: !!p.student
+                };
+            });
+            contacts = m;
+        });
+    }
+    vm.contactOf = function (b) {
+        if (!b || !b.pilot || !(+b.pilot.id > 0)) { return null; }
+        return contacts[(+b.club_id) + '_' + (+b.pilot.id)] || null;
+    };
+    // the card's line under the name: "Your student · 08:30 in G-WACY"
+    vm.popSub = function (r) {
+        var c = vm.contactOf(r.b), b = r.b;
+        return (c && c.student ? 'Your student' : 'Flying with you') + ' · ' + D.fTime(b.start) + (b.aircraft && b.aircraft.reg ? ' in ' + b.aircraft.reg : '');
+    };
 
     function build(bookouts, td, upRows, solos) {
         var byId = {};
