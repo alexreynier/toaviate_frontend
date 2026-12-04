@@ -909,21 +909,24 @@ function McFleetAddController($scope, $state, $stateParams, $document, $timeout,
             twin: false, parts_later: false, aw: 'cofa', arc_exp: '', last_type: '', last_date: '', hours_next: '', next_date: '', ins_exp: '', charge: '', rate: '',
             radio_exp: '', noise: '', show: false, engCycles: false };
     }
-    vm.typed = function () { vm.reg = (vm.reg || '').toUpperCase(); vm.found = null; };
+    vm.typed = function () { vm.reg = (vm.reg || '').toUpperCase(); vm.found = null; vm.recOnly = null; };
     vm.find = function () {
         var r = (vm.reg || '').toUpperCase().trim();
         if (r.replace(/[^A-Z0-9]/g, '').length < 3) { vm.found = { bad: true }; return; }
-        vm.finding = true;
+        vm.finding = true; vm.recOnly = null;
         D.registration(vm.clubId, r).then(function (d) {
             vm.finding = false;
             if (!d || d.success === false) { vm.found = { bad: true, message: d && d.message }; return; }
             vm.reg = d.registration || r;
+            /* 4 Dec 2026 (owner "build 1+2"): the club has it for training records only (Training › Imports) — say what adding
+               it to the fleet does; the server hands it over when it is added (TpcImport::hand_over_records_aircraft) */
+            vm.recOnly = d.records_only || null;
             if (d.in_fleet) { vm.found = { dup: d.in_fleet }; return; }
             if (!d.register) { vm.found = { none: true }; return; }
             vm.found = { reg: d.register };
         });
     };
-    vm.clearFound = function () { vm.reg = ''; vm.found = null; };
+    vm.clearFound = function () { vm.reg = ''; vm.found = null; vm.recOnly = null; };
     vm.openDup = function () { $state.go('dashboard.v2.mc_aircraft', { plane_id: vm.found.dup.plane_id }); };
     /* the CAA register row (planes/aircraft) → what the pages read */
     function regView(R) {
@@ -1046,7 +1049,9 @@ function McFleetAddController($scope, $state, $stateParams, $document, $timeout,
                 return;
             }
             FltPage.drop(vm.clubId);
-            ToastService.success(vm.reg + ' added', f.show ? 'It is on the scheduler.' : 'It is hidden until you show it.');
+            var ho = d.records_only_handed_over;   // 4 Dec 2026: it was here for training records only
+            ToastService.success(vm.reg + ' added', (f.show ? 'It is on the scheduler.' : 'It is hidden until you show it.')
+                + (ho ? ' Its ' + McFmt.plural(+ho.flights_kept || 0, 'earlier flight') + ' stay' + ((+ho.flights_kept === 1) ? 's' : '') + ' as training history.' : ''));
             $state.go('dashboard.v2.mc_aircraft', { plane_id: d.plane_id });
         });
     };

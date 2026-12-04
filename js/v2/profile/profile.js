@@ -985,6 +985,69 @@ app.directive('proDetailsBar', ['$state', 'ToastService', 'ProfileV2Util', funct
 }]);
 
 
+/* ═══ <pro-theme> — Profile › "Light or night" (owner, 3 Dec 2026: "yes build it"; final fix 13). Light · Night · Match my
+   device, one choice per person, beside "Your runway". It SAVES AT ONCE (no Save button): NightModeService.set shows the choice
+   on this page straight away, PUTs it, and when the save fails puts back the last value the server confirmed and says so with a
+   toast (the header's sun / moon button goes through the same service, so the two always agree). Server: GET / PUT
+   my_account/v2/preferences (users.theme). While the server has no such setting the card is not drawn. ═══ */
+app.directive('proTheme', function () {
+    return { restrict: 'E', scope: {}, templateUrl: 'views/v2/profile/_theme.html', controller: 'ProThemeController', controllerAs: 'th' };
+});
+
+app.controller('ProThemeController', ProThemeController);
+ProThemeController.$inject = ['$scope', '$timeout', 'NightModeService'];
+function ProThemeController($scope, $timeout, NightModeService) {
+    var th = this;
+    var SAVED_FOR = 2600;      // ms the "Saved" tick stays
+    var tickTimer = null, saves = 0;
+
+    th.state = 'loading';      // loading | ready | failed (couldn't ask the server) | off (the server has no such setting)
+    th.status = null;          // null | saving | saved
+    th.opts = [
+        { k: 'light', t: 'Light', ic: 'fa-sun' },
+        { k: 'night', t: 'Night', ic: 'fa-moon' },
+        { k: 'auto', t: 'Match my device', ic: 'fa-adjust' }
+    ];
+    th.pref = NightModeService.pref;
+    th.night = NightModeService.showsNight;
+    th.choose = choose;
+    th.reload = load;
+    th.line = line;
+
+    load();
+    $scope.$on('$destroy', function () { $timeout.cancel(tickTimer); });
+
+    function load() {
+        th.state = 'loading';
+        NightModeService.load().then(function (d) {
+            if (!d || !d.success) { th.state = 'failed'; return; }
+            th.state = d.theme_available ? 'ready' : 'off';
+        });
+    }
+
+    function choose(k) {
+        if (th.state !== 'ready' || k === th.pref()) { return; }
+        var mine = ++saves;
+        $timeout.cancel(tickTimer);
+        th.status = 'saving';
+        NightModeService.set(k).then(function () {
+            if (mine !== saves) { return; }
+            th.status = 'saved';
+            tickTimer = $timeout(function () { if (th.status === 'saved') { th.status = null; } }, SAVED_FOR);
+        }, function () {
+            if (mine === saves) { th.status = null; }   // the service put the last saved choice back and said so in a toast
+        });
+    }
+
+    // what the choice means, in one quiet line
+    function line() {
+        var p = th.pref();
+        if (p === 'auto') { return NightModeService.showsNight() ? 'This device is dark right now, so ToAviate is too.' : 'This device is light right now, so ToAviate is too.'; }
+        if (p === 'night') { return 'Darker pages, easier on the eyes at night.'; }
+        return 'The standard look.';
+    }
+}
+
 /* ═══ <pro-runway> — Profile › "Your runway" (owner, 23 Nov 2026: "a setting available to individual users to be able to
    change the runway numbers on the loading system … he could press a switch and this be kept in his settings for all
    future logged in sessions"). ONE number per person, the runway the loader's aircraft takes off from (01-36); the far end

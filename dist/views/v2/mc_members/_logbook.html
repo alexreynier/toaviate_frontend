@@ -1,0 +1,44 @@
+<!-- one member › Logbook (final fix 11, 1 Dec 2026). McMbrLogbook (js/v2/mc_members/mc_member_logbook.js) on vm.lb; styles
+     css/v2/mc-member-logbook.css (.mbr-lb*). READ ONLY: the member's own logbook, as they see it in My Logbook. -->
+<section class="ta-list" ng-if="vm.lb.loading && !vm.lb.d" aria-label="Loading the logbook"><mc-skel n="5"></mc-skel></section>
+<div class="ta-note ta-note--bad" ng-if="vm.lb.err && !vm.lb.d"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.lb.err }}
+  <button type="button" class="ta-link" ng-click="vm.lb.reload()" no-busy-guard>Try again <i class="fas fa-redo"></i></button></div></div>
+
+<div class="mbr-lb" ng-if="vm.lb.d" ng-class="{'mbr-lb--busy': vm.lb.busy}" aria-busy="{{ vm.lb.busy ? 'true' : 'false' }}">
+  <!-- which dates, which flights -->
+  <section class="ta-card mbr-lb-what" aria-label="What is shown">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-book-open"></i></span>
+      <div class="ta-card__ttl"><h3>{{ vm.first }}’s logbook</h3>
+        <!-- final fix 12: this club by default; an admin may choose the whole logbook (vm.lb.scopes), anyone else is told it exists -->
+        <p data-e2e="mbr-lb-lead">{{ vm.lb.lead }}</p>
+        <p class="ta-hint mbr-lb-what__more" ng-if="vm.lb.adminsMay" data-e2e="mbr-lb-admins">Admins can also see {{ vm.first }}’s whole logbook.</p></div>
+      <span class="ta-spin ta-spin--dark mbr-lb-what__spin" ng-if="vm.lb.busy" aria-label="Updating"></span></div>
+    <mbr-period on-change="vm.lb.periodChanged()">{{ vm.lb.words }}</mbr-period>
+    <div class="ta-seg ta-seg--row mbr-lb-seg" ng-if="vm.lb.scopes" role="group" aria-label="Which flights">
+      <button type="button" class="ta-seg__opt" ng-repeat="s in vm.lb.scopes track by s[0]" ng-class="{'ta-seg__opt--on': vm.lb.scope === s[0]}" aria-pressed="{{ vm.lb.scope === s[0] ? 'true' : 'false' }}"
+        ng-click="vm.lb.setScope(s[0])" data-scope="{{ s[0] }}" no-busy-guard><span class="mbr-lb-seg__t">{{ s[1] }}</span><span class="mbr-lb-seg__n">{{ s[2] }}</span></button>
+    </div>
+  </section>
+
+  <!-- nothing at all · nothing at this club · nothing elsewhere -->
+  <section class="ta-card" ng-if="vm.lb.none">
+    <mc-empty icon="{{ vm.lb.noneCard.ic }}" title="{{ vm.lb.noneCard.t }}" text="{{ vm.lb.noneCard.s }}"></mc-empty>
+  </section>
+  <!-- an admin on "At {club}" for a member whose flights are all elsewhere (anyone else gets noneCard: no number from elsewhere) -->
+  <section class="ta-card" ng-if="vm.lb.noneHere">
+    <mc-empty icon="fa-plane-departure" title="No flights at {{ vm.lb.clubTitle }} yet" text="Flights flown here appear once they are booked in.">
+      <button type="button" class="ta-btn" ng-click="vm.lb.setScope('all')" data-e2e="mbr-lb-see-whole" no-busy-guard><i class="fas fa-book-open"></i>See the whole logbook ({{ vm.lb.elseWord }})</button>
+    </mc-empty>
+  </section>
+  <section class="ta-card" ng-if="vm.lb.noneElse">
+    <mc-empty icon="fa-check-circle" title="Nothing from elsewhere" text="Every flight in {{ vm.first }}’s logbook is at {{ vm.lb.clubTitle }}.">
+      <button type="button" class="ta-btn" ng-click="vm.lb.setScope('club')" no-busy-guard><i class="fas fa-arrow-right"></i>See the flights here</button>
+    </mc-empty>
+  </section>
+
+  <!-- the currency checks beside an empty state too (final fix 12: "in every scope"; worked out from the whole logbook) -->
+  <div class="mbr-lb-two mbr-lb-two--one" ng-if="(vm.lb.none || vm.lb.noneHere || vm.lb.noneElse) && vm.lb.cur" ng-include="'views/v2/mc_members/_logbook_currency.html'"></div>
+  <div class="mbr-dc" ng-if="!vm.lb.none && !vm.lb.noneHere && !vm.lb.noneElse" ng-include="'views/v2/mc_members/_logbook_figures.html'"></div>
+  <div class="mbr-dc" ng-if="!vm.lb.none && !vm.lb.noneHere && !vm.lb.noneElse && !vm.lb.nonePeriod" ng-include="'views/v2/mc_members/_logbook_breakdowns.html'"></div>
+  <div class="mbr-dc" ng-if="!vm.lb.none && !vm.lb.noneHere && !vm.lb.noneElse && !vm.lb.nonePeriod" ng-include="'views/v2/mc_members/_logbook_rows.html'"></div>
+</div>

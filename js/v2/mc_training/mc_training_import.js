@@ -484,6 +484,39 @@ function McTrnRunController($scope, $state, $stateParams, $timeout, $interval, $
     vm.fresh = function (r) { act(r, { action: 'insert' }, 'It will be made as a new flight'); };
     vm.unsplit = function (r) { act(r, { action: 'unsplit' }, 'They are two flights now'); };
     vm.addPlane = function () { $state.go('dashboard.manage_club.add_plane'); };
+    /* an aircraft for training records only (owner, 4 Dec 2026): never in the fleet, no documents or engines; every row that
+       names it is checked again (POST …/imports/{run}/records_aircraft) */
+    /* "super-smooth entry, path of least resistance" (owner, 4 Dec 2026): the panel opens on what the UK register says, with
+       the type and the engines filled in and the Add button focused (Enter adds); the fields show only off the register */
+    vm.recOpen = function (r) {
+        vm.edit = null; vm.fix = null;
+        if (!r) { vm.rec = null; return; }
+        var R = vm.rec = { id: r.id, reg: r.registration, type: '', engines: 1, busy: false, err: '', looking: true, card: null, change: false };
+        McTrnData.recordsAircraftLookup(vm.club, vm.runId, r.registration).then(function (d) {
+            if (vm.rec !== R) { return; }
+            R.looking = false;
+            if (d && d.success && d.register) { R.card = d.register; R.type = d.register.plane_type || ''; R.engines = +d.register.engines > 1 ? 2 : 1; }
+            else { R.change = true; }
+            $timeout(function () { var b = $window.document.getElementById('mct-rec-go'); if (b) { b.focus(); } }, 0);
+        });
+    };
+    vm.recGo = function () {
+        var R = vm.rec; if (!R || R.busy) { return; }
+        R.busy = true; R.err = '';
+        /* before the look-up answers, nothing is said about the type or engines: the server takes them from the register */
+        var body = { registration: R.reg };
+        if (R.card || R.change) { body.plane_type = R.type; body.engines = R.engines; }
+        McTrnData.addRecordsAircraft(vm.club, vm.runId, body).then(function (d) {
+            R.busy = false;
+            if (d && d.success) {
+                vm.rec = null;
+                ToastService.success(d.registration + ' added for training records', d.rows_checked ? McTrnHub.pl(d.rows_checked, 'row') + ' checked again' : 'Its rows were already on it.');
+                refresh(); return;
+            }
+            ToastService.handledInline();
+            R.err = (d && d.message && angular.isString(d.message)) ? d.message : R.reg + ' was not added. Try again.';
+        });
+    };
     vm.openFlight = function (r) { $state.go('dashboard.flight_replay', { flight_id: r.applied_pls_id }); };
     vm.apply = function (r) {
         var ids = [r.id]; if (r._split && r._split.partner_row_id) { ids.push(r._split.partner_row_id); }
@@ -513,7 +546,7 @@ function McTrnRunController($scope, $state, $stateParams, $timeout, $interval, $
     }
 
     /* finding a student / an instructor the workbook names */
-    vm.fixOpen = function (r, kind) { vm.edit = null; vm.fix = r ? { id: r.id, kind: kind, all: true, val: '' } : null; };
+    vm.fixOpen = function (r, kind) { vm.edit = null; vm.rec = null; vm.fix = r ? { id: r.id, kind: kind, all: true, val: '' } : null; };
     vm.findPeople = function (q) {
         return TpcImportService.People(vm.club, q).then(function (d) {
             var rows = (d && d.people) || []; vm._found = {};
@@ -531,7 +564,7 @@ function McTrnRunController($scope, $state, $stateParams, $timeout, $interval, $
 
     /* changing what the row says (only this import's copy; the workbook is not touched) */
     vm.editOpen = function (r) {
-        vm.fix = null;
+        vm.fix = null; vm.rec = null;
         if (!r) { vm.edit = null; return; }
         var nt = r.new_times || {};
         vm.edit = { id: r.id, date: r.flight_date, reg: r.registration, off: nt.brakes_off || '', on: nt.brakes_on || '', ldg: +r.landings || 0, cap: r.capacity || 'PUT', err: '' };

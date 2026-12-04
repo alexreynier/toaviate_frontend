@@ -1,7 +1,11 @@
 <!-- one member › Logbook › the flights of the period and scope, newest first, 50 at a time; a row opens in place -->
 <section class="ta-list mbr-lb-list" aria-label="Flights" ng-class="{'snazzy-pager-busy': vm.lb.paging}">
-  <div class="ta-list__tools"><div class="mbr-lb-tools">
+  <div class="ta-list__tools"><div class="mbr-lb-tools" ng-class="{'mbr-lb-tools--cert': vm.lb.canCert || vm.lb.certOwn}">
     <div class="mbr-inv__hd"><h3>Flights</h3><span class="mbr-line">{{ vm.lb.shownQ ? (vm.lb.total === 1 ? '1 match' : vm.lb.total + ' matches') : (vm.lb.total === 1 ? '1 flight' : vm.lb.total + ' flights') }}, newest first</span></div>
+    <!-- final fix 17: a club super admin of this club certifies the member's flights here (the server's can_certify) -->
+    <button type="button" class="ta-btn mbr-lb-certbtn" ng-if="vm.lb.canCert" ng-click="vm.lb.openCert()" data-e2e="mbr-lb-cert" no-busy-guard><i class="fas fa-file-signature"></i>Certified hours (PDF)</button>
+    <!-- final fix 17b: one's own page -->
+    <span class="ta-hint mbr-lb-certown" ng-if="vm.lb.certOwn" data-e2e="mbr-lb-cert-own"><i class="fas fa-user-lock" aria-hidden="true"></i> Another super admin certifies your own hours.</span>
     <label class="ta-search mbr-lb-search"><i class="fas fa-search" aria-hidden="true"></i><span class="sr-only">Search the flights</span>
       <input type="search" ng-model="vm.lb.q" ng-change="vm.lb.search()" placeholder="Registration, type, airfield or a name" autocomplete="off" data-e2e="mbr-lb-q"></label>
   </div></div>

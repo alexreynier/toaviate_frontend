@@ -409,7 +409,13 @@ once in `ta-base.css`; use them before writing page CSS. Variants that differ on
 
 ## 5. Night mode
 
-- **Switching:** `NightModeService` puts `body.night-mode` on the page.
+- **Switching:** `NightModeService` (js/v2/core/night.js) owns `body.night-mode`. Each person chooses Light, Night or Match my
+  device (the sun / moon button in the bar, or Profile › "Light or night"); the choice is saved to their account. Never add or
+  remove the class by hand.
+- **Where:** v2 pages, the v2 scheduler and the v2 sign-in pages (`NightModeService.nightPage(state)` is the one rule). Classic
+  pages always stay light. A page a customer is handed (the voucher desk's hand-over screen) is always light: `data.alwaysLight`.
+- **Text on a fill at night:** white goes on `#2563eb` or darker, never on `#3b82f6`. A page's own text colour is `--ta-accent`,
+  never `--ta-brand-2`.
 - **Tokens:** they swap in one block, so component CSS that uses tokens needs no night rules of its own.
 - **Exceptions:** the fixed colours in 2.2 stay as they are, gradients keep the brand colours, and the page root sets
   `color-scheme: dark` so native controls and scrollbars follow.

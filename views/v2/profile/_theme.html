@@ -1,0 +1,26 @@
+<!-- v2 · My details → Profile → "Light or night" (owner, 3 Dec 2026; final fix 13): Light · Night · Match my device, one choice per
+     person. <pro-theme> (js/v2/profile/profile.js, ProThemeController as th) · NightModeService (js/v2/core/night.js) · styles .pro-thm*
+     (css/v2/profile.css). Saves at once (PUT my_account/v2/preferences {theme}); a failed save is put back and toasted by the service.
+     Hidden while the server says the setting is not there. -->
+<section class="ta-card pro-thm" ng-if="th.state !== 'off'" aria-labelledby="pro-thm-t" data-e2e="pro-thm">
+    <div class="ta-card__hd">
+        <span class="ta-card__icon"><i class="fas" ng-class="th.night() ? 'fa-moon' : 'fa-sun'"></i></span>
+        <div class="ta-card__ttl"><h3 id="pro-thm-t">Light or night</h3><p>How ToAviate looks for you, on any device you sign in on</p></div>
+    </div>
+
+    <div class="ta-seg pro-thm__seg" role="radiogroup" aria-labelledby="pro-thm-t" aria-describedby="pro-thm-msg">
+        <button type="button" class="ta-seg__opt" ng-repeat="o in th.opts track by o.k" ng-class="{'ta-seg__opt--on': th.pref() === o.k}"
+                role="radio" aria-checked="{{ th.pref() === o.k }}" ng-click="th.choose(o.k)" ng-disabled="th.state !== 'ready'"
+                data-e2e="pro-thm-{{ o.k }}" no-busy-guard><i class="fas" ng-class="o.ic" aria-hidden="true"></i>{{ o.t }}</button>
+    </div>
+
+    <!-- one line: saving / saved, else what the choice means here (its height is kept, so nothing moves) -->
+    <p class="pro-thm__msg" id="pro-thm-msg" aria-live="polite" data-e2e="pro-thm-msg">
+        <span class="pro-thm__msg-bad" ng-show="th.state === 'failed'"><i class="fas fa-plug"></i>We couldn't check this setting. <button type="button" class="ta-link" ng-click="th.reload()" no-busy-guard>Try again</button></span>
+        <span ng-show="th.state !== 'failed' && th.status === 'saving'"><span class="ta-spin ta-spin--dark"></span>Saving…</span>
+        <span class="pro-thm__msg-good" ng-show="th.state !== 'failed' && th.status === 'saved'" data-e2e="pro-thm-saved"><i class="fas fa-check-circle"></i>Saved</span>
+        <span ng-show="th.state !== 'failed' && !th.status">{{ th.line() }}</span>
+    </p>
+
+    <p class="pro-lockhint"><i class="fas fa-info-circle"></i><span>Classic pages always stay light.</span></p>
+</section>

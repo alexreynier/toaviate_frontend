@@ -276,11 +276,27 @@
     @media (prefers-reduced-motion: reduce) { .ta-boot__plane { animation: none; left: 45%; } }
     @media (max-width: 480px) { .ta-boot__card { padding: 18px 16px 16px; } }
     .ta-boot__num::before { content: var(--ta-boot-near, "03"); } .ta-boot__num--end::before { content: var(--ta-boot-far, "21"); }
+    /* the person's choice is Night (or Match my device on a dark device): the same card in ta-night.css's colours, the logo on a light plate */
+    #ta-boot.ta-boot--night { background: #0f172a; color: #94a3b8; }
+    #ta-boot.ta-boot--night .ta-boot__card { border-color: #334155; background: #1e293b; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+    #ta-boot.ta-boot--night .ta-boot__logo { height: 38px; padding: 4px 8px; border-radius: 8px; background: #fff; box-sizing: border-box; }
+    #ta-boot.ta-boot--night .ta-boot__strip { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
+    #ta-boot.ta-boot--night .ta-boot__plane { background: #e2e8f0; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
+    #ta-boot.ta-boot--night .ta-boot__sub { color: #64748b; }
   </style>
   <!-- whose runway (owner, 23 Nov 2026): 03 / 21 for everyone not signed in; a signed-in person's own choice (users.runway, 1-36, the far
        end is its reciprocal) is read from the slim `globals` login cookie, the only thing that exists this early, and handed to the two
        numbers above as CSS variables BEFORE the strip is parsed, so they are never painted wrong. js/v2/core/runway.js TaRunwayPref. -->
   <script>(function(){ try { var m = /(?:^|;\s*)globals=([^;]+)/.exec(document.cookie), u = m && JSON.parse(decodeURIComponent(m[1])).currentUser, n = u && u.id && u.runway; if (typeof n === 'number' && n % 1 === 0 && n >= 1 && n <= 36) { var b = document.getElementById('ta-boot'), f = n > 18 ? n - 18 : n + 18; b.style.setProperty('--ta-boot-near', '"' + (n < 10 ? '0' : '') + n + '"'); b.style.setProperty('--ta-boot-far', '"' + (f < 10 ? '0' : '') + f + '"'); } } catch (e) {} })();</script>
+  <!-- Light / Night / Match my device (final fix 13, 3 Dec 2026; js/v2/core/night.js NightModeService): the signed-in person's choice from the
+       same cookie (`theme`); with no one signed in, the last choice this browser applied (localStorage toaviate_theme = night | auto).
+       Dark only when the page that loads will be a night page, as far as the address can tell before the app exists (final fix 16):
+       signed in, the v2 switch on (localStorage toaviate_design_v2) or a v2 address (/v2/, /dashboard/bookings_v2, /examiner); signed
+       out, only the pages that become the v2 sign-in (/v2/login, /v2/password_reset, /examiner; with the switch on also /, /login,
+       /password_reset and a /dashboard address, which go to sign in). The voucher desk's hand-over screen is always light. Known and
+       accepted: with the switch on, a classic-only page (one with no v2 page yet) still gets a dark splash before its light page;
+       signed in with the switch off, a public v2 page outside these addresses (voucher, share link) gets a light one before night. -->
+  <script>(function(){ try { var m = /(?:^|;\s*)globals=([^;]+)/.exec(document.cookie), u = m && JSON.parse(decodeURIComponent(m[1])).currentUser, t = null, v2 = false, p = location.pathname; try { v2 = localStorage.getItem('toaviate_design_v2') === '1'; } catch (e) {} if (u && u.id) { t = u.theme; } else { try { t = localStorage.getItem('toaviate_theme'); } catch (e) {} } var page = /^\/manage_club\/vouchers\/kiosk(\/|$)/.test(p) ? false : (u && u.id) ? (v2 || /\/v2\/|^\/dashboard\/bookings_v2|^\/examiner/.test(p)) : (/^\/(v2\/login|v2\/password_reset|examiner)/.test(p) || (v2 && /^\/($|login|password_reset|dashboard)/.test(p))); if (page && (t === 'night' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches))) { document.getElementById('ta-boot').className += ' ta-boot--night'; } } catch (e) {} })();</script>
   <div class="ta-boot__card">
     <img class="ta-boot__logo" src="images/main_logo.png" alt="ToAviate">
     <div class="ta-boot__wrap" aria-hidden="true">
@@ -727,12 +743,14 @@
     <!-- v2 designs beside v1: the switch first, then one file per v2 screen -->
     <script src="js/v2/core/design.js"></script>
     <script src="js/v2/core/runway.js"></script>
+    <script src="js/v2/core/night.js"></script><!-- NightModeService: Light / Night / Match my device on the v2 pages (final fix 13, 3 Dec 2026) -->
     <script src="js/v2/core/docview.js"></script>
     <script src="js/v2/core/timefield.js"></script>
     <script src="js/v2/core/esc.js"></script>
     <script src="js/v2/core/dlgtrap.js"></script><!-- ta-dlg-trap (alias mc-rental-dlg): a dialog's keyboard trap, moved from js/v2/mc_rental (29 Nov 2026) -->
     <script src="js/v2/core/rentalcount.js"></script>
     <script src="js/v2/core/video.js"></script>
+    <script src="js/v2/core/contact.js"></script><!-- <ta-contact>: how to reach someone, Call · Text · E-mail (final fix 15, 3 Dec 2026) -->
     <script src="js/v2/home/home.js"></script>
     <script src="js/v2/bookings/bookings.js"></script>
     <script src="js/v2/bookin/bookin.js"></script>

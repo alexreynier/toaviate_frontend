@@ -1,0 +1,35 @@
+<!-- one member › Logbook › the flights of the period and scope, newest first, 50 at a time; a row opens in place -->
+<section class="ta-list mbr-lb-list" aria-label="Flights" ng-class="{'snazzy-pager-busy': vm.lb.paging}">
+  <div class="ta-list__tools"><div class="mbr-lb-tools">
+    <div class="mbr-inv__hd"><h3>Flights</h3><span class="mbr-line">{{ vm.lb.shownQ ? (vm.lb.total === 1 ? '1 match' : vm.lb.total + ' matches') : (vm.lb.total === 1 ? '1 flight' : vm.lb.total + ' flights') }}, newest first</span></div>
+    <label class="ta-search mbr-lb-search"><i class="fas fa-search" aria-hidden="true"></i><span class="sr-only">Search the flights</span>
+      <input type="search" ng-model="vm.lb.q" ng-change="vm.lb.search()" placeholder="Registration, type, airfield or a name" autocomplete="off" data-e2e="mbr-lb-q"></label>
+  </div></div>
+  <div class="ta-list__cols"><span>Date</span><span>Route and role</span><span>Aircraft</span><span>Landings</span><span>Source</span><span class="ta-r">Time</span></div>
+  <div class="mbr-lb-empty" ng-if="!vm.lb.rows.length">
+    <mc-empty icon="fa-search" title="{{ vm.lb.shownQ ? 'Nothing matches “' + vm.lb.shownQ + '”' : 'No flights to show' }}" text="{{ vm.lb.shownQ ? 'Try the last letters of a registration, a type like C152, an airfield code or a name.' : '' }}">
+      <button type="button" class="ta-btn" ng-if="vm.lb.shownQ" ng-click="vm.lb.clearQ()" no-busy-guard><i class="fas fa-times"></i>Clear the search</button>
+    </mc-empty>
+  </div>
+  <div class="ta-row mbr-lb-row" ng-repeat="r in vm.lb.rows track by r.k" ng-class="{'ta-row--open': vm.lb.open === r.k}" data-k="{{ r.k }}">
+    <button type="button" class="ta-row__main" ng-click="vm.lb.toggle(r)" aria-expanded="{{ vm.lb.open === r.k ? 'true' : 'false' }}" aria-label="{{ r.aria }}" no-busy-guard>
+      <span class="ta-row__lead mbr-lb-date"><b>{{ r.dd }}</b><span>{{ r.my }}</span></span>
+      <span class="ta-row__txt"><span class="ta-row__title">{{ r.route }}</span><span class="ta-row__sub ta-row__sub--wrap"><i class="fas {{ r.roleIc }}" aria-hidden="true"></i> {{ r.role }}<span ng-if="r.solo"> · {{ r.solo }}</span></span></span>
+      <span class="ta-row__meta"><span class="ta-ac" ng-attr-style="{{ r.c ? '--ac:' + r.c : '' }}">{{ r.reg }}<span ng-if="r.type">{{ r.type }}</span></span><span class="ta-hint mbr-lb-ldg ta-num">{{ r.ldg === 1 ? '1 landing' : r.ldg + ' landings' }}</span><span class="ta-pill ta-pill--wrap ta-pill--{{ r.src[0] }}" title="{{ r.src[3] }}"><i class="fas {{ r.src[2] }}"></i>{{ r.src[1] }}</span></span>
+      <span class="ta-row__end ta-num mbr-lb-rtime">{{ r.time }}</span>
+      <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div class="mbr-lb-det" ng-if="vm.lb.open === r.k">
+      <dl class="ta-facts ta-facts--3"><div class="ta-fact" ng-repeat="f in r.det track by f[0]"><dt>{{ f[0] }}</dt><dd>{{ f[1] }}</dd></div></dl>
+      <div class="mbr-lb-det__rem" ng-if="r.remarks"><span class="ta-fact__k">Remarks</span><p>{{ r.remarks }}</p></div>
+      <div class="mbr-lb-det__sig" ng-repeat="s in r.signed track by $index"><i class="fas fa-stamp" aria-hidden="true"></i><span>{{ s }}</span></div>
+      <!-- "Open this flight" = v2 Flights, an Ops page: not drawn for Accounting staff with no Ops role (final fix 12) -->
+      <div class="mbr-lb-det__acts" ng-if="(r.pls && vm.opsArea) || r.track">
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="r.pls && vm.opsArea" ng-click="vm.lb.openFlight(r)" no-busy-guard><i class="fas fa-external-link-alt"></i>Open this flight</button>
+        <button type="button" class="ta-btn ta-btn--sm" ng-if="r.track" ng-click="vm.lb.replay(r)" no-busy-guard><i class="fas fa-route"></i>Replay</button>
+      </div>
+      <p class="mbr-line mbr-lb-det__ro" ng-if="!r.pls">{{ r.raw.kind === 'club' ? 'A flight at ' + (r.raw.source || 'another club') + ': only that club can open or change it.' : 'An entry ' + vm.first + ' added: only ' + vm.first + ' can change it, in My Logbook.' }}</p>
+    </div>
+  </div>
+  <div class="mbr-more" ng-if="vm.lb.more"><span>{{ vm.lb.rows.length }} of {{ vm.lb.total }} shown</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.lb.showMore()" ng-disabled="vm.lb.paging" no-busy-guard><i class="fas fa-spinner fa-spin" ng-if="vm.lb.paging"></i>Show 50 more</button></div>
+</section>

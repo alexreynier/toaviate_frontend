@@ -1,0 +1,92 @@
+<!-- one member › Logbook › "Certified hours (PDF)" (final fix 17, 3 Dec 2026): a club super admin of this club makes a signed PDF of the
+     member's flights AT THIS CLUB. McMbrLogbook (mc_member_logbook.js) on vm.lb.cert; styles .mbr-lb-cert* in css/v2/mc-member-logbook.css.
+     Steps: ask (which flights · who certifies · the signature · the declaration) → busy (the runway) → done (See it · Download again).
+     Esc / the scrim / × close it, never while it is being made. -->
+<div class="ta-dlg-scrim" ng-if="vm.lb.cert" ng-click="$event.target === $event.currentTarget && vm.lb.closeCert()" ta-esc="vm.lb.closeCert()">
+  <div class="ta-dlg ta-dlg--ft-stick mbr-lb-cert" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="mbr-lb-cert-t" data-e2e="mbr-lb-cert-dlg" data-step="{{ vm.lb.cert.step }}">
+
+    <!-- ═══ which flights, who, the signature, the declaration ═══ -->
+    <div ng-if="vm.lb.cert.step === 'ask'">
+      <div class="ta-dlg__hd"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.lb.closeCert()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-file-signature"></i>Certified hours</div>
+        <div class="ta-dlg__title" id="mbr-lb-cert-t">{{ vm.lb.cert.name }}</div>
+        <div class="ta-dlg__sub">A PDF of {{ vm.lb.cert.f }}’s flying at {{ vm.lb.cert.club }}, signed in the club’s name</div></div>
+      <div class="ta-dlg__body">
+        <span class="ta-sec-k">Which flights</span>
+        <div class="mbr-lb-cert__opts" role="radiogroup" aria-label="Which flights">
+          <button type="button" class="ta-opt" role="radio" ng-class="{'ta-opt--on': vm.lb.cert.period === 'every'}" aria-checked="{{ vm.lb.cert.period === 'every' ? 'true' : 'false' }}" ng-click="vm.lb.certPeriod('every')" data-e2e="mbr-lb-cert-every" no-busy-guard>
+            <span class="ta-opt__ic"><i class="fas fa-book-open"></i></span>
+            <span><span class="ta-opt__t">Every flight at {{ vm.lb.cert.club }}</span><span class="ta-opt__s">{{ vm.lb.cert.every.n === 1 ? '1 flight' : vm.lb.cert.every.n + ' flights' }} · <b class="ta-num">{{ vm.lb.cert.every.h }}</b><span ng-if="vm.lb.cert.every.words"> · {{ vm.lb.cert.every.words }}</span></span></span>
+            <span class="ta-opt__dot"></span></button>
+          <button type="button" class="ta-opt" role="radio" ng-if="vm.lb.cert.shownOk" ng-disabled="!vm.lb.cert.shown.n" ng-class="{'ta-opt--on': vm.lb.cert.period === 'shown'}" aria-checked="{{ vm.lb.cert.period === 'shown' ? 'true' : 'false' }}" ng-click="vm.lb.certPeriod('shown')" data-e2e="mbr-lb-cert-shown" no-busy-guard>
+            <span class="ta-opt__ic"><i class="fas fa-calendar-alt"></i></span>
+            <span><span class="ta-opt__t">Only the dates shown</span><span class="ta-opt__s ta-break">{{ vm.lb.cert.shown.label }}: {{ vm.lb.cert.shown.words }} · <span ng-if="vm.lb.cert.shown.n">{{ vm.lb.cert.shown.n === 1 ? '1 flight' : vm.lb.cert.shown.n + ' flights' }} · <b class="ta-num">{{ vm.lb.cert.shown.h }}</b></span><span ng-if="!vm.lb.cert.shown.n">no flights here in these dates</span></span></span>
+            <span class="ta-opt__dot"></span></button>
+        </div>
+        <p class="ta-hint mbr-lb-cert__only"><i class="fas fa-lock" aria-hidden="true"></i> Only flights booked in at {{ vm.lb.cert.club }} go on it, whatever the logbook above shows: flights elsewhere are never certified here.</p>
+
+        <span class="ta-sec-k">Certified by</span>
+        <div class="ta-sum">
+          <div class="ta-sum__row"><i class="fas fa-user-check"></i><span class="ta-sum__k">Verified by</span><span class="ta-sum__v" data-e2e="mbr-lb-cert-by">{{ vm.lb.cert.by }}<span ng-if="vm.lb.cert.post">, {{ vm.lb.cert.post }}</span>, {{ vm.lb.cert.club }}</span></div>
+          <div class="ta-sum__row"><i class="fas fa-clock"></i><span class="ta-sum__k">As of</span><span class="ta-sum__v">The moment you make it (UTC)</span></div>
+          <div class="ta-sum__row"><i class="fas fa-hashtag"></i><span class="ta-sum__k">Reference</span><span class="ta-sum__v">A new one on every page, kept by the club</span></div>
+        </div>
+
+        <span class="ta-sec-k">Signature</span>
+        <p class="ta-hint" ng-if="vm.lb.cert.sigLoad"><span class="ta-spin ta-spin--dark"></span> Looking for your saved signature…</p>
+        <div class="mbr-lb-cert__sig" ng-if="!vm.lb.cert.sigLoad && vm.lb.cert.stamp" data-e2e="mbr-lb-cert-stamp">
+          <span class="mbr-lb-cert__paper"><img ng-src="{{ vm.lb.cert.stamp }}" alt="Your saved signature"></span>
+          <span class="ta-hint">Your saved signature: it goes above your name on every page.</span>
+        </div>
+        <div ng-if="!vm.lb.cert.sigLoad && !vm.lb.cert.stamp">
+          <div class="ta-note ta-note--dashed mbr-lb-cert__none" ng-if="!vm.lb.cert.pad"><i class="fas fa-pen-nib"></i><div>No signature on file: every page gets a line to sign by hand.
+            <button type="button" class="ta-link" ng-click="vm.lb.certPad(true)" data-e2e="mbr-lb-cert-add" no-busy-guard>Add a signature</button></div></div>
+          <div class="ta-field" ng-if="vm.lb.cert.pad" ng-class="{'ta-field--error': vm.lb.cert.err.sig}">
+            <div class="mbr-lb-cert__pad" ng-class="{'mbr-lb-cert__pad--on': vm.lb.cert.sig}"><sig-pad ng-model="vm.lb.cert.sig"></sig-pad></div>
+            <span class="ta-field__msg" ng-if="vm.lb.cert.err.sig">{{ vm.lb.cert.err.sig }}</span>
+            <span class="ta-hint" ng-if="!vm.lb.cert.err.sig">With your finger or the mouse. It goes above your name on every page.</span>
+            <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.lb.cert.keep" data-e2e="mbr-lb-cert-keep"><span class="ta-toggle__txt"><span class="ta-toggle__t"><i class="fas fa-stamp"></i>Keep this signature for next time</span><span class="ta-toggle__s">Saved as your signature, the one you sign logbook entries and forms with.</span></span><span class="ta-switch"></span></label>
+            <button type="button" class="ta-link mbr-lb-cert__nopad" ng-click="vm.lb.certPad(false)" no-busy-guard>Leave a line to sign by hand instead</button>
+          </div>
+        </div>
+
+        <div class="ta-field" id="mbr-lb-cert-decl" ng-class="{'ta-field--error': vm.lb.cert.err.decl}">
+          <label class="ta-oath" ng-class="{'ta-oath--on': vm.lb.cert.ok}"><input type="checkbox" ng-model="vm.lb.cert.ok" ng-change="vm.lb.cert.err.decl = null" data-e2e="mbr-lb-cert-oath"><span><b>I certify these hours</b><span>{{ vm.lb.cert.decl }}</span></span></label>
+          <span class="ta-field__msg" ng-if="vm.lb.cert.err.decl">{{ vm.lb.cert.err.decl }}</span>
+        </div>
+        <div class="ta-note ta-note--bad" ng-if="vm.lb.cert.why" data-e2e="mbr-lb-cert-why"><i class="fas fa-exclamation-triangle"></i><div><b>Not made.</b> {{ vm.lb.cert.why }}</div></div>
+      </div>
+      <div class="ta-dlg__ft">
+        <button type="button" class="ta-btn" ng-click="vm.lb.closeCert()" no-busy-guard>Cancel</button>
+        <span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.lb.certGo()" ng-disabled="vm.lb.cert.sigLoad" data-e2e="mbr-lb-cert-go"><i class="fas fa-file-signature"></i>Make the certificate</button>
+      </div>
+    </div>
+
+    <!-- ═══ while it is made ═══ -->
+    <div ng-if="vm.lb.cert.step === 'busy'" class="mbr-lb-cert__fly" aria-label="Making the certificate">
+      <ta-runway steps="vm.lb.CERT_STEPS" step="vm.lb.cert.run" compact="true" text="Making {{ vm.lb.cert.f }}’s certificate…"></ta-runway>
+    </div>
+
+    <!-- ═══ made: see it, download it again ═══ -->
+    <div ng-if="vm.lb.cert.step === 'done'">
+      <div class="ta-dlg__done"><span class="ta-dlg__check"><i class="fas fa-check"></i></span><h3 id="mbr-lb-cert-t">Certificate made</h3>
+        <p>{{ vm.lb.cert.done.n === 1 ? '1 flight' : vm.lb.cert.done.n + ' flights' }} · {{ vm.lb.cert.done.h }} · {{ vm.lb.cert.done.pages === 1 ? '1 page' : vm.lb.cert.done.pages + ' pages' }}, {{ vm.lb.cert.done.signed ? 'signed by you on every page' : 'a line to sign by hand on every page' }}.</p></div>
+      <div class="ta-dlg__body mbr-lb-cert__made">
+        <div class="ta-sum">
+          <div class="ta-sum__row"><i class="fas fa-hashtag"></i><span class="ta-sum__k">Reference</span><span class="ta-sum__v ta-num" data-e2e="mbr-lb-cert-ref">{{ vm.lb.cert.done.ref }}</span></div>
+          <div class="ta-sum__row"><i class="fas fa-file-pdf"></i><span class="ta-sum__k">File</span><span class="ta-sum__v ta-break">{{ vm.lb.cert.done.file }}</span></div>
+        </div>
+        <p class="ta-hint" ng-if="vm.lb.cert.saved && !vm.lb.cert.saveErr"><i class="fas fa-download" aria-hidden="true"></i> Downloaded. The club keeps a record of it under this reference.</p>
+        <p class="ta-hint" ng-if="vm.lb.cert.done.kept"><i class="fas fa-stamp" aria-hidden="true"></i> Your signature is kept for next time.</p>
+        <div class="ta-note ta-note--bad" ng-if="vm.lb.cert.saveErr"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.lb.cert.saveErr }} Try “Download again”.</div></div>
+      </div>
+      <div class="ta-dlg__ft">
+        <button type="button" class="ta-btn" ng-click="vm.lb.certSee()" data-e2e="mbr-lb-cert-see" no-busy-guard><i class="fas fa-eye"></i>See it</button>
+        <button type="button" class="ta-btn" ng-click="vm.lb.certSave()" data-e2e="mbr-lb-cert-again" no-busy-guard><i class="fas fa-download"></i>Download again</button>
+        <span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.lb.closeCert()" data-e2e="mbr-lb-cert-done" no-busy-guard>Done</button>
+      </div>
+    </div>
+  </div>
+</div>

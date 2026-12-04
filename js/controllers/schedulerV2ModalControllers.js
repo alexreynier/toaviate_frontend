@@ -98,10 +98,11 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         // with two clubs, looking at a booking of the other one, would land on the wrong club's day)
         vm.canRentalWho = vm.rentalItems.length > 0 && (McClub.staff() || McClub.holds(b.club_id, 'ops') || McClub.holds(b.club_id, 'accounting'))
             && String(McClub.id('ops') || McClub.id('accounting')) === String(b.club_id);
-        // contact comes ONLY from the endpoint (club staff of the booking's club) — never inferred from a role
-        vm.contact = (b.contact && (b.contact.phone || b.contact.email)) ? b.contact : null;
-        vm.telHref = vm.contact && vm.contact.phone ? 'tel:' + String(vm.contact.phone).replace(/[^+\d]/g, '') : '';
-        vm.mailHref = vm.contact && vm.contact.email ? 'mailto:' + vm.contact.email : '';
+        // contact comes ONLY from the endpoint (club staff of the booking's club) — never inferred from a role. Final fix 15 (3 Dec
+        // 2026): drawn by <ta-contact size="block"> right under the people (Call · Text · E-mail · Copy; a temporary member's real
+        // details from BookedScheduler), and kept when nothing is held so the block can say so
+        vm.contact = b.contact || null;
+        vm.pilotFirst = String(vm.pilotName || '').trim().split(/\s+/)[0] || '';
         // 28 Nov 2026 (qreview): "Before this lesson" — sent to the club's instructors and admins only, like the contact details
         vm.beforeLine = b.before_line && b.before_link ? b.before_line : null;
         vm.beforeLink = b.before_link || null;
@@ -576,8 +577,7 @@ function WaitingRequestsPanelController($scope, $uibModalInstance, $uibModal, $t
     vm.fmtRange = SchedulerV2Service.fmtRange;
     vm.addedAgo = function (r) { return WRS.addedAgo(r && r.created_at); };
 
-    vm.telHref = function (p) { return p ? 'tel:' + String(p).replace(/[^+\d]/g, '') : ''; };
-    vm.mailHref = function (e) { return e ? 'mailto:' + e : ''; };
+    // how to reach a member: <ta-contact> (js/v2/core/contact.js) draws r.user's contact (final fix 16)
     vm.dateLabel = function (d) { return moment(d).format('ddd D MMM'); };
     vm.dayTitle = function () {
         var m = moment(vm.day);

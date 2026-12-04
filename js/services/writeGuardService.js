@@ -350,7 +350,10 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         NO_FORM: 1, NOT_DRAFT: 1, NOT_PREPARED: 1, NO_FILE: 1, STALE_SESSION: 1,
         // examiner-be (28 Nov): "Attach the signed form" on a kind ToAviate prepares a form for; the passkey offer's WebAuthn
         // refusals through skill_tests/v2/passkey/verify (the offer note says each)
-        NOT_NEEDED: 1, CHALLENGE_EXPIRED: 1, INVALID_CREDENTIAL: 1, VERIFICATION_FAILED: 1, ALREADY_REGISTERED: 1
+        NOT_NEEDED: 1, CHALLENGE_EXPIRED: 1, INVALID_CREDENTIAL: 1, VERIFICATION_FAILED: 1, ALREADY_REGISTERED: 1,
+        // final fix 17 (3 Dec 2026): Members › one member › Logbook › "Certified hours (PDF)": the dialog says it (no flight at the
+        // club in the dates chosen; NOT_AVAILABLE, PDF_FAILED, SAVE_FAILED: above); 17b: one's own hours (the dialog never offers it)
+        NOTHING_TO_CERTIFY: 1, OWN_HOURS: 1
     };
     // Manage Club v2 › Instruction prices: "Put prices up" asks the server for each price before and after as you type (apply 0;
     // saves nothing): a refused look must never say "Not saved"

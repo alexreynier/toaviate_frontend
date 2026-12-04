@@ -38,8 +38,9 @@ app.config(['$stateProvider', 'DesignRoutesProvider', '$httpProvider', function 
     st('dashboard.v2.mc_voucher_flight', '/manage_club/experiences/edit/:id', 'flight.html', 'McVoucherFlightController', { mcArea: 'admin', mcOpen: ['ops'] });
     // ── The handed-over screen ("Hand over this screen"): a page of its OWN, outside the app shell — no header, no menu,
     // no Manage Club guard (the session is locked: every authenticated call answers KIOSK_LOCKED until the step-up unlock).
+    // Always light (alwaysLight, NightModeService): the customer holding the iPad never gets the staff member's Night.
     $stateProvider.state('mc_voucher_kiosk', { url: '/manage_club/vouchers/kiosk/:id', templateUrl: V + 'kiosk.html', controller: 'McVoucherKioskController',
-        controllerAs: 'vm', data: { v2Design: true } });
+        controllerAs: 'vm', data: { v2Design: true, alwaysLight: true } });
 
     DesignRoutesProvider
         .map('dashboard.manage_club.vouchers', 'dashboard.v2.mc_vouchers')

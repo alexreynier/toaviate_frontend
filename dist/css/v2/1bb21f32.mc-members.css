@@ -484,3 +484,113 @@
 /* "possibly incorrect" address beside it in the head (mail3, 24 Nov 2026): quiet, never a second status pill */
 .mbr-doubt { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; color: var(--mc-on); overflow-wrap: anywhere; }
 .mbr-doubt i { color: var(--ta-warn); font-size: 12px; }
+
+/* ═══ final fix 11 (1 Dec 2026) · THE PERIOD <mbr-period> (js/v2/mc_members/mc_member_period.js): shared by Money ›
+   Invoices and payments and the Logbook tab. Chips wrap on a computer, one scrolling row on phones; Custom dates opens
+   two <ta-date-picker> fields + Apply under them. The host's range words sit beside the chips. ═══ */
+.mbr-period { display: grid; gap: 10px; min-width: 0; }
+.mbr-period__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.mbr-period__chips { flex-wrap: wrap; overflow: visible; min-width: 0; }
+.mbr-period__words { min-width: 0; font-size: 13px; font-weight: 600; color: var(--ta-muted); }
+.mbr-period__words:empty { display: none; }
+.mbr-period__custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 12px; border: 1px solid var(--ta-line);
+  border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mbr-period__f { display: grid; gap: 4px; min-width: 0; flex: 0 1 220px; }
+.mbr-period__f .ta-label { margin: 0; }
+.mbr-period__apply { flex: none; }
+.mbr-period__why { flex: 1 1 100%; margin: 0; }
+@media (max-width: 768px) {
+  .mbr-period__row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .mbr-period__chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; margin-inline: -2px; padding-inline: 2px; }
+  .mbr-period__f { flex: 1 1 100%; }
+  .mbr-period__apply { flex: 1 1 100%; justify-content: center; }
+}
+
+/* ═══ final fix 11 (1 Dec 2026) · MONEY › "INVOICES AND PAYMENTS" (views/v2/mc_members/_money_statement.html, js/v2/mc_members/
+   mc_member_statement.js). The two views' segment, the figures, what it was for / how it was paid (a bar each), over time (one
+   series, the value over each column; the table through <mc-view>), the two lists. A changed period keeps the old figures dimmed
+   (.mbr-st--hold) until the new ones arrive. Night = the tokens. ═══ */
+.mbr-st__views { max-width: 520px; }
+.mbr-st__views .ta-seg__opt { min-height: 40px; }
+/* the shared invoice row partial sits in a wrapper that takes no box (the open row's tint is ta-base's child rule) */
+.mbr-ir { display: contents; }
+.ta-row--open > .mbr-ir > .ta-row__main { background: var(--ta-tint-2); }
+.mbr-st__period { gap: 10px; }
+.mbr-st__body { transition: opacity 0.2s ease; }
+.mbr-st--hold { opacity: 0.5; pointer-events: none; }
+.mbr-st__figs { display: grid; gap: 10px; min-width: 0; }
+.mbr-st__lines { display: grid; gap: 4px; padding: 0 2px; }
+.mbr-st__avg { display: inline-flex; align-items: baseline; gap: 7px; font-size: 13.5px; font-weight: 700; color: var(--ta-ink-2); }
+.mbr-st__avg i { color: var(--ta-faint); font-size: 12px; }
+.mbr-st__two { display: grid; gap: 12px; align-items: start; min-width: 0; }
+@media (min-width: 1100px) { .mbr-st__two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; } }
+.mbr-st__bk { display: grid; gap: 4px; }
+.mbr-st__bkgrp { display: grid; gap: 2px; }
+.mbr-st__bkrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "ic t v" "ic bar bar"; gap: 4px 12px; align-items: center; padding: 8px 0; }
+.mbr-st__bkic { grid-area: ic; align-self: start; }
+.mbr-st__bkt { grid-area: t; display: grid; gap: 1px; min-width: 0; }
+.mbr-st__bkt b { font-size: 14px; font-weight: 700; color: var(--ta-ink); overflow-wrap: anywhere; }
+.mbr-st__bkt span { font-size: 12.5px; color: var(--ta-muted); }
+.mbr-st__bkv { grid-area: v; font-size: 14px; color: var(--ta-ink); text-align: right; }
+.mbr-st__bar { grid-area: bar; display: block; height: 6px; border-radius: var(--ta-r-pill); background: var(--ta-paper-3); overflow: hidden; }
+.mbr-st__bar i { display: block; height: 100%; width: var(--v, 0%); min-width: 2px; border-radius: inherit; background: var(--ta-accent); }
+.mbr-st__bkrow--neg .mbr-st__bar i { background: var(--ta-good); }
+.mbr-st__bktot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--ta-line); font-size: 13px; font-weight: 700; color: var(--ta-muted); }
+.mbr-st__bktot b { font-size: 15px; color: var(--ta-ink); }
+.mbr-st__card { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; margin-left: 46px; padding: 4px 0; font-size: 12.5px; color: var(--ta-ink-2); }
+.mbr-st__card i { color: var(--ta-faint); }
+.mbr-st__card span:nth-of-type(1) { overflow-wrap: anywhere; }
+.mbr-st__card b { font-size: 12.5px; }
+.mbr-st__credit { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px dashed var(--ta-line-2); border-radius: var(--ta-r-tile); background: var(--ta-paper-2); }
+.mbr-st__credit .mbr-st__bkt span { white-space: normal; }
+/* over time: one series in one colour, the value over each column; a long run scrolls inside its own box */
+.mbr-st__time .ta-card__hd { align-items: center; }
+.mbr-st__chartbox { overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -4px; padding: 0 4px 2px; }
+.mbr-st__chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 8px; align-items: end; height: 190px; min-width: 100%; }
+.mbr-st__chart--many { grid-auto-columns: minmax(40px, 1fr); gap: 5px; }
+.mbr-st__col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; min-width: 0; }
+.mbr-st__col i { flex: none; width: 100%; max-width: 40px; height: calc(var(--h, 0%) * 0.72); min-height: 3px; border-radius: 5px 5px 2px 2px; background: var(--ta-accent); }
+.mbr-st__col--zero i { height: 2px; min-height: 2px; border-radius: var(--ta-r-pill); background: var(--ta-line-2); }
+.mbr-st__colv { font-size: 11px; font-weight: 800; color: var(--ta-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mbr-st__colx { display: grid; justify-items: center; font-size: 11px; font-weight: 700; color: var(--ta-muted); line-height: 1.2; min-height: 26px; white-space: nowrap; }
+.mbr-st__colx em { font-style: normal; font-weight: 600; color: var(--ta-faint); font-size: 10px; }
+/* the lists */
+.mbr-st__tools { gap: 10px; }
+.mbr-st__lseg { min-width: 260px; }
+.mbr-st__lseg .ta-seg__opt { min-height: 38px; }
+.mbr-st__lseg .ta-chip__n { margin-left: 2px; }
+.mbr-st__tools2 { gap: 10px; background: var(--ta-paper-2); }
+.mbr-st__chips { flex-wrap: wrap; overflow: visible; }
+.mbr-st__search { flex: 1 1 200px; max-width: 280px; margin-left: auto; }
+.mbr-st__search input { height: 38px; }
+.mbr-st__rows { transition: opacity 0.2s ease; }
+.mbr-st__err { margin: 12px; }
+.mbr-st__emptyacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.mbr-st__alltime { margin-top: 10px; }
+.mbr-pay { --ta-row-cols: 34px minmax(0, 1.4fr) minmax(0, 1fr) 96px 150px minmax(96px, auto) 24px; }
+.mbr-pay .ta-row__main { cursor: pointer; }
+.mbr-pay__inv { min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbr-pay .ta-row__end { display: grid; justify-items: end; gap: 1px; }
+.mbr-pay__out { color: var(--ta-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.mbr-pay__ref { font-size: 11.5px; font-weight: 700; color: var(--ta-good-ink); white-space: nowrap; }
+.mbr-pay__refno { overflow-wrap: anywhere; }
+.mbr-pay__what { display: grid; gap: 4px; }
+.mbr-pay__invrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 5px 0; border-top: 1px solid var(--ta-paper-3); font-size: 13px; color: var(--ta-ink-2); }
+.mbr-pay__invrow:first-of-type { border-top: 0; }
+@media (min-width: 769px) { .mbr-pay__facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 768px) {
+  .mbr-st__views { max-width: none; }
+  .mbr-st__tiles.ta-tiles { grid-template-columns: minmax(0, 1fr); }
+  .mbr-st__lseg { min-width: 0; flex: 1 1 100%; }
+  .mbr-st__dl { flex: 1 1 100%; justify-content: center; }
+  .mbr-st__tools .ta-sp { display: none; }
+  .mbr-st__chips { flex-wrap: nowrap; overflow-x: auto; flex: 1 1 100%; }
+  .mbr-st__search { flex: 1 1 100%; max-width: none; margin-left: 0; }
+  .mbr-st__search input { height: 44px; }
+  .mbr-st__card { margin-left: 0; grid-template-columns: 16px minmax(0, 1fr) auto; }
+  .mbr-st__card span.ta-muted { display: none; }
+  .mbr-pay__out { text-decoration: none; }
+}
+.mbr-st__credit .mbr-st__bkt { grid-area: auto; }
+.mbr-pay__quiet { color: var(--ta-muted); }
+.mbr-pay__rt { flex: 1 1 0; min-width: 0; }

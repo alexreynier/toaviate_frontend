@@ -1,0 +1,74 @@
+<!-- one member › Logbook › the breakdowns of the period: by aircraft type, by aircraft, by what they were, over time -->
+<div class="mbr-lb-grid">
+  <!-- by aircraft type ("hours on type": what a club asks before hiring an aircraft out) -->
+  <section class="ta-card mbr-lb-bd" aria-label="Hours by aircraft type">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-layer-group"></i></span><div class="ta-card__ttl"><h3>By aircraft type</h3><p>Hours on type, and how many of them in command</p></div></div>
+    <div class="mbr-lb-t mbr-lb-t--type" role="table" aria-label="Hours by aircraft type">
+      <div class="mbr-lb-t__hd" role="row"><span role="columnheader">Type</span><span role="columnheader" class="mbr-lb-r">Flights</span><span role="columnheader">Hours</span><span role="columnheader" class="mbr-lb-r">In command</span><span role="columnheader" class="mbr-lb-r">Last flown</span></div>
+      <div class="mbr-lb-t__r" role="row" ng-repeat="x in vm.lb.types | limitTo: (vm.lb.allTypes ? 500 : 6) track by x.k" aria-label="{{ x.aria }}">
+        <span role="cell" class="mbr-lb-t__name"><b>{{ x.k }}</b><small class="ta-hint" ng-if="x.name">{{ x.name }}</small></span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">Flights</span>{{ x.flights }}</span>
+        <span role="cell" class="mbr-lb-t__hrs"><span class="mbr-lb-bar" aria-hidden="true"><i ng-attr-style="{{ x.bar }}"></i></span><b class="ta-num">{{ x.hours }}</b></span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">In command</span>{{ x.pic }}</span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">Last flown</span>{{ x.last }}</span>
+      </div>
+    </div>
+    <button type="button" class="ta-link mbr-lb-all" ng-if="vm.lb.types.length > 6" ng-click="vm.lb.allTypes = !vm.lb.allTypes" no-busy-guard>{{ vm.lb.allTypes ? 'Show the first 6' : 'Show all ' + vm.lb.types.length + ' types' }}</button>
+  </section>
+
+  <!-- by aircraft -->
+  <section class="ta-card mbr-lb-bd" aria-label="Hours by aircraft">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-plane"></i></span><div class="ta-card__ttl"><h3>By aircraft</h3><p>Each registration flown in the period</p></div></div>
+    <div class="mbr-lb-t mbr-lb-t--ac" role="table" aria-label="Hours by aircraft">
+      <div class="mbr-lb-t__hd" role="row"><span role="columnheader">Aircraft</span><span role="columnheader" class="mbr-lb-r">Flights</span><span role="columnheader">Hours</span><span role="columnheader" class="mbr-lb-r">In command</span><span role="columnheader" class="mbr-lb-r">Last flown</span></div>
+      <div class="mbr-lb-t__r" role="row" ng-repeat="x in vm.lb.acs | limitTo: (vm.lb.allAcs ? 500 : 6) track by x.reg" aria-label="{{ x.aria }}">
+        <span role="cell" class="mbr-lb-t__name"><span class="ta-ac" ng-attr-style="{{ x.c ? '--ac:' + x.c : '' }}">{{ x.reg }}</span><small class="ta-hint">{{ x.sub }}<span ng-if="!x.here && x.reg !== '—'" class="mbr-lb-t__else"> · not here</span></small></span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">Flights</span>{{ x.flights }}</span>
+        <span role="cell" class="mbr-lb-t__hrs"><span class="mbr-lb-bar" aria-hidden="true"><i ng-attr-style="{{ x.bar }}"></i></span><b class="ta-num">{{ x.hours }}</b></span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">In command</span>{{ x.pic }}</span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">Last flown</span>{{ x.last }}</span>
+      </div>
+    </div>
+    <button type="button" class="ta-link mbr-lb-all" ng-if="vm.lb.acs.length > 6" ng-click="vm.lb.allAcs = !vm.lb.allAcs" no-busy-guard>{{ vm.lb.allAcs ? 'Show the first 6' : 'Show all ' + vm.lb.acs.length + ' aircraft' }}</button>
+  </section>
+
+  <!-- by what they were -->
+  <section class="ta-card mbr-lb-bd" aria-label="Hours by role">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-user-tag"></i></span><div class="ta-card__ttl"><h3>By what {{ vm.first }} was</h3><p>Every flight counted once, by {{ vm.first }}’s role on it</p></div></div>
+    <div class="mbr-lb-t mbr-lb-t--role" role="table" aria-label="Hours by role">
+      <div class="mbr-lb-t__hd" role="row"><span role="columnheader">Role</span><span role="columnheader" class="mbr-lb-r">Flights</span><span role="columnheader">Hours</span><span role="columnheader" class="mbr-lb-r">Share</span></div>
+      <div class="mbr-lb-t__r" role="row" ng-repeat="x in vm.lb.roles track by x.k">
+        <span role="cell" class="mbr-lb-t__name mbr-lb-t__name--ic"><i class="fas {{ x.ic }}" aria-hidden="true"></i><b>{{ x.k }}</b></span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">Flights</span>{{ x.flights }}</span>
+        <span role="cell" class="mbr-lb-t__hrs"><span class="mbr-lb-bar" aria-hidden="true"><i ng-attr-style="{{ x.bar }}"></i></span><b class="ta-num">{{ x.hours }}</b></span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f"><span class="mbr-lb-t__lab">Share</span>{{ x.pct }}</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- over time: one series, one colour; the same numbers as a table -->
+  <section class="ta-card mbr-lb-bd mbr-lb-time" aria-label="Hours over time">
+    <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-chart-bar"></i></span><div class="ta-card__ttl"><h3>Over time</h3><p>Hours {{ vm.lb.chart.unitWord }}</p></div>
+      <div class="ta-card__right"><mc-view options="[['chart', 'Chart', 'fa-chart-bar'], ['table', 'Table', 'fa-table']]" value="vm.lb.view" on-change="vm.lb.setView(value)"></mc-view></div></div>
+    <p class="mbr-line" ng-if="!vm.lb.chart.any">No hours in these dates.</p>
+    <div class="mbr-lb-chart" ng-if="vm.lb.chart.any && vm.lb.view === 'chart'" ng-class="{'mbr-lb-chart--dense': vm.lb.chart.dense}" role="group" aria-label="Hours {{ vm.lb.chart.unitWord }}">
+      <div class="mbr-lb-chart__y" aria-hidden="true"><span ng-repeat="t in vm.lb.chart.ticks track by $index" ng-attr-style="{{ t.y }}">{{ t.t }}</span></div>
+      <div class="mbr-lb-chart__plot">
+        <i class="mbr-lb-chart__gl" ng-repeat="g in vm.lb.chart.ticks track by $index" ng-if="$index" ng-attr-style="{{ g.y }}"></i>
+        <span class="mbr-lb-col" ng-repeat="c in vm.lb.chart.cols track by c.k" ng-class="{'mbr-lb-col--zero': c.zero}" tabindex="0" role="img" aria-label="{{ c.tip }}">
+          <span class="mbr-lb-col__bar" ng-attr-style="{{ c.h }}"><span class="mbr-lb-col__val ta-num" ng-if="c.val">{{ c.val }}</span></span>
+          <span class="mbr-lb-col__tip {{ c.side }}">{{ c.tip }}</span>
+        </span>
+      </div>
+      <div class="mbr-lb-chart__x" aria-hidden="true"><span ng-repeat="c in vm.lb.chart.cols track by c.k">{{ vm.lb.chart.dense ? c.s : c.lab }}<small ng-if="c.sub">{{ c.sub }}</small></span></div>
+    </div>
+    <div class="mbr-lb-t mbr-lb-t--time" role="table" aria-label="Hours {{ vm.lb.chart.unitWord }}" ng-if="vm.lb.chart.any && vm.lb.view === 'table'">
+      <div class="mbr-lb-t__hd" role="row"><span role="columnheader">{{ vm.lb.chart.yearly ? 'Year' : 'Month' }}</span><span role="columnheader" class="mbr-lb-r">Flights</span><span role="columnheader" class="mbr-lb-r">Hours</span></div>
+      <div class="mbr-lb-t__r" role="row" ng-repeat="c in vm.lb.chart.rows track by c.k" ng-class="{'mbr-lb-t__r--zero': c.zero}">
+        <span role="cell" class="mbr-lb-t__name"><b>{{ c.long }}</b></span>
+        <span role="cell" class="mbr-lb-r mbr-lb-t__f">{{ c.n }}</span>
+        <span role="cell" class="mbr-lb-r ta-num"><b>{{ c.v }}</b></span>
+      </div>
+    </div>
+  </section>
+</div>

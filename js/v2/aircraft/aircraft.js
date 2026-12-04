@@ -398,6 +398,11 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
         var c = (p._checks || []).filter(function (x) { return String(x.checked_at || '').slice(0, 10) === TODAY; })[0];
         if (!c) { p._lnChk = { rest: isGrounded(p) ? 'None today · out of service' : 'None yet today' }; }
         else { p._lnChk = { b: vm.checkName(c), rest: (c.first_name ? initial(c.first_name) + ' ' + (c.last_name || '') + ' at ' : 'At ') + vm.fTime(c.checked_at) + ' · ' + nf1(c.fuel_us_gallons) + ' US gal, ' + nf1(c.oil_quarts) + ' qt' }; }
+        // the check button says WHICH check is next (owner, 3 Dec 2026): the day's first is the A check, after it a transit
+        // check: the server's own rule (AircraftChecks::get_required_check: no A check today = check_a, else transit_check).
+        // Lit (acs-go) to nudge the pilot, except on an aircraft that is out of service.
+        var hadA = (p._checks || []).some(function (x) { return String(x.checked_at || '').slice(0, 10) === TODAY && (x.role === 'a_check' || x.check_type === 'check_a'); });
+        p._chkBtn = hadA ? { t: 'Transit Check', ic: 'fa-sync-alt', lit: !isGrounded(p) } : { t: 'A Check', ic: 'fa-clipboard-check', lit: !isGrounded(p) };
         var l = p._logs[0];
         if (p._out && p._out.k === 'flying') { p._lnFlt = { b: 'Out flying', rest: (p._out.at ? 'since ' + p._out.at : '') + (p._out.with ? (p._out.at ? ' ' : '') + 'with ' + p._out.with : '') }; }
         else if (p._out && p._out.k === 'landed') { p._lnFlt = { b: 'Landed', rest: 'not booked back in yet' + (p._out.with ? ' · ' + p._out.with : '') }; }
@@ -410,8 +415,8 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
     vm.checkName = function (c) {
         if (!c) { return ''; }
         if (c.check_type_name) { return c.check_type_name; }
-        if (c.role === 'a_check' || c.check_type === 'check_a') { return 'A check'; }
-        if (c.role === 'transit' || c.check_type === 'transit_check') { return 'Transit check'; }
+        if (c.role === 'a_check' || c.check_type === 'check_a') { return 'A Check'; }
+        if (c.role === 'transit' || c.check_type === 'transit_check') { return 'Transit Check'; }
         return c.check_type ? tidy(String(c.check_type).replace(/_/g, ' ')) : 'Check';
     };
     // the check's performer: an instructor gets their initials circle (own colour), anyone else the grey member icon

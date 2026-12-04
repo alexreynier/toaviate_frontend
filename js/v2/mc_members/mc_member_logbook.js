@@ -16,10 +16,22 @@
    may choose more (d.can_whole: admins, super admins, ToAviate staff): for them the segment At {club} · Whole logbook ·
    Elsewhere; for anyone else no segment and a quiet "Admins can also see …" (d.whole_on). The currency card is everyone's,
    worked out from the whole logbook.
+   Certified hours (final fix 17, 3 Dec 2026, the owner: "for super-admins … a stunning PDF export of hours flown … "Hours
+   certified as of date + time --> verified true by XXXXXX" … only possible for the hours that were from THAT one club"): the
+   Flights card's "Certified hours (PDF)" button, drawn only when the read says can_certify (a club super admin of this club as
+   themselves: the server's rule) and the member has a flight here. Its dialog (views/v2/mc_members/_logbook_cert.html, vm.lb.cert):
+   which flights (every flight at the club, or the dates the tab shows: the read's `certify` counts), who certifies (the read's
+   certify.by), the signature on file (GET logbook_endorsements/my_signature) or <sig-pad> (+ "Keep this signature for next time"),
+   the declaration (.ta-oath), then POST manage_club/v2/members/{club}/hours_certificate/{member_id} → the PDF (base64), saved as a
+   Blob the way the Money tab saves its spreadsheet, and "See it" in TaDocFull. Final fix 17b: on one's own page the server says
+   certify_own (a different super admin certifies them) and the page draws one quiet line instead of the button; the PDF's times
+   are all UTC (the dialog's "As of" says so) and it comes locked against changes. Final fix 17c: the opened flight's brakes
+   times are UTC too for a ToAviate club sheet ("Brakes off / on (UTC)"; a dash when its clock is not known), "as entered" for the
+   member's own entries (brakesFact).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.factory('McMbrLogbook', McMbrLogbook);
-McMbrLogbook.$inject = ['$http', '$timeout', '$state', 'McFmt', 'LgbFmt', 'McMbrPeriod', 'ToastService'];
-function McMbrLogbook($http, $timeout, $state, McFmt, LgbFmt, McMbrPeriod, ToastService) {
+McMbrLogbook.$inject = ['$http', '$timeout', '$state', '$window', 'McFmt', 'LgbFmt', 'McMbrPeriod', 'ToastService', 'TaDocFull', 'LogbookEndorsementsService'];
+function McMbrLogbook($http, $timeout, $state, $window, McFmt, LgbFmt, McMbrPeriod, ToastService, TaDocFull, LogbookEndorsementsService) {
     var F = LgbFmt;
     /* what the member was on a line (MembersV2Logbook::role_of), in My Logbook's words (CAP in logbook.js) */
     var ROLE = {
@@ -40,6 +52,7 @@ function McMbrLogbook($http, $timeout, $state, McFmt, LgbFmt, McMbrPeriod, Toast
         return { success: false, error: res && res.status === 0 ? 'NETWORK_ERROR' : 'REQUEST_FAILED', message: 'ToAviate could not be reached. Check the connection and try again.', status: res && res.status };
     }
     function read(club, mid, p) { return $http.get(base(club) + '/logbook/' + (+mid || 0), { params: p }).then(ok, bad); }
+    function certify(club, mid, body) { return $http.post(base(club) + '/hours_certificate/' + (+mid || 0), body).then(ok, bad); }
 
     function hm(h) { return F.hm(+h || 0); }
     function plural(n, w, ws) { return F.plural(+n || 0, w, ws); }
@@ -123,6 +136,100 @@ function McMbrLogbook($http, $timeout, $state, McFmt, LgbFmt, McMbrPeriod, Toast
         L.openFlight = function (r) { if (r.pls) { $state.go('dashboard.v2.mc_flights', { day: r.date, open: r.pls }); } };
         L.replay = function (r) { if (r.track && r.pls) { $state.go('dashboard.flight_replay', { flight_id: r.pls }); } };
 
+        /* ── Certified hours (PDF): final fix 17. The server decides who (can_certify) and counts the flights (certify). ── */
+        var CERT_STEPS = ['Reading the flights at the club', 'Drawing the pages', 'Signing and recording it'];
+        var certUrl = null, certTimers = [];
+        function certForget() { if (certUrl) { try { $window.URL.revokeObjectURL(certUrl); } catch (e) {} certUrl = null; } }
+        function certStop() { certTimers.forEach(function (t) { $timeout.cancel(t); }); certTimers = []; }
+        $scope.$on('$destroy', function () { certStop(); certForget(); TaDocFull.close(); });
+        /* a refusal said below the fold of a phone's sheet is brought into view */
+        function certShow(sel) { $timeout(function () { var el = $window.document.querySelector(sel); if (el && el.scrollIntoView) { el.scrollIntoView({ block: 'nearest' }); } }, 0); }
+        function certFocus(sel) { $timeout(function () { var el = $window.document.querySelector(sel); if (el && el.focus) { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } } }, 0); }
+        L.openCert = function () {
+            if (!L.canCert || (L.cert && L.cert.busy)) { return; }
+            var s = L.d.certify, r = L.d.range || {}, f = first();
+            var ev = s.every || {}, sh = s.shown || {};
+            certForget();
+            L.cert = {
+                step: 'ask', f: f, name: (vm.m && vm.m._name) || f, club: s.club || L.clubTitle,
+                by: (s.by && s.by.name) || '', post: (s.by && s.by.post) || '', period: 'every',
+                every: { n: +ev.flights || 0, h: hm(ev.total_time), words: ev.first ? McFmt.date(ev.first) + ' to ' + McFmt.date(sh.today || s.today || McFmt.today()) : '' },
+                /* "the dates shown" only when the tab shows less than every flight */
+                shownOk: r.key !== 'all', shown: { n: +sh.flights || 0, h: hm(sh.total_time), words: McMbrPeriod.words(r), label: r.label || McMbrPeriod.label(r.key) },
+                range: { key: r.key, from: r.from || null, to: r.to || null },
+                ok: false, err: {}, why: '', sigLoad: true, stamp: null, pad: false, sig: '', keep: false, busy: false
+            };
+            L.cert.decl = 'I certify that these hours are a true record of ' + f + '’s flying at ' + L.cert.club + ', as held in the club’s records.';
+            var c = L.cert;
+            LogbookEndorsementsService.GetMySignature().then(function (d) {
+                if (L.cert !== c) { return; }
+                c.sigLoad = false;
+                c.stamp = d && d.success !== false && d.exists && d.signature && /^data:image\/png;base64,/.test(d.signature.signature_image || '') ? d.signature.signature_image : null;
+            });
+        };
+        L.closeCert = function () { if (!L.cert || L.cert.busy) { return; } certStop(); certForget(); TaDocFull.close(); L.cert = null; };
+        L.certPeriod = function (k) { if (L.cert && !L.cert.busy && (k === 'every' || (L.cert.shownOk && L.cert.shown.n))) { L.cert.period = k; L.cert.why = ''; } };
+        L.certPad = function (on) { var c = L.cert; if (!c) { return; } c.pad = !!on; c.err.sig = null; if (!on) { c.sig = ''; c.keep = false; } };
+        L.certGo = function () {
+            var c = L.cert;
+            if (!c || c.busy) { return; }
+            c.err = {}; c.why = '';
+            if (!c.ok) { c.err.decl = 'Tick the declaration first: it is printed in your name on every page.'; certFocus('#mbr-lb-cert-decl input'); return; }
+            var body = c.period === 'shown' ? { period: c.range.key, from: c.range.from, to: c.range.to } : { period: 'all' };
+            body.declaration = true;
+            if (!c.stamp && c.pad && c.sig) { body.signature_image = c.sig; body.keep_signature = !!c.keep; }
+            c.busy = true; c.step = 'busy'; c.run = 0;
+            var t0 = Date.now();
+            certTimers.push($timeout(function () { c.run = 1; }, 700), $timeout(function () { c.run = 2; }, 1500));
+            certify(vm.club, vm.mid, body).then(function (d) {
+                /* the runway gets a moment even when the answer is quick (the sign-in page's hold) */
+                return $timeout(function () { return d; }, Math.max(0, 1300 - (Date.now() - t0)));
+            }).then(function (d) {
+                certStop();
+                c.busy = false;
+                if (L.cert !== c) { return; }
+                if (!d || d.success === false || typeof d.data !== 'string') {
+                    ToastService.handledInline();
+                    c.step = 'ask';
+                    var msg = (d && typeof d.message === 'string' && d.message) || 'The certificate could not be made just now. Try again.';
+                    if (d && d.error === 'VALIDATION_ERROR' && d.field === 'declaration') { c.ok = false; c.err.decl = msg; certFocus('#mbr-lb-cert-decl input'); }
+                    else if (d && d.error === 'VALIDATION_ERROR' && d.field === 'signature_image') { c.err.sig = msg; certShow('.mbr-lb-cert__pad'); }
+                    else { c.why = msg; certShow('[data-e2e="mbr-lb-cert-why"]'); }
+                    return;
+                }
+                try {
+                    var bin = $window.atob(d.data), n = bin.length, u = new $window.Uint8Array(n);
+                    for (var i = 0; i < n; i++) { u[i] = bin.charCodeAt(i); }
+                    certForget();
+                    certUrl = $window.URL.createObjectURL(new $window.Blob([u], { type: d.mime || 'application/pdf' }));
+                } catch (e) { certUrl = null; }
+                c.step = 'done';
+                c.done = { ref: d.reference, file: d.filename || 'Certified hours.pdf', pages: +d.pages || 1, n: +d.flights || 0, signed: !!d.signed,
+                    kind: d.signature_kind, kept: !!d.signature_kept, h: c.period === 'shown' ? c.shown.h : c.every.h };
+                c.saved = L.certSave();
+            });
+        };
+        /* the same way the Money tab saves its spreadsheet: a Blob and a link with the file's name */
+        L.certSave = function () {
+            var c = L.cert;
+            if (!c || !c.done || !certUrl) { if (c && c.done) { c.saveErr = 'This browser would not keep the file.'; } return false; }
+            try {
+                var a = $window.document.createElement('a');
+                a.href = certUrl; a.download = c.done.file; $window.document.body.appendChild(a); a.click(); a.remove();
+                c.saveErr = '';
+                return true;
+            } catch (e) { c.saveErr = 'This browser would not save the file.'; return false; }
+        };
+        L.certSee = function () {
+            var c = L.cert;
+            if (!c || !c.done || !certUrl) { return; }
+            TaDocFull.open({ count: 1, at: function () {
+                return { url: certUrl, kind: 'pdf', title: 'Certified hours · ' + c.name, sub: c.done.ref + ' · ' + (c.done.pages === 1 ? '1 page' : c.done.pages + ' pages'),
+                    name: String(c.done.file).replace(/\.pdf$/i, ''), ext: 'pdf' };
+            } });
+        };
+        L.CERT_STEPS = CERT_STEPS;
+
         /* ── everything the tab draws, worked out once per read ── */
         function build() {
             var d = L.d, f = first(), tot = d.totals || {}, t = tot.grand || {}, n = +tot.flights || 0, c = d.counts || { period: {}, ever: {} };
@@ -201,6 +308,11 @@ function McMbrLogbook($http, $timeout, $state, McFmt, LgbFmt, McMbrPeriod, Toast
                 return { k: ri.t, ic: ri.ic, flights: +x.flights || 0, hours: hm(x.hours), pct: tt ? Math.round((+x.hours || 0) / tt * 100) + '%' : '', bar: bar(+x.hours || 0, tt) };
             });
             L.chart = chartView(d.over_time || {});
+            /* final fix 17: the certificate's button, for a club super admin of this club (the server's can_certify) when the
+               member has a flight here */
+            L.canCert = !!d.can_certify && !!d.certify && +((d.certify.every || {}).flights) > 0;
+            /* final fix 17b: one's own page (a different super admin certifies one's own hours): one quiet line in its place */
+            L.certOwn = !!d.certify_own;
         }
 
         /* hours over time: one column per month (24 or fewer) or per year; the value over a column where it fits */
@@ -249,6 +361,16 @@ function McMbrLogbook($http, $timeout, $state, McFmt, LgbFmt, McMbrPeriod, Toast
                 empty: !items.length ? (prof.licensed ? f + ' has switched every currency check off in My Logbook.' : 'No licence on file yet, so no currency checks apply. ' + f + '’s own checks start with a licence.') : '' };
         }
 
+        /* final fix 17c (the owner: "should always be UTC"): a ToAviate club sheet's brakes times come in UTC (r.utc: utc | club |
+           kept, Models\SheetClock on the server) and say so; kept = the club's earlier records do not say which clock the flight was
+           kept in (a TPC workbook row in UK summer time): the times as recorded, said so, never called UTC; the member's own entries (r.utc null) are as entered and never called UTC */
+        function brakesFact(r) {
+            var t = r.off && r.on ? r.off + ' → ' + r.on : (r.off || r.on || 'Not recorded');
+            if (r.utc === 'kept') { return ['Brakes off / on (as recorded)', t + ' (the club’s earlier records do not say whether this is UTC or UK time)']; }
+            if (r.utc) { return ['Brakes off / on (UTC)', t]; }
+            return [r.kind === 'club' ? 'Brakes off / on' : 'Brakes off / on (as entered)', t];
+        }
+
         /* one line of the logbook, as the list draws it */
         function rowView(r) {
             var with_ = r.with || '', solo = r.role === 'pic' && !!with_ && !+r.instructor;
@@ -272,7 +394,7 @@ function McMbrLogbook($http, $timeout, $state, McFmt, LgbFmt, McMbrPeriod, Toast
                 ldg: (+r.ldg_day || 0) + (+r.ldg_night || 0), time: hm(r.total), src: src,
                 pls: r.pls || null, track: !!r.track,
                 det: [
-                    ['Brakes off / on', r.off && r.on ? r.off + ' → ' + r.on : (r.off || r.on || 'Not recorded')],
+                    brakesFact(r),
                     ['Flight time', hm(r.total) + (split ? ' · ' + split : '')],
                     ['Aircraft', [r.reg, ac, r.cls].filter(Boolean).join(', ') || '—'],
                     ['Route', local ? (r.dep.name || r.dep.code) + ' (' + r.dep.code + '), local' : [r.dep && r.dep.name ? r.dep.name + (r.dep.code && r.dep.code !== r.dep.name ? ' (' + r.dep.code + ')' : '') : code(r.dep), r.arr && r.arr.name ? r.arr.name + (r.arr.code && r.arr.code !== r.arr.name ? ' (' + r.arr.code + ')' : '') : code(r.arr)].join(' → ')],

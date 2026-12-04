@@ -86,6 +86,10 @@
             // kept at every level (a number), because the boot splash in index.html reads it from this cookie
             var runway = runwayOf(cu.runway);
             if (runway !== null) { out.runway = runway; }
+            // Light / Night / Match my device ('light' | 'night' | 'auto'; final fix 13, 3 Dec 2026 — js/v2/core/night.js
+            // NightModeService): kept at every level, the boot splash reads it too. Left out while the server has no such setting.
+            var theme = themeOf(cu.theme);
+            if (theme !== null) { out.theme = theme; }
             // "Stay signed in on this device" (28 Nov 2026 build): when the cookie outlives the browser, kept at every level
             if (stayUntil(cu.stay_until)) { out.stay_until = cu.stay_until; }
             if (level < 4) {
@@ -123,6 +127,12 @@
         function runwayOf(x) {
             if (typeof x === 'string' && /^[0-9]{1,2}$/.test(x)) { x = parseInt(x, 10); }
             return (typeof x === 'number' && isFinite(x) && Math.floor(x) === x && x >= 1 && x <= 36) ? x : null;
+        }
+
+        // A theme as the server sends it (GET users/{id}/access `theme`): 'light' | 'night' | 'auto', else null (= the server
+        // has no such setting yet; NightModeService then draws no choice and the v2 pages stay light).
+        function themeOf(x) {
+            return (x === 'light' || x === 'night' || x === 'auto') ? x : null;
         }
 
         // A "stay signed in" end (an ISO date) as a Date while it is in the future and at most 31 days ahead, else null.
@@ -238,6 +248,7 @@
             if (accessOk) {
                 current.access = processAccess(accessRes.access, accessRes.toaviate_staff, accessRes);
                 current.runway = runwayOf(accessRes.runway);   // the person's loading runway (TaRunwayPref); null = 03 / 21
+                current.theme = themeOf(accessRes.theme);      // Light / Night / Match my device (NightModeService); null = no such setting yet
                 var ins = current.access.instructor;
                 if (ins.length === 0) {
                     delete current.current_club_instructor;
@@ -674,7 +685,8 @@
                                 first_name: user.first_name,
                                 last_name: user.last_name,
                                 access: processAccess(data.access, data.toaviate_staff, data),
-                                runway: runwayOf(data.runway)   // the person's loading runway (TaRunwayPref); null = 03 / 21
+                                runway: runwayOf(data.runway),   // the person's loading runway (TaRunwayPref); null = 03 / 21
+                                theme: themeOf(data.theme)       // Light / Night / Match my device (NightModeService); null = no such setting yet
                             }
                         };
 
@@ -748,7 +760,8 @@
                                 first_name: user.first_name,
                                 last_name: user.last_name,
                                 access: processAccess(data.access, data.toaviate_staff, data),
-                                runway: runwayOf(data.runway)   // the person's loading runway (TaRunwayPref); null = 03 / 21
+                                runway: runwayOf(data.runway),   // the person's loading runway (TaRunwayPref); null = 03 / 21
+                                theme: themeOf(data.theme)       // Light / Night / Match my device (NightModeService); null = no such setting yet
                             }
                         };
 

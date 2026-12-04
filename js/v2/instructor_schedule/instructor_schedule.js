@@ -138,7 +138,16 @@ function InsScheduleV2Data($q, InsCore, BookingService) {
 
     // ── the row shapes (one for a booking, one for a released request with its offer) ─────────────────────────────
     function ac(a) { a = a || {}; return { id: +a.id || 0, reg: a.reg || '', type: a.type || '', model: a.model || '', colour: a.colour || '' }; }
-    function pilot(p, student) { return p ? { id: +p.id || 0, name: p.name || '', phone: p.phone || '', email: p.email || '', student: p.student == null ? !!student : !!p.student } : null; }
+    /* contact (final fix 15, 3 Dec 2026): how to reach them, for <ta-contact> — the server's Models\MemberContact keys, sent to the
+       booking's instructor and the club's staff only (a real address only: a temporary member's from BookedScheduler, never the
+       placeholder login); null when the read carries none */
+    function pilot(p, student) {
+        if (!p) { return null; }
+        var held = p.phone !== undefined || p.email !== undefined;
+        return { id: +p.id || 0, name: p.name || '', phone: p.phone || '', email: p.email || '', student: p.student == null ? !!student : !!p.student,
+            contact: held ? { phone: p.phone || '', email: p.email || '', email_from: p.email_from || null, email_doubt: p.email_doubt || null,
+                phone_from: p.phone_from || null, temporary: !!p.temporary } : null };
+    }
     function normBooking(b) {
         var f = b.flight || {}, start = wall(b.start), end = wall(b.end);
         return {
@@ -714,7 +723,10 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
             what: D.kindLabel(fk) + (r.lesson ? ' · ' + r.lesson.title : '') + (r.voucher ? ' · ' : ''), vch: r.voucher ? (r.voucher.code || '#' + r.voucher.id) : '',
             acTitle: r.ac.reg + (r.ac.model ? ' · ' + r.ac.model : ''), askedAt: r.created_at ? asked(r.created_at) : '',
             cls: 'msc-bk--' + fk + (pend ? ' msc-bk--pend' : '') + (released(r) ? ' msc-bk--moved' : '') + (r.complete ? ' msc-bk--done' : '') + (r.justNow ? ' msc-bk--hi' : ''),
-            acts3: acts.length === 3, ask: isReq(r), offer: released(r) ? offerVm(r) : null, det: detailVm(r)
+            acts3: acts.length === 3, ask: isReq(r), offer: released(r) ? offerVm(r) : null, det: detailVm(r),
+            // how to reach the student, shown without opening the row (final fix 15): only when there is a person (a voucher
+            // booking with no account has none) and the server sent their contact
+            reach: !!(r.pilot && r.pilot.id > 0 && r.pilot.contact)
         };
     }
     function offerVm(r) {
@@ -734,7 +746,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         var facts = [], today = vm.today();
         facts.push({ k: 'When', v: C.fDayLong(r.start), s: ' · ' + range(r) + ' · ' + C.len(r.mins) });
         facts.push({ k: 'Aircraft', v: r.ac.reg, s: r.ac.model ? ' · ' + r.ac.model : '' });
-        facts.push({ k: r.pilot && r.pilot.student ? 'Student' : 'Pilot', contact: true });
+        facts.push({ k: r.pilot && r.pilot.student ? 'Student' : 'Pilot', v: r.pilot && r.pilot.name ? r.pilot.name : 'None' });   // how to reach them: the <ta-contact> block above (final fix 15)
         if (r.course) { facts.push({ k: 'Course', v: r.course.title }); }
         if (r.lesson) { facts.push({ k: 'Lesson', v: r.lesson.title, s: r.solo_source === 'lesson' ? ' · solo lesson' : r.solo ? ' · flagged as a potential solo' : '' }); }
         if (r.voucher) { facts.push({ k: 'Paid with', v: 'Voucher ' + (r.voucher.code || ('#' + r.voucher.id)), s: ' · trial lesson' }); }

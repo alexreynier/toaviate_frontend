@@ -31,7 +31,8 @@
     <!-- next of kin -->
     <section class="ta-card">
       <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-phone-alt"></i></span><div class="ta-card__ttl"><h3>In an emergency</h3><p>The next of kin {{ vm.first }} gave. They change it in My Account.</p></div></div>
-      <span class="mbr-line" ng-if="!vm.nok.length">No next of kin on file yet.</span>
+      <span class="mbr-line" ng-if="!vm.nok.length && !vm.nokHeld">No next of kin on file yet.</span>
+      <span class="mbr-line" ng-if="vm.nokHeld" data-e2e="mbr-nok-held">A next of kin is on file. Ops staff and admins see the details.</span>
       <div class="mbr-nok" ng-repeat="k in vm.nok"><span class="ta-ic"><i class="fas fa-user-friends"></i></span><div><b>{{ k.name }}</b><span>{{ k.line }}</span></div><a class="ta-btn ta-btn--sm" ng-if="k.phone" ng-href="tel:{{ k.phone }}"><i class="fas fa-phone-alt"></i>Call</a></div>
     </section>
 
@@ -69,7 +70,7 @@
         <span class="ta-ready__count">{{ vm.ok ? 'Approved' : vm.rd.done + ' of ' + vm.rd.tot }}</span>
       </div>
       <div class="ta-meter ta-ready__meter"><div class="ta-meter__bar" ng-attr-style="{{ vm.rd.bar }}"></div></div>
-      <ul class="ta-cks"><li ng-repeat="i in vm.ready"><button type="button" class="ta-ck {{ i.cls }}" ng-click="vm.ck(i)" no-busy-guard><span class="ta-ck__ic"><i class="fas {{ i.ic }}"></i></span><span class="ta-ck__t">{{ i.t }}<small>{{ i.sub }}</small></span><i class="fas fa-chevron-right ta-ck__go"></i></button></li></ul>
+      <ul class="ta-cks"><li ng-repeat="i in vm.ready"><button type="button" class="ta-ck {{ i.cls }}" ng-click="vm.ck(i)" no-busy-guard><span class="ta-ck__ic"><i class="fas {{ i.ic }}"></i></span><span class="ta-ck__t">{{ i.t }}<small>{{ i.sub }}</small></span><i class="fas fa-chevron-right ta-ck__go" ng-if="i.go"></i></button></li></ul>
       <div class="mbr-then" ng-if="!vm.ok">
         <span class="ta-sec-k">Then, approved by either</span>
         <div class="mbr-then__row" ng-class="{'mbr-then__row--done': vm.d.check_flight}"><i class="fas" ng-class="vm.d.check_flight ? 'fa-check-circle' : 'fa-chalkboard-teacher'"></i>

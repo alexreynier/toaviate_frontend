@@ -1574,6 +1574,111 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   `can_view_overlay` on every flight of the club (track, photos, notes, adding their own, listing and switching off share
   links) whatever `clubs.flight_tracks` says. Changing someone else's photo or note stays instructors and admins; making a
   share link stays the crew's. A list that offers Replay on a club's flights asks `FlightReplay::sees_every_track`.
+- **Light · Night · Match my device** (final fix 13 + 16, owner 3 Dec 2026: "yes build it"): `NightModeService`
+  (js/v2/core/night.js) OWNS `body.night-mode`. One choice per person: `users.theme` NULL = Light · `'night'` · `'auto'` (migration
+  `2026_12_03_100000_users_theme`; on the wire always `'light' | 'night' | 'auto'`, `null` = the column is not there yet).
+  `GET my_account/v2/preferences` adds `theme_available`, `theme`; `PUT` takes `{runway?, theme?}` (a key not sent is untouched;
+  a bad theme = `VALIDATION_ERROR` field `theme`; unmigrated = `NOT_AVAILABLE`); `GET users/{id}/access` carries `theme`; the slim
+  `globals` cookie keeps `theme` at every trim level. localStorage `toaviate_theme` (`night` | `auto`, removed for Light) is the
+  last choice this browser applied, kept after sign-out, read ONLY by the boot splash (no cookie) and the v2 sign-in pages.
+  **`nightPage(state)` is THE rule for where it applies:** `dashboard.v2.*` or `data.v2Design`, `dashboard.scheduler_v2(.*)`,
+  `data.v2Login`; never a state with `data.alwaysLight` (the voucher desk's hand-over screen `mc_voucher_kiosk`: a customer must
+  not get the staff member's Night). Classic pages always stay light. The TV states (`schedule_display`, `display_pairing`,
+  `mc_display_preview`) set the class themselves and are left alone; a MutationObserver on `<body>` puts the right value back
+  when a TV page is left. **Never add or remove `body.night-mode` by hand** (the service takes it straight off): a new page that
+  must stay light sets `data.alwaysLight`. Controls: the bar's sun / moon button (`<li class="v2-night" night-toggle>` in
+  views/dashboard.html, shown while `$root.taNightBar`; a row in the phone menu) and the Profile card "Light or night"
+  (`views/v2/profile/_theme.html`). API `pref()`, `available()`, `showsNight()`, `isNight()`, `set(pref)`, `flip()`, `load()`.
+  The header's night look is in core.css ("the app header at night"; the logo sits on a white plate, `--ta-head-plate`). The boot
+  splash (`#ta-boot.ta-boot--night`, one inline script in index.html) is dark only when the choice is night AND the address will
+  be a night page (signed in: the v2 switch on, or `/v2/`, `/dashboard/bookings_v2`, `/examiner`; signed out: only what becomes
+  the v2 sign-in; never the kiosk). The v2 scheduler, its card, panels and the date picker have their own night rules (they are
+  not on ta-base): `libs/css/toaviate-scheduler.css` (`--tas-accent` = brand-blue TEXT at night, `--tas-brand-2` stays the fill),
+  `toaviate-datepicker.css`, css/scheduler-v2.css, booking-form.css, cancellation-fees.css, reallocate-aircraft.css; white text
+  goes on `#2563eb` at night, never `#3b82f6` (3.7 : 1). **Walks:** `L.ctx(browser, {…, theme: 'night'})` gives real night (the
+  cookie + the two reads patched in the browser; nothing written to `users.theme`).
+- **The check button names the next check** (final fix 14, owner 3 Dec 2026): v2 Aircraft status and One aircraft say "A Check"
+  until the aircraft has had an A check today, then "Transit Check" (`p._chkBtn` in js/v2/aircraft/aircraft.js, the server's own
+  rule `AircraftChecks::get_required_check`), lit with `.acs-go` (css/v2/aircraft.css) except on an aircraft that is out of service.
+- **How to reach a member = `Models\MemberContact` + `<ta-contact>`** (final fix 15 + 16, owner 3 Dec 2026: "even temp members
+  with fake addresses, we should show the user's REAL email address, and telephone number"). `MemberContact::of($club, $user_ids)`
+  (static, 3 queries a batch; `one()`, `none()`) → per person `{phone, email, email_from, email_doubt, phone_from, temporary}`.
+  E-mail: the account's own when real, else for a temporary member `users.matching_email` (where the import kept the real one),
+  else THIS club's `bs_user_mapping.bs_email`; **never a placeholder** (`\PlaceholderAddress`), never another club's mapping row.
+  `email_from` `account | import | booked_scheduler | null`; `email_doubt {at, day, kind}` (the "possibly incorrect" mark, account
+  addresses only). Phone: `users.phone_number`, else `bs_user_mapping.bs_phone` (migration `2026_12_03_110000_bs_user_mapping_phone`;
+  the sync fills it through `rememberBsPhones` / `bsUserPhone`, which reads `phoneNumber` then `phone`: NOT confirmed against a real
+  BookedScheduler record). **Never hand a raw `users.email` / `phone_number` to a screen that shows staff how to reach someone:**
+  read it here. Who gets it is each read's own gate, unchanged: `scheduler/v2/booking/{id}` `contact` (the club's instructors,
+  admins, super admins, Ops staff), `bookings/v2/upcoming?role=instructor` `pilot` (the booking's instructor), `waiting_requests`
+  `user` for the staff role (instructors, admins, super admins; a member's own rows stay `{id, name}`); values are null, not `''`,
+  when nothing is held. `<ta-contact contact first size="inline|block">` (js/v2/core/contact.js, `.ta-contact*` in ta-base.css):
+  inline = the number and address on a list row (two 44px buttons on phones), block = Call · Text · E-mail · Copy; "From
+  BookedScheduler" / "Possibly incorrect" tags; nothing held = "No phone number or e-mail on file". Its hrefs are set straight on
+  the element (`sms:` is not in Angular's href whitelist). Drawn on v2 My Schedule (rows and the opened row), the scheduler's
+  booking card ("How to reach …") and the waiting-list panel. Still raw, not changed: the student snapshot modal, Manage Club ›
+  Today; the waiting-list confirmation e-mail still goes to a temporary member's placeholder (so it is never sent).
+- **Certified hours (PDF)** (final fix 17, owner 3 Dec 2026: "a stunning PDF export of hours flown … "Hours certified as of date +
+  time --> verified true by XXXXXX" … only possible for the hours that were from THAT one club"): one member › Logbook › Flights
+  card › "Certified hours (PDF)" (`vm.lb.cert`, `_logbook_cert.html`, in mc_member_logbook.js). `POST manage_club/v2/members/{club}/
+  hours_certificate/{member_id}` `{period ('all' default | a MemberPeriod key), from, to, declaration: true, signature_image?,
+  keep_signature?}` → JSON with the PDF as base64 (`reference, filename, data, pages, flights, signed, signature_kind`), saved as a
+  Blob like the Money tab's spreadsheet. `Models\MembersV2HoursCertificate` (rules + record) and `MemberHoursCertificatePdf`
+  (TCPDF, A4 landscape, paginates its own rows) in models/mc_member_hours_certificate.model.php. **Who:** the caller's OWN live
+  members row at that club with `club_super_admin = 1` (`AccessControl::clubMembershipOwn`: certifying is a personal act, so
+  ToAviate staff never pass); the Logbook read carries `can_certify` (+ `certify` = what the dialog shows, only for them).
+  **Which hours:** `MembersV2Logbook::club_set()` = the tab's "At this club" scope through the same `build()`, `mark_lines()`,
+  `scope_range()`, `totals_of()`; a `scope` in the body is ignored; never a second count. The certifier's post comes from
+  `sms_settings` (Head of Training, then Chief Flying Instructor, then Accountable Manager; none = no post printed). Signature:
+  one drawn in the dialog, else `user_signature_defaults`, else a ruled line on every page; a drawn PNG is validated, cropped to
+  its ink and re-encoded by GD before the PDF engine sees it; "Keep this signature" goes through
+  `LogbookEndorsements::save_my_signature` and never replaces a saved one. Every certificate is a row of
+  `member_hours_certificates` (migration `2026_12_03_120000`; reference `HC-2026-XXXXXX` printed on every page, certifier, UTC time,
+  period, totals JSON, `rows_sha256`; written only after a good PDF; no delete path, no list screen yet); without the table
+  `NOT_AVAILABLE` and `can_certify` false. Codes: FORBIDDEN, NOT_FOUND, VALIDATION_ERROR (`declaration`, `period`, `from`, `to`,
+  `signature_image`), NOTHING_TO_CERTIFY (HANDLED_V2_CODES), PDF_FAILED, SAVE_FAILED. Never printed: e-mails, phone or licence
+  numbers. **Never one's own hours** (owner, 3 Dec): `OWN_HOURS`; the read answers `can_certify: false` + `certify_own: true` and
+  the page says "Another super admin certifies your own hours." **One clock, UTC** (owner: "it should always be UTC"): the
+  certified-at words, the file's day, the reference's year and every brakes time. `sheet_clocks()` says which clock a sheet's
+  brakes times are kept in: UTC for a tracker flight (`fox_log_id`; checked against `created_at` on 645 summer sheets), a flight
+  added on Flights / SkyDemon and a split's part 2 cut from either; club time for one booked in by hand (`club_to_utc()`: the
+  departure airfield's zone, else Europe/London, to the minute); NOT KNOWN for a row the TPC workbook import inserted (the
+  workbook mixed UTC and UK summer time), which in UK summer time prints its times AS RECORDED with a "*" and one line in the foot saying so (owner, 4 Dec: "make sure each
+  line has the brakes times"; a dash before). The date
+  stays the logbook's. The rows hash is taken from the printed (UTC) rows. **Columns (owner, 4 Dec):** date · type · registration ·
+  captain (the pilot in command by name, `captain_of`: the holder's own name when they commanded, else the sheet's `pic_id`, else
+  the instructor) · holder's capacity (`capacity()`: PIC · PUT · PICUS · Co-pilot · "PIC (instructor)" · "PIC (supervised solo)") ·
+  from · to · brakes off · brakes on (nearest five minutes, `round5`) · flight time day · night · total · landings day · night. Every
+  figure is whole minutes on the five-minute grid (`MemberHoursCertificatePdf::mins`) and every total on the page is the sum of
+  the printed rows (`sums`, kept as `totals_json.printed`), never the logbook's decimal hours (1:05 = 1.08 drifts). Landings come split by the logbook (next
+  bullet). **Locked:** TCPDF `SetProtection` (AES-256; printing
+  and copying allowed; modify / annotate / fill / assemble refused; no password to open; a random owner password never kept).
+  The Logbook TAB still shows each sheet's times as kept and names no clock. Tests `MemberHoursCertificateTest` (15); sample renders scratch `b28/final-fix18/render/render.php <out dir>`.
+- **Night landings of club flights = `PersonalLogbook::split_night_landings`** (owner, 4 Dec 2026: "night landings if the landing
+  was at night", and yes to the logbook itself). A sheet holds its landings with no day / night split, so `club_entries()` splits
+  `day_landings` / `night_landings` for flights with night time, by `NightCalc::is_night` (30 min after sunset to 30 min before
+  sunrise at the departure airfield, on the same reading of the sheet's times as `night_time`): the whole flight at night = every
+  landing; landings the tracker timed (`fox_track_events`, `event_type = 'landing'`, `ts`) = those made at night, never more than
+  the sheet's count; otherwise the LAST landing when brakes on was at night (earlier ones stay by day: owner, "good enough"). Every
+  reader of `build()` follows: My Logbook (both designs) and its exports, the Manage Club Logbook tab, the currency checks (night
+  currency included), CAA form eligibility, the certified hours. Never split landings anywhere else. ⚠️ `night_time` (and so this)
+  reads a sheet's raw brakes times as UTC; a flight booked in by hand in UK summer time is an hour out (not fixed; `SheetClock`
+  knows which those are). Test: `MemberHoursCertificateTest::testALandingMadeAtNightIsANightLanding`.
+- **Which clock a flight sheet's brakes times are in = `Models\SheetClock`** (final fix 17c, owner 4 Dec 2026: "should always be
+  UTC"; models/sheet_clock.model.php). `clocks($sheet_ids)` → id => `[clock, zone]`: `UTC` for a tracker flight (`fox_log_id`),
+  a flight added on Flights / SkyDemon (`manual_source`) and a split's part 2 cut from either; `CLUB` (club wall clock, the
+  departure airfield's zone, else Europe/London) for a sheet booked in by hand; `UNKNOWN` for a row the TPC workbook import
+  INSERTED (measured 4 Dec on the 4,144 summer rows matched to a tracker: 76 % were already UTC, 23 % UK summer time, by
+  instructor). `pair($date, $off, $on, $clock, $zone, $round5)` → `[off, on, 'utc' | 'club' | 'kept']`; an UNKNOWN sheet
+  in UK summer time is `kept`: its times as recorded, NOT converted, and every screen or document that shows them says so (owner,
+  4 Dec 2026: every line has its brakes times; they were left blank before), in winter it is `utc`. **Never
+  convert a sheet's brakes times to UTC any other way** (before 17c the voucher certificate converted every sheet as club time,
+  so a tracker flight printed an hour early in summer). Used by: the certified hours PDF (to the minute), the Manage Club member
+  Logbook tab (`row_out($e, $replay_ok, $clocks)`: each row carries `utc`; the opened flight says "Brakes off / on (UTC)", a `kept` one
+  "(as recorded)" with the reason, an own entry "(as entered)"), `VoucherCertificates::facts_of_sheet` (rounded to five minutes, a voucher flight's rule; an UNKNOWN
+  sheet there is read as club time). NOT yet: My Logbook (v2 and classic) and its exports read `PersonalLogbook::build` as kept;
+  v2 My Logbook's opened flight says "Times are UTC" for every club line, which is wrong for a hand-entered one in summer. Never
+  convert inside `build()` (the tab and the certificate would convert twice). Tests `SheetClockTest` (3).
 - **A solo still to record** (`Models\SoloToRecord`, no table): Send solo pressed, then the dual part booked in on its own. Read by
   `bookings/for_bookout` (`solo_to_record`, `can_record`), `bookings/v2/upcoming` (`solos_to_record`, after `declined`),
   `scheduler/v2/booking/{id}`, `instructor_dashboard/v2/summary` (`today[].solo_to_record`). Its v2 book-out opens set up as that solo
@@ -1629,12 +1734,14 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   plane_log_sheets/{id}?reason=`) before cleaning. The B28 fixture has no instruction price, no instructors' aircraft or hours and
   no home airfield, and its student has NOT met lesson 13's first-solo list (meet it by clicking, about two minutes, or use a course
   whose solo lesson requires nothing); a v2 book-in Finish paid by card opens Stripe (stop before Finish or choose Pay later); a
-  visiting examiner's browser keeps its storage and user agent between scripts. Night in a Playwright walk = add `body.night-mode`
-  after load; word checks include "[]" and "[object" beside "undefined / NaN / {{"; a phone signature needs CDP touch events; on
+  visiting examiner's browser keeps its storage and user agent between scripts. Night in a Playwright walk = `L.ctx(…, {theme: 'night'})`
+  (a hand-added `body.night-mode` is taken off by NightModeService); word checks include "[]" and "[object" beside "undefined / NaN / {{"; a phone signature needs CDP touch events; on
   phones the BODY scrolls (a full-page shot is blank below the fold; use a tall viewport); a fixed element has `offsetParent ===
   null` (use `getClientRects().length`); test `pagehide` with a reload 300 ms after typing; in zsh `for a in "390 0"` passes ONE
   argument (`${=a}`). Lead tools (scratch `mcbuild/lead/`): `suite3/run.py`, `walk/map_walk.js`, `walk/boot.js`, `css_lint.py`,
-  `b28_greps.py`, `design_index.py`.
+  `b28_greps.py`, `design_index.py`. An overnight scratch clean-up on 4 Dec removed `di_check.js`, `css_lint.py` and `mint_db.php`
+  (the last re-made: `mint.py mint` prints "<row id> <session id>"); until the first two are re-made, `node --check` plus a
+  walk that boots the app with no console errors stands in for them.
 - **⚠️ Clean-up scripts (incident of 29 Nov):** never let an empty id list become `0` in `DELETE … WHERE x IN (…)` (no `or '0'`
   fallbacks): rows whose reference is 0 belong to other clubs (13 invoice items, a training record, tags and a voucher were deleted
   that way and restored, identical, from the MySQL binlog). An empty list must match nothing (`IN (NULL)`) or skip the statement;

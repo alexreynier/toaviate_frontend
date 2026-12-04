@@ -1,0 +1,184 @@
+<!-- one member › Money › "Invoices and payments" (final fix 11, 1 Dec 2026). vm.st = McMbrStatement.mount (js/v2/mc_members/mc_member_statement.js);
+     the period is <mbr-period> (shared with the Logbook tab). Figures are Accounting's (backend Models\MembersV2Statement). Styles .mbr-st* in
+     css/v2/mc-members.css. Top to bottom: the period · the figures · what it was for / how it was paid · over time · the two lists. -->
+<section class="ta-card mbr-st__period" aria-label="Period" ng-if="!(vm.st.d && !vm.st.d.any) || vm.st.err">
+  <mbr-period on-change="vm.st.periodChanged()"><span ng-if="vm.st.words" data-e2e="mbr-st-words">{{ vm.st.words }}</span></mbr-period>
+  <div class="ta-note ta-note--bad" ng-if="vm.st.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.st.err.text }} <button type="button" class="ta-link" ng-if="!vm.st.err.field" ng-click="vm.st.reload()" no-busy-guard>Try again</button></div></div>
+</section>
+
+<section class="ta-card" ng-if="vm.st.loading && !vm.st.d" aria-label="Loading the invoices and payments"><mc-skel n="5"></mc-skel></section>
+
+<div class="mbr-dc" ng-if="vm.st.d">
+  <!-- nothing at all, ever -->
+  <section class="ta-card" ng-if="!vm.st.d.any" data-e2e="mbr-st-none">
+    <mc-empty icon="fa-file-invoice" title="No invoices or payments yet" text="Flights, memberships and fees for {{ vm.first }} appear here as they are invoiced, and payments as they are taken."></mc-empty>
+  </section>
+
+  <!-- nothing in this period -->
+  <section class="ta-card mbr-st__body" ng-if="vm.st.d.any && vm.st.empty" ng-class="{'mbr-st--hold': vm.st.hold}" data-e2e="mbr-st-empty">
+    <mc-empty icon="fa-calendar-times" title="Nothing in the {{ vm.st.lcLabel }}" text="{{ vm.first }} has no invoice and no payment {{ vm.st.d.range.key === 'custom' ? 'between these days' : 'in this period' }}.">
+      <button type="button" class="ta-btn ta-btn--sm mbr-st__alltime" ng-if="vm.st.d.range.key !== 'all'" ng-click="vm.st.allTime()" data-e2e="mbr-st-alltime" no-busy-guard><i class="fas fa-history"></i>See all time</button>
+    </mc-empty>
+  </section>
+
+  <div class="mbr-dc" ng-if="vm.st.d.any && !vm.st.empty">
+    <!-- the headline figures -->
+    <section class="mbr-st__figs mbr-st__body" ng-class="{'mbr-st--hold': vm.st.hold}" aria-label="Figures for the period" aria-busy="{{ vm.st.hold ? 'true' : 'false' }}">
+      <mc-tiles items="vm.st.tiles" cls="mc-tiles--4 mc-tiles--lead mbr-st__tiles"></mc-tiles>
+      <div class="mbr-st__lines">
+        <span class="mbr-st__avg" ng-if="vm.st.avg" data-e2e="mbr-st-avg"><i class="fas fa-calendar-alt" aria-hidden="true"></i>{{ vm.st.avg }}</span>
+        <span class="mbr-line" ng-if="vm.st.notCounted" data-e2e="mbr-st-notcounted">{{ vm.st.notCounted }}</span>
+        <span class="mbr-line" ng-if="vm.st.refused">{{ vm.st.refused }}</span>
+        <span class="ta-hint"><i class="fas fa-info-circle"></i> An invoice counts on the day it was raised, a payment on the day the money was taken. The same figures as Accounting.</span>
+      </div>
+    </section>
+
+    <!-- what it was for · how it was paid -->
+    <div class="mbr-st__two mbr-st__body" ng-class="{'mbr-st--hold': vm.st.hold}">
+      <section class="ta-card" aria-label="What it was for">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-layer-group"></i></span><div class="ta-card__ttl"><h3>What it was for</h3><p>Every line of the invoices counted in Invoiced</p></div></div>
+        <div class="mbr-st__bk" ng-if="vm.st.kinds.length">
+          <div class="mbr-st__bkrow" ng-repeat="k in vm.st.kinds track by k.k" ng-class="{'mbr-st__bkrow--neg': k.neg}" data-kind="{{ k.k }}">
+            <span class="ta-ic mbr-st__bkic"><i class="fas {{ k.ic }}"></i></span>
+            <span class="mbr-st__bkt"><b>{{ k.t }}</b><span>{{ k.sub }} · {{ k.neg ? 'a credit' : k.share }}</span></span>
+            <span class="mbr-st__bkv ta-money" ng-class="{'ta-money--credit': k.neg}">{{ k.amount }}</span>
+            <span class="mbr-st__bar" aria-hidden="true"><i ng-attr-style="{{ k.bar }}"></i></span>
+          </div>
+          <div class="mbr-st__bktot"><span>Invoiced</span><b class="ta-money" data-e2e="mbr-st-kinds-total">{{ vm.st.kindsTotal }}</b></div>
+        </div>
+        <span class="mbr-line" ng-if="!vm.st.kinds.length">No invoice lines in this period: {{ vm.st.d.figures.invoiced.count ? 'only invoices with nothing on them.' : 'nothing was invoiced.' }}</span>
+      </section>
+
+      <section class="ta-card" aria-label="How it was paid">
+        <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-credit-card"></i></span><div class="ta-card__ttl"><h3>How it was paid</h3><p>The money that came in, by how it was taken</p></div></div>
+        <div class="mbr-st__bk" ng-if="vm.st.methods.length">
+          <div class="mbr-st__bkgrp" ng-repeat="m in vm.st.methods track by m.k" data-method="{{ m.k }}">
+            <div class="mbr-st__bkrow">
+              <span class="ta-ic mbr-st__bkic"><i class="{{ m.ic }}"></i></span>
+              <span class="mbr-st__bkt"><b>{{ m.t }}</b><span>{{ m.sub }} · {{ m.share }}</span></span>
+              <span class="mbr-st__bkv ta-money">{{ m.amount }}</span>
+              <span class="mbr-st__bar" aria-hidden="true"><i ng-attr-style="{{ m.bar }}"></i></span>
+            </div>
+            <div class="mbr-st__card" ng-repeat="c in m.cards"><i class="far fa-credit-card" aria-hidden="true"></i><span>{{ c.t }}</span><span class="ta-muted">{{ c.sub }}</span><b class="ta-money">{{ c.amount }}</b></div>
+          </div>
+          <div class="mbr-st__bktot"><span>Paid</span><b class="ta-money">{{ vm.st.paidTotal }}</b></div>
+        </div>
+        <span class="mbr-line" ng-if="!vm.st.methods.length">No money came in from {{ vm.first }} in this period.</span>
+        <div class="mbr-st__credit" ng-if="vm.st.credit"><span class="ta-ic"><i class="fas fa-wallet"></i></span>
+          <span class="mbr-st__bkt"><b>Account credit used</b><span>{{ vm.st.credit.sub }} · money that came in earlier, so not counted again in Paid</span></span><b class="ta-money">{{ vm.st.credit.amount }}</b></div>
+        <div class="mbr-st__credit" ng-repeat="n in vm.st.notes"><span class="ta-ic ta-ic--good"><i class="fas fa-undo"></i></span>
+          <span class="mbr-st__bkt"><b>{{ n.t }}</b><span>{{ n.sub }}</span></span><b class="ta-money ta-money--credit">{{ n.amount }}</b></div>
+      </section>
+    </div>
+
+    <!-- over time -->
+    <section class="ta-card mbr-st__time mbr-st__body" ng-class="{'mbr-st--hold': vm.st.hold}" aria-label="Over time" ng-if="vm.st.cols.length">
+      <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-chart-bar"></i></span><div class="ta-card__ttl"><h3>Over time</h3><p>Invoiced each {{ vm.st.unit }}{{ vm.st.chartNote ? ' · ' + vm.st.chartNote : '' }}</p></div>
+        <span class="ta-sp"></span><mc-view options="vm.st.chartOpts" value="vm.st.chart"></mc-view></div>
+      <div class="mbr-st__chartbox" ng-if="vm.st.chart === 'chart'">
+        <div class="mbr-st__chart" role="img" aria-label="Invoiced each {{ vm.st.unit }}, {{ vm.st.label }}" data-e2e="mbr-st-chart" ng-class="{'mbr-st__chart--many': vm.st.cols.length > 13}">
+          <div class="mbr-st__col" ng-repeat="c in vm.st.cols track by c.key" ng-class="{'mbr-st__col--zero': c.zero}" title="{{ c.tip }}">
+            <span class="mbr-st__colv">{{ c.v }}</span><i ng-attr-style="{{ c.h }}"></i><span class="mbr-st__colx">{{ c.a }}<em ng-if="c.b">{{ c.b }}</em></span>
+          </div>
+        </div>
+      </div>
+      <div class="ta-table-wrap" ng-if="vm.st.chart === 'table'" data-e2e="mbr-st-table">
+        <table class="ta-table"><thead><tr><th>{{ vm.st.unit === 'year' ? 'Year' : 'Month' }}</th><th class="ta-r">Invoiced</th><th class="ta-r">Invoices</th><th class="ta-r">Paid</th></tr></thead>
+          <tbody><tr ng-repeat="r in vm.st.table"><td>{{ r.t }}</td><td class="ta-r">{{ r.inv }}</td><td class="ta-r">{{ r.n }}</td><td class="ta-r">{{ r.paid }}</td></tr></tbody>
+          <tfoot><tr><td>Total</td><td class="ta-r">{{ vm.st.tableTot.inv }}</td><td class="ta-r">{{ vm.st.tableTot.n }}</td><td class="ta-r">{{ vm.st.tableTot.paid }}</td></tr></tfoot></table>
+      </div>
+    </section>
+
+    <!-- the two lists -->
+    <section class="ta-list mbr-inv mbr-st__list" aria-label="Invoices and payments of the period">
+      <div class="ta-list__tools mbr-st__tools">
+        <div class="ta-seg ta-seg--row mbr-st__lseg" role="group" aria-label="Which list">
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.st.list === 'inv'}" aria-pressed="{{ vm.st.list === 'inv' ? 'true' : 'false' }}" ng-click="vm.st.setList('inv')" data-e2e="mbr-st-list-inv" no-busy-guard><i class="fas fa-file-invoice"></i>Invoices<span class="ta-chip__n">{{ vm.st.d.counts.all }}</span></button>
+          <button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': vm.st.list === 'pay'}" aria-pressed="{{ vm.st.list === 'pay' ? 'true' : 'false' }}" ng-click="vm.st.setList('pay')" data-e2e="mbr-st-list-pay" no-busy-guard><i class="fas fa-hand-holding-usd"></i>Payments<span class="ta-chip__n">{{ vm.st.d.payments_count }}</span></button>
+        </div>
+        <span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--sm mbr-st__dl" ng-click="vm.st.download(vm.st.list === 'inv' ? 'invoices' : 'payments')" ng-disabled="vm.st.busy[vm.st.list === 'inv' ? 'invoices' : 'payments']" data-e2e="mbr-st-download" no-busy-guard>
+          <i class="fas" ng-class="vm.st.busy[vm.st.list === 'inv' ? 'invoices' : 'payments'] ? 'fa-spinner fa-spin' : 'fa-file-download'"></i>Download as a spreadsheet</button>
+      </div>
+
+      <!-- the invoices: the account-now row, opened in place -->
+      <div class="mbr-dc" ng-if="vm.st.list === 'inv'">
+        <div class="ta-list__tools mbr-st__tools2">
+          <div class="ta-chips mbr-st__chips" role="group" aria-label="Filter the invoices">
+            <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.st.inv.f === 'all'}" ng-click="vm.st.invFilter('all')" data-f="all" no-busy-guard>All<span class="ta-chip__n">{{ vm.st.invCount('all') }}</span></button>
+            <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.st.inv.f === 'unpaid', 'ta-chip--attn': vm.st.invCount('unpaid') && vm.st.inv.f !== 'unpaid'}" ng-click="vm.st.invFilter('unpaid')" data-f="unpaid" no-busy-guard>Not paid yet<span class="ta-chip__n">{{ vm.st.invCount('unpaid') }}</span></button>
+            <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.st.inv.f === 'paid'}" ng-click="vm.st.invFilter('paid')" data-f="paid" no-busy-guard>Paid<span class="ta-chip__n">{{ vm.st.invCount('paid') }}</span></button>
+            <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.st.inv.f === 'voided'}" ng-click="vm.st.invFilter('voided')" data-f="voided" no-busy-guard>Voided<span class="ta-chip__n">{{ vm.st.invCount('voided') }}</span></button>
+          </div>
+          <label class="ta-search mbr-st__search"><i class="fas fa-search"></i><input type="search" id="mbr-st-q" placeholder="Invoice number" ng-model="vm.st.inv.q" ng-change="vm.st.invSearch()" aria-label="Search by invoice number" autocomplete="off" maxlength="40"></label>
+        </div>
+        <div class="ta-list__cols"><span></span><span>Invoice</span><span>Aircraft</span><span>Date</span><span>Status</span><span class="ta-r">Amount</span><span></span></div>
+        <div class="mbr-st__rows" ng-class="{'mbr-st--hold': vm.st.inv.loading && vm.st.inv.rows.length}">
+          <div class="ta-row" ng-repeat="i in vm.st.inv.rows track by i.id" ng-class="{'ta-row--open': vm.invOpen === i.id}" data-inv="{{ i.number }}"><div class="mbr-ir" ng-include="'views/v2/mc_members/_money_inv_row.html'"></div></div>
+        </div>
+        <mc-skel n="3" ng-if="vm.st.inv.loading && !vm.st.inv.rows.length"></mc-skel>
+        <div class="ta-note ta-note--bad mbr-st__err" ng-if="vm.st.inv.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.st.inv.err }}</div></div>
+        <div ng-if="!vm.st.inv.loading && !vm.st.inv.err && !vm.st.inv.rows.length">
+          <mc-empty icon="fa-file-invoice" title="{{ vm.st.inv.q ? 'No invoice ' + vm.st.inv.q : 'Nothing here' }}" text="{{ vm.st.inv.q ? 'Not among the invoices of the ' + vm.st.lcLabel + '.' : 'No invoice of this period matches this filter.' }}">
+            <span class="mbr-st__emptyacts" ng-if="vm.st.inv.q"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.st.clearQ()" no-busy-guard>Clear the search</button>
+              <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.st.d.range.key !== 'all'" ng-click="vm.st.allTime()" no-busy-guard><i class="fas fa-history"></i>Search all time</button></span>
+          </mc-empty>
+        </div>
+        <div class="mbr-more mbr-st__more" ng-if="vm.st.inv.more"><span>{{ vm.st.inv.rows.length }} of {{ vm.st.inv.total }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.st.invMore()" ng-disabled="vm.st.inv.loading" data-e2e="mbr-st-inv-more" no-busy-guard><i class="fas" ng-class="vm.st.inv.loading ? 'fa-spinner fa-spin' : 'fa-chevron-down'"></i>Show more</button></div>
+      </div>
+
+      <!-- the payments: one status word each, opened in place -->
+      <div class="mbr-dc mbr-pay" ng-if="vm.st.list === 'pay'">
+        <div class="ta-list__cols"><span></span><span>How</span><span>Invoices</span><span>Date</span><span>Status</span><span class="ta-r">Amount</span><span></span></div>
+        <div class="mbr-st__rows" ng-class="{'mbr-st--hold': vm.st.pay.loading && vm.st.pay.rows.length}">
+          <div class="ta-row" ng-repeat="p in vm.st.pay.rows track by p.id" ng-class="{'ta-row--open': vm.st.pay.open === p.id}" data-pay="{{ p.id }}">
+            <button type="button" class="ta-row__main" ng-click="vm.st.payToggle(p)" aria-expanded="{{ vm.st.pay.open === p.id ? 'true' : 'false' }}" no-busy-guard>
+              <span class="ta-row__lead"><span class="ta-ic" ng-class="{'ta-ic--bad': p.group === 'failed'}"><i class="{{ p._m.ic }}"></i></span></span>
+              <span class="ta-row__txt"><span class="ta-row__title">{{ p._title }}</span><span class="ta-row__sub">{{ p._sub }}</span></span>
+              <span class="ta-row__meta">
+                <span class="mbr-pay__inv"><span class="ta-ref" ng-if="p.invoices.length">{{ p.invoices[0].number }}</span><span class="ta-muted" ng-if="p.invoices.length > 1"> and {{ p.invoices.length - 1 }} more</span><span class="ta-muted" ng-if="!p.invoices.length">Into account credit</span></span>
+                <span class="ta-row__date">{{ p.at | mcDate }}</span>
+                <span class="ta-pill ta-pill--{{ p._w.tone }}"><i class="fas {{ p._w.ic }}"></i>{{ p._w.t }}</span>
+              </span>
+              <span class="ta-row__end"><span class="ta-money" ng-class="{'mbr-pay__out': p.group === 'failed', 'mbr-pay__quiet': !p.came_in && p.group !== 'failed'}">{{ vm.F.money(p.amount) }}</span><span class="mbr-pay__ref" ng-if="p.refunded">{{ vm.F.money(p.refunded) }} refunded</span></span>
+              <span class="ta-row__acts"><i class="fas fa-chevron-down mbr-inv__chev" aria-hidden="true"></i></span>
+              <span class="ta-row__chev"><i class="fas fa-chevron-down"></i></span>
+            </button>
+            <div class="ta-detail" ng-if="vm.st.pay.open === p.id">
+              <div class="ta-note" ng-class="{'ta-note--bad': p.group === 'failed', 'ta-note--info': p.group === 'way', 'ta-note--good': p.came_in}">
+                <i class="fas" ng-class="p.group === 'failed' ? 'fa-times-circle' : p.group === 'way' ? 'fa-university' : p.came_in ? 'fa-check-circle' : 'fa-info-circle'"></i>
+                <div ng-if="p.group === 'failed'"><b>The bank did not pay this{{ p.steps.failed_on ? ' on ' + (p.steps.failed_on | mcDate) : '' }}.</b> {{ p.steps.failed_why ? p.steps.failed_why + '.' : '' }} It is not counted in Paid{{ p.settled ? '; the invoices it was for were paid another way since.' : '.' }}</div>
+                <div ng-if="p.group === 'way'"><b>Asked of {{ vm.first }}’s bank on {{ p.at | mcDate }}.</b> Not confirmed yet, so not counted in Paid.</div>
+                <div ng-if="p.came_in"><b>Came in on {{ p.at | mcDate }}.</b> {{ p.left !== p.amount ? vm.F.money(p.left) + ' kept after refunds.' : 'Counted in Paid.' }}</div>
+                <div ng-if="p.method === 'credit' && p.group === 'in'"><b>Paid from {{ vm.first }}’s account credit on {{ p.at | mcDate }}.</b> That money came in earlier, so it is not counted again in Paid.</div>
+                <div ng-if="p.group === 'back'"><b>Refunded in full.</b> It is listed with its refunds below.</div>
+              </div>
+              <dl class="ta-facts mbr-pay__facts">
+                <div class="ta-fact"><dt>Taken</dt><dd>{{ p.at | mcDayLong }}</dd></div>
+                <div class="ta-fact"><dt>How</dt><dd>{{ p.sub }}</dd></div>
+                <div class="ta-fact" ng-if="p.ref"><dt>Reference</dt><dd><span class="ta-ref mbr-pay__refno">{{ p.ref }}</span></dd></div>
+                <div class="ta-fact" ng-if="p.manual"><dt>Recorded by</dt><dd>{{ p.manual.by.name || 'The club' }}{{ p.manual.received_on ? ' · received ' + (p.manual.received_on | mcDate) : '' }}</dd></div>
+                <div class="ta-fact" ng-if="p.steps"><dt>Direct debit</dt><dd>Asked {{ p.steps.requested_on | mcDate }}<span ng-if="p.steps.confirmed_on"> · confirmed {{ p.steps.confirmed_on | mcDate }}</span><span ng-if="p.steps.paid_out_on"> · paid out {{ p.steps.paid_out_on | mcDate }}</span></dd></div>
+                <div class="ta-fact" ng-if="p.note"><dt>Note</dt><dd>{{ p.note }}</dd></div>
+              </dl>
+              <div class="ta-panel ta-panel--white mbr-pay__what" ng-if="p.invoices.length"><div class="ta-panel__hd">What it paid</div>
+                <div class="mbr-pay__invrow" ng-repeat="l in p.invoices track by l.id">
+                  <button type="button" class="ta-link" ng-click="vm.st.findInv(l.number)" no-busy-guard>{{ l.number }}</button>
+                  <span class="ta-pill ta-pill--{{ (vm.st.W[l.word] || vm.st.W.issued)[0] }}" ng-if="l.word"><i class="fas {{ (vm.st.W[l.word] || vm.st.W.issued)[2] }}"></i>{{ (vm.st.W[l.word] || vm.st.W.issued)[1] }}</span>
+                  <span class="ta-sp"></span><span class="ta-money" ng-if="l.total !== null">{{ vm.F.money(l.total) }}</span></div>
+              </div>
+              <div class="ta-panel ta-panel--white mbr-pay__what" ng-if="p.refunds.length"><div class="ta-panel__hd">Refunds</div>
+                <div class="mbr-pay__invrow" ng-repeat="r in p.refunds"><i class="fas fa-undo ta-muted" aria-hidden="true"></i>
+                  <span class="mbr-pay__rt">{{ r.on ? (r.on | mcDate) : 'Before refunds were logged' }}{{ r.why ? ' · ' + r.why : '' }}{{ r.by ? ' · by ' + r.by : '' }}</span><span class="ta-sp"></span><span class="ta-money">{{ vm.F.money(r.amount) }}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <mc-skel n="3" ng-if="vm.st.pay.loading && !vm.st.pay.rows.length"></mc-skel>
+        <div class="ta-note ta-note--bad mbr-st__err" ng-if="vm.st.pay.err"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.st.pay.err }}</div></div>
+        <div ng-if="!vm.st.pay.loading && !vm.st.pay.err && !vm.st.pay.rows.length"><mc-empty icon="fa-hand-holding-usd" title="No payments in this period" text="Payments appear here on the day the money is taken."></mc-empty></div>
+        <div class="mbr-more mbr-st__more" ng-if="vm.st.pay.more"><span>{{ vm.st.pay.rows.length }} of {{ vm.st.pay.total }}</span><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.st.payMore()" ng-disabled="vm.st.pay.loading" data-e2e="mbr-st-pay-more" no-busy-guard><i class="fas" ng-class="vm.st.pay.loading ? 'fa-spinner fa-spin' : 'fa-chevron-down'"></i>Show more</button></div>
+      </div>
+    </section>
+  </div>
+</div>

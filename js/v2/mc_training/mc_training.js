@@ -83,7 +83,11 @@ function McTrnData($http) {
         readAgain: function (club, run) { return post(club, '/imports/' + (+run || 0) + '/read_again', { confirm: true }); },
         /* Choose the lesson in the review (22 Nov 2026): the rows to choose, and the choices (lesson_id | none | clear) */
         lessonChoices: function (club, run) { return get(club, '/imports/' + (+run || 0) + '/lessons'); },
-        chooseLessons: function (club, run, choices) { return post(club, '/imports/' + (+run || 0) + '/lessons', { choices: choices }); }
+        chooseLessons: function (club, run, choices) { return post(club, '/imports/' + (+run || 0) + '/lessons', { choices: choices }); },
+        /* An aircraft for training records only (owner, 4 Dec 2026): {registration, plane_type?, engines?}; never part of the fleet */
+        addRecordsAircraft: function (club, run, body) { return post(club, '/imports/' + (+run || 0) + '/records_aircraft', body); },
+        /* …and what its panel opens with: {registration, register (the UK register's card) | null, in_fleet, records_only} */
+        recordsAircraftLookup: function (club, run, reg) { return get(club, '/imports/' + (+run || 0) + '/records_aircraft', { reg: reg }); }
     };
 }
 

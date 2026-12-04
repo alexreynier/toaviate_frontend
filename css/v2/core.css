@@ -234,7 +234,7 @@ body.night-mode .v2-promo { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
 
 /* ── v2 switch on (body.design-v2, design.js applyZone): the app header's links take the sign-in header's typography
    (views/v2/login/_top.html, css/v2/login.css .lg-top__links) — owner, 11 Nov 2026. Day colours on purpose: the app
-   header stays white at night (ta-night turns --ta-ink-2 / --ta-accent light). Before the zone rules, so a lit area
+   day colours are fixed here and the night ones are in "the app header at night" below (final fix 13). Before the zone rules, so a lit area
    link keeps its zone colour. ── */
 body.design-v2 #main_menu li a { font-family: var(--ta-font); font-weight: 600; letter-spacing: -0.005em; color: #334155; transition: color 0.12s ease; }   /* --ta-font = the device's own system font (ta-base.css); the sign-in pages use it too (css/v2/login.css .lg) */
 body.design-v2 #main_menu li a:hover, body.design-v2 #main_menu li a:focus-visible { color: #2d5a8e; text-decoration: none; }
@@ -254,7 +254,7 @@ body.design-v2 #main_menu li a:focus-visible { text-decoration: underline; text-
 /* …and the bar itself matches the sign-in header (.lg-top) — owner, 11 Nov 2026: its HEIGHT (60px, 54px to 899px =
    --ta-top-offset, set at the top of this file), its soft shadow (a hairline + a wide 5% blur) instead of the classic
    material one, the logo 30px high, centred, 24px from the left (26px / 16px to 899px, as there), the links 26px apart
-   with the last one 24px from the right edge. Day colours — the header stays white at night. */
+   with the last one 24px from the right edge. Day colours; the night ones are in "the app header at night" below. */
 body.design-v2 #main_header2 { height: var(--ta-top-offset); line-height: var(--ta-top-offset); -webkit-box-shadow: 0 1px 0 #e2e8f0, 0 4px 16px rgba(15, 23, 42, 0.05); box-shadow: 0 1px 0 #e2e8f0, 0 4px 16px rgba(15, 23, 42, 0.05); }
 body.design-v2 #main_title { display: flex; align-items: center; height: var(--ta-top-offset); line-height: var(--ta-top-offset); padding-left: 24px; }
 body.design-v2 #main_logo1 { display: block; height: 30px; width: auto; max-width: none; padding-top: 0; }
@@ -312,7 +312,7 @@ body.design-v2 .ta-cols--rail > .ta-rail { top: calc(70px + var(--ta-head-extra)
 body[data-zone] #main_header2::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ta-zone); pointer-events: none; }
 /* the lit menu link = the menu item of the page you are on (body[data-nav], design.js navOf — owner, 11 Nov 2026: on the
    Scheduler the Scheduler link is lit, not My Account). The strip above still says the AREA. Colour: the zone's when the
-   page has one, else the accent (solid hex — the header stays white at night). Only one of Manage Club / Safety
+   page has one, else the accent (solid hex by day; at night the bar re-points --ta-zone, see below). Only one of Manage Club / Safety
    Management is ever shown, so both are listed for 'manage_club'. */
 body[data-nav="account"] #main_menu li a[ui-sref="dashboard.my_account"],
 body[data-nav="scheduler"] #main_menu li a[ui-sref="dashboard.add_booking"],
@@ -323,7 +323,7 @@ body[data-nav="manage_club"] #main_menu li a[ui-sref="dashboard.manage_club.sms"
 body[data-nav="skill_tests"] #main_menu li a[ui-sref="dashboard.v2.skill_tests"],   /* the examiner's pages (28 Nov 2026 build) */
 body[data-nav="admin"] #main_menu li a[ui-sref="dashboard.super_admin"] { color: var(--ta-zone, #2d5a8e); }
 /* Manage Club v2 (19 Nov 2026): graphite is the menu's own ink, so its lit link is bold, in the dark ink (mockups/manage-club/
-   css/mockup-only.css .on) — a solid day colour: the header stays white at night, where the zone's graphite turns pale */
+   css/mockup-only.css .on) — a solid day colour; at night the light ink (the app header at night, below) */
 body[data-zone="club"][data-nav="manage_club"] #main_menu li a[ui-sref="dashboard.manage_club"] { font-weight: 800; color: #1e293b; }
 /* the phone menu (a slide-out list from 1100px down): the lit row also gets a bar on its left edge */
 @media (max-width: 1100px) {
@@ -336,6 +336,60 @@ body[data-zone="club"][data-nav="manage_club"] #main_menu li a[ui-sref="dashboar
   body[data-nav="skill_tests"] #main_menu li a[ui-sref="dashboard.v2.skill_tests"],
   body[data-nav="admin"] #main_menu li a[ui-sref="dashboard.super_admin"] { box-shadow: inset 3px 0 0 var(--ta-zone, #2d5a8e); font-weight: 600; }
 }
+
+/* ── the header's sun / moon (js/v2/core/night.js nightToggle; final fix 13, 3 Dec 2026): the last item of #main_menu, drawn
+   only on the pages Light / Night reaches. A quiet 40px icon button at the end of the bar on a computer; from 1100px down a
+   row of the slide-out menu like the links above it (44px and more, its words shown). Tokens, so it follows the theme. ── */
+#main_menu li.v2-night { display: inline-flex; align-items: center; }
+.v2-night__btn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: 40px; height: 40px; margin: 0 16px 0 2px; padding: 0; border: 0; border-radius: var(--ta-r-pill); background: transparent; color: var(--ta-ink-2); font-family: inherit; font-size: 16px; font-weight: inherit; line-height: 1; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+body.design-v2 .v2-night__btn { font-family: var(--ta-font); font-weight: 600; }   /* the links' type in each header (body.design-v2 #main_menu li a above; classic links inherit) */
+.v2-night__btn i { font-size: 16px; width: 18px; text-align: center; }
+@media (hover: hover) { .v2-night__btn:hover { background: var(--ta-tint); color: var(--ta-ink); } }   /* not on touch: a tapped row kept its hover */
+.v2-night__btn:focus { outline: none; }
+.v2-night__btn:focus-visible { outline: 2px solid var(--ta-focus-outline); outline-offset: 2px; }
+.v2-night__t { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (max-width: 1100px) {
+  #main_menu li.v2-night { display: block; }
+  .v2-night__btn { width: 100%; height: auto; min-height: 56px; justify-content: flex-start; margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--ta-line); border-radius: 0; line-height: 1.4; text-align: left; }
+  .v2-night__btn:focus-visible { outline-offset: -2px; }
+  .v2-night__t { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+}
+
+/* ── the app header at night (final fix 13, 3 Dec 2026). NightModeService (js/v2/core/night.js) puts body.night-mode on the
+   v2 pages only (and the TV pages, which have no header), so none of this reaches a classic page. Both headers: the v2
+   switch on (body.design-v2, 60px) and off (a v2-only page such as the replay, the classic 50px bar). The bar takes the
+   night paper, its links the night ink, the lit link and the zone strip the zone's night ink (--ta-zone is re-pointed on the
+   bar, so the day rules above keep working), the logo a light plate (as the v2 sign-in header's at night, css/v2/login.css
+   .lg-logo), and the slide-out menu, its button, the club switcher and its list follow. ── */
+body.night-mode #main_header2 { --ta-zone: var(--ta-zone-ink); background: var(--ta-paper); color: var(--ta-ink-2); -webkit-box-shadow: 0 1px 0 var(--ta-line), var(--ta-shadow-1); box-shadow: 0 1px 0 var(--ta-line), var(--ta-shadow-1); }
+body.night-mode #main_logo1 { background: var(--ta-head-plate); border-radius: var(--ta-r-control); padding: 4px 8px; }
+body.night-mode.design-v2 #main_logo1 { height: 38px; }
+/* the classic 50px bar (a v2-only page with the switch off): the logo is an inline image with 9px on top there; on its plate
+   it is a 38px block 6px down, so the plate sits in the middle of the bar */
+body.night-mode:not(.design-v2) #main_logo1 { display: block; height: 38px; width: auto; max-width: 100%; margin-top: 6px; }
+@media (max-width: 899px) { body.night-mode.design-v2 #main_logo1 { height: 34px; } }
+body.night-mode #main_menu li a { color: var(--ta-ink-2); }
+body.night-mode #main_menu li a:hover, body.night-mode #main_menu li a:focus-visible { color: var(--ta-accent); }
+body.night-mode #main_menu li a[ui-sref="dashboard.manage_user"]:hover, body.night-mode #main_menu li a[ui-sref="dashboard.manage_user"]:focus-visible { color: var(--ta-head-mulberry); }
+body.night-mode[data-zone="club"][data-nav="manage_club"] #main_menu li a[ui-sref="dashboard.manage_club"] { color: var(--ta-ink); }
+body.night-mode .menu_toggle span { background: var(--ta-ink-2); }
+body.night-mode .menu_close { color: var(--ta-ink-2); }
+body.night-mode .menu_backdrop { background: var(--ta-scrim); }
+@media (max-width: 1100px) {
+  body.night-mode #main_menu.main_menu { background: var(--ta-paper); box-shadow: var(--ta-shadow-2); }
+  body.night-mode #main_menu li a, body.night-mode #main_menu .menu_close_row { border-bottom-color: var(--ta-line); }
+}
+/* the club switcher in the bar (styles.css gives it a night look the colour of the bar itself: lift it) and in the slide-out
+   menu, and the list either opens (ui-select; the bar's is appended to <body> but keeps its id) */
+body.night-mode #header_club_select .btn.btn-default.form-control.ui-select-toggle,
+body.night-mode #menu_club_select .btn.btn-default.form-control.ui-select-toggle { background: var(--ta-paper-3); color: var(--ta-ink); border-color: var(--ta-line-2); box-shadow: none; }
+body.night-mode #header_club_select .ui-select-match-text, body.night-mode #menu_club_select .ui-select-match-text,
+body.night-mode #header_club_select .ui-select-placeholder, body.night-mode #menu_club_select .ui-select-placeholder { color: var(--ta-ink); }
+body.night-mode #header_club_select input.ui-select-search, body.night-mode #menu_club_select input.ui-select-search { background: var(--ta-paper-2); color: var(--ta-ink); border-color: var(--ta-line-2); }
+body.night-mode #header_club_select .ui-select-choices, body.night-mode #menu_club_select .ui-select-choices { background: var(--ta-paper); border-color: var(--ta-line-2); box-shadow: var(--ta-shadow-2); }
+body.night-mode #header_club_select .ui-select-choices-row > span, body.night-mode #menu_club_select .ui-select-choices-row > span { color: var(--ta-ink-2); }
+body.night-mode #header_club_select .ui-select-choices-row:hover > span, body.night-mode #menu_club_select .ui-select-choices-row:hover > span,
+body.night-mode #header_club_select .ui-select-choices-row.active > span, body.night-mode #menu_club_select .ui-select-choices-row.active > span { background: var(--ta-tint); color: var(--ta-ink); }
 
 /* the document full screen (<ta-doc-view>'s lightbox, .ta-docfull in ta-base.css) covers the whole window: the fixed app
    header (z-index int-max — nothing in the page can sit above it) steps aside while it shows */
