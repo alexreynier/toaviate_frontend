@@ -958,8 +958,8 @@ function NokV2Controller($rootScope, $scope, $state, $stateParams, $timeout, Nok
 
 /* ═══ Proof of ID (list + form) — in the My documents hub ═══ */
 app.controller('PoidV2Controller', PoidV2Controller);
-PoidV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$q', '$timeout', 'PoidService', 'AuthenticationService', 'ToastService', 'ProfileV2Util', 'MemberChecksV2', 'TaDocFull'];
-function PoidV2Controller($rootScope, $scope, $state, $stateParams, $q, $timeout, PoidService, AuthenticationService, ToastService, U, Checks, TaDocFull) {
+PoidV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$q', '$timeout', 'PoidService', 'AuthenticationService', 'ToastService', 'ProfileV2Util', 'MemberChecksV2', 'TaDocFull', 'SecondFactorGate'];
+function PoidV2Controller($rootScope, $scope, $state, $stateParams, $q, $timeout, PoidService, AuthenticationService, ToastService, U, Checks, TaDocFull, SecondFactorGate) {
     var vm = this;
     vm.me = $rootScope.globals.currentUser;
     vm.action = $state.current.data.action;
@@ -1064,6 +1064,10 @@ function PoidV2Controller($rootScope, $scope, $state, $stateParams, $q, $timeout
         vm.revealing = true;
         $q.all(ids.map(function (id) { return PoidService.GetById(id, 1, 1); })).then(function (rs) {
             vm.revealing = false;
+            // 7 Dec 2026: someone with two-step confirms with their code or passkey instead (SecondFactorGate), then the images open
+            var second = null;
+            rs.forEach(function (d) { if (!second) { second = SecondFactorGate.refusalOf(d); } });
+            if (second) { SecondFactorGate.handle(second, reveal); return; }
             var needLogin = rs.some(function (d) { return d && d.fail === 'templogin'; });
             if (needLogin) { vm.cpw = ''; vm.cpwErr = null; vm.dlg = 'reveal'; U.focus('pro-cur-pw', 120); return; }
             var ok = false;

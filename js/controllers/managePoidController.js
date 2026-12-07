@@ -1,7 +1,7 @@
  app.controller('ManagePoidController', ManagePoidController);
 
-    ManagePoidController.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$timeout', 'uiCalendarConfig', 'LicenceService', 'PoidService', 'AuthenticationService', 'ToastService'];
-    function ManagePoidController(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $timeout, uiCalendarConfig, LicenceService, PoidService, AuthenticationService, ToastService) {
+    ManagePoidController.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$timeout', 'uiCalendarConfig', 'LicenceService', 'PoidService', 'AuthenticationService', 'ToastService', 'SecondFactorGate'];
+    function ManagePoidController(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $timeout, uiCalendarConfig, LicenceService, PoidService, AuthenticationService, ToastService, SecondFactorGate) {
         
         var vm = this;        
 
@@ -294,7 +294,10 @@ OLD VERSION FOR LEGACY PURPOSES
                         vm.show_loading = false;
                     } else {
                         //console.log("WOOOPSIES...");
-                        if(data.fail == "templogin"){
+                        // 7 Dec 2026: a second factor is asked for instead of the password (the person has two-step, or the club asks its
+                                // staff for it): SecondFactorGate's dialog (js/v2/core/second_factor.js), then this opens again
+                                if (SecondFactorGate.handle(data, function () { $scope.getDecrypted(); })) { vm.show_loading = false; } else
+                                if(data.fail == "templogin"){
                                     //console.log("WOOOPSIES...", data);
                                     vm.show_temp_login = true;
 

@@ -343,9 +343,9 @@ app.directive('stuFile', ['$parse', function ($parse) {
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('InstructorStudentsV2Controller', InstructorStudentsV2Controller);
 InstructorStudentsV2Controller.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$location', '$timeout', '$q', '$window', '$sce',
-    'InsCore', 'StuV2Data', 'TrnV2Data', 'DebriefV2Data', 'TaComboMatch', 'ToastService', 'AuthenticationService', 'DesignRoutes', 'McPickLists', 'McPick', 'QrvData', 'QrvWords'];
+    'InsCore', 'StuV2Data', 'TrnV2Data', 'DebriefV2Data', 'TaComboMatch', 'ToastService', 'AuthenticationService', 'DesignRoutes', 'McPickLists', 'McPick', 'QrvData', 'QrvWords', 'SecondFactorGate'];
 function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams, $location, $timeout, $q, $window, $sce,
-    InsCore, StuV2Data, TrnV2Data, DebriefV2Data, TaComboMatch, ToastService, AuthenticationService, DesignRoutes, McPickLists, McPick, QrvData, QrvWords) {
+    InsCore, StuV2Data, TrnV2Data, DebriefV2Data, TaComboMatch, ToastService, AuthenticationService, DesignRoutes, McPickLists, McPick, QrvData, QrvWords, SecondFactorGate) {
     var vm = this, C = InsCore, D = StuV2Data, T = TrnV2Data, X = DebriefV2Data, M = TaComboMatch;
     var SELF = 'dashboard.v2.instructor_students', V1 = 'dashboard.manage_user.student_records';
     var TABS = ['flights', 'progress', 'presolo', 'exams', 'edit'];
@@ -1472,6 +1472,13 @@ function InstructorStudentsV2Controller($scope, $rootScope, $state, $stateParams
             if (vm.dlg !== g) { return; }
             g.busy = false;
             if (res && (res.fail === 'templogin' || (res.data && res.data.fail === 'templogin'))) { vm.scanUnlocked = false; g.locked = true; return; }
+            // 7 Dec 2026: a second factor is asked for instead (the instructor has two-step, or the club asks its staff for it):
+            // SecondFactorGate's dialog over this one, then the certificate opens; no two-step at all = the club's words stay
+            if (SecondFactorGate.handle(res, function () { if (vm.dlg === g) { scan(); } }, function (r, why) {
+                if (vm.dlg !== g) { return; }
+                if (r.setup || why.fail === 'second_factor_setup') { g.refused = why.message || 'Set up two-step sign-in to open this certificate.'; }
+                else { g.scanErr = 'Confirm it’s you to open the certificate.'; }
+            })) { g.locked = false; ToastService.handledInline(); return; }
             if (res && res.success) {
                 // one entry per page; a page whose file is gone ({ data_uri: null, missing }) stays as null: "no longer available"
                 var imgs = ((res.medical && res.medical.images) || []).map(function (im) { return im && /^data:/.test(im.data_uri || '') ? im.data_uri : null; });

@@ -1,7 +1,7 @@
 app.controller('DashboardClubMembersController', DashboardClubMembersController);
 
-    DashboardClubMembersController.$inject = ['$sce', 'PaymentService', 'UserService', 'MemberService', 'MembershipService', 'PlaneService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', 'PoidService',  'LicenceService', 'MedicalService', 'DifferencesService', 'AuthenticationService', '$http', 'PackageService', 'ToastService', 'TimeDisplayService'];
-    function DashboardClubMembersController($sce, PaymentService, UserService, MemberService, MembershipService, PlaneService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, PoidService,  LicenceService, MedicalService, DifferencesService, AuthenticationService, $http, PackageService, ToastService, TimeDisplayService) {
+    DashboardClubMembersController.$inject = ['$sce', 'PaymentService', 'UserService', 'MemberService', 'MembershipService', 'PlaneService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', 'PoidService',  'LicenceService', 'MedicalService', 'DifferencesService', 'AuthenticationService', '$http', 'PackageService', 'ToastService', 'TimeDisplayService', 'SecondFactorGate'];
+    function DashboardClubMembersController($sce, PaymentService, UserService, MemberService, MembershipService, PlaneService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, PoidService,  LicenceService, MedicalService, DifferencesService, AuthenticationService, $http, PackageService, ToastService, TimeDisplayService, SecondFactorGate) {
         var vm = this;
 
         vm.user = null;
@@ -2159,6 +2159,9 @@ app.controller('DashboardClubMembersController', DashboardClubMembersController)
                                 //this should be very very rare...
 
 
+                                // 7 Dec 2026: a second factor is asked for instead of the password (the person has two-step, or the club asks its
+                                // staff for it): SecondFactorGate's dialog (js/v2/core/second_factor.js), then this opens again
+                                if (SecondFactorGate.handle(data, function () { $scope.openDocument(document_type, document_id); })) { vm.show_loading = false; } else
                                 if(data.fail == "templogin"){
                                     ////console.log("WOOOPSIES...", data);
                                     vm.show_temp_login = true;
@@ -2208,6 +2211,9 @@ app.controller('DashboardClubMembersController', DashboardClubMembersController)
                                      doc_id: document_id
                                  }
 
+                                // 7 Dec 2026: a second factor is asked for instead of the password (the person has two-step, or the club asks its
+                                // staff for it): SecondFactorGate's dialog (js/v2/core/second_factor.js), then this opens again
+                                if (SecondFactorGate.handle(data, function () { $scope.openDocument(document_type, document_id); })) { vm.show_loading = false; } else
                                 if(data.fail == "templogin"){
                                     //console.log("WOOOPSIES...", data);
                                     vm.show_temp_login = true;
@@ -2246,6 +2252,9 @@ app.controller('DashboardClubMembersController', DashboardClubMembersController)
                                     vm.show_loading = false;
 
 
+                                // 7 Dec 2026: a second factor is asked for instead of the password (the person has two-step, or the club asks its
+                                // staff for it): SecondFactorGate's dialog (js/v2/core/second_factor.js), then this opens again
+                                if (SecondFactorGate.handle(data, function () { $scope.openDocument(document_type, document_id); })) { vm.show_loading = false; } else
                                 if(data.fail == "templogin"){
                                     //console.log("WOOOPSIES...", data);
                                     vm.show_temp_login = true;

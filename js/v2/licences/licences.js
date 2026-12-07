@@ -187,8 +187,8 @@ app.directive('licDocsBar', ['$rootScope', '$state', 'LicencesV2Data', 'ProfileV
 
 /* ═══ The hub lists: Licences · Medical · Differences ═══ */
 app.controller('DocsHubV2Controller', DocsHubV2Controller);
-DocsHubV2Controller.$inject = ['$rootScope', '$scope', '$state', '$q', '$timeout', 'LicencesV2Data', 'LicStatus', 'ProfileV2Util', 'LicenceService', 'MedicalService', 'DifferencesService', 'AuthenticationService', 'ToastService', 'MemberChecksV2', 'TaDocFull'];
-function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS, U, LicenceService, MedicalService, DifferencesService, AuthenticationService, ToastService, Checks, TaDocFull) {
+DocsHubV2Controller.$inject = ['$rootScope', '$scope', '$state', '$q', '$timeout', 'LicencesV2Data', 'LicStatus', 'ProfileV2Util', 'LicenceService', 'MedicalService', 'DifferencesService', 'AuthenticationService', 'ToastService', 'MemberChecksV2', 'TaDocFull', 'SecondFactorGate'];
+function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS, U, LicenceService, MedicalService, DifferencesService, AuthenticationService, ToastService, Checks, TaDocFull, SecondFactorGate) {
     var vm = this;
     vm.me = $rootScope.globals.currentUser;
     vm.screen = $state.current.data.screen;      // 'licences' | 'medical' | 'differences'
@@ -364,6 +364,8 @@ function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS,
         getOne(key, 1, 1).then(function (data) {
             vm.showing = null;
             if (data && data.fail === 'templogin') { vm.dlg = { t: 'pw', key: key }; vm.pw = ''; vm.pwErr = null; U.focus('lic-pw', 120); return; }
+            // 7 Dec 2026: someone with two-step confirms with their code or passkey instead (SecondFactorGate)
+            if (SecondFactorGate.handle(data, function () { vm.show(key); })) { return; }
             if (data && data.success) { vm.shown[key] = imagesOf(data); return; }
             ToastService.error('Scans not shown', 'They could not be opened just now — try again.');
         });
@@ -389,6 +391,7 @@ function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS,
             if (!vm.dlg || vm.dlg.key !== key) { return; }
             vm.dlg.loading = false;
             if (data && data.fail === 'templogin') { vm.dlg = { t: 'pw', key: key }; vm.pw = ''; U.focus('lic-pw', 120); return; }
+            if (SecondFactorGate.handle(data, function () { vm.view(rec, i); })) { vm.dlg = null; return; }
             vm.dlg.imgs = imagesOf(data).map(function (im) { return /^data:/.test(im.data_uri) ? im.data_uri : null; });
         });
     };
@@ -567,8 +570,8 @@ function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS,
 
 /* ═══ Add / edit a licence or a medical — pages reached from the hub, with Back and a fixed action bar ═══ */
 app.controller('DocFormV2Controller', DocFormV2Controller);
-DocFormV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$q', '$timeout', 'LicencesV2Data', 'LicStatus', 'ProfileV2Util', 'LicenceService', 'MedicalService', 'AuthenticationService', 'ToastService', 'MemberChecksV2'];
-function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $timeout, Data, LS, U, LicenceService, MedicalService, AuthenticationService, ToastService, Checks) {
+DocFormV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$q', '$timeout', 'LicencesV2Data', 'LicStatus', 'ProfileV2Util', 'LicenceService', 'MedicalService', 'AuthenticationService', 'ToastService', 'MemberChecksV2', 'SecondFactorGate'];
+function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $timeout, Data, LS, U, LicenceService, MedicalService, AuthenticationService, ToastService, Checks, SecondFactorGate) {
     var vm = this;
     vm.me = $rootScope.globals.currentUser;
     vm.kind = $state.current.data.kind;          // 'licence' | 'medical'
@@ -656,6 +659,8 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
         Svc.GetById(vm.f.id, 1, 1).then(function (data) {
             vm.showing = false;
             if (data && data.fail === 'templogin') { vm.dlg = 'pw'; vm.pw = ''; vm.pwErr = null; U.focus('lic-pw', 120); return; }
+            // 7 Dec 2026: someone with two-step confirms with their code or passkey instead (SecondFactorGate)
+            if (SecondFactorGate.handle(data, function () { vm.show(); })) { return; }
             var rec = data && (data.licence || data.medical);
             if (data && data.success && rec) { vm.shown = rec.images || []; return; }
             ToastService.error('Scans not shown', 'They could not be opened just now — try again.');

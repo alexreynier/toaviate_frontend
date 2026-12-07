@@ -11,9 +11,9 @@
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('McMemberDocsController', McMemberDocsController);
 McMemberDocsController.$inject = ['$scope', '$q', '$timeout', 'McMbrData', 'McMbrModel', 'McFmt', 'TaDocFull', 'PoidService', 'LicenceService', 'MedicalService',
-    'DifferencesService', 'AuthenticationService', 'ProfileV2Util', 'ToastService'];
+    'DifferencesService', 'AuthenticationService', 'ProfileV2Util', 'ToastService', 'SecondFactorGate'];
 function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McFmt, TaDocFull, PoidService, LicenceService, MedicalService,
-    DifferencesService, AuthenticationService, ProfileV2Util, ToastService) {
+    DifferencesService, AuthenticationService, ProfileV2Util, ToastService, SecondFactorGate) {
     var dv = this, vm = $scope.vm, M = McMbrModel, U = ProfileV2Util;
     var ST = { check: ['warn', 'To check', 'fa-eye'], verified: ['good', 'Checked', 'fa-check'], asked: ['pend', 'Asked to fix it', 'fa-reply'], none: ['muted', 'Not uploaded', 'fa-hourglass-half'] };
     var KIND_WORDS = { poid: 'documents', medical: 'medical certificates', licence: 'licences', differences: 'sign-offs' };
@@ -172,6 +172,11 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
                 return;
             }
             if (d && d.fail === 'templogin') { dv.imgs[kk] = { st: 'pw' }; return; }
+            // 7 Dec 2026: a second factor is asked for instead (the admin has two-step, or the club asks its staff for it):
+            // SecondFactorGate's dialog, then the scans load; backing out leaves "Try again" with the reason
+            if (SecondFactorGate.handle(d, function () { loadImgs(k, doc, true); }, function (res, why) {
+                dv.imgs[kk] = { st: 'fail', why: res.setup || why.fail === 'second_factor_setup' ? (why.message || 'Set up two-step sign-in to open the scans.') : 'Confirm it’s you to open the scans.' };
+            })) { ToastService.handledInline(); return; }
             ToastService.handledInline();
             var locked = d && d.error === 'FORBIDDEN';
             dv.imgs[kk] = { st: 'fail', locked: locked,

@@ -1,7 +1,7 @@
  app.controller('ManageLicenceController', ManageLicenceController);
 
-    ManageLicenceController.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'AuthenticationService', 'ToastService'];
-    function ManageLicenceController(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $timeout, uiCalendarConfig, BookingService, LicenceService, AuthenticationService, ToastService) {
+    ManageLicenceController.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'AuthenticationService', 'ToastService', 'SecondFactorGate'];
+    function ManageLicenceController(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $timeout, uiCalendarConfig, BookingService, LicenceService, AuthenticationService, ToastService, SecondFactorGate) {
         
         var vm = this;
         vm.licence_images = [];
@@ -413,6 +413,9 @@ OLD VERSION FOR LEGACY PURPOSES
 
                         } else {
 
+                                // 7 Dec 2026: a second factor is asked for instead of the password (the person has two-step, or the club asks its
+                                // staff for it): SecondFactorGate's dialog (js/v2/core/second_factor.js), then this opens again
+                                if (SecondFactorGate.handle(data, function () { $scope.getDecrypted(); })) { vm.show_loading = false; } else
                                 if(data.fail == "templogin"){
                                     // //console.log("WOOOPSIES...", data);
                                     vm.show_temp_login = true;

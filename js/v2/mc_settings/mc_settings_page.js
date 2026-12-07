@@ -15,7 +15,7 @@ McSettingsController.$inject = ['$scope', '$state', '$stateParams', '$timeout', 
 function McSettingsController($scope, $state, $stateParams, $timeout, $q, $window, $document, $location,
     ToastService, McClub, McFmt, McPickLists, McSetCat, McSettingsData, McSetLink, TaDocFull, EnquiryAsk, McSetPanels) {
     var vm = this, C = McSetCat, D = McSettingsData, data = ($state.current && $state.current.data) || {};
-    var IMPACT = ['opening-hours', 'booking-slots', 'two-step', 'max-future-bookings', 'payment-method-to-book', 'instructor-confirms', 'double-booking',
+    var IMPACT = ['opening-hours', 'booking-slots', 'two-step', 'two-step-admins', 'two-step-documents', 'max-future-bookings', 'payment-method-to-book', 'instructor-confirms', 'double-booking',
         'name-visibility', 'flight-tracks', 'unairworthy-booking', 'unairworthy-bookout', 'pilot-checks-bookout', 'solo-hire-currency', 'new-member-bookings',
         'collection-day', 'invoice-prefix', 'fuel-review-amount', 'cancellation-fees', 'enrolled-courses-only', 'renewal-take-days'];
     var TRY = ['no-show', 'double booking', 'VAT', 'logo', 'opening hours', 'direct debit', 'who can'];

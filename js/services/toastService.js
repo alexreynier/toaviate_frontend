@@ -16,6 +16,11 @@ function ToastService($timeout) {
     // A page that shows a failed write's error INLINE (a dialog's error line, a field error) calls this so the write
     // guard's generic "Not saved" toast stays quiet — the same de-dup signal a real toast sets.
     service.handledInline = function () { service.lastShownAt = new Date().getTime(); };
+    // 7 Dec 2026 (SecondFactorGate, js/v2/core/second_factor.js): while an admin's session is held until it proves its second
+    // factor, EVERY request of the page behind is refused, and each page would say "could not load" in its own toast over the
+    // one dialog that explains it. Error and warning toasts stay quiet until this time (epoch ms); opts.always still shows.
+    service.quietUntil = 0;
+    function quiet(opts) { return !(opts && opts.always) && new Date().getTime() < service.quietUntil; }
     return service;
 
     // ── Form validation helper ──
@@ -145,7 +150,7 @@ function ToastService($timeout) {
         opts = opts || {};
         var duration = opts.duration || 5000;
 
-        if (isAuthFailure(subtitle)) { return; }
+        if (isAuthFailure(subtitle) || quiet(opts)) { return; }
         subtitle = cleanSubtitle(subtitle);
 
         service.lastShownAt = new Date().getTime();
@@ -166,7 +171,7 @@ function ToastService($timeout) {
         opts = opts || {};
         var duration = opts.duration || 4000;
 
-        if (isAuthFailure(subtitle)) { return; }
+        if (isAuthFailure(subtitle) || quiet(opts)) { return; }
         subtitle = cleanSubtitle(subtitle);
 
         service.lastShownAt = new Date().getTime();

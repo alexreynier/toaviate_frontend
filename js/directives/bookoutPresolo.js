@@ -118,8 +118,8 @@ app.directive('boPresolo', ['SoloRequirementsService', 'MemberService', 'ToastSe
     }
 
     // ── the read-only medical sheet ($uibModal; template views/directives/bookout_presolo_medical.html) ──
-    var MedicalModalController = ['$uibModalInstance', 'ctx', 'MedicalService', 'AuthenticationService', 'ToastService',
-        function ($uibModalInstance, ctx, MedicalService, AuthenticationService, ToastService) {
+    var MedicalModalController = ['$uibModalInstance', 'ctx', 'MedicalService', 'AuthenticationService', 'ToastService', 'SecondFactorGate',
+        function ($uibModalInstance, ctx, MedicalService, AuthenticationService, ToastService, SecondFactorGate) {
         var md = this;
         md.ctx = ctx;
         md.firstCap = ctx.student && ctx.student.first ? ctx.student.first.charAt(0).toUpperCase() + ctx.student.first.slice(1) : 'The student';
@@ -191,6 +191,11 @@ app.directive('boPresolo', ['SoloRequirementsService', 'MemberService', 'ToastSe
                     if (!c.images.length) { c.error = 'No certificate image has been uploaded.'; }
                     return;
                 }
+                // 7 Dec 2026: a second factor is asked for instead of the password (the person has two-step, or the club asks
+                // its staff for it): SecondFactorGate's dialog over this sheet, then the certificate opens
+                if (SecondFactorGate.handle(data, function () { md.openCertificate(med); }, function (res, why) {
+                    c.error = (res.setup || why.fail === 'second_factor_setup') ? (why.message || 'Set up two-step sign-in to open this certificate.') : 'Confirm it\'s you to open the certificate.';
+                })) { c.reauth = false; return; }
                 if (data && data.fail === 'templogin') {
                     c.reauth = true;
                     c.password = '';

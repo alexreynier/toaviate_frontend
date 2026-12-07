@@ -195,12 +195,35 @@ function McSetCat(McFmt) {
         { id: 'club-website', g: 'club', ic: 'fa-globe', t: 'Website', d: 'Linked from the club’s emails and from the public voucher pages.', kw: 'website url web address link' },
         /* owner, 21 Nov 2026 (Q53): optional; hidden until the server has the column (available false) */
         { id: 'club-phone', g: 'club', ic: 'fa-phone-alt', t: 'Ops desk phone number', d: 'The number crews and members ring: it is in the texts and the overdue card on Today, on the pilot’s book-out and on the packages page. Leave it empty for none.', kw: 'phone telephone number ops desk office ring call contact mobile tel' },
-        { id: 'two-step', g: 'club', ic: 'fa-shield-alt', t: 'Everyone must use two-step sign-in', d: 'Each member sets up a code app or a passkey at their next sign-in, and can’t use the app until they have.', kw: '2fa two factor two-factor authentication passkey security sign in login',
+        { id: 'two-step', g: 'club', ic: 'fa-shield-alt', t: 'Everyone must use two-step sign-in', d: 'Every member signs in with a code app or a passkey, and can’t use the app until they have set one up.', kw: '2fa two factor two-factor authentication passkey security sign in login',
             fx: function (c, a, b) {
                 if (!b) { return [['fa-unlock', 'careful', 'Nobody is asked to set one up any more. Members who have a second step keep it.']]; }
-                if (!has(c, 'members')) { return [['fa-user-clock', 'careful', 'A member with no second step is taken to the set-up page at their next sign-in.']]; }
-                var out = [['fa-user-clock', 'careful', '<b>' + N(c.without_second_step) + ' of ' + P(c.members, 'member') + '</b> have no second step yet. Each is taken to the set-up page at their next sign-in.']];
-                if (c.members - c.without_second_step > 0) { out.push(['fa-check', 'ok', 'The ' + N(c.members - c.without_second_step) + ' who already have one notice nothing.']); }
+                if (!has(c, 'members')) { return [['fa-user-clock', 'careful', 'A member with no second step is taken to the set-up page at their next click and can do nothing else until it is done.']]; }
+                var out = [['fa-user-clock', 'careful', '<b>' + N(c.without_second_step) + ' of ' + P(c.members, 'member') + '</b> have no second step yet. From their next click each is taken to the set-up page and can do nothing else until it is done.']];
+                if (c.members - c.without_second_step > 0) { out.push(['fa-check', 'ok', 'The ' + N(c.members - c.without_second_step) + ' who already have one are asked for their code or passkey once, then carry on.']); }
+                return out;
+            } },
+        /* owner, 7 Dec 2026 (BACKEND_SECOND_FACTOR_POLICY_GUIDE.md): the two rules for the club's own staff; hidden until the
+           server has the columns (available false). Counts: staff, without_second_step, minutes. */
+        { id: 'two-step-admins', g: 'club', ic: 'fa-user-shield', t: 'Admins must use two-step sign-in', d: 'Super admins, admins and Manage Club staff can’t use the app until they have signed in with a code app or a passkey. Members and instructors are not asked.', kw: '2fa two factor two-factor authentication passkey security sign in login admin admins manager staff super admin',
+            fx: function (c, a, b) {
+                if (!b) { return [['fa-unlock', 'careful', 'Admins are no longer asked for a second step when they sign in. Those who have one keep it.']]; }
+                if (!has(c, 'staff')) { return [['fa-user-clock', 'careful', 'An admin with no second step is taken to the set-up page and can do nothing else until it is set up.']]; }
+                var out = [];
+                if (c.without_second_step > 0) { out.push(['fa-user-clock', 'careful', '<b>' + N(c.without_second_step) + ' of ' + P(c.staff, 'admin') + '</b> ' + (c.without_second_step === 1 ? 'has' : 'have') + ' no second step yet. From their next click each is taken to the set-up page and can do nothing else until it is done.']); }
+                if (c.staff - c.without_second_step > 0) { out.push(['fa-check', 'ok', 'The ' + N(c.staff - c.without_second_step) + ' who already have one are asked for their code or passkey once, then carry on.']); }
+                out.push(['fa-info-circle', 'ok', 'Members and instructors notice nothing.']);
+                return out;
+            } },
+        { id: 'two-step-documents', g: 'club', ic: 'fa-id-card', t: 'Two-step to open members’ documents', d: 'Admins and instructors confirm with their code or passkey before a member’s licence, medical or proof of ID scan opens. One confirmation lasts 15 minutes.', kw: '2fa two factor two-factor authentication passkey security documents licence medical proof of id poid scan sensitive decrypt view admin instructor staff',
+            fx: function (c, a, b) {
+                if (!b) { return [['fa-unlock', 'careful', 'Staff open a member’s scans with their password again, as before.']]; }
+                var mins = has(c, 'minutes') ? c.minutes : 15;
+                if (!has(c, 'staff')) { return [['fa-user-clock', 'careful', 'Staff with no second step can’t open a member’s scans until they set one up.']]; }
+                var out = [];
+                if (c.without_second_step > 0) { out.push(['fa-user-clock', 'careful', '<b>' + N(c.without_second_step) + ' of ' + P(c.staff, 'admin and instructor', 'admins and instructors') + '</b> ' + (c.without_second_step === 1 ? 'has' : 'have') + ' no second step yet. They can’t open a member’s scans until they set one up. Everything else works as today.']); }
+                if (c.staff - c.without_second_step > 0) { out.push(['fa-check', 'ok', 'The ' + N(c.staff - c.without_second_step) + ' who already have one confirm with a code or passkey, then open scans for ' + mins + ' minutes without being asked again.']); }
+                out.push(['fa-info-circle', 'ok', 'Members opening their own documents notice nothing.']);
                 return out;
             } },
         { id: 'company', g: 'club', ic: 'fa-landmark', t: 'Registered company', d: 'The company’s legal name and number, as registered. They are printed on invoices.', kw: 'company name number companies house limited ltd' },

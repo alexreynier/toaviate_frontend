@@ -507,6 +507,16 @@ Optional TOTP 2FA + WebAuthn passkeys (added 2026-08). Backend contract:
   TwoFactorResetCancelController in securityModalControllers.js; `.ec-*`; GET shows, POST cancels, any failure = 404).
 - Show-once secrets (TOTP secret, recovery codes) use `backdrop:'static'` modals
   and are never re-fetchable — don't add endpoints or caching that would change that.
+- **"Confirm it's you" with the second factor (7 Dec 2026):** `SecondFactorGate` ([js/v2/core/second_factor.js](js/v2/core/second_factor.js),
+  `.ta-sf*` in css/v2/core.css) is the ONE dialog that asks for the authenticator code, a recovery code or the passkey
+  mid-session (`step_up` purpose `second_factor`: no password, no token). It is drawn on `<body>`, on classic and v2 pages.
+  Three API answers bring it up: a scan read (`licences|poids|medicals/{id}?sd=1`) answered `fail: second_factor` /
+  `second_factor_setup` — the screen calls `if (SecondFactorGate.handle(data, retry)) { return; }` beside its `templogin`
+  check (all ten screens with a password prompt do); ANY request answered `scope: 'sign_in'` (a club asks its members — "Everyone must use two-step sign-in",
+  enforced on the server since 7 Dec 2026 — or its admins for two-step: `secondFactorDoorInterceptor` opens it with no way round but "Sign out", or sends an admin with no two-step
+  to the Security page's enrolment lock); and `scope: 'security'` (changing how you sign in). While the sign-in dialog is
+  up `ToastService.quietUntil` keeps the page's "could not load" toasts quiet. The two club switches are
+  `two-step-admins` / `two-step-documents` in `McSetCat.SET`. Contract: `FRONTEND_SECOND_FACTOR_POLICY_GUIDE.md` (backend repo).
 
 ## Account Email Addresses & Step-Up Authentication
 

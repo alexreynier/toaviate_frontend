@@ -141,6 +141,10 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // every one of these is rendered inline by the step-up modal, the
         // Security-page card, the public confirm pages or the staff recovery card.
         STEP_UP_REQUIRED: 1, WRONG_PASSWORD: 1, WRONG_CODE: 1, TOO_MANY_ATTEMPTS: 1,
+        // 7 Dec 2026 (js/v2/core/second_factor.js, SecondFactorGate): a write refused because the session has not proved its
+        // second factor brings up the gate's own dialog (or the Security page); SET_UP_YOURS_FIRST = the two-step switches
+        // of Manage Club › Settings, said in the confirm dialog
+        SECOND_FACTOR_REQUIRED: 1, TWO_FACTOR_SETUP_REQUIRED: 1, SET_UP_YOURS_FIRST: 1,
         EXPIRED: 1, INVALID_EMAIL: 1, LIMIT_REACHED: 1, IS_PRIMARY: 1, NOT_VERIFIED: 1,
         RATE_LIMITED: 1, ADMIN_2FA_REQUIRED: 1, FOUR_EYES: 1, OPEN_CASE_EXISTS: 1,
         ALREADY_ADDED: 1, SEND_FAILED: 1, BAD_PURPOSE: 1, EMAIL_TAKEN: 1, IMPORTED_USER: 1,

@@ -112,7 +112,8 @@ function SuperAdminSecurityController(TwoFactorService, ClubService, UserService
                 vm.requirement.require_two_factor = next;
                 ToastService.success(next ? 'Two-Factor Now Required' : 'Two-Factor Now Optional',
                     (vm.selectedClub.name || 'This club') + (next ?
-                        ' members without 2FA or a passkey will be pushed into setup at their next login.' :
+                        // 7 Dec 2026: the server enforces it now, so it bites at the next request, not the next login
+                        ' members without 2FA or a passkey are taken to setup at their next click and can do nothing else until it is done.' :
                         ' members can now use 2FA optionally.'));
             } else {
                 ToastService.error('Could Not Save', (data && data.message) || 'Please try again.');

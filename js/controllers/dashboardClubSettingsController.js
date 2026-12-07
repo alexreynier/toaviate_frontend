@@ -1252,6 +1252,7 @@
             var body = angular.extend({}, vm.club.settings);
             ['app_fee', 'charge_per_flight', 'activated', 'currency', 'account_currency', 'card_machine',
              'payment_mode', 'payment_mode_switched_at', 'payment_mode_switched_by', 'require_two_factor',
+             'admin_two_factor_login', 'admin_two_factor_documents',   // 7 Dec 2026: the admins' two-step rules (v2 Settings only)
              'g_id', 'stripe_id', 'schedule_version', 'created_by',
              'renewals_paused', 'renewals_paused_at', 'renewals_paused_by'].forEach(function(key) {   // ToAviate's renewals pause (super-admin hub)
                 delete body[key];

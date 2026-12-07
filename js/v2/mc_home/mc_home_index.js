@@ -370,6 +370,8 @@ function McHomeIndex($state) {
         s('club-email', 'Club email address', 'super_admin', G1, 'email, contact email, reply to'),
         s('club-website', 'Website', 'super_admin', G1, 'website, web address, url'),
         s('two-step', 'Everyone must use two-step sign-in', 'super_admin', G1, '2fa, two factor, security, passkey, login, sign in'),
+        s('two-step-admins', 'Admins must use two-step sign-in', 'super_admin', G1, '2fa, two factor, security, passkey, login, sign in, admins, staff'),
+        s('two-step-documents', 'Two-step to open members’ documents', 'super_admin', G1, '2fa, two factor, security, passkey, documents, licence, medical, proof of id, scans, sensitive'),
         s('home-airfield', 'Home airfield', 'super_admin', G1, 'base, home base, where we fly from, icao', { also: ['ops'] }),
         s('conn-stripe', 'Stripe (card payments)', 'super_admin', G7, 'stripe connect, card payments, payouts, bank account', { also: ['accounting'] }),
         s('conn-gocardless', 'GoCardless (direct debit)', 'super_admin', G7, 'direct debit, mandate, bank', { also: ['accounting'] }),
