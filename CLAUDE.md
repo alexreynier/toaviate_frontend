@@ -1710,6 +1710,22 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   the person's own Profile only, never a staff screen. On a local copy the code is read from `sms_log` (log-only rows keep the
   text). Tests `PhoneChangeTest` (18); walk scratch `b28/final-fix20/walk.js <uid> <password> <width> <light|night> [full]` (54–57 a
   run; fixture `fix.php make | clean`).
+- **Workbook import rows are checked again when their aircraft joins the club = `TpcImport::recheck_aircraft($club, $reg = null,
+  &$detail)`** (final fix 21, owner 4 Dec 2026: "if the aircraft was added later, can you just re-check and re-match them?"). A
+  row's `plane_id` and its `unknown_aircraft` mark were set only when the workbook was read, so an aircraft added to the fleet
+  afterwards left its rows reading "Aircraft not in the fleet" and the "Add … for training records only" panel refused with
+  "already one of the club's aircraft". The re-check takes the club's waiting / left-out rows with no aircraft or the mark (never
+  an applied row, another club's, or a run being read or put in), puts each on the aircraft the club now has (`import_planes`;
+  exact registration, then dashes and case ignored), drops the mark and matches a waiting row again (`rematch_update`, shared with
+  `row_action 'rematch'`: an update of a flight, a new flight, or a time to check). Called from `Planes::add` and `Planes::edit_locked`
+  (a club's first row for that aircraft), from every read of the review (`recheck_aircraft_on_read`: one cheap `LIMIT 1` look first,
+  so a read with nothing stuck writes nothing; v2 `McTraining::imports` / `import_rows`, classic `tpc_import/run` and `rows`), and
+  from `add_records_aircraft`, which for a registration already in the fleet now answers success with `already_in_fleet: true`,
+  `rows_checked`, `checked {matched, new_flights, to_check, left_out, other}` (no refusal). ⚠️ `planes.registration` and
+  `tpc_import_rows.registration` are in different collations: compare them through `CONVERT(… USING utf8mb4) COLLATE
+  utf8mb4_unicode_ci`, or MySQL refuses and the Database class stops the request. The page: `vm.rac` is the add-aircraft panel
+  (`vm.rec` is the run's training-record counts; they shared a name and opening a panel wiped the counts). Tests
+  `AircraftRecheckTest` (6), `RecordsOnlyAircraftTest` (9); walk scratch `b28/final-fix21/walk.js` (72).
 - **A solo still to record** (`Models\SoloToRecord`, no table): Send solo pressed, then the dual part booked in on its own. Read by
   `bookings/for_bookout` (`solo_to_record`, `can_record`), `bookings/v2/upcoming` (`solos_to_record`, after `declined`),
   `scheduler/v2/booking/{id}`, `instructor_dashboard/v2/summary` (`today[].solo_to_record`). Its v2 book-out opens set up as that solo

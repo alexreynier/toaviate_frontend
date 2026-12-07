@@ -488,41 +488,83 @@ function McTrnRunController($scope, $state, $stateParams, $timeout, $interval, $
        names it is checked again (POST …/imports/{run}/records_aircraft) */
     /* "super-smooth entry, path of least resistance" (owner, 4 Dec 2026): the panel opens on what the UK register says, with
        the type and the engines filled in and the Add button focused (Enter adds); the fields show only off the register */
+    /* the panel is vm.rac (vm.rec holds the run's training-record counts: the two shared one name, so opening any panel
+       emptied the "no training record" note above the list) */
     vm.recOpen = function (r) {
         vm.edit = null; vm.fix = null;
-        if (!r) { vm.rec = null; return; }
-        var R = vm.rec = { id: r.id, reg: r.registration, type: '', engines: 1, busy: false, err: '', looking: true, card: null, change: false };
+        if (!r) { vm.rac = null; return; }
+        var R = vm.rac = { id: r.id, reg: r.registration, type: '', engines: 1, busy: false, err: '', looking: true, card: null, change: false, fleet: false };
         McTrnData.recordsAircraftLookup(vm.club, vm.runId, r.registration).then(function (d) {
-            if (vm.rec !== R) { return; }
+            if (vm.rac !== R) { return; }
             R.looking = false;
+            /* already one of the club's aircraft (it joined the fleet after the workbook was read): nothing to add, its rows
+               are checked again at once (owner, 4 Dec 2026: "if the aircraft was added later … re-check and re-match them") */
+            if (d && d.success && d.in_fleet) { R.fleet = true; send(R, { registration: R.reg }); return; }
             if (d && d.success && d.register) { R.card = d.register; R.type = d.register.plane_type || ''; R.engines = +d.register.engines > 1 ? 2 : 1; }
             else { R.change = true; }
             $timeout(function () { var b = $window.document.getElementById('mct-rec-go'); if (b) { b.focus(); } }, 0);
         });
     };
     vm.recGo = function () {
-        var R = vm.rec; if (!R || R.busy) { return; }
-        R.busy = true; R.err = '';
+        var R = vm.rac; if (!R || R.busy) { return; }
         /* before the look-up answers, nothing is said about the type or engines: the server takes them from the register */
         var body = { registration: R.reg };
         if (R.card || R.change) { body.plane_type = R.type; body.engines = R.engines; }
+        send(R, body);
+    };
+    function send(R, body) {
+        R.busy = true; R.err = '';
         McTrnData.addRecordsAircraft(vm.club, vm.runId, body).then(function (d) {
             R.busy = false;
             if (d && d.success) {
-                vm.rec = null;
-                ToastService.success(d.registration + ' added for training records', d.rows_checked ? McTrnHub.pl(d.rows_checked, 'row') + ' checked again' : 'Its rows were already on it.');
+                if (vm.rac === R) { vm.rac = null; }
+                if (d.already_in_fleet) { ToastService.success(d.registration + ' is one of the club’s aircraft', recheckWords(d)); }
+                else { ToastService.success(d.registration + ' added for training records', d.rows_checked ? McTrnHub.pl(d.rows_checked, 'row') + ' checked again' : 'Its rows were already on it.'); }
                 refresh(); return;
             }
             ToastService.handledInline();
-            R.err = (d && d.message && angular.isString(d.message)) ? d.message : R.reg + ' was not added. Try again.';
+            R.err = (d && d.message && angular.isString(d.message)) ? d.message : (R.fleet ? 'Its rows were not checked again. Try again.' : R.reg + ' was not added. Try again.');
         });
-    };
+    }
+    /* what checking its rows again did, in words (the server's checked: matched · new_flights · to_check · left_out · other) */
+    function recheckWords(d) {
+        var n = +d.rows_checked || 0, c = d.checked || {}, one = n === 1;
+        if (!n) { return 'Its rows were already up to date.'; }
+        var head = one ? 'Its row was checked again' : 'Its ' + n + ' rows were checked again';
+        var kinds = [
+            [+c.matched || 0, one ? 'and matched to one of the club’s flights' : 'and matched to the club’s flights', 'matched to a flight', 'matched to flights'],
+            [+c.new_flights || 0, one ? 'and will go in as a new flight' : 'and will go in as new flights', 'new flight', 'new flights'],
+            [+c.to_check || 0, one ? 'and its time needs a look' : 'and their times need a look', 'time to check', 'times to check'],
+            [+c.left_out || 0, one ? 'and stays left out' : 'and stay left out', 'left out', 'left out'],
+            [+c.other || 0, one ? 'but still can’t go in' : 'but still can’t go in', 'can’t go in', 'can’t go in']];
+        var some = kinds.filter(function (k) { return k[0]; });
+        if (!some.length) { return head + '.'; }
+        if (some.length === 1) { return head + ' ' + some[0][1] + '.'; }
+        return head + ': ' + some.map(function (k) { return k[0] + ' ' + (k[0] === 1 ? k[2] : k[3]); }).join(', ') + '.';
+    }
     vm.openFlight = function (r) { $state.go('dashboard.flight_replay', { flight_id: r.applied_pls_id }); };
     vm.apply = function (r) {
         var ids = [r.id]; if (r._split && r._split.partner_row_id) { ids.push(r._split.partner_row_id); }
         startApply({ row_ids: ids }, ids.length);
     };
     vm.retry = function (r) { startApply({ row_ids: [r.id] }, 1); };
+    /* "One flight, never twice" (4 Dec 2026): the import no longer makes a flight the aircraft already has. It stops the row
+       ("Not made twice: …" / "Not made: …", the reason names the flight) and somebody may say it really is another flight:
+       the row is put back, marked "a new flight" (the server lets it past the check then) and put in. */
+    /* only the "the aircraft already has this flight" reasons: times that are not a flight ("Not made: the workbook says
+       12:05 to 11:15 …") and a pair that is not one flight are put right in the row, not by making a new flight */
+    vm.twice = function (r) { return /^Not made twice:|^Not made: .* was already flying then/.test(r.error || ''); };
+    vm.freshFailed = function (r) {
+        r._busy = true; r._err = '';
+        TpcImportService.RowAction(r.id, { action: 'restore' }).then(function (d) {
+            if (!d || d.success === false) { return null; }
+            return TpcImportService.RowAction(r.id, { action: 'insert' });
+        }).then(function (d) {
+            r._busy = false;
+            if (!d || d.success === false) { ToastService.handledInline(); r._err = (d && d.message && angular.isString(d.message)) ? d.message : 'Nothing was changed. Try again.'; refresh(); return; }
+            startApply({ row_ids: [r.id] }, 1);
+        });
+    };
     vm.allAsk = function (v) { vm.all = !!v; if (v) { $window.scrollTo(0, 0); } };
     /* only the ready ones: the rows that need a look stay as they are (the sentence says so; plain all:true took them too) */
     vm.allGo = function () { vm.all = false; startApply({ all: true, state: 'ready' }, +vm.c.ready || 0); };
@@ -546,7 +588,7 @@ function McTrnRunController($scope, $state, $stateParams, $timeout, $interval, $
     }
 
     /* finding a student / an instructor the workbook names */
-    vm.fixOpen = function (r, kind) { vm.edit = null; vm.rec = null; vm.fix = r ? { id: r.id, kind: kind, all: true, val: '' } : null; };
+    vm.fixOpen = function (r, kind) { vm.edit = null; vm.rac = null; vm.fix = r ? { id: r.id, kind: kind, all: true, val: '' } : null; };
     vm.findPeople = function (q) {
         return TpcImportService.People(vm.club, q).then(function (d) {
             var rows = (d && d.people) || []; vm._found = {};
@@ -564,7 +606,7 @@ function McTrnRunController($scope, $state, $stateParams, $timeout, $interval, $
 
     /* changing what the row says (only this import's copy; the workbook is not touched) */
     vm.editOpen = function (r) {
-        vm.fix = null; vm.rec = null;
+        vm.fix = null; vm.rac = null;
         if (!r) { vm.edit = null; return; }
         var nt = r.new_times || {};
         vm.edit = { id: r.id, date: r.flight_date, reg: r.registration, off: nt.brakes_off || '', on: nt.brakes_on || '', ldg: +r.landings || 0, cap: r.capacity || 'PUT', err: '' };
