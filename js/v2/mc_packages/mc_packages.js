@@ -1333,7 +1333,7 @@ function PkgMineController($rootScope, $scope, $state, $stateParams, $timeout, $
             // the bank wants to check it's you (3-D Secure), once the server says the credit beside it is still there
             creditCheck(C, data.paymentID, function () {
             PaymentService.GetClubStripeKey(h.club_id).then(function (key) {
-                Stripe(key).confirmCardPayment(data.client_secret, { payment_method: data.payment_method, return_url: data.card_url && data.card_url.return_url }).then(function (res) {
+                PaymentService.StripeFor(h.club_id, key).confirmCardPayment(data.client_secret, { payment_method: data.payment_method, return_url: data.card_url && data.card_url.return_url }).then(function (res) {
                     $scope.$applyAsync(function () {
                         if (vm.cd !== C) { return; }
                         if (res.error) { failed(C, res.error.code === 'payment_intent_authentication_failure' ? 'Your card issuer’s check wasn’t passed. Try again.' : (res.error.message || 'Your card was not charged. Try again.')); return; }

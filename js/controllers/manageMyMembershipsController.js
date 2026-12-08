@@ -568,7 +568,7 @@
                     console.log("DATA HERE", data);
                   // Initialize Stripe.js with this club's per-club publishable key
                   PaymentService.GetClubStripeKey(vm.membership_now.club_id).then(function(stripeKey){
-                    var stripe = Stripe(stripeKey);
+                    var stripe = PaymentService.StripeFor(vm.membership_now.club_id, stripeKey);
 
                     const options = {
                       clientSecret: data.secret,

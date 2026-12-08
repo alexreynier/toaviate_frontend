@@ -748,7 +748,7 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
             S.intentId = data.payment_intent_id;
             PaymentService.GetClubStripeKey(P.inv.club.id).then(function (key) {
                 if (stripePay !== S) { return; }
-                S.stripe = Stripe(key);
+                S.stripe = PaymentService.StripeFor(P.inv.club.id, key);
                 S.elements = S.stripe.elements({ clientSecret: data.client_secret, appearance: { theme: document.body.classList.contains('night-mode') ? 'night' : 'stripe', variables: { colorPrimary: '#2d5a8e', borderRadius: '8px' } } });
                 S.element = S.elements.create('payment', { layout: 'tabs', wallets: { link: 'never' }, paymentMethodOrder: ['card', 'apple_pay', 'google_pay'] });
                 S.element.on('ready', function () { $scope.$applyAsync(function () { S.ready = true; S.loading = false; }); });
@@ -877,7 +877,7 @@ function InvoicesV2Controller($rootScope, $scope, $state, $timeout, $document, $
             // the bank wants to check it's you (3-D Secure) — once the server says the credit beside it is still there (round 2)
             creditCheck(P, data.paymentID, function () {
             PaymentService.GetClubStripeKey(P.inv.club.id).then(function (key) {
-                Stripe(key).confirmCardPayment(data.client_secret, { payment_method: data.payment_method, return_url: data.card_url && data.card_url.return_url }).then(function (res) {
+                PaymentService.StripeFor(P.inv.club.id, key).confirmCardPayment(data.client_secret, { payment_method: data.payment_method, return_url: data.card_url && data.card_url.return_url }).then(function (res) {
                     $scope.$applyAsync(function () {
                         if (vm.pay !== P) { return; }
                         if (res.error) {

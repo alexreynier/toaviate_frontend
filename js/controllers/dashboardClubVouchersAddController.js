@@ -76,7 +76,7 @@
 
                 vm.stripe_not_configured = false;
                 PaymentService.GetClubStripeKey(vm.club_id).then(function(stripeKey){
-                    stripe = Stripe(stripeKey);
+                    stripe = PaymentService.StripeFor(vm.club_id, stripeKey);
                     elements = stripe.elements();
                     card = elements.create('card', card_options);
                 }).catch(function(err){

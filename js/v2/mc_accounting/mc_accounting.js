@@ -103,7 +103,7 @@ function McAccountingWords() {
         { k: 'credit', t: 'Member credit', s: 'Money members have paid in ahead, until it is used', ic: 'fa-wallet' }
     ];
     var COSTS = [
-        { k: 'feeStripe', t: 'Stripe fees', s: 'What card payments cost', ic: 'fa-credit-card' },
+        { k: 'feeStripe', t: 'Stripe fees', s: 'What Stripe takes from each card payment', ic: 'fa-credit-card' },
         { k: 'feeGc', t: 'GoCardless fees', s: 'What direct debits cost', ic: 'fa-university' },
         { k: 'feeApp', t: 'ToAviate fees', s: 'ToAviate’s share of each payment', ic: 'fa-paper-plane' },
         { k: 'fx', t: 'Exchange differences', s: 'When a member pays a direct debit in another currency', ic: 'fa-globe-europe' }
@@ -123,7 +123,7 @@ function McAccountingWords() {
         sage: { k: 'sage', n: 'Sage', full: 'Sage Accounting', mark: 'S', org: 'business' }
     };
     var FMT = {
-        sage: ['Sage 50', 'fa-file-csv', 'One file, for Sage 50 on an office computer. The file the app makes today.'],
+        sage: ['Sage 50', 'fa-file-csv', 'One file in Sage 50’s own import layout, for the program on an office computer.'],
         xero: ['Xero', 'fa-file-csv', 'Two files in Xero’s import columns: invoices, and money in.'],
         qb: ['QuickBooks', 'fa-file-csv', 'Two files in QuickBooks’ import columns: invoices, and payments.'],
         csv: ['Plain spreadsheet', 'fa-table', 'Every column spelt out, for a spreadsheet or any other system.']
@@ -617,7 +617,7 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
             v ? t('', 'fa-percentage', 'VAT to declare', M(f.tax), 'The VAT on those sales. What you can claim back is in your accounts system')
               : t('', 'fa-percentage', 'VAT', 'Not registered', 'No VAT is added to anything. Set in Admin → Settings'),
             t('', 'fa-arrow-down', 'Money in', M(f.came_in), plural(money, 'payment') + (f.refunds ? ', after ' + M(f.refunds) + ' refunded' : '') + ', by the day it arrived'),
-            fees ? t('', 'fa-coins', 'Fees', M(f.fees ? f.fees.all : 0), 'Stripe, GoCardless and ToAviate' + (f.fees && f.fees.later ? '. ' + plural(f.fees.later, 'direct debit') + ' not charged yet' : ''))
+            fees ? t('', 'fa-coins', 'Fees', M(f.fees ? f.fees.all : 0), 'GoCardless and ToAviate' + (f.fees && f.fees.later ? '. ' + plural(f.fees.later, 'direct debit') + ' not charged yet' : ''))
                  : t('', 'fa-coins', 'Fees', 'Left out', 'Shown to Accounting staff, admins and super admins'),
             t(f.unpaid_count ? 'attn' : '', 'fa-hourglass-half', 'Still unpaid', M(f.unpaid), f.unpaid_count ? plural(f.unpaid_count, 'invoice') + ' of this period, as they stand today' : 'Every invoice of this period is paid',
                 f.unpaid_count ? { act: 'unpaid', go: 'See them on Invoices' } : null)
@@ -687,7 +687,7 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
         if (x.type === 'inv' || x.type === 'cn') {
             goOut('dashboard.v2.mc_invoices', 'dashboard.manage_club.invoices', { open: x.id, q: x.type === 'cn' && x.against ? x.against : x.number, period: 'all' });
         } else {
-            goOut('dashboard.v2.mc_payments', 'dashboard.manage_club.payments', { open: x.id, q: x.ref || (x.invoices || [])[0] || (x.person && x.person.name) || null, period: 'all' });
+            goOut('dashboard.v2.mc_payments', 'dashboard.manage_club.payments', { open: x.payment_id || x.id, q: x.ref || (x.invoices || [])[0] || (x.person && x.person.name) || null, period: 'all' });
         }
     };
     function goOut(v2, v1, params) { if ($state.get(v2)) { $state.go(v2, params || {}); } else { $state.go(v1); } }
@@ -799,14 +799,14 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
     /* ═════════════ EXPORT ═════════════ */
     function exDefault() {
         var k = vm.sys ? vm.sys.k : '';
-        return { key: 'm:' + thisMonth(), what: 'all', fmt: k === 'xero' ? 'xero' : k === 'quickbooks' ? 'qb' : 'sage', onlyNew: true, unpaid: true, fees: true, asOther: false, late: null };
+        return { key: 'm:' + thisMonth(), what: 'all', fmt: k === 'xero' ? 'xero' : k === 'quickbooks' ? 'qb' : 'sage', onlyNew: true, unpaid: true, fees: true, asOther: false, catchUp: true, late: null };
     }
     vm.ex = null;
     vm.exFile = 0;
     function exParams(post) {
         var ex = vm.ex, p = ex.late ? { late: ex.late } : paramsOf(ex.key);
         var b = function (v) { return post ? !!v : (v ? 1 : 0); };
-        p.what = ex.what; p.fmt = ex.fmt; p.only_new = b(ex.onlyNew); p.unpaid = b(ex.unpaid); p.fees = b(ex.fees && vm.fees()); p.as_other = b(ex.asOther);
+        p.what = ex.what; p.fmt = ex.fmt; p.only_new = b(ex.onlyNew); p.unpaid = b(ex.unpaid); p.fees = b(ex.fees && vm.fees()); p.as_other = b(ex.asOther); p.catch_up = b(ex.catchUp !== false);
         return p;
     }
     var pvSeq = 0, pvTimer = null;
@@ -841,8 +841,26 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
             tiles: cust ? null : [{ k: 'Invoices', v: String(pv.sum.inv || 0) }, { k: 'Credit notes', v: String(pv.sum.cn || 0) }, { k: 'Payments', v: String(pv.sum.pay || 0) }, { k: 'Total with VAT', v: M(pv.sum.gross || 0) }],
             label: 'Download ' + (ex.late ? 'the late entries' : cust ? 'the customers' : (kw.mk ? kw.word : kw.label.charAt(0).toLowerCase() + kw.label.slice(1))) + ' for ' + W.FMT[ex.fmt][0] + ' · ' + plural(lines, 'line'),
             lines: lines,
-            heldNums: (pv.held || []).map(function (h) { return h.number; }).join(', ')
+            heldNums: (pv.held || []).map(function (h) { return h.number; }).join(', '),
+            /* 7 Dec 2026: what is held back says WHY (no code · a reference longer than Sage 50 takes · another currency), what the
+               file brings along from before these dates (nothing is left behind between two exports), and anything else to know */
+            heldWhy: heldGroups(pv.held || []),
+            heldCode: (pv.held || []).some(function (h) { return !h.why || h.why === 'code'; }),
+            earlier: pv.earlier && pv.earlier.count ? pv.earlier : null,
+            notes: pv.notes || []
         };
+        if (vm.X.earlier) { vm.X.earlier._since = McFmt.day(vm.X.earlier.since); }
+    }
+    /* held entries by their reason, in the server's words: [{ words, numbers, n }] */
+    function heldGroups(held) {
+        var by = {}, out = [];
+        held.forEach(function (h) {
+            var w = h.words || 'Needs a code';
+            if (!by[w]) { by[w] = { words: w, list: [] }; out.push(by[w]); }
+            by[w].list.push(h.number);
+        });
+        out.forEach(function (g) { g.n = g.list.length; g.numbers = g.list.slice(0, 12).join(', ') + (g.list.length > 12 ? ' and ' + (g.list.length - 12) + ' more' : ''); });
+        return out;
     }
     vm.exChips = function () {
         var cur = thisMonth(), prev = addMonth(cur, -1);
@@ -888,7 +906,7 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
         vm.exErr = null;
         return fly(o, Data.make(vm.club, exParams(true))).then(function (r) {
             if (r.success === false) {
-                vm.exErr = r.error === 'NOTHING_TO_EXPORT' ? 'Nothing to export: ' + (r.already ? 'everything in these dates has already been in an export.' : r.held && r.held.length ? 'the only entries in these dates are waiting for a code.' : 'nothing was invoiced or paid in these dates.') : (r.message || 'The file was not made. Try again.');
+                vm.exErr = r.error === 'NOTHING_TO_EXPORT' ? 'Nothing to export: ' + (r.already ? 'everything in these dates has already been in an export.' : r.held && r.held.length ? 'the only entries in these dates are held back (see why above).' : 'nothing was invoiced or paid in these dates.') : (r.message || 'The file was not made. Try again.');
                 ToastService.handledInline && ToastService.handledInline();
                 loadPreview();
                 return;
@@ -937,9 +955,12 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
             ToastService.success('Downloaded ' + r.file.name, 'Exactly as it was made.');
         });
     };
+    /* 7 Dec 2026: the file is Sage 50's own import layout (its twelve columns, its row types). The words follow. */
     vm.sage50Rows = [['Take a backup in Sage 50 first', 'An import can’t be undone there: restoring the backup is the way back.'],
-        ['File &gt; Import, and choose this file', 'Say it is audit trail transactions, in a comma-separated (CSV) file.'],
-        ['Leave the file as it is', 'Sage 50 wants the columns in exactly this order. Opening it in a spreadsheet and saving it again can change the dates and break it.']];
+        ['Bring in new customers first', 'Sage 50 refuses a line for a customer it does not know. Export “Customers” here and import it as customer records whenever someone new has been invoiced.'],
+        ['File &gt; Import, and choose this file', 'Say it is audit trail transactions, in a comma-separated (CSV) file whose first row is headings. The columns are Sage 50’s own, in its order.'],
+        ['Match receipts to their invoices in Sage', 'Sage 50’s import can’t tie a receipt to an invoice, so money received arrives as a payment on account (SA) with its invoice numbers in Reference. Allocate it in Customers, Receipt.'],
+        ['Leave the file as it is', 'Opening it in a spreadsheet and saving it again can change the dates and break it. The accounts money lands in (Codes, “Where money lands”) must be bank accounts in Sage 50.']];
 
     /* ═════════════ CODES ═════════════ */
     vm.chartMap = {};

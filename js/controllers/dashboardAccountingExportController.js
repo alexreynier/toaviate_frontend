@@ -363,8 +363,11 @@ function DashboardAccountingExportController(AccountingExportService, $scope, $s
     vm.getTypeBadgeClass = function(type) {
         switch (type) {
             case 'SI': return 'acct-export__badge--invoice';
-            case 'SR': return 'acct-export__badge--payment';
-            case 'PP': return 'acct-export__badge--fee';
+            // 7 Dec 2026: Sage 50's own row types (its import refuses SR and PP): SA a receipt, SP money given back,
+            // BP / BR what a payment cost and what came back; SC a credit
+            case 'SC': return 'acct-export__badge--invoice';
+            case 'SR': case 'SA': case 'SP': return 'acct-export__badge--payment';
+            case 'PP': case 'BP': case 'BR': return 'acct-export__badge--fee';
             default: return '';
         }
     };
@@ -372,8 +375,13 @@ function DashboardAccountingExportController(AccountingExportService, $scope, $s
     vm.getTypeLabel = function(type) {
         switch (type) {
             case 'SI': return 'Sales Invoice';
+            case 'SC': return 'Sales Credit';
             case 'SR': return 'Sales Receipt';
+            case 'SA': return 'Sales Receipt (on account)';
+            case 'SP': return 'Sales Refund';
             case 'PP': return 'Purchase Payment';
+            case 'BP': return 'Bank Payment (fee)';
+            case 'BR': return 'Bank Receipt';
             default: return type;
         }
     };

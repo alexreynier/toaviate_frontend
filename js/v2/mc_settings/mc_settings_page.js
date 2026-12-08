@@ -225,7 +225,7 @@ function McSettingsController($scope, $state, $stateParams, $timeout, $q, $windo
         vm.loading = !vm.read; vm.err = null;
         var reads = [D.read(vm.club)];
         if (vm.page === 'week') { reads.push(D.week(vm.club)); }
-        if (vm.page === 'pay') { reads.push(vm.payBack === 'return' && vm.stripeId && !vm.returned ? stripeReturn() : vm.gcBack ? gcReturn() : D.pay(vm.club)); }
+        if (vm.page === 'pay') { reads.push(vm.payBack === 'return' && vm.stripeId && !vm.returned ? stripeReturn() : vm.stBack ? stripeExistingReturn() : vm.gcBack ? gcReturn() : D.pay(vm.club)); }
         if (vm.page === 'changes') { reads.push(D.changes(vm.club, { limit: 50, by: vm.ch.by || undefined })); }
         return $q.all(reads).then(function (res) {
             vm.loading = false;
@@ -997,6 +997,33 @@ function McSettingsController($scope, $state, $stateParams, $timeout, $q, $windo
             return g && g.state && (Date.now() - (+g.at || 0)) < 7200000 ? g : null;
         } catch (e) { return null; }
     }());
+    /* Back from Stripe's own sign-in (8 Dec 2026: "connect the Stripe account the club already has"): mc_settings.js kept
+       ?code&state (or ?error&state) at boot. Read once, at most an hour old (the server's state lives an hour). */
+    vm.stBack = (function () {
+        if (vm.page !== 'pay' || vm.payBack !== 'existing') { return null; }
+        try {
+            var raw = $window.sessionStorage.getItem('toaviate_v2_stripe_oauth');
+            if (!raw) { return null; }
+            $window.sessionStorage.removeItem('toaviate_v2_stripe_oauth');
+            $location.search('code', null).search('state', null).search('error', null).search('error_description', null).search('scope', null).replace();   // the code is single use
+            var g = JSON.parse(raw);
+            return g && g.state && (Date.now() - (+g.at || 0)) < 3600000 ? g : null;
+        } catch (e) { return null; }
+    }());
+    function stripeExistingReturn() {
+        var g = vm.stBack;
+        vm.stBack = null;
+        if (g.error || !g.code) {
+            vm.payBanner = { tone: 'warn', t: 'The Stripe account was not connected.', s: 'It was stopped at Stripe, so nothing changed. Card payments carry on as they were.' };
+            return D.pay(vm.club);
+        }
+        return D.stripeExistingReturn(vm.club, g.code, g.state).then(function (res) {
+            if (fail(res)) { vm.payBanner = { tone: 'bad', t: 'The Stripe account was not connected.', s: msgOf(res, 'Nothing was changed. Try again with “Connect a Stripe account you already have”.') }; ToastService.handledInline(); return D.pay(vm.club); }
+            vm.payBanner = res.back === 'done' ? { tone: 'good', t: 'The club’s own Stripe account is connected.', s: 'Card payments are now made on that account: Stripe pays the club directly and takes its own fees there. Members add their card again before paying with a saved card.' }
+                : { tone: 'warn', t: 'The Stripe account is connected, but Stripe is not ready to take payments on it.', s: 'Stripe still needs something from the club on that account. Open Stripe to see what.' };
+            return res;
+        });
+    }
     function gcReturn() {
         var g = vm.gcBack;
         vm.gcBack = null;
@@ -1058,6 +1085,18 @@ function McSettingsController($scope, $state, $stateParams, $timeout, $q, $windo
             fxList: [['fa-credit-card', 'no', '<b>Members’ saved cards stay with the old account.</b> Each member adds their card again before they can pay with it.'], ['fa-pause', 'careful', 'Until the new account is finished at Stripe, nobody can pay by card.'], ['fa-file-invoice', 'quiet', 'Payments already taken, and their refunds, stay with the old account.']],
             btn: 'Go to Stripe to change it', danger: true, icon: 'fa-external-link-alt', no: 'Keep this account', steps: ['Asking Stripe for a set-up page', 'Opening Stripe'],
             run: function () { return D.stripeLink(vm.club, { mode: 'change', confirm: true }).then(function (res) { return fail(res) ? res : redirectTo(res.url); }); } });
+    };
+    /* 8 Dec 2026: connect the Stripe account the club ALREADY HAS (its own prices and history), through Stripe's sign-in */
+    vm.stripeExisting = function () {
+        var st = (vm.pay && vm.pay.stripe) || {}, has = !!st.state && st.state !== 'none';
+        ask({ tone: has ? 'warn' : null, eyebrow: 'Card payments', title: has ? 'Use a Stripe account the club already has instead?' : 'Connect a Stripe account the club already has?',
+            sub: 'You sign in to Stripe, choose the club’s account, and come back here.',
+            rows: [['Stripe account', has ? (st.account_end ? 'ending ' + st.account_end : 'The one connected now') : 'Not connected', 'The club’s own, chosen at Stripe']],
+            fxList: [['fa-check', 'ok', 'Card payments are made on the club’s own Stripe account. Stripe pays the club and takes its fees there, at the prices the club has with Stripe.'],
+                ['fa-user-shield', 'quiet', 'You need the sign-in of the club’s Stripe account. ToAviate never sees its password.']]
+                .concat(has ? [['fa-credit-card', 'no', '<b>Members’ saved cards stay with the account connected now.</b> Each member adds their card again before they can pay with it.']] : []),
+            btn: 'Go to Stripe', danger: has, icon: 'fa-external-link-alt', no: 'Not now', steps: ['Asking Stripe for its sign-in page', 'Opening Stripe'],
+            run: function () { return D.stripeExistingLink(vm.club).then(function (res) { return fail(res) ? res : redirectTo(res.url); }); } });
     };
     vm.stripeOpen = function () {
         var w = null;

@@ -4008,7 +4008,7 @@
 
                       // Initialize Stripe.js with this club's per-club publishable key
                       PaymentService.GetClubStripeKey(vm.club_id).then(function(stripeKey){
-                        var stripe = Stripe(stripeKey);
+                        var stripe = PaymentService.StripeFor(vm.club_id, stripeKey);
                         stripe.confirmCardPayment(
                           data.client_secret,
                           {

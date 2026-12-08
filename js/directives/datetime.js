@@ -572,7 +572,7 @@ app.directive('collapsible', ['$timeout', function($timeout){
               }
               // Initialize Stripe.js with this club's per-club publishable key
               PaymentService.GetClubStripeKey(_clubId).then(function(stripeKey){
-                var stripe = Stripe(stripeKey);
+                var stripe = PaymentService.StripeFor(_clubId, stripeKey);
 
                 const options = {
                   clientSecret: data.client_secret,
@@ -1111,7 +1111,7 @@ app.directive('collapsible', ['$timeout', function($timeout){
                                 //this shows the user the 3DS confirmation
 
                               PaymentService.GetClubStripeKey(_clubId).then(function(stripeKey){
-                                var stripe = Stripe(stripeKey);
+                                var stripe = PaymentService.StripeFor(_clubId, stripeKey);
                                 stripe.confirmCardPayment(
                                   data.client_secret,
                                   {

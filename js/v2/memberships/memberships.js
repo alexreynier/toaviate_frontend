@@ -1234,7 +1234,7 @@ function AddCardV2Controller($rootScope, $scope, $state, $stateParams, $timeout,
             }
             PaymentService.GetClubStripeKey(c.id).then(function (key) {
                 if (vm.club !== c) { return; }
-                stripe = Stripe(key);
+                stripe = PaymentService.StripeFor(c.id, key);
                 elements = stripe.elements({ clientSecret: data.secret, appearance: { theme: document.body.classList.contains('night-mode') ? 'night' : 'stripe', variables: { colorPrimary: '#2d5a8e', borderRadius: '8px' } } });
                 element = elements.create('payment', { layout: 'tabs' });
                 element.on('loaderror', function () { $scope.$applyAsync(function () { vm.stage = 'error'; vm.err = 'The card form couldn\'t be loaded — go back and try again.'; }); });

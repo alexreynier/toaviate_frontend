@@ -4328,7 +4328,7 @@ app.directive('bkiPickField', function () {
 
                       // Initialize Stripe.js with this club's per-club publishable key
                       PaymentService.GetClubStripeKey(vm.club_id).then(function(stripeKey){
-                        var stripe = Stripe(stripeKey);
+                        var stripe = PaymentService.StripeFor(vm.club_id, stripeKey);
                         stripe.confirmCardPayment(
                           data.client_secret,
                           {
@@ -7720,7 +7720,7 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                 }
                 intent = data;
                 PaymentService.GetClubStripeKey(o.clubId()).then(function(stripeKey){
-                    stripe = Stripe(stripeKey);
+                    stripe = PaymentService.StripeFor(o.clubId(), stripeKey);
                     var night = document.body.classList.contains('night-mode');
                     elements = stripe.elements({ clientSecret: data.client_secret,
                         appearance: { theme: night ? 'night' : 'stripe', rules: { '.ModalContent': { zIndex: 999999999999999991 }, '.ModalOverlay': { zIndex: 999999999999999991 } } },
@@ -7788,7 +7788,7 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                         return;
                     }
                     return PaymentService.GetClubStripeKey(o.clubId()).then(function(stripeKey){
-                        var s = Stripe(stripeKey);
+                        var s = PaymentService.StripeFor(o.clubId(), stripeKey);
                         var opts = {};
                         if(pay.payment_method){ opts.payment_method = pay.payment_method; }
                         if(pay.card_url && pay.card_url.return_url){ opts.return_url = pay.card_url.return_url; }
@@ -7841,7 +7841,7 @@ function BookinV2Payment(PaymentService, BookoutService, ToastService, $timeout,
                 // refused (FORBIDDEN: only the card holder or the club's admins) or failed without a 3-D Secure step
                 if(!data || !data.client_secret){ return fail((data && typeof data.message === 'string' && data.message) ? data.message : 'The payment could not be taken — try again or choose another way to pay.'); }
                 PaymentService.GetClubStripeKey(o.clubId()).then(function(stripeKey){
-                    var s = Stripe(stripeKey);
+                    var s = PaymentService.StripeFor(o.clubId(), stripeKey);
                     $q.when(s.confirmCardPayment(data.client_secret, { payment_method: data.payment_method, return_url: data.card_url && data.card_url.return_url })).then(function(result){
                         if(result.error){
                             return fail(result.error.code === 'payment_intent_authentication_failure' ? 'Your card issuer\'s check didn\'t go through. Try again, or choose another way to pay.' : result.error.message);

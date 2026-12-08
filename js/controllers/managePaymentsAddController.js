@@ -108,7 +108,7 @@
 
                 //GetClubStripeKey also waits for Stripe.js itself to load
                 PaymentService.GetClubStripeKey(club_id).then(function(stripeKey){
-                    stripe = Stripe(stripeKey);
+                    stripe = PaymentService.StripeFor(club_id, stripeKey);
                     elements = stripe.elements({ clientSecret: data.secret, appearance: {} });
                     paymentElement = elements.create('payment', { layout: 'tabs' });
 

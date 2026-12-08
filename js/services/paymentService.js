@@ -59,6 +59,7 @@ app.factory('PaymentService', PaymentService);
         service.DeleteMemberCard = DeleteMemberCard;
 
         service.GetClubStripeKey = GetClubStripeKey;
+        service.StripeFor = StripeFor;
         service.ClearClubStripeKey = ClearClubStripeKey;
         service.WaitForStripeJs = WaitForStripeJs;
         service.ConfirmSetup = ConfirmSetup;
@@ -116,13 +117,32 @@ app.factory('PaymentService', PaymentService);
                     if (!present || !key) {
                         return $q.reject({ code: 'not_configured', payment_mode: data.payment_mode });
                     }
-                    _stripeKeyCache[club_id] = { key: key, at: Date.now() };
+                    // 8 Dec 2026 (direct charges): the club's own Stripe account. The server sends it (stripe_account)
+                    // once it makes a club's payments on that account; '' = the club has connected none, so no card
+                    // can be taken for it (the same "not configured" the screens already word).
+                    if (typeof data.stripe_account !== 'undefined' && !data.stripe_account) {
+                        return $q.reject({ code: 'not_configured', payment_mode: data.payment_mode, no_account: true });
+                    }
+                    _stripeKeyCache[club_id] = { key: key, account: data.stripe_account || null, at: Date.now() };
                     return key;
                 }, function(res){
                     if (res && res.status == 401) { $location.path('/login'); }
                     return $q.reject({ code: 'fetch_failed', status: res && res.status });
                 });
             });
+        }
+
+        // Stripe.js for a CLUB (8 Dec 2026, direct charges). A club's card payments, its members' saved cards and
+        // their set-up all live on the club's OWN Stripe account, so Stripe.js has to be started for that account
+        // (stripeAccount): started without it, Stripe looks on ToAviate's account and finds nothing ("No such
+        // payment_intent"). Call it where Stripe(key) was called, inside GetClubStripeKey(club_id).then(function(key){…}):
+        //     var stripe = PaymentService.StripeFor(club_id, key);
+        // The account comes from the same answer as the key (cached with it). ToAviate's own sales (the tracker shop)
+        // do not use this: they are on ToAviate's account and call Stripe(key) themselves.
+        function StripeFor(club_id, key) {
+            var cached = _stripeKeyCache[club_id];
+            var account = (cached && cached.account) ? cached.account : null;
+            return account ? Stripe(key, { stripeAccount: account }) : Stripe(key);
         }
 
         function ClearClubStripeKey(club_id) {

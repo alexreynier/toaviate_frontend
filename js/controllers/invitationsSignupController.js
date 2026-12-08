@@ -1821,7 +1821,7 @@ vm.selected_phone;
 
 		    	  // Initialize Stripe.js with this club's per-club publishable key
 	    	  PaymentService.GetClubStripeKey($scope.formData.club_id).then(function(stripeKey){
-	    		var stripe = Stripe(stripeKey);
+	    		var stripe = PaymentService.StripeFor($scope.formData.club_id, stripeKey);
 
 		    		var options = {
 		    			clientSecret: data.secret,

@@ -463,3 +463,23 @@ body.ta-docfull-open .demo_version_notice { visibility: hidden; }
    At the bottom it stops clear of the floating "v2 designs" pill (16px + 40px); phones have no floating pill on v2 pages. ── */
 :where(.v2-host :is(a[href], button, input, textarea, [tabindex]):not(.ta-dlg-scrim *)) { scroll-margin-top: calc(var(--ta-top-offset, 50px) + 12px); scroll-margin-bottom: 72px; }
 @media (max-width: 768px) { :where(.v2-host :is(a[href], button, input, textarea, [tabindex]):not(.ta-dlg-scrim *)) { scroll-margin-bottom: 24px; } }
+
+/* ── SecondFactorGate (js/v2/core/second_factor.js, 7 Dec 2026): "Confirm it's you" with a code or a passkey. It is drawn on
+   <body> from classic pages too, above a uib modal (the scrim's own z-index) and above the app header's dropdowns. The code
+   fields are the Security page's (.sc-code / .sc-rcode), restated here because this dialog opens on every page. ── */
+.ta-sf { z-index: 10080; }
+.ta-sf__p { margin: 0; font-size: 13.5px; color: var(--ta-ink-2); }
+.ta-sf__wait { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ta-ink-2); padding: 6px 0; }
+.ta-input.ta-sf__code { font-family: var(--ta-mono); font-size: 22px; font-weight: 700; letter-spacing: 0.32em; text-align: center; }
+.ta-input.ta-sf__rcode { font-family: var(--ta-mono); font-size: 17px; font-weight: 700; letter-spacing: 0.08em; text-align: center; }
+.ta-sf__links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.ta-sf__links:empty { display: none; }
+.ta-sf__links .ta-link[disabled] { color: var(--ta-faint); cursor: default; text-decoration: none; }
+.ta-sf .ta-hint { margin: 0; }
+@media (max-width: 768px) {
+  .ta-sf__links .ta-link { min-height: 44px; }
+  /* snazzy-pages.css forces every input to 16px !important on phones (the iOS zoom guard); these are larger, so it still holds */
+  /* (the guard is input:not(…)×7 = 0,7,1, so by id, as the Security page does) */
+  #ta-sf-code { font-size: 22px !important; }
+  #ta-sf-recovery { font-size: 17px !important; }
+}

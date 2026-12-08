@@ -35,6 +35,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
     st('dashboard.v2.mc_settings_paid', '/manage_club/settings/payments', { mcArea: 'admin', mcOpen: READ, page: 'pay' });
     st('dashboard.v2.mc_settings_paid_return', '/manage_club/settings/stripe_return/:stripe_id', { mcArea: 'super_admin', page: 'pay', back: 'return' });
     st('dashboard.v2.mc_settings_paid_refresh', '/manage_club/settings/stripe_refresh/:stripe_id', { mcArea: 'super_admin', page: 'pay', back: 'refresh' });
+    // 8 Dec 2026: back from Stripe's own sign-in ("connect the Stripe account the club already has")
+    st('dashboard.v2.mc_settings_paid_existing', '/manage_club/settings/stripe_connect', { mcArea: 'super_admin', page: 'pay', back: 'existing' });
     DesignRoutesProvider.map('dashboard.manage_club.settings', 'dashboard.v2.mc_settings');
     DesignRoutesProvider.map('dashboard.manage_club.automations', 'dashboard.v2.mc_settings_jobs');
     DesignRoutesProvider.map('dashboard.manage_club.booking_slots', 'dashboard.v2.mc_settings_hours');
@@ -56,6 +58,18 @@ app.run(['$window', '$location', function ($window, $location) {
         var q = $location.search() || {};
         if (!q.state || (!q.code && !q.error)) { return; }
         $window.sessionStorage.setItem('toaviate_v2_gcl_oauth', JSON.stringify({ code: String(q.code || ''), state: String(q.state), error: String(q.error || ''), at: Date.now() }));
+    } catch (e) {}
+}]);
+
+/* ═════════════ back from Stripe's sign-in (8 Dec 2026) ═════════════
+   "Connect a Stripe account you already have" returns to /dashboard/v2/manage_club/settings/stripe_connect?code=…&state=…
+   (or ?error=…&state=… when it was stopped at Stripe). Kept at boot for the page, for the same reason as GoCardless'. */
+app.run(['$window', '$location', function ($window, $location) {
+    try {
+        if (!/\/manage_club\/settings\/stripe_connect\/?$/.test(String($window.location.pathname || ''))) { return; }
+        var q = $location.search() || {};
+        if (!q.state || (!q.code && !q.error)) { return; }
+        $window.sessionStorage.setItem('toaviate_v2_stripe_oauth', JSON.stringify({ code: String(q.code || ''), state: String(q.state), error: String(q.error || ''), at: Date.now() }));
     } catch (e) {}
 }]);
 
@@ -131,6 +145,8 @@ function McSettingsData($http, $rootScope) {
         stripeLink: function (club, body) { return post(club, '/payments/stripe_link', body); },
         stripeReturn: function (club, stripeId) { return post(club, '/payments/stripe_return', { stripe_id: stripeId }); },
         stripeDashboard: function (club) { return post(club, '/payments/stripe_dashboard'); },
+        stripeExistingLink: function (club) { return post(club, '/payments/stripe_existing_link', { confirm: true }); },
+        stripeExistingReturn: function (club, code, state) { return post(club, '/payments/stripe_existing_return', { code: code, state: state }); },
         gcLink: function (club) { return post(club, '/payments/gocardless_link', { confirm: true }); },
         gcReturn: function (club, code, state) { return post(club, '/payments/gocardless_return', { code: code, state: state }); },
         /* a picture goes up first, as the classic page does (upload.php → saved_url, which the save names) */

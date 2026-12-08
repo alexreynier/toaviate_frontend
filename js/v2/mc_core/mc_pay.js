@@ -413,7 +413,7 @@ function McTakePaymentController($scope, $rootScope, $timeout, $q, McPayData, Mc
                 C.credit = d.credit || null;      // what account credit made it smaller by: checked again right before confirming
                 PaymentService.GetClubStripeKey(club).then(function (key) {
                     if (card !== C) { return; }
-                    C.stripe = Stripe(key);
+                    C.stripe = PaymentService.StripeFor(club, key);
                     C.elements = C.stripe.elements({ clientSecret: d.client_secret, appearance: { theme: document.body.classList.contains('night-mode') ? 'night' : 'stripe', variables: { colorPrimary: '#2d5a8e', borderRadius: '8px' } } });
                     C.element = C.elements.create('payment', { layout: 'tabs', wallets: { link: 'never', applePay: 'never', googlePay: 'never' } });
                     C.element.on('ready', function () { $scope.$applyAsync(function () { C.ready = true; C.loading = false; }); });
