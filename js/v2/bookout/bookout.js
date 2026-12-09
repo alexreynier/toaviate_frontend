@@ -3612,12 +3612,7 @@ OLD VERSION FOR LEGACY PURPOSES
                 if ((b.passengers || []).length) {
                     items.push({ key: 'pax', card: 'pax', t: 'Passengers invited & ready', n: 'Sort out your passengers', done: boPaxReady() });
                 }
-                var nd = vm.bo_defects_count();
-                if (vm.bo_defects_error) {
-                    items.push({ key: 'def', card: 'aircraft', t: "Reported defects couldn't be loaded", n: 'Reload the reported defects', done: false });
-                } else if (nd) {
-                    items.push({ key: 'def', card: 'aircraft', t: boPlural(nd, 'reported defect') + ' accepted', n: 'Review the reported defects', done: b.accept_defects === true });
-                }
+                // the pre-flight check before the reported defects: the order of the cards on the page (owner, 9 Dec 2026)
                 if (ac.loading) {
                     items.push({ key: 'chk', card: 'check', t: 'Checking for a pre-flight check', n: 'Wait for the pre-flight check', done: false, wait: true });
                 } else if (ac.lookup_failed) {
@@ -3625,6 +3620,12 @@ OLD VERSION FOR LEGACY PURPOSES
                 } else if (ac.required && !ac.submitted) {
                     var label = boCheckLabel();
                     items.push({ key: 'chk', card: 'check', t: label + ' completed', n: 'Complete the ' + label, done: boCheckFormDone() });
+                }
+                var nd = vm.bo_defects_count();
+                if (vm.bo_defects_error) {
+                    items.push({ key: 'def', card: 'aircraft', t: "Reported defects couldn't be loaded", n: 'Reload the reported defects', done: false });
+                } else if (nd) {
+                    items.push({ key: 'def', card: 'aircraft', t: boPlural(nd, 'reported defect') + ' accepted', n: 'Review the reported defects', done: b.accept_defects === true });
                 }
 
 

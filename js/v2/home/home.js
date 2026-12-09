@@ -305,6 +305,9 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
         rows.forEach(function (r, i) { r.lead = i === 0; });
         vm.rows = rows;
         vm.todayCount = rows.filter(function (r) { return r.type !== 'next'; }).length;
+        // "2 flights · 1 ground session": a ground session (9 Dec 2026, an instructor booked with no aircraft) is not a flight
+        var nGround = rows.filter(function (r) { return r.type !== 'next' && D.isGround(r.b); }).length, nFly = vm.todayCount - nGround;
+        vm.todayWords = [nFly ? nFly + (nFly === 1 ? ' flight' : ' flights') : '', nGround ? nGround + (nGround === 1 ? ' ground session' : ' ground sessions') : ''].filter(Boolean).join(' · ');
         vm.comingUp = future.slice(0, COMING_UP_MAX);
         if (vm.cbo && !rows.some(function (r) { return r.key === vm.cbo; })) { vm.cbo = null; vm.nf = null; }
     }

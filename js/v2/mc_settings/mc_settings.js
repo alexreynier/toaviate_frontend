@@ -297,7 +297,7 @@ function McSetCat(McFmt) {
             } },
         { id: 'edit-limits', g: 'diary', ic: 'fa-history', t: 'How long after it ends a booking can be changed', d: 'After this, the booking can’t be edited or cancelled by that role. Club super admins are never limited.', kw: 'who can edit window time limit change cancel after booking ended', ed: 'limits' },
         { id: 'cancellation-fees', g: 'diary', ic: 'fa-receipt', t: 'Cancellation fees', d: 'What the club MAY charge for a no-show or a late cancellation. Never automatic: staff decide each time.', kw: 'who can charge waive cancellation fee no-show no show late cancellation charge fine penalty', ed: 'fees' },
-        { id: 'schedule-display', g: 'diary', ic: 'fa-tv', t: 'The club-house TV', d: 'What the screen in the club house shows, and which day.', kw: 'tv schedule display screen clubhouse television', to: 'Ops → Schedule display', go: go('dashboard.manage_club.schedule_display') },
+        { id: 'schedule-display', g: 'diary', ic: 'fa-tv', t: 'The club-house TV', d: 'What the screen in the club house shows, and which day.', kw: 'tv schedule display screen clubhouse television', to: 'Ops → Schedule display (TV)', go: go('dashboard.manage_club.schedule_display') },
         { id: 'voucher-bookings', g: 'diary', ic: 'fa-ticket-alt', t: 'Voucher flights in the diary', d: 'Who confirms a date asked for with a voucher, and how many voucher flights a day.', kw: 'voucher requests routing confirm trial flight daily limit max voucher flights per day', to: 'Admin → Voucher setup → Rules', go: go('dashboard.v2.mc_voucher_setup', { tab: 'rules' }) },
 
         /* ── flying and aircraft rules ── */

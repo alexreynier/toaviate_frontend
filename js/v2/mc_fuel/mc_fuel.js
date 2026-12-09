@@ -884,7 +884,7 @@ function McFuelClaimsController($scope, $sce, ToastService, McFmt, McFuelData, M
         c._st = K.ST_MINE[c.status] || K.ST_MINE.wait;
         c._title = it + ' · ' + K.many(c.quantity, it);
         var where = fl.to && fl.to.name && !fl.local ? (fl.from && fl.from.name ? fl.from.name + ' to ' + fl.to.name : fl.to.name) : fl.from && fl.from.name ? fl.from.name : '';
-        c._sub = 'Bought ' + McFmt.day(c.bought_on) + (where ? ' · ' + where : '') + (fl.invoice_number ? ' · on ' + fl.invoice_number : c.flight ? '' : ' · not on a flight');
+        c._sub = 'Bought ' + McFmt.day(c.bought_on) + (where ? ' · ' + where : '') + (fl.invoice_number ? ' · on ' + fl.invoice_number : c.flight ? '' : c.flight_deleted ? ' · its flight was deleted' : ' · not on a flight');
         c._fx = c.price_currency && c.price_currency !== cur;
         c._paid = K.money(c.price, c.price_currency || cur) + (c._fx ? ' (' + K.money(c.paid, cur) + ')' : '');
         c._backK = c.status === 'ok' || c.status === 'fixed' || c.status === 'no' ? 'Paid back' : 'Coming back';

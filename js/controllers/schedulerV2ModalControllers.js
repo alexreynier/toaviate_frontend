@@ -11,8 +11,8 @@
 // Booking card
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('SchedulerBookingCardController', SchedulerBookingCardController);
-SchedulerBookingCardController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'BookingService', 'CancellationFeesService', 'ToastService', 'bookingId', 'ctx', 'McClub', '$state'];
-function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Service, BookingService, CancellationFeesService, ToastService, bookingId, ctx, McClub, $state) {
+SchedulerBookingCardController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'BookingService', 'CancellationFeesService', 'ToastService', 'bookingId', 'ctx', 'McClub', '$state', 'McFleetV2Data', 'FltPlan'];
+function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Service, BookingService, CancellationFeesService, ToastService, bookingId, ctx, McClub, $state, McFleetV2Data, FltPlan) {
     var vm = this;
     vm.ctx = ctx || {};
     vm.loading = true;
@@ -66,10 +66,15 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         vm.rangeText = SchedulerV2Service.fmtRange(b.start, b.end);
         vm.durationText = SchedulerV2Service.fmtDuration(b.start, b.end);
         vm.isMaint = vm.kind === 'maint';
+        // a ground session (owner, 9 Dec 2026): an instructor booked with no aircraft. The header says "Ground session" in place
+        // of a registration; with nobody named (no_student, or its pilot is its own instructor) the card shows its title in
+        // place of the pilot. Never Book out / Book in / No-show (the server sends those false; the card does not offer them).
+        vm.isGround = SchedulerV2Service.isGround(b);
+        vm.noStudent = vm.isGround && (b.no_student === true || (parseInt(b.pilot.id, 10) > 0 && b.instructor && parseInt(b.pilot.id, 10) === parseInt(b.instructor.id, 10)));
         // "Booked" placeholder: the club's booking_name_visibility hides this pilot from the viewer
         // (guide §1 matrix) — neutral avatar, no sub-line, and the backend has already blanked the
         // notes / passengers / contact / course, so none of those boxes render.
-        vm.hiddenPilot = !vm.isMaint && !(parseInt(b.pilot.id, 10) > 0);
+        vm.hiddenPilot = !vm.isMaint && !vm.noStudent && !(parseInt(b.pilot.id, 10) > 0);
         vm.pilotName = vm.hiddenPilot ? (b.pilot.name || 'Booked') : (b.pilot.full_name || b.pilot.name);
         vm.pilotInitials = vm.hiddenPilot ? '' : (b.pilot.initials || SchedulerV2Service.initials(b.pilot.full_name || b.pilot.name));
         vm.instructorInitials = b.instructor ? (b.instructor.code || SchedulerV2Service.initials(b.instructor.name)) : '';
@@ -91,6 +96,13 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         vm.soloTip = !b.solo ? '' : (b.solo_source === 'lesson' ? 'The lesson is a solo lesson' : 'Flagged as a potential solo by club staff');
         // BookedScheduler import references ("[BS:AE040641]") stay in the data but are not shown (owner, 9 Nov)
         vm.notes = String(b.description || b.notes || '').replace(/\[BS:[^\]]*\]/g, '').trim();
+        if (vm.isGround) {
+            // the title is the description with nobody named (CONTRACT §1); the day read's `title` already follows the club's name rule
+            vm.groundTitle = String(b.title || (vm.noStudent ? vm.notes : '') || '').replace(/\[BS:[^\]]*\]/g, '').trim();
+            vm.pilotSub = vm.hiddenPilot ? '' : (b.course || '');
+            vm.groundLine = SchedulerV2Service.groundWords(vm.noStudent ? '' : (vm.hiddenPilot ? '' : vm.pilotName), vm.groundTitle);
+            if (vm.noStudent && vm.notes === vm.groundTitle) { vm.notes = ''; }   // said once, as the title
+        }
         vm.passengers = angular.isArray(b.passengers) ? b.passengers : [];
         vm.rentalItems = angular.isArray(b.rental_items) ? b.rental_items : [];
         // "Who has what" (Manage Club v2 › Rental items) is for the people who can open that page at the booking's club —
@@ -114,12 +126,28 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
         // for edit + cancel; staff-only for the records link; staff + participants for history).
         vm.canEdit = !!b.can_edit;
         vm.canCancel = !!b.can_cancel;
-        vm.canBookOut = !!b.can_book_out;
-        vm.canRecordSolo = !vm.canBookOut && !!(b.solo_to_record && b.solo_to_record.can_record);   // 29 Nov 2026, round 2 (Models\SoloToRecord)
-        vm.canBookIn = !!b.can_book_in;
-        vm.canViewRecords = !!b.can_view_records;
+        vm.canBookOut = !!b.can_book_out && !vm.isGround;
+        vm.canRecordSolo = !vm.canBookOut && !vm.isGround && !!(b.solo_to_record && b.solo_to_record.can_record);   // 29 Nov 2026, round 2 (Models\SoloToRecord)
+        vm.canBookIn = !!b.can_book_in && !vm.isGround;
+        vm.canViewRecords = !!b.can_view_records && !vm.noStudent;
         vm.canViewHistory = !!b.can_view_history;
-        vm.canMarkNoShow = !!b.can_mark_no_show;   // staff, booking started, never booked out
+        vm.canMarkNoShow = !!b.can_mark_no_show && !vm.isGround;   // staff, booking started, never booked out (never a ground session)
+        // planned maintenance (9 Dec 2026): what it is, when, how long, who booked it; the club's Ops area (maintenance.can_manage)
+        // gets Change (the shared dialog, on the page) and Cancel maintenance INSTEAD of the ordinary Edit / Cancel. Nobody is offered
+        // Book out on it (the server never sends can_book_out for a maintenance booking).
+        // (planned = a maintenance booking of the aircraft itself; the booking panel's "Free flight" tick also makes a maint booking,
+        // with its crew: that one keeps the card it had)
+        vm.mx = (vm.isMaint && b.maintenance && b.maintenance.planned) ? b.maintenance : null;
+        vm.mxManage = !!(vm.mx && vm.mx.can_manage);
+        if (vm.mx) {
+            vm.mxWhen = vm.mx.from && vm.mx.until ? FltPlan.win(vm.mx.from, vm.mx.until) : '';
+            vm.mxLen = vm.mx.minutes ? FltPlan.lenWords(vm.mx.minutes) : (vm.durationText || '');
+            vm.mxCancelWords = FltPlan.cancelWords(vm.mx);
+            if (vm.mx.what) { vm.notes = ''; }   // said once, in the Maintenance block (what + notes)
+        }
+        if (vm.mxManage) { vm.canEdit = false; vm.canCancel = false; vm.canMarkNoShow = false; }
+        // a maintenance booking's "pilot" is the person who booked it: no "How to reach" block (who booked it is said above)
+        if (vm.mx) { vm.contact = null; }
         vm.statusLabel = SchedulerV2Service.statusLabel(b.status);
         vm.waiting = parseInt(b.waiting_list, 10) > 0;
         vm.inProgress = !!b.booked_out && !b.complete;
@@ -153,6 +181,27 @@ function SchedulerBookingCardController($scope, $uibModalInstance, SchedulerV2Se
     // a booking that has gone (cancelled / moved elsewhere) → close AND refresh the schedule behind
     vm.close = function () { if (vm.gone) { $uibModalInstance.close({ action: 'refetch' }); } else { $uibModalInstance.dismiss('cancel'); } };
     vm.retry = load;
+
+    // planned maintenance: Change opens the shared dialog on the page; Cancel is asked here, then POST …/maintenance_bookings/{id}/cancel
+    vm.mxChange = function () { $uibModalInstance.close({ action: 'plan_change', booking: vm.b }); };
+    vm.mxCancelAsk = function () { vm.step = 'mxcancel'; };
+    vm.mxCancel = function () {
+        if (vm.cancelling) { return; }
+        vm.cancelling = true;
+        McFleetV2Data.planCancel(vm.b.club_id, vm.b.id).then(function (d) {
+            vm.cancelling = false;
+            if (!d || d.success === false) {
+                ToastService.handledInline();
+                ToastService.error('Not cancelled', textOf(d && d.message) || 'The maintenance could not be cancelled. Try again.');
+                return;
+            }
+            var back = (d.promoted || []).length, away = +d.moved_away || 0;
+            ToastService.success(d.back_online ? (vm.b.aircraft.reg || 'The aircraft') + ' is back online' : 'Maintenance cancelled',
+                (back ? back + (back === 1 ? ' waiting booking came' : ' waiting bookings came') + ' back.' : 'No waiting booking came back.')
+                + (away ? ' ' + (away === 1 ? 'The one' : 'The ' + away) + ' moved to ' + (away === 1 ? 'another aircraft stays' : 'other aircraft stay') + ' there.' : ''), { confetti: false });
+            $uibModalInstance.close({ action: 'refetch' });
+        });
+    };
 
     vm.startCancel = function () { vm.cancel = { reason: '', notes: '' }; vm.cancelPreset = null; vm.noShow = false; vm.step = 'cancel'; };
     vm.startNoShow = function () { vm.cancel = { reason: '', key: 'no_show', notes: '' }; vm.cancelPreset = 'no_show'; vm.noShow = true; vm.step = 'cancel'; };

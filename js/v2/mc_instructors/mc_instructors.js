@@ -97,14 +97,14 @@ function MciModel(McFmt, McPickCore, McPickLists, $state) {
     // an instructor's 'solo' booking is a potential solo, flown dual first (owner, 29 Nov 2026): the dual icon, "potential solo" beside
     var KIND = { dual: { ic: 'fa-user-friends', k: 'dual', w: 'Dual lesson' }, solo: { ic: 'fa-user-friends', k: 'dual', w: 'Dual lesson · potential solo' },
         trial: { ic: 'fa-star', k: 'trial', w: 'Trial lesson' }, maint: { ic: 'fa-wrench', k: 'maint', w: 'Maintenance' },
-        ground: { ic: 'fa-user-friends', k: 'dual', w: 'Ground school' } };
+        ground: { ic: 'fa-chalkboard', k: 'ground', w: 'Ground session' } };   // no aircraft (9 Dec 2026: its own kind, colour and icon)
     var TIMES = McPickLists.times('06:00', '22:00', 30);
 
     var m = {
         DOW: DOW, DOWL: DOWL, KEYS: KEYS, COLOURS: COLOURS, MODES: MODES,
         t2m: t2m, hm: hm, span: span, colourOf: colourOf, firstOf: firstOf, dowOf: dowOf, monthOf: monthOf,
         offRange: offRange, track: track, cell: cell, dayLine: dayLine, tags: tags, rolesLine: rolesLine, hotWord: hotWord,
-        lesson: lesson, needItem: needItem, modeOf: modeOf, modeWords: modeWords, typeName: typeName, times: times,
+        lesson: lesson, lessonsWords: lessonsWords, needItem: needItem, modeOf: modeOf, modeWords: modeWords, typeName: typeName, times: times,
         lineKey: lineKey, onMap: onMap, rowSub: rowSub, groupIcon: groupIcon, groupSub: groupSub, decorateTeach: decorateTeach,
         badge: badge, goState: goState
     };
@@ -141,7 +141,7 @@ function MciModel(McFmt, McPickCore, McPickLists, $state) {
     function cell(i, d, today) {
         var whole = !!(d.off && d.off.whole), ls = d.lessons || [], h = d.hours, cl = d.clashes || [];
         var t = whole ? (d.off.title || 'Time off') : h ? h.from + '–' + h.to : ls.length ? 'Outside hours' : '—';
-        var s = cl.length ? McFmt.plural(cl.length, 'lesson') + ' to move' : ls.length ? McFmt.plural(ls.length, 'lesson') + ' · ' + hm(d.booked_minutes)
+        var s = cl.length ? lessonsWords(cl) + ' to move' : ls.length ? lessonsWords(ls) + ' · ' + hm(d.booked_minutes)
             : whole ? 'Away' : h ? 'Free' : i.mode === 'none' ? 'No hours set' : 'Not in';
         var cls = (d.date === today ? 'mci-cell--today ' : '') + (whole ? 'mci-cell--off ' : (!h && !ls.length ? 'mci-cell--none ' : '')) + (cl.length ? 'mci-cell--clash' : '');
         return { date: d.date, day: McFmt.day(d.date), t: t, s: s, cls: cls, tr: track(d), off: !!d.off };
@@ -166,8 +166,13 @@ function MciModel(McFmt, McPickCore, McPickLists, $state) {
     function lesson(l, now) {
         var k = KIND[l.kind] || KIND.dual;
         return { from: l.from, to: l.to, len: hm(l.minutes != null ? l.minutes : t2m(l.to) - t2m(l.from)), now: !!(now && l.from <= now && l.to > now),
-            kind: k.k, ic: k.ic, who: l.who || 'Their own booking', what: k.w + (l.lesson ? ' · ' + l.lesson : l.course ? ' · ' + l.course : ''),
+            kind: k.k, ic: k.ic, who: l.who || (k.k === 'ground' ? (l.title || 'Nobody named') : 'Their own booking'), what: k.w + (l.lesson ? ' · ' + l.lesson : l.course ? ' · ' + l.course : ''),
             reg: l.reg || '', ground: !l.reg, date: l.date, day: McFmt.day(l.date), booking_id: l.booking_id };
+    }
+    /* "2 lessons", "1 lesson · 2 ground sessions": a ground session (9 Dec 2026, no aircraft) is never counted as a lesson */
+    function lessonsWords(ls) {
+        var g = (ls || []).filter(function (l) { return l && l.kind === 'ground'; }).length, n = (ls || []).length - g;
+        return [n ? McFmt.plural(n, 'lesson') : '', g ? McFmt.plural(g, 'ground session') : ''].filter(Boolean).join(' · ');
     }
     /* a "Needs you" row of the API → an <mc-needs> item */
     function needItem(n) {
@@ -794,8 +799,8 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
         vm.tday = {
             label: 'Today, ' + McFmt.day(vm.today),
             // E45 (owner, 22 Nov 2026): lessons on a day with no hours read "Outside hours", as the week's cell says
-            sub: whole ? 'Away: ' + (x.off.title || 'time off') : x.hours ? 'In ' + x.hours.from + ' to ' + x.hours.to + ' · ' + (ls.length ? McFmt.plural(ls.length, 'lesson') + ', ' + M.hm(x.booked_minutes) + ' booked' : 'nothing booked')
-                : ls.length ? 'Outside hours · ' + McFmt.plural(ls.length, 'lesson') + ', ' + M.hm(x.booked_minutes) + ' booked' : 'Not in today',
+            sub: whole ? 'Away: ' + (x.off.title || 'time off') : x.hours ? 'In ' + x.hours.from + ' to ' + x.hours.to + ' · ' + (ls.length ? M.lessonsWords(ls) + ', ' + M.hm(x.booked_minutes) + ' booked' : 'nothing booked')
+                : ls.length ? 'Outside hours · ' + M.lessonsWords(ls) + ', ' + M.hm(x.booked_minutes) + ' booked' : 'Not in today',
             tr: M.track(x),
             lessons: ls.map(function (l) { return M.lesson(l, vm.now); }),
             none: vm.i.mode === 'none' ? vm.first + ' has no hours at ' + vm.clubTitle + ' yet, so members can’t book a lesson with them.' : 'No lessons booked with ' + vm.first + ' today.'

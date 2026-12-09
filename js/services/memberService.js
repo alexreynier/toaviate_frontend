@@ -42,6 +42,8 @@ app.factory('MemberService', MemberService);
         service.VerifyPhoneInvite = VerifyPhoneInvite;
         service.VerifyInvitedUser = VerifyInvitedUser;
         service.ResendPhoneCode = ResendPhoneCode;
+        service.GetInvitedPhone = GetInvitedPhone;         // the number an invitation signup's code goes to (9 Dec 2026)
+        service.ChangeInvitedPhone = ChangeInvitedPhone;   // correct it before it is confirmed; texts a fresh code
         service.GetMandate = GetMandate;
 
 
@@ -63,8 +65,19 @@ app.factory('MemberService', MemberService);
         }
 
         // A fresh code (rate-limited server-side).
-        function ResendPhoneCode(id){
-            return $http.post('/api/v1/users/resend_phone_code', {"id": id}).then(handleSuccess, handleError2);
+        // (the invitation token, when there is one, lets the answer name the number the text went to)
+        function ResendPhoneCode(id, token){
+            return $http.post('/api/v1/users/resend_phone_code', {"id": id, "token": token || ""}).then(handleSuccess, handleError2);
+        }
+
+        // Which number will the code be texted to? Nothing is sent. Needs the invitation token or the login.
+        function GetInvitedPhone(id, token){
+            return $http.post('/api/v1/users/invited_phone', {"id": id, "token": token || ""}).then(handleSuccess, handleError2);
+        }
+
+        // A mistyped number, corrected while it is still unconfirmed: saves it and texts a new code to it.
+        function ChangeInvitedPhone(id, token, phone_number){
+            return $http.post('/api/v1/users/change_invited_phone', {"id": id, "token": token || "", "phone_number": phone_number}).then(handleSuccess, handleError2);
         }
 
         function VerifyPhoneInvite(verification, id){

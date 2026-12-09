@@ -74,7 +74,7 @@
   <!-- ── Today: one row per thing to do, then "Coming up" ── -->
   <section class="ta-card hmc-today" aria-label="Today" ng-if="vm.showBooking() || vm.rows.length" data-e2e="hm-today">
     <div class="hmc-today__hd">
-      <h3><span class="hmc-dot" aria-hidden="true"></span>Today <span>{{ vm.D.fDay(vm.today) }}<span ng-if="vm.todayCount"> · {{ vm.todayCount }} {{ vm.todayCount === 1 ? 'flight' : 'flights' }}</span></span></h3>
+      <h3><span class="hmc-dot" aria-hidden="true"></span>Today <span>{{ vm.D.fDay(vm.today) }}<span ng-if="vm.todayCount"> · {{ vm.todayWords }}</span></span></h3>
       <button type="button" class="ta-link" ng-if="!vm.comingUp.length && vm.showBooking()" ng-click="vm.go('dashboard.my_account.upcoming_bookings')" no-busy-guard>All bookings <i class="fas fa-arrow-right"></i></button>
     </div>
 
@@ -97,9 +97,9 @@
           <span class="hmc-meta">
             <span class="ta-ac" ng-if="r.b.aircraft" style="{{ r.b.aircraft.colour ? '--ac: ' + r.b.aircraft.colour : '' }}" title="{{ r.b.aircraft.reg }}{{ r.b.aircraft.model ? ' · ' + r.b.aircraft.model : '' }}">{{ r.b.aircraft.reg }}<span ng-if="r.b.aircraft.type">{{ r.b.aircraft.type }}</span></span>
             <!-- the student's name opens how to reach them (4 Dec 2026): hover on a computer, tap on a phone — js/v2/core/person_pop.js -->
-            <button type="button" class="hmc-who ta-person" ng-if="r.role === 'instructor' && vm.contactOf(r.b)" ta-person-pop="vm.contactOf(r.b)" pop-name="{{ r.b.pilot.name || 'Your student' }}" pop-sub="{{ vm.popSub(r) }}" data-e2e="hm-student"><span class="ta-av ta-av--sm ta-av--member" aria-hidden="true"><i class="fas fa-user"></i></span><span class="ta-person__n">{{ r.b.pilot.name || 'Student' }}</span><i class="fas fa-address-card ta-person__hint" aria-hidden="true" ng-if="!vm.contactOf(r.b).phone && !vm.contactOf(r.b).email"></i><i class="fas fa-phone-alt ta-person__hint" aria-hidden="true" ng-if="vm.contactOf(r.b).phone || vm.contactOf(r.b).email"></i></button>
-            <span class="hmc-who" ng-if="r.role === 'instructor' && !vm.contactOf(r.b)"><span class="ta-av ta-av--sm ta-av--member" title="Student"><i class="fas fa-user"></i></span>{{ r.b.pilot.name || 'Student' }}</span>
-            <span class="hmc-who" ng-if="r.role !== 'instructor' && r.b.instructor"><span class="ta-av ta-av--sm" style="{{ r.b.instructor.colour ? '--av: ' + r.b.instructor.colour : '' }}" title="{{ r.b.instructor.name }} (instructor)">{{ r.b.instructor.code }}</span>{{ r.b.instructor.name }}</span>
+            <button type="button" class="hmc-who ta-person" ng-if="r.role === 'instructor' && vm.contactOf(r.b) && !vm.D.groundNobody(r.b)" ta-person-pop="vm.contactOf(r.b)" pop-name="{{ r.b.pilot.name || 'Your student' }}" pop-sub="{{ vm.popSub(r) }}" data-e2e="hm-student"><span class="ta-av ta-av--sm ta-av--member" aria-hidden="true"><i class="fas fa-user"></i></span><span class="ta-person__n">{{ r.b.pilot.name || 'Student' }}</span><i class="fas fa-address-card ta-person__hint" aria-hidden="true" ng-if="!vm.contactOf(r.b).phone && !vm.contactOf(r.b).email"></i><i class="fas fa-phone-alt ta-person__hint" aria-hidden="true" ng-if="vm.contactOf(r.b).phone || vm.contactOf(r.b).email"></i></button>
+            <span class="hmc-who" ng-if="r.role === 'instructor' && !vm.contactOf(r.b) && !vm.D.groundNobody(r.b)"><span class="ta-av ta-av--sm ta-av--member" title="Student"><i class="fas fa-user"></i></span>{{ r.b.pilot.name || 'Student' }}</span>
+            <span class="hmc-who" ng-if="r.role !== 'instructor' && r.b.instructor && !vm.D.groundNobody(r.b)"><span class="ta-av ta-av--sm" style="{{ r.b.instructor.colour ? '--av: ' + r.b.instructor.colour : '' }}" title="{{ r.b.instructor.name }} (instructor)">{{ r.b.instructor.code }}</span>{{ r.b.instructor.name }}</span>
             <span class="hmc-who" ng-if="r.role !== 'instructor' && !r.b.instructor && r.b.skill_test" title="Examiner"><span class="ta-av ta-av--sm ta-av--member"><i class="fas fa-user-tie"></i></span>{{ r.b.skill_test.examiner_name || 'The examiner' }}</span>
             <span class="hmc-who" ng-if="r.role !== 'instructor' && !r.b.instructor && !r.b.skill_test && !r.b._whoUnknown"><span class="ta-av ta-av--sm ta-av--member"><i class="fas fa-user"></i></span>Just you</span>
             <span class="ta-route" ng-if="r.type === 'bookout' && (r.from || r.to)"><b class="ta-icao" ng-if="r.from.code">{{ r.from.code }}</b><span ng-if="r.from.name">{{ r.from.name }}</span><i class="fas fa-long-arrow-alt-right"></i><b class="ta-icao" ng-if="r.to.code">{{ r.to.code }}</b><span ng-if="r.to.name">{{ r.to.name }}</span></span>
@@ -107,7 +107,8 @@
             <span class="hmc-fact" ng-if="r.type === 'bookout' && r.pob"><i class="fas fa-users"></i>{{ r.pob }} on board</span>
             <span class="hmc-fact" ng-if="r.type === 'topay' && r.blockedBy"><i class="fas fa-info-circle"></i>Book in {{ r.blockedBy }} first</span>
             <span class="hmc-fact" ng-if="r.type === 'solo'"><i class="fas fa-info-circle"></i>Sent solo, not recorded yet: book it out, then in</span>
-            <span class="hmc-fact" ng-if="(r.type === 'booking' || r.type === 'next') && r.waiting"><i class="fas fa-hourglass-half"></i>{{ r.b.waiting_list > 0 ? 'On the waiting list — book out once it moves across' : 'Book out once it\'s confirmed' }}</span>
+            <span class="hmc-fact" ng-if="(r.type === 'booking' || r.type === 'next') && vm.D.isGround(r.b)"><i class="fas fa-chalkboard"></i>No aircraft</span>
+            <span class="hmc-fact" ng-if="(r.type === 'booking' || r.type === 'next') && r.waiting && !vm.D.isGround(r.b)"><i class="fas fa-hourglass-half"></i>{{ r.b.waiting_list > 0 ? 'On the waiting list — book out once it moves across' : 'Book out once it\'s confirmed' }}</span>
           </span>
         </span>
         <span class="hmc-pill"><span class="ta-pill ta-pill--{{ r.state.tone }}"><i class="fas" ng-class="r.state.icon"></i>{{ r.state.label }}</span></span>
@@ -124,8 +125,8 @@
           <!-- a solo sent on a book-in, still to record (29 Nov 2026, round 2) -->
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'solo'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'leg')" no-busy-guard data-e2e="hm-srec"><i class="fas fa-user-graduate"></i>Book out the solo</button>
           <!-- today's booking -->
-          <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.role === 'instructor'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'brief')" no-busy-guard><i class="fas fa-chalkboard-teacher"></i>Brief {{ vm.D.firstName(r.b.pilot.name) || 'student' }}</button>
-          <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.role !== 'instructor' && !r.waiting && r.b.can_book_out" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'bookout')" no-busy-guard data-e2e="hm-bookout"><i class="fas fa-plane-departure"></i>Book out</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.role === 'instructor' && !vm.D.isGround(r.b)" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'brief')" no-busy-guard><i class="fas fa-chalkboard-teacher"></i>Brief {{ vm.D.firstName(r.b.pilot.name) || 'student' }}</button>
+          <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.role !== 'instructor' && !r.waiting && r.b.can_book_out && !vm.D.isGround(r.b)" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'bookout')" no-busy-guard data-e2e="hm-bookout"><i class="fas fa-plane-departure"></i>Book out</button>
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'booking' && r.b.skill_test && r.b.skill_test.state === 'result' && r.b.skill_test.id" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'test')" no-busy-guard data-e2e="hm-skilltest"><i class="fas fa-clipboard-check"></i>See your skill test</button>
           <!-- the next one (nothing today) -->
           <button type="button" class="ta-btn ta-btn--sm" ng-if="r.type === 'next'" ng-class="{'ta-btn--primary': r.lead}" ng-click="vm.act(r, 'sched')" no-busy-guard><i class="fas fa-calendar-alt"></i>Show on the scheduler</button>

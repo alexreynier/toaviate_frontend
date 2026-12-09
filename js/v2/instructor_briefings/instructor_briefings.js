@@ -392,7 +392,9 @@ function BriefingsV2Controller($scope, $state, $timeout, $window, $sce, InsCore,
                 vm.loadMsg = c === 'FORBIDDEN' ? 'You need a live instructor membership of a club to see its lessons.' : (d && (d.status === 0 || c === 'NETWORK_ERROR') ? 'We couldn’t reach the server. Check your connection and try again.' : 'Something went wrong on our side. Try again in a moment.');
                 return;
             }
-            vm.all = (d.briefings || []).map(X.row).filter(function (r) { return r.id > 0; });
+            // a ground session (9 Dec 2026, an instructor booked with no aircraft) is never a lesson to brief: the server leaves it
+            // out (CONTRACT §4); a row that still says so is dropped here too
+            vm.all = (d.briefings || []).filter(function (b) { return !(b && (b.kind === 'ground' || b.ground === true)); }).map(X.row).filter(function (r) { return r.id > 0; });
             vm.all.sort(byStart);
             vm.load = 'ready';
             rebuild();

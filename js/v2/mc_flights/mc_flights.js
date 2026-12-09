@@ -86,6 +86,9 @@ function McFlightsV2Data($http) {
         rentalApply: function (club, pls, body) { return post(club, 'flights/' + (+pls || 0) + '/rental_apply', body); },
         cancelPreview: function (club, pls) { return post(club, 'flights/' + (+pls || 0) + '/cancel_preview', {}); },
         cancel: function (club, pls, body) { return post(club, 'flights/' + (+pls || 0) + '/cancel', body); },
+        // "Delete this flight" (owner, 9 Dec 2026): the club's super admins and ToAviate staff (the flight read's can.delete)
+        deletePreview: function (club, pls) { return post(club, 'flights/' + (+pls || 0) + '/delete_preview', {}); },
+        deleteFlight: function (club, pls, body) { return post(club, 'flights/' + (+pls || 0) + '/delete', body); },
         split: function (club, leg1) { return get(club, 'splits/' + (+leg1 || 0)); },
         unsplit: function (club, leg1, body) { return post(club, 'splits/' + (+leg1 || 0) + '/unsplit', body); },
         keep: function (club, leg1, body) { return post(club, 'splits/' + (+leg1 || 0) + '/keep', body); },
@@ -94,6 +97,8 @@ function McFlightsV2Data($http) {
         twinMerge: function (club, manual, body) { return post(club, 'twins/' + (+manual || 0) + '/merge', body); },
         notTwin: function (club, manual, body) { return post(club, 'twins/' + (+manual || 0) + '/not_twin', body); },
         undoNotTwin: function (club, manual, tracker) { return del(club, 'twins/' + (+manual || 0) + '/not_twin', { tracker_pls_id: tracker }); },
+        // "Not this recording? Choose another" (owner, 9 Dec 2026): the aircraft's unclaimed recordings around a person's record
+        twinTrackers: function (club, manual, tracker) { return get(club, 'twins/' + (+manual || 0) + '/trackers', { tracker_pls_id: tracker }); },
         add: function (club, body) { return post(club, 'flights', body); },
         undoAdd: function (club, pls) { return del(club, 'flights/' + (+pls || 0) + '/added'); }
     };
@@ -119,8 +124,8 @@ function McFlightWords(McFmt) {
     var BLOCKER = { leg2_booked_in: 'The second half has been booked in.', leg2_invoiced: 'The second half has an invoice.', leg2_has_training_record: 'The second half has a training record.', leg1_invoice_paid: 'The first half’s invoice has been paid, so it needs a credit note.', leg2_claimed_by_other_user: 'The second half was booked in by somebody else.' };
     var REASON = { implausible_block_span: 'Brakes on is before brakes off', unreadable_times: 'The recorded times can’t be read', implausible_airborne_time: 'The stored airborne time is impossible', implausible_brakes_time: 'The stored brakes time is impossible' };
     var FIELD = { brakes_off: 'off', takeoff_time: 'tko', landing_time: 'ldg', brakes_on: 'on' };
-    var CONF = { high: ['good', 'Almost certainly the same'], medium: ['warn', 'Probably the same'], low: ['muted', 'Possibly the same'] };
-    var CHANGE = { times: ['fa-clock', 'Times'], split: ['fa-cut', 'Split in two'], split_kept: ['fa-bookmark', 'Split kept'], unsplit: ['fa-compress-alt', 'Made one flight'], airfields: ['fa-map-marker-alt', 'Airfields'], crew: ['fa-user-friends', 'Crew'], landings: ['fa-plane-arrival', 'Landings'], charge: ['fa-pound-sign', 'Charge'], added: ['fa-plus', 'Added by hand'], cancel_claim: ['fa-user-times', 'Claim cancelled'], merged: ['fa-clone', 'Two records merged'], repaired: ['fa-puzzle-piece', 'Split put right'], not_twin: ['fa-not-equal', 'Not a duplicate'] };
+    var CONF = { high: ['good', 'Almost certainly the same'], medium: ['warn', 'Probably the same'], low: ['muted', 'Possibly the same'], far: ['muted', 'Over an hour apart'] };
+    var CHANGE = { times: ['fa-clock', 'Times'], split: ['fa-cut', 'Split in two'], split_kept: ['fa-bookmark', 'Split kept'], unsplit: ['fa-compress-alt', 'Made one flight'], airfields: ['fa-map-marker-alt', 'Airfields'], crew: ['fa-user-friends', 'Crew'], landings: ['fa-plane-arrival', 'Landings'], charge: ['fa-pound-sign', 'Charge'], added: ['fa-plus', 'Added by hand'], cancel_claim: ['fa-user-times', 'Claim cancelled'], merged: ['fa-clone', 'Two records merged'], repaired: ['fa-puzzle-piece', 'Split put right'], not_twin: ['fa-not-equal', 'Not a duplicate'], deleted: ['fa-trash-alt', 'Flight deleted'] };
     var COLS = { landing_time: 'Landing', takeoff_time: 'Take-off', brakes_off: 'Brakes off', brakes_on: 'Brakes on', brakes_on_rounded: 'Brakes on, to 5 minutes', brakes_off_rounded: 'Brakes off, to 5 minutes',
         landing_rounded: 'Landing, to 5 minutes', takeoff_rounded: 'Take-off, to 5 minutes', flight_time: 'Flight time', brakes_time: 'Flight time', brakes_times_rounded: 'Flight time, to 5 minutes',
         airborne_time: 'Airborne time', airborne_rounded: 'Airborne time, to 5 minutes', full_stop_landings: 'Full-stop landings', touch_and_go: 'Touch-and-gos', is_split_flight: 'Split', tpc_split_leg: 'Split' };
@@ -163,9 +168,10 @@ function McFlightWords(McFmt) {
         if (k === 'is_split_flight' || k === 'tpc_split_leg') { return +v ? 'First half of two' : 'One whole flight'; }
         return String(v);
     }
-    function gap(s) { s = Math.abs(+s || 0); return s < 60 ? McFmt.plural(Math.round(s), 'second') : McFmt.plural(Math.round(s / 60), 'minute'); }
+    /* "2 minutes", "57 minutes"; from an hour and a half, hours ("28 hours": a recording of another day, 9 Dec 2026) */
+    function gap(s) { s = Math.abs(+s || 0); return s < 60 ? McFmt.plural(Math.round(s), 'second') : s < 5400 ? McFmt.plural(Math.round(s / 60), 'minute') : McFmt.plural(Math.round(s / 3600), 'hour'); }
     function source(f) {
-        return f.source === 'skydemon' ? 'A SkyDemon log, added by the office' : f.source === 'form' ? 'Typed in by the office' : f.source === 'hand' ? 'Booked in by hand, with no recording' : 'The aircraft’s tracker';
+        return f.source === 'skydemon' ? 'A SkyDemon log, added by the office' : f.source === 'form' ? 'Typed in by the office' : f.imported ? 'Put in by the training-records import, with no recording' : f.source === 'hand' ? 'Booked in by its crew with the times typed in, with no recording' : 'The aircraft’s tracker';
     }
 }
 
@@ -320,9 +326,13 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
         if (!nd) { return out; }
         (nd.splits || []).forEach(function (s) { out.push({ key: 's:' + s.key, kind: 'split', x: s, a: F(s.leg1_id), b: F(s.leg2_id) }); });
         (nd.times || []).forEach(function (t) { out.push({ key: 't:' + t.plane_log_sheet_id, kind: 'times', x: t, a: F(t.plane_log_sheet_id) }); });
-        (nd.twins || []).forEach(function (t) { var p = String(t.key).split(':'); out.push({ key: 'd:' + t.key, kind: 'twin', x: t, a: F(p[0]), b: F(p[1]), m: +p[0], t: +p[1] }); });
+        (nd.twins || []).forEach(function (t) { var p = String(t.key).split(':'); out.push({ key: 'd:' + t.key, kind: 'twin', x: t, a: F(p[0]), b: F(p[1]), m: +p[0], t: +p[1], t0: +p[1] }); });
         (nd.halves || []).forEach(function (h) { out.push({ key: 'h:' + h.key, kind: 'half', x: h, a: F(h.leg1_id), b: F(h.leg2_id) }); });
-        angular.forEach(vm.done, function (r, k) { if (!out.some(function (it) { return it.key === k; })) { out.push(r.item); } });
+        // a done row whose pair has left the read stays where it was when it carries its place (at), else it goes last
+        var late = [];
+        angular.forEach(vm.done, function (r, k) { if (!out.some(function (it) { return it.key === k; })) { late.push(r); } });
+        late.filter(function (r) { return r.at == null; }).forEach(function (r) { out.push(r.item); });
+        late.filter(function (r) { return r.at != null; }).sort(function (a, b) { return a.at - b.at; }).forEach(function (r) { out.splice(Math.min(r.at, out.length), 0, r.item); });
         return out.filter(function (it) { return vm.done[it.key] || hit(it.a) || hit(it.b) || (!it.a && !vm.q && !vm.ac); }).map(function (it) {
             it.done = vm.done[it.key] || null;
             it.waiting = !it.done && !(it.kind === 'split' && it.x.dismissed);
@@ -351,11 +361,25 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
             it.recording = a.recording;
             it.fx = (it.x.reasons || []).map(function (x) { return ['fa-exclamation-circle', 'quiet', '<b>' + esc(W.REASON[x.code] || 'Needs checking') + '.</b> ' + esc(x.message)]; });
         } else if (it.kind === 'twin') {
-            var c = W.CONF[it.x.confidence] || W.CONF.low, who = a._who || (it.x.manual_user ? ((it.x.manual_user.first_name || '') + ' ' + (it.x.manual_user.last_name || '')).trim() : 'The member');
+            // another recording chosen for this row ("Not this recording? Choose another", owner 9 Dec 2026): the tracker's
+            // side, the gap, the headline and how sure all follow it; merging or comparing then uses that pair
+            var P = (vm.twin[it.key] || {}).pick || null;
+            if (P) { it.b = P; it.t = P.id; }
+            it.chosen = !!P;
+            it.gap = P ? P.gap_seconds : it.x.time_difference_seconds;
+            it.gapWords = (it.gap == null ? 'an unknown time' : W.gap(it.gap)) + ' apart';
+            it.rec = P ? !!P.recording : !!it.x.has_flight_data_file;
+            var c = P ? W.CONF[P.confidence] || W.CONF.far : W.CONF[it.x.confidence] || W.CONF.low, who = a._who || (it.x.manual_user ? ((it.x.manual_user.first_name || '') + ' ' + (it.x.manual_user.last_name || '')).trim() : 'The member');
             it.whoName = who;
             it.first = String(who).split(' ')[0];
             it.title = 'One flight, recorded twice';
-            it.sub = who + '’s own record and the tracker’s, ' + W.gap(it.x.time_difference_seconds) + ' apart';
+            // where the person's record came from, said plainly (owner, 9 Dec 2026: "lets clarify what 'by hand' means")
+            it.origin = a.imported ? [who + '’s flight came in with the training-records import,', 'From the training-records import']
+                : a.source === 'skydemon' ? ['The office added ' + who + '’s flight from a SkyDemon log,', 'A SkyDemon log, added by the office']
+                : a.source === 'form' ? ['The office typed in ' + who + '’s flight,', 'Typed in by the office']
+                : a.source === 'tracker' ? [who + '’s flight is already booked in from one tracker record,', 'Booked in from a tracker record']
+                : [who + ' booked this flight in with the times typed in, not taken from the tracker,', 'Times typed in at book-in'];
+            it.sub = who + '’s own record and the tracker’s, ' + it.gapWords;
             it.when = { a: W.hm(ta.off), b: W.hm(ta.on), s: 'two records' };
             it.conf = c;
         } else {
@@ -475,7 +499,7 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
         vm.open = vm.open === key ? null : key;
         if (!vm.act || vm.act.key !== vm.open) { vm.act = null; }
         vm.menu = null; vm.fresh = null;
-        if (vm.open && it && it.kind === 'twin' && !it.done) { twinLoad(it, (vm.twin[it.key] || {}).src || 'manual'); }
+        if (vm.open && it && it.kind === 'twin' && !it.done) { twinLoad(it, (vm.twin[it.key] || {}).src || 'manual'); twinAlts(it); }
     };
     vm.colour = function (planeId) { return (vm.colours[planeId] || {}).c || ''; };
     vm.acType = function (planeId, type) { var a = vm.colours[planeId]; return a && a.type ? a.type : type && type !== '-' ? type : ''; };
@@ -487,7 +511,7 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
     };
     vm.note = function (it) { return vm.act && vm.act.key === it.key ? vm.act : null; };
     vm.actOff = function () { vm.act = null; };
-    vm.clear = function (it) { delete vm.done[it.key]; vm.open = null; load('list'); reloadNeeds(); };
+    vm.clear = function (it) { delete vm.done[it.key]; delete vm.twin[it.key]; vm.open = null; load('list'); reloadNeeds(); };
 
     /* a split: make it one flight again (preview with the new totals → one sentence → saved), or keep it as two */
     vm.undo = function (it) {
@@ -552,9 +576,11 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
     vm.legAir = function (f) { return f && f._t.tko && f._t.ldg && W.sec(f._t.ldg) > W.sec(f._t.tko) ? 'In the air ' + W.hm(f._t.tko) + ' to ' + W.hm(f._t.ldg) + ' · ' + f._air : 'No time in the air of its own'; };
 
     /* a flight recorded twice: whose times, the money, merge / two different flights */
+    /* the recording this row compares and merges with: the one chosen with "Choose another", else the one it was offered with */
+    function tOf(it) { var P = (vm.twin[it.key] || {}).pick; return P ? P.id : it.t0; }
     function twinLoad(it, src) {
         var T = vm.twin[it.key] = angular.extend({ src: 'manual', fin: '', upd: true, note: '' }, vm.twin[it.key] || {}, { src: src, loading: true });
-        D.twinPreview(vm.club, it.m, { tracker_pls_id: it.t, retained_source: src }).then(function (r) {
+        D.twinPreview(vm.club, it.m, { tracker_pls_id: tOf(it), retained_source: src }).then(function (r) {
             if (vm.twin[it.key] !== T || T.src !== src) { return; }
             T.loading = false;
             if (!r || !r.success) { T.p = null; T.msg = (r && r.message) || 'The two records could not be compared.'; return; }
@@ -567,12 +593,56 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
     vm.twinOf = function (it) { return vm.twin[it.key] || { src: 'manual' }; };
     vm.twinSrc = function (it, src) { twinLoad(it, src); };
     vm.twinFin = function (it, fin) { vm.twin[it.key].fin = fin; };
+
+    /* "Not this recording? Choose another" (owner, 9 Dec 2026): the aircraft's other unclaimed recordings around the
+       person's record (GET …/twins/{manual}/trackers, read once when the row opens), nearest first */
+    function twinAlts(it, again) {
+        var T = vm.twin[it.key];
+        if (!T || (T.alts && !again && !T.alts.err)) { return; }
+        var A = T.alts = { loading: true, rows: [] }, first = it.first;
+        D.twinTrackers(vm.club, it.m, it.t0).then(function (r) {
+            if (!vm.twin[it.key] || vm.twin[it.key].alts !== A) { return; }
+            A.loading = false;
+            if (!r || !r.success) { A.err = (r && r.message) || 'The other recordings could not be read.'; return; }
+            A.rows = (r.trackers || []).map(function (f) {
+                deco(f);
+                f._gap = (f.gap_seconds == null ? 'Can’t be compared with ' : W.gap(f.gap_seconds) + ' from ') + first + '’s record';
+                f._conf = W.CONF[f.confidence] || W.CONF.far;
+                f._day = f.date && f.date !== it.date ? McFmt.day(f.date) : '';
+                return f;
+            });
+        });
+    }
+    /* how many recordings there are to choose besides the one shown (0 = the quiet "no other recording" line) */
+    vm.twinOthers = function (it) {
+        var A = (vm.twin[it.key] || {}).alts, cur = tOf(it);
+        return A && A.rows ? A.rows.filter(function (r) { return r.id !== cur; }).length : 0;
+    };
+    vm.twinChoose = function (it) {
+        var T = vm.twin[it.key];
+        if (!T) { return; }
+        if (T.alts && T.alts.err) { T.choosing = true; twinAlts(it, true); return; }   // "Try again"
+        T.choosing = !T.choosing;
+    };
+    /* swap the pair in place: the table, the money, the headline and how sure follow; null (or the suggested one) = back to it */
+    vm.twinPick = function (it, row) {
+        var T = vm.twin[it.key];
+        if (!T) { return; }
+        T.choosing = false;
+        if (row && row.id === tOf(it)) { return; }
+        T.pick = row && row.id !== it.t0 ? row : null;
+        T.p = null; T.fin = ''; T.msg = null;
+        if (vm.act && vm.act.key === it.key) { vm.act = null; }
+        rebuild();
+        twinLoad(it, T.src || 'manual');
+    };
+
     var rowsCache = {};
     vm.twinRows = function (it) {
         var m = it.a, k = it.b, src = vm.twinOf(it).src, ck = it.key + '|' + src;
         if (!m || !k) { return []; }
-        if (rowsCache[ck] && rowsCache[ck].m === m) { return rowsCache[ck].rows; }
-        rowsCache[ck] = { m: m, rows: twinRowsOf(m, k, src) };
+        if (rowsCache[ck] && rowsCache[ck].m === m && rowsCache[ck].k === k) { return rowsCache[ck].rows; }
+        rowsCache[ck] = { m: m, k: k, rows: twinRowsOf(m, k, src) };
         return rowsCache[ck].rows;
     };
     function twinRowsOf(m, k, src) {
@@ -586,12 +656,12 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
     vm.twinAsk = function (it) { vm.act = { key: it.key, k: 'twin', step: 'confirm' }; };
     vm.twinBack = function () { vm.act = null; };
     vm.twinGo = function (it) {
-        var T = vm.twin[it.key] || { src: 'manual', upd: true }, A = vm.act = { key: it.key, k: 'twin', step: 'busy' }, p = T.p || { diff: 0 };
+        var T = vm.twin[it.key] || { src: 'manual', upd: true }, A = vm.act = { key: it.key, k: 'twin', step: 'busy' }, p = T.p || { diff: 0 }, tr = tOf(it);
         var fin = !p.diff ? 'none' : p.paid ? (T.fin === 'waive' ? 'waive' : T.fin) : 'none';
-        D.twinMerge(vm.club, it.m, { tracker_pls_id: it.t, retained_source: T.src, update_invoice: !p.paid && p.diff && T.upd ? 1 : 0, financial_action: fin, merge_reason: (T.note || '').trim() || null }).then(function (r) {
+        D.twinMerge(vm.club, it.m, { tracker_pls_id: tr, retained_source: T.src, update_invoice: !p.paid && p.diff && T.upd ? 1 : 0, financial_action: fin, merge_reason: (T.note || '').trim() || null }).then(function (r) {
             if (vm.act !== A) { return; }
             if (!r || !r.success) { vm.act = null; T.msg = (r && r.message) || 'The two records could not be merged. Nothing was changed.'; ToastService.handledInline(); return; }
-            var keep = r.surviving_pls_id || (T.src === 'tracker' ? it.t : it.m), gone = r.superseded_pls_id || (T.src === 'tracker' ? it.m : it.t);
+            var keep = r.surviving_pls_id || (T.src === 'tracker' ? tr : it.m), gone = r.superseded_pls_id || (T.src === 'tracker' ? it.m : tr);
             var dn = vm.done[it.key] = { item: it, kind: 'twin', keep: keep, gone: gone, src: T.src, diff: p.diff, fin: fin, upd: T.upd, paid: p.paid, merge: r.merge_id || r.id, one: it.when.a + ' → ' + it.when.b };
             var amt = McFmt.money(Math.abs(p.diff || 0));
             dn.fx = [['fa-check', 'ok', 'The flight <span class="ta-ref">#' + (+keep) + '</span> now carries ' + (T.src === 'tracker' ? 'the tracker’s times and landings' : 'the member’s times and landings') + ', the booking, and the recording.'],
@@ -606,12 +676,26 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
         });
     };
     vm.twinNo = function (it) {
-        var T = vm.twin[it.key] || {};
-        D.notTwin(vm.club, it.m, { tracker_pls_id: it.t, note: (T.note || '').trim() || null }).then(function (r) {
+        var T = vm.twin[it.key] || {}, tr = tOf(it), at = (vm.queue || []).indexOf(it);
+        D.notTwin(vm.club, it.m, { tracker_pls_id: tr, note: (T.note || '').trim() || null }).then(function (r) {
             if (!r || !r.success) { T.msg = r && r.error === 'NOT_AVAILABLE' ? 'This server can’t keep that answer yet.' : (r && r.message) || 'That could not be saved.'; vm.twin[it.key] = T; ToastService.handledInline(); return; }
             vm.open = null; vm.act = null;
+            // the row stays for this visit as a quiet "Left as two flights · Undo" line (owner, 9 Dec 2026: the toast is not enough)
+            vm.done[it.key] = { item: it, kind: 'not_twin', t: tr, at: at < 0 ? null : at };
             ToastService.success('Left as two flights', 'This pair won’t be suggested again.');
             reloadNeeds();
+        });
+    };
+    vm.twinUndoNo = function (it) {
+        var dn = vm.done[it.key];
+        if (!dn || dn.kind !== 'not_twin' || dn.busy) { return; }
+        dn.busy = true;
+        D.undoNotTwin(vm.club, it.m, dn.t).then(function (r) {
+            dn.busy = false;
+            if (!r || !r.success) { ToastService.error('Not undone', (r && r.message) || 'Try again in a moment.'); return; }
+            delete vm.done[it.key];
+            ToastService.success('Undone', 'The two records are suggested again.');
+            reloadNeeds().then(function () { if (alive) { rebuild(); } });
         });
     };
 
@@ -655,6 +739,7 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
                 return angular.extend(c, { _fx: (c.money.length ? c.money : ['No money moved.']).map(function (m) { return ['fa-pound-sign', 'quiet', esc(m)]; }), _k: 'e:' + c.id, _ic: t[0], _t: t[1],
                     _sum: sum || said[0] || String(c.what || '').split('\n')[0] || '', _what: sum || said.join(' · ') || t[1],
                     _who: fl.who && fl.who.name ? fl.who.name : 'A flight', _when: listed ? (fl.date ? McFmt.day(fl.date) + ' · ' : '') + W.hm(tm.off || tm.tko) + ' → ' + W.hm(tm.on || tm.ldg) : 'No longer listed',
+                    _gone: !!fl.deleted,   // a flight deleted since (9 Dec 2026): its facts come from the deletion record, there is nothing to open
                     _reg: fl.registration || '', _ref: '#' + String(c.id).split(':').pop(), _at: McFmt.day(c.at) + ', ' + McFmt.time(c.at),
                     _date: McFmt.date(c.at) + ', ' + McFmt.time(c.at), _by: c.by && c.by.name ? c.by.name : 'Someone' });
             });
@@ -935,6 +1020,8 @@ function McFlightChangeController($scope, $state, $stateParams, $timeout, $q, $w
         // server says so in `can.free`; an older backend sends none, and still refuses on save)
         vm.canFree = !r.can || r.can.free !== false;
         vm.freeWho = r.free_who || 'Only an admin or a super admin can make a flight free, or charge a free flight after all.';
+        // owner, 9 Dec 2026: "Delete this flight" is drawn only for the club's super admins and ToAviate staff (the server says so)
+        vm.canDelete = !!(r.can && r.can.delete);
         vm.vSuggest = r.voucher_suggest || null;
         vm.vNames = {};
         vm.vList = [r.voucher, r.voucher_suggest].filter(function (x) { return x && x.id; }).map(vItem);
@@ -1228,6 +1315,119 @@ function McFlightChangeController($scope, $state, $stateParams, $timeout, $q, $w
     vm.back = function () { $state.go('dashboard.v2.mc_flights', { open: vm.id, day: vm.v ? vm.v.date : null }); };
     vm.list = function () { $state.go('dashboard.v2.mc_flights', {}); };
     vm.replay = function () { $state.go('dashboard.flight_replay', { flight_id: vm.id }); };
+
+    /* ─────────── Delete this flight (owner, 9 Dec 2026: the club's super admins and ToAviate staff) ───────────
+       A dialog (views/v2/mc_flights/_delete.html): what deleting does, said by the server (POST …/delete_preview) → the money
+       when something was paid (required), the other member's half (a tick), the reason, the declaration → the runway → back to
+       the list. A flight that can't be deleted shows only the reasons. Every refusal is said in the dialog. */
+    var DEL_STEPS = ['Undoing the claim and its charge', 'Removing the record', 'Putting the aircraft’s logbooks right'];
+    var DEL_OPTS = {
+        credit_account: ['fa-piggy-bank', 'Credit {f}’s account', 'It comes off their next invoice'],
+        stripe_refund: ['fa-credit-card', 'Refund their card', 'Back to the card they paid with'],
+        no_refund: ['fa-ban', 'Keep the money', 'The invoice is marked refunded, and nothing is given back']
+    };
+    var delTimers = [];
+    vm.DEL_STEPS = DEL_STEPS;
+    vm.del = null;
+    function delStopTimers() { delTimers.forEach(function (t) { $timeout.cancel(t); }); delTimers = []; }
+    $scope.$on('$destroy', delStopTimers);
+    vm.delOpen = function () {
+        var X = vm.del = { step: 'load', reason: '', ok: false, ack: false, act: '', amount: '', err: {}, msg: null, run: 0 };
+        D.deletePreview(vm.club, vm.id).then(function (p) {
+            if (!alive || vm.del !== X) { return; }
+            if (!p || p.success === false) {
+                X.step = 'error';
+                X.msg = p && (p.error === 'FORBIDDEN' || p.error === 'NOT_A_MEMBER') ? 'Only a club super admin can delete a flight.' : (p && p.message) || 'What deleting it would do could not be worked out. Nothing was changed.';
+                ToastService.handledInline();
+                return;
+            }
+            delTake(X, p);
+            X.step = 'ask';
+        });
+    };
+    function delTake(X, p) {
+        var m = p.money || {}, pilot = p.pilot && p.pilot.name ? p.pilot.name : '', first = pilot ? pilot.split(' ')[0] : 'the member';
+        X.p = p;
+        X.fx = (p.effects || []).map(function (e) { return [e.icon || null, e.tone || 'quiet', esc(e.text)]; });
+        X.warn = (p.warnings || []).filter(Boolean);
+        X.blocked = (p.blockers || []).map(function (b) { return b && b.text ? b.text : String(b); });
+        X.paid = Math.round((+m.paid || 0) * 100) / 100;
+        X.card = !!m.card;
+        X.refundable = +m.refundable || 0;
+        X.opts = ['credit_account', 'stripe_refund', 'no_refund'].filter(function (k) { return (m.options || []).indexOf(k) > -1; }).map(function (k) {
+            var o = DEL_OPTS[k]; return { k: k, ic: o[0], t: o[1].replace('{f}', first), s: o[2] };
+        });
+        if (X.act && !X.opts.some(function (o) { return o.k === X.act; })) { X.act = ''; }
+        if (X.paid > 0 && X.amount === '') { X.amount = X.paid.toFixed(2); }
+        X.ackNeeded = !!p.needs_ack;
+        X.other = p.other || 'another member';
+        var f = p.flight || {}, t = f.times || {};
+        X.sub = [f.registration, f.date ? McFmt.day(f.date) : '', W.hm(t.off || t.tko) + ' → ' + W.hm(t.on || t.ldg), pilot].filter(Boolean).join(' · ');
+    }
+    vm.delCap = function () { var X = vm.del; return X && X.act === 'stripe_refund' && X.refundable ? X.refundable : (X ? X.paid : 0); };
+    vm.delAct = function (k) { var X = vm.del; X.act = k; delete X.err.act; delete X.err.amount; if (k !== 'no_refund' && !(parseFloat(X.amount) > 0)) { X.amount = vm.delCap().toFixed(2); } };
+    function delAmountError() {
+        var X = vm.del;
+        if (!(X.paid > 0) || !X.act || X.act === 'no_refund') { return null; }
+        var a = parseFloat(X.amount);
+        if (!(a >= 0) || !/^\s*\d+(\.\d{1,2})?\s*$/.test(String(X.amount))) { return 'An amount in pounds, like 40.00'; }
+        if (a === 0) { return 'For nothing back, choose “Keep the money”'; }
+        if (a > vm.delCap() + 0.004) { return 'No more than ' + McFmt.money(vm.delCap()) + ', what was paid'; }
+        return null;
+    }
+    /* the red button stays off until the form is complete */
+    vm.delReady = function () {
+        var X = vm.del;
+        if (!X || X.step !== 'ask' || (X.blocked && X.blocked.length)) { return false; }
+        if (!String(X.reason || '').trim() || String(X.reason).length > 500 || !X.ok) { return false; }
+        if (X.paid > 0 && (!X.act || delAmountError())) { return false; }
+        return !X.ackNeeded || X.ack;
+    };
+    vm.delAmountError = function () { return vm.del ? delAmountError() : null; };
+    vm.delClose = function () {
+        if (!vm.del || vm.del.step === 'busy') { return; }
+        delStopTimers();
+        vm.del = null;
+        $timeout(function () { var b = $window.document.getElementById('fl-del-open'); if (b) { b.focus(); } }, 0);
+    };
+    vm.delGo = function () {
+        var X = vm.del;
+        if (!X || X.step !== 'ask') { return; }
+        X.err = {}; X.msg = null;
+        if (!String(X.reason || '').trim()) { X.err.reason = 'Say why it is being deleted, for the record'; }
+        if (!X.ok) { X.err.ok = 'Tick to say you understand'; }
+        if (X.paid > 0 && !X.act) { X.err.act = 'Choose what happens to the money'; }
+        var ae = delAmountError(); if (ae) { X.err.amount = ae; }
+        if (X.ackNeeded && !X.ack) { X.err.ack = 'Tick to say their claim is released too'; }
+        if (Object.keys(X.err).length || !vm.delReady()) { return; }
+        var body = { reason: String(X.reason).trim(), understood: true };
+        if (X.paid > 0) { body.financial_action = X.act; if (X.act !== 'no_refund') { body.refund_amount = parseFloat(X.amount); } }
+        if (X.ackNeeded && X.ack) { body.acknowledge_other_leg = 1; }
+        X.step = 'busy'; X.run = 0;
+        delStopTimers();
+        delTimers.push($timeout(function () { X.run = 1; }, 900), $timeout(function () { X.run = 2; }, 1800));
+        var day = X.p && X.p.flight ? X.p.flight.date : null;
+        D.deleteFlight(vm.club, vm.id, body).then(function (r) {
+            delStopTimers();
+            if (!alive || vm.del !== X) { return; }
+            if (r && r.success) {
+                vm.del = null;
+                ToastService.success('Flight deleted', r.money || '');
+                $state.go('dashboard.v2.mc_flights', { day: day || null, open: null });
+                return;
+            }
+            ToastService.handledInline();
+            X.step = 'ask';
+            var e = r && r.error;
+            if (e === 'OTHER_LEG_ACKNOWLEDGEMENT_REQUIRED') { X.ackNeeded = true; X.other = r.other || X.other; X.ack = false; X.err.ack = r.message || 'Tick to say their claim is released too'; }
+            else if (e === 'BLOCKED') { X.blocked = (r.blockers || []).map(function (b) { return b && b.text ? b.text : String(b); }); if (!X.blocked.length) { X.blocked = [r.message || 'It can’t be deleted yet.']; } }
+            else if (e === 'VALIDATION_ERROR' && r.field) { var k = { reason: 'reason', understood: 'ok', financial_action: 'act', refund_amount: 'amount' }[r.field] || 'msg'; if (k === 'msg') { X.msg = r.message; } else { X.err[k] = r.message || 'Check this'; } }
+            else if (e === 'PARTLY_DONE') { X.step = 'error'; X.retry = true; X.msg = r.message; }
+            else if (e === 'NOT_FOUND') { X.step = 'error'; X.msg = 'That flight is no longer one of this club’s: someone else may have deleted or merged it.'; }
+            else { X.msg = (r && r.message) || 'The flight could not be deleted. Nothing was changed.'; }
+        });
+    };
+    vm.delRetry = function () { vm.del = null; vm.delOpen(); };
 }
 
 /* ═════════════ fl-file="vm.addFile(files)" — a file chosen (the input inside) or dropped on the element ═════════════ */

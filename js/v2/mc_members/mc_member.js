@@ -99,6 +99,10 @@ function McMemberController($scope, $rootScope, $http, $state, $stateParams, $ti
         vm.why = whyOf();
         vm.noPay = noPay();
         vm.nok = (d.nok || []).map(function (k) { return { name: k.name, phone: k.phone, line: [k.relationship, k.phone, k.email].filter(Boolean).join(' · ') }; });
+        // how to reach them, in the BODY of the page (owner, 9 Dec 2026: the address in the head is easily missed, and the
+        // phone number was shown nowhere). The server's one rule (MemberContact); an older server: the two values it sent before
+        vm.contact = d.contact || { phone: d.phone || null, email: (d.temp ? d.temp.real_email : vm.m.email) || null,
+            email_from: null, phone_from: null, email_doubt: d.email_doubt || null, temporary: !!d.temp };
         vm.nokHeld = !vm.nok.length && +d.nok_on_file > 0;   // on file, kept from Accounting-only staff (the server sends no contact details)
         // mail3, 24 Nov 2026: the mail service could not deliver to the address in the head ("possibly incorrect"). Only the
         // member changes or confirms it (My Account); the club is told, quietly, so it can mention it

@@ -25,7 +25,11 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.1';   // 1.0.1 (29 Nov 2026): a potential solo with its instructor reads "dual lesson · potential solo", the dual glyph
+    var VERSION = '1.1.0';   // 1.0.1 (29 Nov 2026): a potential solo with its instructor reads "dual lesson · potential solo", the dual glyph
+    // 1.1.0 (9 Dec 2026): a ground session (kind 'ground': an instructor booked with NO aircraft — ground school, a briefing, an exam).
+    // Drawn on its instructor's row (instructors / packed rows) in its own colour with a chalkboard; no aircraft row of its own, so
+    // the aircraft rows leave it out; never in "Flying now", "Next up" / "First flights" or the departures board (it is not a
+    // flight); the instructors card says "Ground session until …". A booking with no aircraft that is NOT one is left out as before.
 
     // ───────────────────────────── the club's options (backend Models\ScheduleDisplaySettings) ─────────────────────────────
     var DEFAULTS = {
@@ -47,7 +51,8 @@
     var KIND = {
         dual: { ic: 'fa-user-friends', label: 'dual lesson' }, solo: { ic: 'fa-user', label: 'solo' },
         hire: { ic: 'fa-key', label: 'self-fly hire' }, trial: { ic: 'fa-star', label: 'trial lesson' },
-        maint: { ic: 'fa-wrench', label: 'maintenance' }
+        maint: { ic: 'fa-wrench', label: 'maintenance' },
+        ground: { ic: 'fa-chalkboard', label: 'ground session' }   // 1.1.0
     };
     // the ToAviate logo (the app's own images/main_logo.png: the wing mark + the wordmark) — opts.logo overrides the path
     var TOAVIATE_LOGO = 'images/main_logo.png';
@@ -175,9 +180,10 @@
             byIns[i.id] = x; m.ins.push(x);
         });
         each(day.bookings || [], function (b) {
-            var a = byPlane[b.plane_id];
-            if (!a) { return; }
+            var a = byPlane[b.plane_id] || null;
             var ins = b.instructor_id !== null && b.instructor_id !== undefined ? (byIns[b.instructor_id] || null) : null;
+            // 1.1.0: a ground session has no aircraft — kept when its instructor is on the TV; any other booking needs its aircraft
+            if (!a && !(b.kind === 'ground' && ins)) { return; }
             var kind = KIND[b.kind] ? b.kind : (ins ? 'dual' : 'hire');
             var who = kind === 'maint' ? 'Maintenance' : (st.names === 'hidden' ? 'Booked' : String(b.who || 'Booked'));
             m.bookings.push({
@@ -228,7 +234,7 @@
     }
     function buildRows(m, st, w) {
         var inw = m.bookings.filter(function (b) { return inWin(b, w); }), used = {}, items = [];
-        each(inw, function (b) { used[b.ac.id] = true; });
+        each(inw, function (b) { if (b.ac) { used[b.ac.id] = true; } });
         var mode = st.rows;
         if (mode === 'aircraft') {
             var idle = [];
@@ -587,19 +593,19 @@
     /* One booking on the timeline. On an aircraft row the instructor rides as initials; on an instructor row or a shared
        hire line the aircraft rides as its mark (TJ on its colour) or its registration tag. */
     Display.prototype._chip = function (x, row) {
-        var m = this.m, st = this.st, w = this.w, b = x.b, a = b.ac, tag = row.type !== 'ac';
+        var m = this.m, st = this.st, w = this.w, b = x.b, a = b.ac || { reg: '', type: '', vars: '--ac:var(--tad-t-ground)' }, tag = row.type !== 'ac', ground = !b.ac;
         var s = Math.max(b.s, w.s), e = Math.min(b.e, w.e), past = w.now !== null && b.e <= w.now;
         var lane = row.lanes > 1 ? ';--lt:' + (x.lane / row.lanes).toFixed(4) + ';--lh:' + (1 / row.lanes).toFixed(4) + ';--lg:0.14rem' : '';
         var time = st.times === 'on' ? '<span class="tad-chip__time">' + b.start + '–' + b.end + '</span>' : '';
         var regEnd = tag && st.regpos === 'right';   // the registration at the right end of the booking, the name alone on its line
         var sr = esc(shortReg(a.reg, m.fleet));
-        var reg = st.reg === 'circle' || st.reg === 'tile'
+        var reg = ground ? '' : st.reg === 'circle' || st.reg === 'tile'
             ? '<span class="tad-acbadge' + (st.reg === 'tile' ? ' tad-acbadge--tile' : '') + (regEnd ? ' tad-acbadge--end' : '') + '" style="' + a.vars + '" title="' + esc(a.reg) + '">' + sr + '</span>'
             : '<span class="tad-chip__reg' + (regEnd ? ' tad-chip__reg--end' : '') + '" style="' + a.vars + '"><span class="tad-reg-full">' + esc(a.reg) + '</span><span class="tad-reg-short">' + sr + '</span></span>';
         var sub = tag && !regEnd ? '<span class="tad-chip__sub">' + reg + time + '</span>' : time;
         var stub = past && b.s < w.s;
         return '<div class="tad-chip tad-chip--' + b.kind + (tag ? ' tad-chip--tag' : '') + (st.reg === 'short' ? ' tad-chip--shortreg' : '') + (past ? ' tad-chip--past' : '') + (stub ? ' tad-chip--stub' : '')
-            + '" style="--l:' + pct(s, w) + ';--w:' + ((e - s) / (w.e - w.s) * 100).toFixed(3) + '%;' + a.vars + lane + '" title="' + esc(b.who) + ' · ' + esc(a.reg) + ' · ' + b.start + '–' + b.end + '">'
+            + '" style="--l:' + pct(s, w) + ';--w:' + ((e - s) / (w.e - w.s) * 100).toFixed(3) + '%;' + a.vars + lane + '" title="' + esc(b.who) + ' · ' + (ground ? KIND.ground.label : esc(a.reg)) + ' · ' + b.start + '–' + b.end + '">'
             + kindIc(b.kind, b) + '<span class="tad-chip__txt"><span class="tad-chip__who">' + esc(b.who) + '</span>' + sub + '</span>'
             + (regEnd ? reg : '') + (!tag && b.ins ? av(b.ins) : '') + '</div>';
     };
@@ -689,18 +695,18 @@
     // ── side panel: flying now · next up · instructors (split) / free now · instructors (board), trimmed to the height ──
     Display.prototype._nowCard = function () {
         var m = this.m, now = m.now;
-        var list = m.bookings.filter(function (b) { return b.kind !== 'maint' && b.s <= now && b.e > now; }).sort(function (a, b) { return a.e - b.e; });
+        var list = m.bookings.filter(function (b) { return b.kind !== 'maint' && b.ac && b.s <= now && b.e > now; }).sort(function (a, b) { return a.e - b.e; });
         var items = list.slice(0, 6).map(function (b) {
             return '<li class="tad-li">' + acchip(b.ac) + '<span class="tad-li__main"><b class="tad-name">' + esc(b.who) + '</b><span class="tad-name">' + kindLabel(b) + (b.ins ? ' · ' + esc(b.ins.short) : '') + '</span></span><span class="tad-li__end">until<b>' + b.end + '</b></span></li>';
         }).join('');
-        var next = m.bookings.filter(function (b) { return b.kind !== 'maint' && b.s > now; }).sort(byStart)[0];
+        var next = m.bookings.filter(function (b) { return b.kind !== 'maint' && b.ac && b.s > now; }).sort(byStart)[0];
         var empty = '<p class="tad-empty">Nobody is flying right now.' + (next ? ' First off: <b>' + next.start + ' · ' + esc(next.ac.reg) + '</b>' : '') + '</p>';
         return '<section class="tad-card"><div class="tad-card__h"><i class="fas fa-plane-departure"></i>Flying now<span class="tad-card__meta">' + (list.length ? list.length + (list.length === 1 ? ' booking' : ' bookings') : '') + '</span></div>'
             + (list.length ? '<ul class="tad-list" data-trim="now" data-total="' + list.length + '" data-more="more on the timeline">' + items + '</ul>' : empty) + '</section>';
     };
     Display.prototype._nextCard = function (title) {
         var m = this.m, now = m.now === null ? -100000 : m.now;
-        var list = m.bookings.filter(function (b) { return b.kind !== 'maint' && b.s > now; }).sort(byStart);
+        var list = m.bookings.filter(function (b) { return b.kind !== 'maint' && b.ac && b.s > now; }).sort(byStart);   // flights only (1.1.0)
         var items = list.slice(0, 6).map(function (b) {
             return '<li class="tad-li"><span class="tad-li__t">' + b.start + (m.now === null ? '' : '<small>' + inTime(b.s - now) + '</small>') + '</span><span class="tad-li__main"><b class="tad-name">' + esc(b.who) + '</b><span class="tad-name">' + esc(b.ac.reg) + ' · ' + kindLabel(b) + (b.ins ? ' · ' + esc(b.ins.short) : '') + '</span></span>'
                 + (b.ins ? av(b.ins) : '<span></span>') + '</li>';
@@ -717,7 +723,7 @@
             var cur = now === null ? null : mine.filter(function (b) { return b.s <= now && b.e > now; })[0];
             var nxt = now === null ? null : mine.filter(function (b) { return b.s > now; }).sort(byStart)[0];
             if (now === null) { txt = i.working ? i.from + '–' + i.to : 'Booked ' + m.dayWord; }
-            else if (cur) { txt = 'Flying until ' + cur.end; tone = 'busy'; }
+            else if (cur) { txt = (cur.ac ? 'Flying until ' : 'Ground session until ') + cur.end; tone = 'busy'; }
             else if (!i.working) { if (nxt) { txt = 'Next ' + nxt.start; } else { txt = 'Finished for today'; tone = 'off'; off = true; } }
             else if (now < toMin(i.from)) { txt = 'From ' + i.from; }
             else if (now >= toMin(i.to)) { txt = 'Finished for today'; tone = 'off'; off = true; }
@@ -778,8 +784,9 @@
     // ── departures board ──
     Display.prototype._boardItems = function () {
         var m = this.m, now = m.now === null ? -100000 : m.now, out = [];
-        var flying = m.bookings.filter(function (b) { return b.s <= now && b.e > now; }).sort(function (a, b) { return a.e - b.e; });
-        var next = m.bookings.filter(function (b) { return b.s > now; }).sort(function (a, b) { return a.s - b.s || (a.ac.reg < b.ac.reg ? -1 : 1); });
+        var deps = m.bookings.filter(function (b) { return !!b.ac; });   // 1.1.0: the departures board lists flights, never a ground session
+        var flying = deps.filter(function (b) { return b.s <= now && b.e > now; }).sort(function (a, b) { return a.e - b.e; });
+        var next = deps.filter(function (b) { return b.s > now; }).sort(function (a, b) { return a.s - b.s || (a.ac.reg < b.ac.reg ? -1 : 1); });
         if (flying.length) { out.push({ grp: 'Now', ic: 'fa-plane-departure', n: flying.length }); each(flying, function (b) { out.push({ b: b, st: 'fly' }); }); }
         if (next.length) {
             out.push({ grp: m.mode === 'tomorrow' ? 'Tomorrow' : (m.mode === 'day' ? shortDate(m.date) : 'Later today'), ic: 'fa-clock', n: next.length });

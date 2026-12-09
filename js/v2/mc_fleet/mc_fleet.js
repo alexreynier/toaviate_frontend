@@ -82,6 +82,13 @@ function McFleetV2Data($http, $q, $rootScope) {
         /* Take offline for the Ops area (owner, 21 Nov 2026, Q10 a): the v2 twin of today's offline block */
         takeOffline: function (c, id, body) { return post(base(c) + 'planes/' + id + '/offline', body); },
         backOnline: function (c, id) { return post(base(c) + 'planes/' + id + '/back_online', {}); },
+        /* planned maintenance (owner, 9 Dec 2026; Models\PlannedMaintenance): the list, what a window would do (nothing written),
+           book, change, cancel (one covering now = Back online). A booking's own routes sit beside planes/ (7 URL segments) */
+        planList: function (c, id) { return get(base(c) + 'planes/' + id + '/maintenance_bookings'); },
+        planPreview: function (c, id, body) { return post(base(c) + 'planes/' + id + '/maintenance_preview', body); },
+        planBook: function (c, id, body) { return post(base(c) + 'planes/' + id + '/maintenance_bookings', body); },
+        planChange: function (c, bookingId, body) { return put(base(c) + 'maintenance_bookings/' + bookingId, body); },
+        planCancel: function (c, bookingId) { return post(base(c) + 'maintenance_bookings/' + bookingId + '/cancel', {}); },
         defects: function (c, id, all) { return get(base(c) + 'planes/' + id + '/defects' + (all ? '?all=1' : '')); },
         signOff: function (c, defectId, body) { return post(base(c) + 'defects/' + defectId + '/sign_off', body); },
         engineers: function (c, q) { return get(base(c) + 'engineers' + qs({ q: q })); },
@@ -264,7 +271,8 @@ function FltCore(McFmt, McFleet) {
             charge: chargeKey(f.charge_type || p.charge_type), charge_raw: f.charge_type || p.charge_type, rate: num(f.rate != null ? f.rate : p.tacho_hour_fee) || 0,
             org: f.org || null, ahead: +f.bookings_ahead || 0, waiting: +f.waiting_ahead || 0, offline: f.offline || null,
             defects: f.defects || { open: 0, no_fly: 0, deferred: 0 }, fuel: f.fuel || {}, rate14: num(f.rate_14d) || 0, parts: (f.parts || []).map(partView),
-            m: m, airworthiness_type: p.airworthiness_type, raw: p
+            m: m, airworthiness_type: p.airworthiness_type, raw: p,
+            planned: f.planned || []   /* planned maintenance, the next three (9 Dec 2026) */
         };
         r.docs = docs(p, null);
         r.st = status(r);

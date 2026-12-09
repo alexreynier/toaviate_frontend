@@ -1,0 +1,96 @@
+<!-- Book maintenance / change a planned maintenance: <flt-plan-dialog> (js/v2/mc_fleet/mc_fleet_plan.js, styles .flt-plan* in
+     css/v2/mc-fleet.css). Which aircraft · what · from · until (or whole days) · notes; under it, live, who is in the way and the
+     office's choice for them (another aircraft of the same type, or the waiting list), then a tick that says what will happen. -->
+<div class="ta-dlg-scrim" ng-click="$event.target === $event.currentTarget && close()" ta-esc="close()">
+  <div class="ta-dlg flt-plan" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="flt-plan-t" data-e2e="flt-plan-dlg" data-step="{{ s.step }}">
+    <div class="ta-dlg__hd" ng-attr-style="{{ s.row && s.row.c ? '--edge: ' + s.row.c : undefined }}"><div class="ta-dlg__grab"></div>
+      <button type="button" class="ta-dlg__x" ng-click="close()" aria-label="Close" ng-disabled="s.step === 'busy'" no-busy-guard>×</button>
+      <div class="ta-dlg__eyebrow"><i class="fas fa-wrench"></i>{{ s.edit ? 'Planned maintenance' : 'Book maintenance' }}</div>
+      <div class="ta-dlg__title" id="flt-plan-t">{{ s.edit ? 'Change the maintenance on ' + reg() : (reg() ? 'Book ' + reg() + ' out for maintenance' : 'Book an aircraft out for maintenance') }}</div>
+      <div class="ta-dlg__sub">Nobody can book it or book it out while it is booked for maintenance. Times are club local time.</div></div>
+
+    <!-- ═══ the form ═══ -->
+    <div class="ta-dlg__body" ng-if="s.step === 'form'">
+      <div class="ta-field" ng-if="!s.fixed" ng-class="{'ta-field--error': s.err.plane}"><label class="ta-label" for="flt-plan-ac">Aircraft <span class="ta-req">Required</span></label>
+        <mc-ac-pick ng-model="x.plane" key="id" list="s.acList" wide pick-id="flt-plan-ac" label="Aircraft" error="s.err.plane" on-change="planeChanged()"></mc-ac-pick>
+        <span class="ta-field__msg" ng-if="s.err.plane">{{ s.err.plane }}</span></div>
+      <div class="flt-plan__ac" ng-if="s.fixed && s.row"><span class="ta-ac" style="--ac: {{ s.row.c }}">{{ s.row.reg }}<span>{{ s.row.type }}</span></span><span class="flt-line">{{ s.row.model }}</span></div>
+
+      <div class="ta-field" ng-class="{'ta-field--error': s.err.what}"><label class="ta-label" for="flt-plan-what">What is it? <span class="ta-req">Required</span></label>
+        <mc-pick ng-model="x.what" list="s.whatList" noun="check" icon="fa-wrench" placeholder="50-hour check, annual inspection…" free="Something else, as typed" wide pick-id="flt-plan-what" error="s.err.what" on-change="s.err.what = null"></mc-pick>
+        <span class="ta-field__msg" ng-if="s.err.what">{{ s.err.what }}</span>
+        <span class="ta-hint" ng-if="!s.err.what">Choose a check, or type anything else.</span></div>
+
+      <label class="ta-toggle flt-plan__whole"><input type="checkbox" class="ta-toggle__input" ng-model="x.whole" data-e2e="flt-plan-whole"><span class="ta-toggle__txt"><span class="ta-toggle__t">Whole days</span><span class="ta-toggle__s">From the start of the first day to the end of the last, with no times</span></span><span class="ta-switch"></span></label>
+
+      <div class="flt-plan__when">
+        <div class="ta-field" ng-class="{'ta-field--error': s.err.from}"><span class="ta-label">{{ x.whole ? 'First day' : 'From' }} <span class="ta-req">Required</span></span>
+          <div class="flt-plan__dt" ng-class="{'flt-plan__dt--day': x.whole}"><ta-date-picker ng-model="x.from" ng-change="dayChanged('from')" options="s.futureOpts" block="true" format="short" sr-label="{{ x.whole ? 'First day' : 'From, the day' }}" placeholder="Pick a day"></ta-date-picker>
+            <ta-time ng-show="!x.whole" ng-model="x.fromT" format="HH:mm" input-id="flt-plan-from-t" label="From, the time" early="6" ng-change="s.err.from = null"></ta-time></div>
+          <span class="ta-field__msg" ng-if="s.err.from">{{ s.err.from }}</span></div>
+        <div class="ta-field" ng-class="{'ta-field--error': s.err.until}"><span class="ta-label">{{ x.whole ? 'Last day' : 'Until' }} <span class="ta-req">Required</span></span>
+          <div class="flt-plan__dt" ng-class="{'flt-plan__dt--day': x.whole}"><ta-date-picker ng-model="x.until" ng-change="dayChanged('until')" options="s.futureOpts" block="true" format="short" sr-label="{{ x.whole ? 'Last day' : 'Until, the day' }}" placeholder="Pick a day"></ta-date-picker>
+            <ta-time ng-show="!x.whole" ng-model="x.untilT" format="HH:mm" input-id="flt-plan-until-t" label="Until, the time" early="6" ng-change="s.err.until = null"></ta-time></div>
+          <span class="ta-field__msg" ng-if="s.err.until">{{ s.err.until }}</span></div>
+      </div>
+      <div class="flt-plan__len" ng-if="lenWords()" data-e2e="flt-plan-len"><i class="fas fa-hourglass-half"></i><span><b>{{ lenWords() }}</b> · {{ winWords() }}</span></div>
+
+      <div class="ta-field"><label class="ta-label" for="flt-plan-notes">Notes <em>(optional)</em></label>
+        <textarea class="ta-textarea" id="flt-plan-notes" maxlength="2000" ng-model="x.notes" ng-change="s.err.notes = null" placeholder="Where, who is doing it, what to expect"></textarea>
+        <span class="ta-field__msg" ng-if="s.err.notes">{{ s.err.notes }}</span>
+        <span class="ta-hint" ng-if="!s.err.notes">Staff see the notes on the scheduler. Members see that the aircraft is booked for maintenance.</span></div>
+
+      <!-- ═══ who is in the way ═══ -->
+      <div class="ta-panel flt-plan__way" aria-live="polite" data-e2e="flt-plan-way">
+        <span class="ta-sec-k">What happens to the bookings</span>
+        <div class="flt-plan__checking" ng-if="s.checking"><span class="ta-spin ta-spin--dark"></span>Checking…</div>
+        <span class="flt-line" ng-if="!s.checking && !s.pv && !s.pvErr">Choose the aircraft and the times to see who is booked then.</span>
+        <div class="ta-note ta-note--warn" ng-if="!s.checking && s.pvErr"><i class="fas fa-exclamation-triangle"></i><div>{{ s.pvErr }}</div></div>
+        <div ng-if="!s.checking && s.pv" class="ta-stack">
+          <div class="ta-note ta-note--good flt-plan__free" ng-if="!s.pv.move_count"><i class="fas fa-check"></i><div><b>{{ s.edit ? 'No other booking comes into the way.' : 'No booking of the club is in the way.' }}</b> Nobody is moved or e-mailed{{ s.edit ? ' for it' : '' }}.</div></div>
+          <div ng-if="s.pv.move_count">
+            <p class="flt-plan__say"><b>{{ s.pv.move_count === 1 ? 'One booking is' : s.pv.move_count + ' bookings are' }} in the way.</b> Either way {{ s.pv.people === 1 ? 'the member is' : 'the members are' }} e-mailed{{ s.edit ? ' (only the bookings newly in the way)' : '' }}.</p>
+            <ul class="flt-rmlist flt-plan__list">
+              <li ng-repeat="m in moves() | limitTo: 5 track by m.booking_id" data-e2e="flt-plan-move" data-id="{{ m.booking_id }}">
+                <span class="flt-rmlist__when"><b>{{ m.start | mcDay }}</b>{{ fmt.time(m.start) }} – {{ fmt.time(m.end) }}</span>
+                <span class="flt-rmlist__who">{{ m.pilot ? m.pilot.name : 'Booked' }}<small>{{ m.instructor ? 'with ' + m.instructor.name : (m.waiting ? 'already on the waiting list' : 'no instructor') }}</small></span>
+                <span class="flt-plan__out" ng-if="m._out" ng-class="'flt-plan__out--' + m._out.k"><i class="fas" ng-class="m._out.k === 'moved' ? 'fa-exchange-alt' : 'fa-hourglass-half'"></i><span>{{ m._out.t }}<small ng-if="m._out.why">{{ m._out.why }}</small></span></span>
+              </li>
+            </ul>
+            <span class="flt-line" ng-if="s.pv.move_count > 5">and {{ s.pv.move_count - 5 }} more{{ s.affected ? ' (the same rule)' : '' }}</span>
+          </div>
+          <div class="ta-note ta-note--warn" ng-if="s.pv.out_now.length"><i class="fas fa-plane"></i><div><b>{{ s.pv.out_now.length === 1 ? 'A booking is' : s.pv.out_now.length + ' bookings are' }} booked out now</b> ({{ s.pv.out_now[0].pilot ? s.pv.out_now[0].pilot.name + ', ' : '' }}{{ fmt.time(s.pv.out_now[0].start) }} – {{ fmt.time(s.pv.out_now[0].end) }}). A flight that is under way is never moved: book the maintenance after it, or talk to the crew.</div></div>
+          <span class="flt-line" ng-if="s.pv.other_clubs"><i class="fas fa-users"></i> {{ s.pv.other_clubs === 1 ? 'One booking' : s.pv.other_clubs + ' bookings' }} of another club that shares {{ reg() }} {{ s.pv.other_clubs === 1 ? 'is' : 'are' }} not touched. That club decides for its own.</span>
+          <div class="ta-note ta-note--info" ng-if="s.pv.overlaps.length"><i class="fas fa-wrench"></i><div><b>It overlaps maintenance already booked:</b> {{ s.pv.overlaps[0].what }}, {{ T.win(s.pv.overlaps[0].from, s.pv.overlaps[0].until) }}<span ng-if="s.pv.overlaps.length > 1"> and {{ s.pv.overlaps.length - 1 }} more</span>. You can still book it.</div></div>
+          <span class="flt-line" ng-if="s.edit && (s.pv.comes_back || s.pv.moved_away)"><i class="fas fa-undo"></i> {{ s.pv.comes_back ? fmt.plural(s.pv.comes_back, 'booking') + ' on the waiting list ' + (s.pv.comes_back === 1 ? 'comes' : 'come') + ' back where the new times free them.' : '' }} {{ s.pv.moved_away ? (s.pv.moved_away === 1 ? 'The one' : 'The ' + s.pv.moved_away) + ' moved to ' + (s.pv.moved_away === 1 ? 'another aircraft stays' : 'other aircraft stay') + ' there.' : '' }}</span>
+          <span class="flt-line" ng-if="s.pv.offline_now"><i class="fas fa-ban"></i> {{ reg() }} goes offline as soon as it is saved.</span>
+        </div>
+      </div>
+
+      <!-- ═══ the office decides each time (neither chosen at first) ═══ -->
+      <div class="ta-field" id="flt-plan-opts" ng-if="!s.checking && s.pv.move_count" ng-class="{'ta-field--error': s.err.affected}">
+        <span class="ta-label" id="flt-plan-opts-l">What happens to {{ s.pv.move_count === 1 ? 'it' : 'them' }}? <span class="ta-req">Required</span></span>
+        <div class="flt-plan__opts" role="radiogroup" aria-labelledby="flt-plan-opts-l">
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': s.affected === 'reallocate'}" role="radio" aria-checked="{{ s.affected === 'reallocate' ? 'true' : 'false' }}" ng-click="choose('reallocate')" data-v="reallocate" no-busy-guard>
+            <span class="ta-opt__ic"><i class="fas fa-exchange-alt"></i></span><span><span class="ta-opt__t">Move {{ s.pv.move_count === 1 ? 'it' : 'them' }} to another {{ typeWord() }} where one is free</span><span class="ta-opt__s">{{ optWords('reallocate') }}</span></span><span class="ta-opt__dot"></span></button>
+          <button type="button" class="ta-opt" ng-class="{'ta-opt--on': s.affected === 'waiting_list'}" role="radio" aria-checked="{{ s.affected === 'waiting_list' ? 'true' : 'false' }}" ng-click="choose('waiting_list')" data-v="waiting_list" no-busy-guard>
+            <span class="ta-opt__ic"><i class="fas fa-hourglass-half"></i></span><span><span class="ta-opt__t">Put {{ s.pv.move_count === 1 ? 'it' : 'them' }} on the waiting list</span><span class="ta-opt__s">{{ optWords('waiting_list') }}. They come back by themselves if the time frees up.</span></span><span class="ta-opt__dot"></span></button>
+        </div>
+        <span class="ta-field__msg" ng-if="s.err.affected">{{ s.err.affected }}</span>
+      </div>
+      <div class="ta-field" id="flt-plan-ack" ng-if="!s.checking && s.pv.move_count && s.affected" ng-class="{'ta-field--error': s.err.ack}">
+        <label class="ta-oath" ng-class="{'ta-oath--on': s.ack}"><input type="checkbox" ng-model="s.ack" ng-change="s.err.ack = null" data-e2e="flt-plan-ack"><span><b>{{ ackWords() }}</b><span>The e-mails go as soon as it is saved, and can’t be taken back.</span></span></label>
+        <span class="ta-field__msg" ng-if="s.err.ack">{{ s.err.ack }}</span>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="s.msg"><i class="fas fa-exclamation-circle"></i><div>{{ s.msg }}</div></div>
+    </div>
+
+    <!-- ═══ while it saves ═══ -->
+    <div class="ta-dlg__body flt-plan__fly" ng-if="s.step === 'busy'" aria-label="Saving the maintenance">
+      <ta-runway steps="s.steps" step="s.run" compact="true" text="{{ s.edit ? 'Changing the maintenance…' : 'Booking the maintenance…' }}"></ta-runway>
+    </div>
+
+    <div class="ta-dlg__ft" ng-if="s.step === 'form'"><button type="button" class="ta-btn" ng-click="close()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--primary ta-btn--wrap" ng-class="{'ta-btn--disabled': blocked()}" aria-disabled="{{ blocked() }}" ng-click="save()" no-busy-guard data-e2e="flt-plan-go"><i class="fas fa-wrench"></i>{{ goWords() }}</button></div>
+  </div>
+</div>

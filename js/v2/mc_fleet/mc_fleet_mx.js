@@ -391,6 +391,7 @@ function FltMxView(FltCore, McFmt) {
             id: +a.plane_id, reg: pl.registration, type: pl.plane_type, model: FltCore.model(pl), cls: pl.plane_class, plane: pl, club: c, raw: angular.extend({}, c, { airworthiness_type: pl.airworthiness_type }),
             c: FltCore.colourOf(pl.colour), m: c.maintenance || {}, org: a.org || null, ahead: +a.bookings_ahead || 0, offline: a.offline || null, defects: a.defects || {},
             rate14: FltCore.num(a.rate_14d) || 0, airworthiness_type: pl.airworthiness_type || c.airworthiness_type, requires_check_a: +pl.requires_check_a === 1,
+            planned: a.planned || [],   /* planned maintenance, the next three (9 Dec 2026) */
             /* today's airframe total (the server's LogbookHours rule, 22 Nov 2026); pl.airframe_hours is only the starting figure */
             airframe_hours: FltCore.num(pl.airframe_total !== undefined ? pl.airframe_total : pl.airframe_hours), nav_only: +pl.nav_only === 1, dual_only: +pl.dual_only === 1, hidden: +c.hidden_from_booking === 1
         };
@@ -442,10 +443,14 @@ function FltMxView(FltCore, McFmt) {
 
 /* ═════════════════════════════════ WHAT'S DUE (the planner) ═════════════════════════════════ */
 app.controller('McFleetMxController', McFleetMxController);
-McFleetMxController.$inject = ['$scope', '$state', '$sce', 'McFleetV2Data', 'FltCore', 'FltPage', 'FltMx', 'FltMxView', 'McFmt'];
-function McFleetMxController($scope, $state, $sce, McFleetV2Data, FltCore, FltPage, FltMx, FltMxView, McFmt) {
+McFleetMxController.$inject = ['$scope', '$state', '$sce', 'McFleetV2Data', 'FltCore', 'FltPage', 'FltMx', 'FltMxView', 'McFmt', 'FltPlan'];
+function McFleetMxController($scope, $state, $sce, McFleetV2Data, FltCore, FltPage, FltMx, FltMxView, McFmt, FltPlan) {
     var vm = this;
-    vm.clubId = FltPage.clubId(); vm.F = FltCore; vm.fmt = McFmt; vm.who = FltCore.WHO;
+    vm.clubId = FltPage.clubId(); vm.F = FltCore; vm.fmt = McFmt; vm.who = FltCore.WHO; vm.P = FltPlan;
+    /* Book maintenance (owner, 9 Dec 2026): the bar's (aircraft chosen in the dialog) or one row's (that aircraft) */
+    vm.plan = null;
+    vm.planOpen = function (r) { vm.plan = { club: vm.clubId, plane: r ? r.id : null, fixed: !!r }; };
+    vm.planSaved = function () { vm.plan = null; load(true); };
     vm.loading = true; vm.rows = []; vm.filter = 'all'; vm.q = ''; vm.can = {};
     vm.cur = null;
     FltMx.install(vm, { clubId: function () { return vm.clubId; }, plane: function () { return vm.cur; }, reload: function () { load(true); } });
@@ -491,8 +496,8 @@ function McFleetMxController($scope, $state, $sce, McFleetV2Data, FltCore, FltPa
 
 /* ═════════════════════════════════ ONE AIRCRAFT'S MAINTENANCE ═════════════════════════════════ */
 app.controller('McFleetMxAircraftController', McFleetMxAircraftController);
-McFleetMxAircraftController.$inject = ['$scope', '$state', '$stateParams', '$q', '$sce', 'McFleetV2Data', 'FltCore', 'FltPage', 'FltMx', 'FltMxView', 'FltDoc', 'McFmt', 'ToastService', 'AircraftChecksService'];
-function McFleetMxAircraftController($scope, $state, $stateParams, $q, $sce, McFleetV2Data, FltCore, FltPage, FltMx, FltMxView, FltDoc, McFmt, ToastService, AircraftChecksService) {
+McFleetMxAircraftController.$inject = ['$scope', '$state', '$stateParams', '$q', '$sce', 'McFleetV2Data', 'FltCore', 'FltPage', 'FltMx', 'FltMxView', 'FltDoc', 'McFmt', 'ToastService', 'AircraftChecksService', 'FltPlan'];
+function McFleetMxAircraftController($scope, $state, $stateParams, $q, $sce, McFleetV2Data, FltCore, FltPage, FltMx, FltMxView, FltDoc, McFmt, ToastService, AircraftChecksService, FltPlan) {
     var vm = this, D = McFleetV2Data;
     var TABS = ['overview', 'defects', 'certs', 'parts', 'history', 'books'];
     vm.clubId = FltPage.clubId(); vm.F = FltCore; vm.fmt = McFmt;
@@ -533,6 +538,7 @@ function McFleetMxAircraftController($scope, $state, $stateParams, $q, $sce, McF
                 vm.ro = FltCore.runsOut(vm.p);
                 if (vm.tab === 'books') { loadBooks(); }
             });
+        loadPlans();
         D.journey(vm.clubId, vm.planeId, { days: 1 }).then(function (j) {
             var f = j && j.days && j.days[0] && j.days[0].flights;
             var last = f && f.length ? f[f.length - 1] : null;
@@ -545,7 +551,32 @@ function McFleetMxAircraftController($scope, $state, $stateParams, $q, $sce, McF
     vm.hopTo = function (id) { $state.go('dashboard.v2.mc_maintenance_aircraft', { plane_id: id, tab: vm.tab === 'overview' ? null : vm.tab }); };
     vm.toPlanner = function () { $state.go('dashboard.v2.mc_maintenance'); };
     vm.record = function () { $state.go('dashboard.v2.mc_record_check', { plane_id: vm.planeId }); };
-    vm.hangar = function () { $state.go('dashboard.scheduler_v2.add', { plane_id: vm.planeId }); };
+    /* "Book the hangar slot": the planned-maintenance dialog, the next check's words filled in (9 Dec 2026; it opened the booking panel) */
+    vm.hangar = function () { var k = vm.p && vm.p.m && vm.p.m.next_check_type; vm.planOpen(FltCore.CHECK[k] ? { what: FltCore.CHECK[k].t } : null); };
+
+    /* ── Planned maintenance (owner, 9 Dec 2026): what is on now and ahead (GET maintenance_bookings), Book / Change / Cancel ── */
+    vm.P = FltPlan; vm.plan = null; vm.plans = null; vm.plansEnded = []; vm.planAsk = null; vm.planBusy = null;
+    function loadPlans() {
+        D.planList(vm.clubId, vm.planeId).then(function (d) {
+            if (!d || d.success === false) { vm.plans = []; vm.plansErr = (d && d.message) || 'The planned maintenance could not be loaded.'; return; }
+            vm.plansErr = null; vm.plans = d.planned || []; vm.plansEnded = d.ended || [];
+        });
+    }
+    vm.planOpen = function (extra) { vm.planAsk = null; vm.plan = angular.extend({ club: vm.clubId, plane: vm.planeId, fixed: true }, extra || {}); };
+    vm.planChange = function (p) { vm.planOpen({ item: p }); };
+    vm.planSaved = function () { vm.plan = null; load(); };
+    vm.planLen = function (p) { return FltPlan.lenWords(p.minutes); };
+    vm.planCancel = function (p) {
+        vm.planBusy = p.booking_id;
+        D.planCancel(vm.clubId, p.booking_id).then(function (d) {
+            vm.planBusy = null; vm.planAsk = null;
+            if (!d || d.success === false) { ToastService.handledInline(); ToastService.error('Not cancelled', (d && d.message) || 'Try again.'); loadPlans(); return; }
+            var back = (d.promoted || []).length, away = +d.moved_away || 0;
+            ToastService.success(d.back_online ? vm.p.reg + ' is back online' : 'Maintenance cancelled',
+                (back ? McFmt.plural(back, 'waiting booking') + ' came back.' : 'No waiting booking came back.') + (away ? ' ' + (away === 1 ? 'The one' : 'The ' + away) + ' moved to ' + (away === 1 ? 'another aircraft stays' : 'other aircraft stay') + ' there.' : ''));
+            load();
+        });
+    };
     vm.book = function (k, part) {
         if (k === 'journey') { $state.go('dashboard.v2.mc_journey_log', { plane_id: vm.planeId }); return; }
         if (k === 'airframe') { $state.go('dashboard.v2.mc_airframe_logbook', { plane_id: vm.planeId }); return; }

@@ -233,6 +233,7 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         '/users/login',              // the login ladder reports its own outcomes
         '/users/two_factor_help',    // "Lost your phone?" on the code screen says what happened itself (C28)
         '/invitations/accept_existing',
+        '/users/invited_phone',      // a read (which number the signup's code goes to): the code step works without it
         '/webauthn/',
         '/account_email_confirm/',  // public confirm/cancel pages render one uniform "invalid link" panel
         '/two_factor_reset_cancel/' // public "STOP THIS RESET" page — same uniform panel (C22)
@@ -299,6 +300,9 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
         // of these themselves (NOT_PAID, SEND_FAILED, NOT_SET_UP, CODE_REFUSED: above; BLOCKED, NOT_SUSPECT, OTHER_LEG_…: the v1 list)
         NO_CHANGES: 1, NO_ENTRY: 1, UNAVAILABLE: 1, INVALID_ITEM: 1, NOT_PRICED: 1, ONE_CODE: 1, NOT_CHANGEABLE: 1,
         NOT_CANCELLABLE: 1, NOT_PAYABLE: 1, USE_TAKE_PAYMENT: 1, MONTH_CLOSED: 1, NO_EMAIL: 1,
+        // … Change a flight › "Delete this flight" (9 Dec 2026): the dialog says each (BLOCKED, OTHER_LEG_…, IN_PROGRESS: the v1 list;
+        // the Cancel claim engine's own codes reach it too when the claim can't be cancelled first)
+        DELETE_FAILED: 1, PARTLY_DONE: 1, RESET_FAILED: 1, DB_WRITE_FAILED: 1, UNSPLIT_FAILED: 1, EXCEPTION: 1,
         // Manage Club v2 › Training + BookedScheduler sync (training_bs-be.md): the find-the-student piece, "No record needed", the exam
         // result dialog, the exam rows, one import's take-back / read-again and the BookedScheduler tabs say each of these themselves
         // (CONFIRM_REQUIRED, FILE_MISSING, INVALID_EMAIL: the main list; NOT_CONNECTED: above)
@@ -382,6 +386,10 @@ app.factory('writeGuardInterceptor', ['WriteGuard', '$q', '$injector', function 
     // Manage Club v2 › Vouchers, the customer's public pages (vouchers_customer): every refusal of the claim / parent / desk form is said
     // in the page (a person with no account sees no "Not saved" toast from the app)
     SILENT_URL_PATTERNS.push(/\/pub\/v2\/vouchers\/(code|parent)\/[^\/?]+\/[a-z_]+(\?|$)/, /\/pub\/v2\/vouchers\/desk\/[^\/?]+\/(open|finish)(\?|$)/);
+    // Manage Club v2 › Maintenance and the v2 scheduler › Book maintenance (9 Dec 2026): who the window moves, as you choose the times
+    // (a POST that saves nothing; the dialog says a refusal on its field). The writes' codes (CONFIRM_REQUIRED, VALIDATION_ERROR,
+    // NOT_CHANGEABLE, NOT_FOUND, NOT_OFFLINE) are in the lists above: the dialog and the card say each themselves.
+    SILENT_URL_PATTERNS.push(/\/manage_club\/v2\/fleet\/\d+\/planes\/\d+\/maintenance_preview(\?|$)/);
     // My Account v2 › Memberships › "Renew now" (POST my_account/v2/renewal/{member row}, owner 23 Nov 2026, N45): the renew dialog
     // says every answer itself (RENEWAL_CHANGED, RENEWAL_IN_PROGRESS, NOT_RENEWABLE, NO_CARD, CARD_UNAVAILABLE, a lost answer …),
     // after its runway, so a "Not saved" toast on top would be a second, earlier voice

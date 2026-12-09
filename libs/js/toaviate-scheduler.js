@@ -66,11 +66,19 @@
  * its phone group (left out on a day with nothing on it), and a move of ANOTHER aircraft's booking onto it (or its waiting list) is
  * refused like a taken slot (`tas-ghost--blocked`, "Hidden from the scheduler"; reverts, the host is never called). Its own
  * bookings still move, resize and open as before.
+ *
+ * 1.4.0 (2026-12-09): a ground session. Kind 'ground' = an instructor booked with NO aircraft (ground school, a briefing, an
+ * exam; ToAviate's owner, 9 Dec 2026). Its own colour (--tas-t-ground, light + night washes), a chalkboard glyph, a legend
+ * swatch "Ground session". It sits on its instructor's row only (it has no aircraft row). The chip names the member it is
+ * with, else (`booking.no_student`, or a pilot who is its own instructor) its `title`. On the phone list it is under its
+ * instructor; "By aircraft" lists them last under "Ground sessions". A move onto an aircraft row or a waiting list is refused
+ * like a taken slot (`tas-ghost--blocked`, "No aircraft: a ground session"; reverts, the host is never called); along its
+ * instructor's row, onto another instructor's row and a resize work as for any booking (plane_id stays 0).
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.3.9';
+    var VERSION = '1.4.0';
     var ROOT = 'tas';
     var STORAGE_KEY = 'tas.groups';
     var LIST_BREAKPOINT = 700;
@@ -93,13 +101,15 @@
         solo: SVG_OPEN + '<circle cx="8" cy="5" r="2.6"/><path d="M3 14c0-2.8 2.2-4.6 5-4.6s5 1.8 5 4.6"/></svg>',
         hire: SVG_OPEN + '<circle cx="5.5" cy="10.5" r="3"/><path d="M7.8 8.2 13.5 2.5M11 5l2 2M12.5 3.5l1.5 1.5"/></svg>',
         trial: SVG_OPEN + '<path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>',
-        maint: SVG_OPEN + '<path d="M9.6 2.4a3.4 3.4 0 0 0 3.9 4.5l-6.2 6.2a1.6 1.6 0 0 1-2.3-2.3l6.2-6.2a3.4 3.4 0 0 0-1.6-2.2z"/></svg>'
+        maint: SVG_OPEN + '<path d="M9.6 2.4a3.4 3.4 0 0 0 3.9 4.5l-6.2 6.2a1.6 1.6 0 0 1-2.3-2.3l6.2-6.2a3.4 3.4 0 0 0-1.6-2.2z"/></svg>',
+        // 1.4.0: a chalkboard on its legs (a ground session: no aircraft)
+        ground: SVG_OPEN + '<rect x="1.8" y="2.2" width="12.4" height="8.6" rx="1.2"/><path d="M4.5 13.8 6 10.8M11.5 13.8 10 10.8M4.6 5.4h4.2M4.6 7.8h6.4"/></svg>'
     };
     var ICON_CHEVRON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
     var ICON_CALENDAR = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13.5" rx="2.5"/><path d="M2.5 8.5h15M6.5 2v4M13.5 2v4"/></svg>';
     var ICON_CALENDAR_SM = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3"/></svg>';
     var ICON_TODAY = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg>';
-    var KINDS = ['dual', 'solo', 'hire', 'trial', 'maint'];
+    var KINDS = ['dual', 'solo', 'hire', 'trial', 'ground', 'maint'];
 
     // ───────────────────────────── locale (every string the library renders) ─────────────────────────────
     var DEFAULT_LOCALE = {
@@ -147,14 +157,18 @@
         closedDaysJoin: ' and ',
         clubClosed: 'Club closed',
         clubClosedNamed: '{name} closed',
-        kinds: { dual: 'Dual lesson', solo: 'Potential solo', hire: 'Self-fly hire', trial: 'Trial flight', maint: 'Maintenance' },
+        kinds: { dual: 'Dual lesson', solo: 'Potential solo', hire: 'Self-fly hire', trial: 'Trial flight', ground: 'Ground session', maint: 'Maintenance' },
         kindTips: {
             dual: 'A lesson with an instructor',
             solo: 'A dual lesson first; the student may then be sent solo, if the instructor judges it right on the day',
             hire: 'A licensed pilot hiring the aircraft',
             trial: 'A trial flight or experience voucher',
+            ground: 'An instructor booked with no aircraft: ground school, a briefing or an exam',
             maint: 'Aircraft out of service'
         },
+        groundNoAircraft: 'No aircraft: a ground session',   // 1.4.0: the refused ghost's words on an aircraft row
+        groundSessions: 'Ground sessions',                   // 1.4.0: the phone list's group under "By aircraft"
+        nobodyNamed: 'Nobody named',
         pending: 'Awaiting confirmation',
         pendingTip: 'The instructor has not confirmed this booking yet',
         rowColours: 'Row colours',
@@ -875,10 +889,18 @@
         }
         return html;
     };
-    Scheduler.prototype._kindOf = function (b) { return KINDS.indexOf(b.kind) > -1 ? b.kind : (+b.instructor_id > 0 ? 'dual' : 'hire'); };
+    Scheduler.prototype._kindOf = function (b) { return KINDS.indexOf(b.kind) > -1 ? b.kind : (b.ground === true ? 'ground' : (+b.instructor_id > 0 ? 'dual' : 'hire')); };
     Scheduler.prototype._chipName = function (b, kind) {
         if (kind === 'maint') { return b.notes || b.lesson || this.L.kinds.maint; }
+        // 1.4.0: a ground session names the member it is with; with nobody named (no_student, or its pilot is its own
+        // instructor) its title — the host's `title`, already under the club's name rule ("Booked")
+        if (kind === 'ground' && this._groundNobody(b)) { return b.title ? String(b.title) : this.L.nobodyNamed; }
         return b.pilot && b.pilot.name ? b.pilot.name : '';
+    };
+    Scheduler.prototype._groundNobody = function (b) {
+        if (b.no_student === true) { return true; }
+        if (!(b.pilot && b.pilot.name)) { return true; }
+        return +b.pilot.id > 0 && +b.pilot.id === +b.instructor_id;
     };
     // 1.3.4: what the booking is (booking.what.text, else the kind's word) and its glyph class ('' = the kind's)
     Scheduler.prototype._whatText = function (b, kind) { return b.what && b.what.text ? String(b.what.text) : this.L.kinds[kind]; };
@@ -1020,6 +1042,9 @@
                 if ((this.list.mine || a.hidden) && !items.length) { continue; }   // 1.3.9: a hidden aircraft only on a day it has a booking
                 html += this._phoneGroup('a:' + a.id, a.reg, a.type, safeColour(a.colour, ''), items, a, !this.list.mine && this.o.canCreate && !a.hidden, 'aircraft');
             }
+            // 1.4.0: ground sessions have no aircraft group of their own: last, under "Ground sessions" (only when there are some)
+            var grounds = list.filter(function (b) { return self._kindOf(b) === 'ground' && !self.index.planes[b.plane_id]; });
+            if (grounds.length) { html += this._phoneGroup('ground', L.groundSessions, '', '', grounds, null, false, 'aircraft'); }
         } else {
             for (i = 0; i < ins.length; i++) {
                 var n = ins[i], items2 = list.filter(function (b) { return +b.instructor_id === +n.id; });
@@ -1446,6 +1471,10 @@
                 // 1.3.9: another aircraft's booking never lands on (or on the waiting list of) an aircraft hidden from the scheduler
                 if (hitAc && hitAc.hidden && +hit.resId !== +dr.booking.plane_id) {
                     dr.blocked = true; dr.blockedLabel = this.L.hiddenAircraft; dr.inZone = false; dr.autoWait = false;
+                }
+                // 1.4.0: a ground session has no aircraft: never dropped on an aircraft row or a waiting list (refused, reverts)
+                if (hit.kind !== 'i' && this._kindOf(dr.booking) === 'ground') {
+                    dr.blocked = true; dr.blockedLabel = this.L.groundNoAircraft; dr.inZone = false; dr.autoWait = false; dr.taken = false;
                 }
                 dr.tRes = hit.resId;
             }

@@ -62,7 +62,9 @@
         <span ng-if="vm.sel.claim && !(vm.sel.credited && vm.sel.credited.amount > 0)">{{ vm.sel.flight.booked_in ? 'Nothing has been credited for it yet.' : 'Credited on the flight’s invoice when it is booked in.' }}</span>
         <span ng-if="!vm.sel.claim"><span ng-if="vm.sel.flight.invoice_number">On <span class="ta-ref">{{ vm.sel.flight.invoice_number }}</span>. </span>No credit: nothing was claimed.</span></div>
       <div class="lub-flight__btns" ng-if="vm.sel.flight"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.goFlight(vm.sel)" no-busy-guard><i class="fas fa-paper-plane"></i>The flight</button><button type="button" class="ta-btn ta-btn--sm" ng-if="vm.canInvoices() && (vm.sel.flight.invoice_id || vm.sel.credited.invoice)" ng-click="vm.goInvoice(vm.sel)" no-busy-guard><i class="fas fa-file-invoice-dollar"></i>The invoice</button></div>
-      <div class="lub-flight__row" ng-if="!vm.sel.flight"><i class="fas fa-plane-slash ta-muted"></i><span><b>Not on a flight.</b> {{ vm.sel._first }} filed it from the aircraft’s page{{ vm.sel.claim ? ', so nothing has been credited yet.' : '.' }}</span></div>
+      <div class="lub-flight__row" ng-if="!vm.sel.flight && !vm.sel.flight_deleted"><i class="fas fa-plane-slash ta-muted"></i><span><b>Not on a flight.</b> {{ vm.sel._first }} filed it from the aircraft’s page{{ vm.sel.claim ? ', so nothing has been credited yet.' : '.' }}</span></div>
+      <!-- the flight was deleted (Manage Club › Flights, 9 Dec 2026): the receipt was kept and is settled here on its own -->
+      <div class="lub-flight__row" ng-if="!vm.sel.flight && vm.sel.flight_deleted" data-e2e="lub-flight-deleted"><i class="fas fa-plane-slash ta-muted"></i><span><b>Its flight was deleted.</b> The receipt was kept, so it is settled here on its own{{ vm.sel.claim ? ': anything paid back goes on an account, not on a flight’s invoice.' : '.' }}</span></div>
     </div>
   </div>
 </div>

@@ -27,16 +27,19 @@
     --tas-t-hire: #0d9488;
     --tas-t-trial: #d97706;
     --tas-t-maint: #94a3b8;
+    --tas-t-ground: #9d174d;          /* 1.4.0: a ground session (no aircraft); white on it 7.9 : 1 */
     /* 10% wash of the type colour over paper (solo / hire / trial chips) */
     --tas-wash-solo: #f2ebfd;
     --tas-wash-hire: #e7f4f3;
     --tas-wash-trial: #fbf1e6;
+    --tas-wash-ground: #f5e8ed;
     /* 28% ring of the type colour */
     --tas-ring-dual: rgba(45, 90, 142, 0.28);
     --tas-ring-solo: rgba(124, 58, 237, 0.28);
     --tas-ring-hire: rgba(13, 148, 136, 0.28);
     --tas-ring-trial: rgba(217, 119, 6, 0.28);
     --tas-ring-maint: rgba(148, 163, 184, 0.28);
+    --tas-ring-ground: rgba(157, 23, 77, 0.28);
     /* unconfirmed: group-bg at 20% fill + 35% tint over paper */
     --tas-pend-fill: #eff6fd;
     --tas-past: rgba(100, 116, 139, 0.06);
@@ -57,6 +60,8 @@
     --tas-glyph-hire: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='5.5' cy='10.5' r='3'/%3E%3Cpath d='M7.8 8.2 13.5 2.5M11 5l2 2M12.5 3.5l1.5 1.5'/%3E%3C/svg%3E");
     --tas-glyph-trial: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z'/%3E%3C/svg%3E");
     --tas-glyph-maint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.6 2.4a3.4 3.4 0 0 0 3.9 4.5l-6.2 6.2a1.6 1.6 0 0 1-2.3-2.3l6.2-6.2a3.4 3.4 0 0 0-1.6-2.2z'/%3E%3C/svg%3E");
+    /* 1.4.0: a ground session — a chalkboard on its legs */
+    --tas-glyph-ground: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.8' y='2.2' width='12.4' height='8.6' rx='1.2'/%3E%3Cpath d='M4.5 13.8 6 10.8M11.5 13.8 10 10.8M4.6 5.4h4.2M4.6 7.8h6.4'/%3E%3C/svg%3E");
     /* a booking's own glyph (1.3.4, booking.what.icon = 'test'): a clipboard with a tick, a skill test */
     --tas-glyph-test: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='2.8' width='10' height='11.7' rx='1.8'/%3E%3Cpath d='M6 2.8V1.8h4v1M5.5 8.8l1.8 1.8 3.2-3.4'/%3E%3C/svg%3E");
     /* a booking flag (1.3.3, booking.flag): an exclamation mark on a filled circle */
@@ -101,6 +106,7 @@ body.night-mode .tas {
     --tas-wash-solo: #332d62;
     --tas-wash-hire: #1a414c;
     --tas-wash-trial: #473a2f;
+    --tas-wash-ground: #3a253f;      /* 1.4.0: the ground colour at 22% over the night paper, like the others */
     --tas-pend-fill: #1e314c;
     --tas-past: rgba(148, 163, 184, 0.08);
     --tas-closed: rgba(2, 6, 23, 0.34);
@@ -159,6 +165,7 @@ body.night-mode .tas .tas-av:not(.tas-av--plain) { background-image: linear-grad
 .tas-ico--hire { background: var(--tas-t-hire); }
 .tas-ico--trial { background: var(--tas-t-trial); }
 .tas-ico--maint { background: var(--tas-t-maint); }
+.tas-ico--ground { background: var(--tas-t-ground); }
 .tas__ac-tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--tas-paper-3); color: var(--tas-ink-2); letter-spacing: 0.04em; flex: none; min-width: 48px; text-align: center; }
 .tas__ac-badge { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; padding: 1px 6px; border-radius: 5px; flex: none; line-height: 1.3; }
 .tas__ac-badge--nav { background: var(--tas-warn-bg); color: var(--tas-warn-ink); }
@@ -217,12 +224,20 @@ body.night-mode .tas .tas-av:not(.tas-av--plain) { background-image: linear-grad
 .tas__axis { position: relative; height: var(--tas-axis-h); border-bottom: 1px solid var(--tas-line); background: var(--tas-paper); display: flex; flex-direction: column; justify-content: flex-end; }
 .tas__corner, .tas__axis { position: sticky; top: var(--tas-sticky-top); z-index: 5; }
 .tas__corner { z-index: 6; }
+/* 3 / 7 days: the dates over the hours (9 Dec 2026, Safari). `.tas__axis--multi`'s height above lost to `.tas__axis`'s own
+   (same weight, later in the file), so the axis stayed one row high with two rows in it: Chrome squeezed both rows into it and
+   left a blank band under the hours; Safari kept their heights and, with justify-content: flex-end, pushed the dates out of the
+   top, under the legend. The axis is two rows high here and neither row shrinks. */
+.tas__axis.tas__axis--multi { height: calc(var(--tas-axis-multi-h, 24px) + 22px); }
+.tas__grid--multi .tas__corner { height: calc(var(--tas-axis-multi-h, 24px) + 22px); }
+.tas__axis--multi .tas__axis-days, .tas__axis--multi .tas__axis-hours { flex: none; }
+.tas__axis--multi .tas__axis-hours { height: var(--tas-axis-multi-h, 24px); }
 .tas__axis-days { display: grid; grid-template-columns: repeat(var(--tas-days, 1), 1fr); height: 22px; }
 .tas__axis-day { border-left: 1px solid var(--tas-line); font-size: 12px; font-weight: 800; color: var(--tas-ink-2); padding: 3px 0 0 0; letter-spacing: 0.02em; white-space: nowrap; display: flex; }   /* no overflow:hidden — it would become the sticky scrollport */
 .tas__axis-daytxt { position: sticky; left: var(--tas-label-w); padding-left: 8px; }   /* sticks only within its own day cell */
 .tas__axis-day.is-today { color: var(--tas-brand-2); }
 .tas__axis-hours { display: grid; grid-template-columns: repeat(var(--tas-cols, 15), 1fr); height: var(--tas-axis-h); align-items: end; }
-.tas__axis-h { border-left: 1px solid var(--tas-line); font-size: 12px; font-weight: 700; color: var(--tas-muted); padding: 0 0 4px 6px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; height: 20px; line-height: 16px; }
+.tas__axis-h { border-left: 1px solid var(--tas-line); font-size: 12px; font-weight: 700; color: var(--tas-muted); padding: 0 0 4px 6px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: visible; height: 20px; line-height: 16px; }   /* visible (9 Dec 2026): on 7 days an hour is 40px wide and "07:00" was cut to "07:0"; a label is only printed where the hours after it are left blank, so it has the room */
 .tas__axis-h.is-dayedge { border-left-color: var(--tas-faint); }
 
 .tas__ghead { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 30px; background: var(--tas-group-bg); border-bottom: 1px solid var(--tas-line); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tas-ink-2); cursor: pointer; user-select: none; -webkit-user-select: none; z-index: 4; }
@@ -295,6 +310,7 @@ body.night-mode .tas .tas-av:not(.tas-av--plain) { background-image: linear-grad
 .tas-chip--solo { --tas-t: var(--tas-t-solo); --tas-ring: var(--tas-ring-solo); background: var(--tas-wash-solo); }
 .tas-chip--hire { --tas-t: var(--tas-t-hire); --tas-ring: var(--tas-ring-hire); background: var(--tas-wash-hire); }
 .tas-chip--trial { --tas-t: var(--tas-t-trial); --tas-ring: var(--tas-ring-trial); background: var(--tas-wash-trial); }
+.tas-chip--ground { --tas-t: var(--tas-t-ground); --tas-ring: var(--tas-ring-ground); background: var(--tas-wash-ground); }   /* 1.4.0 */
 .tas-chip--maint { --tas-t: var(--tas-t-maint); --tas-ring: var(--tas-ring-maint); background: repeating-linear-gradient(135deg, var(--tas-paper-3) 0 8px, var(--tas-line) 8px 11px); color: var(--tas-muted); box-shadow: inset 0 0 0 1px var(--tas-line); }
 .tas-chip__ico { grid-column: 1; grid-row: 2; width: 18px; height: 18px; border-radius: 5px; background: var(--tas-t); color: #fff; display: grid; place-items: center; align-self: center; justify-self: start; --tas-glyph: var(--tas-glyph-dual); --tas-glyph-size: 11px; }
 .tas-chip__ico::after, .tas-card__ico::after { content: ""; width: var(--tas-glyph-size); height: var(--tas-glyph-size); background: currentColor; -webkit-mask: var(--tas-glyph) center / contain no-repeat; mask: var(--tas-glyph) center / contain no-repeat; }
@@ -302,6 +318,7 @@ body.night-mode .tas .tas-av:not(.tas-av--plain) { background-image: linear-grad
 .tas-chip--hire .tas-chip__ico, .tas-card--hire .tas-card__ico { --tas-glyph: var(--tas-glyph-hire); }
 .tas-chip--trial .tas-chip__ico, .tas-card--trial .tas-card__ico { --tas-glyph: var(--tas-glyph-trial); }
 .tas-chip--maint .tas-chip__ico, .tas-card--maint .tas-card__ico { --tas-glyph: var(--tas-glyph-maint); }
+.tas-chip--ground .tas-chip__ico, .tas-card--ground .tas-card__ico { --tas-glyph: var(--tas-glyph-ground); }
 .tas-chip__ico.tas-glyph--test, .tas-card__ico.tas-glyph--test { --tas-glyph: var(--tas-glyph-test); }   /* 1.3.4: booking.what.icon, after the kinds' */
 .tas-chip__ico.tas-glyph--dual, .tas-card__ico.tas-glyph--dual { --tas-glyph: var(--tas-glyph-dual); }   /* 1.3.6: a potential solo, flown dual first (the chip keeps the solo colour) */
 .tas-chip--maint .tas-chip__ico { background: var(--tas-faint); }
@@ -360,6 +377,7 @@ body.night-mode .tas .tas-card__flagtx { color: var(--tas-flag); }
 .tas-ghost--hire { --tas-t: var(--tas-t-hire); }
 .tas-ghost--trial { --tas-t: var(--tas-t-trial); }
 .tas-ghost--maint { --tas-t: var(--tas-t-maint); }
+.tas-ghost--ground { --tas-t: var(--tas-t-ground); }
 .tas-ghost--select { --tas-t: var(--tas-brand-2); border-left-width: 2px; }
 .tas-ghost__tm { font-size: 12.5px; font-weight: 700; color: var(--tas-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tas-ghost__to { margin-left: 8px; font-size: 12px; font-weight: 700; color: var(--tas-info-ink); background: var(--tas-info-bg); border-radius: 5px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -445,6 +463,7 @@ body.night-mode .tas .tas-card__flagtx { color: var(--tas-flag); }
 .tas-card--solo { --tas-t: var(--tas-t-solo); --tas-ring: var(--tas-ring-solo); background: var(--tas-wash-solo); }
 .tas-card--hire { --tas-t: var(--tas-t-hire); --tas-ring: var(--tas-ring-hire); background: var(--tas-wash-hire); }
 .tas-card--trial { --tas-t: var(--tas-t-trial); --tas-ring: var(--tas-ring-trial); background: var(--tas-wash-trial); }
+.tas-card--ground { --tas-t: var(--tas-t-ground); --tas-ring: var(--tas-ring-ground); background: var(--tas-wash-ground); }   /* 1.4.0 */
 .tas-card--maint { --tas-t: var(--tas-t-maint); --tas-ring: var(--tas-ring-maint); background: repeating-linear-gradient(135deg, var(--tas-paper-3) 0 8px, var(--tas-line) 8px 11px); color: var(--tas-muted); box-shadow: inset 0 0 0 1px var(--tas-line); }
 .tas-card__ico { grid-column: 1; grid-row: 1 / span 2; width: 26px; height: 26px; margin-left: 7px; border-radius: 7px; background: var(--tas-t); color: #fff; display: grid; place-items: center; align-self: center; --tas-glyph: var(--tas-glyph-dual); --tas-glyph-size: 15px; }
 .tas-card--maint .tas-card__ico { background: var(--tas-faint); }

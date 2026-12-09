@@ -5,9 +5,11 @@
     <div class="sbk__handle" aria-hidden="true"></div>
     <h3 class="sbk__title">
       <span class="sbk__kind" ng-style="{'background': vm.kindColour}" title="{{ vm.kindLabel }}">
-        <i class="fas" ng-class="vm.skillTest ? 'fa-clipboard-check' : {'fa-user-friends': vm.flown === 'dual', 'fa-user': vm.flown === 'solo', 'fa-key': vm.flown === 'hire', 'fa-star': vm.flown === 'trial', 'fa-wrench': vm.flown === 'maint'}"></i>
+        <i class="fas" ng-class="vm.skillTest ? 'fa-clipboard-check' : {'fa-user-friends': vm.flown === 'dual', 'fa-user': vm.flown === 'solo', 'fa-key': vm.flown === 'hire', 'fa-star': vm.flown === 'trial', 'fa-wrench': vm.flown === 'maint', 'fa-chalkboard': vm.flown === 'ground'}"></i>
       </span>
-      <span ng-show="vm.b">{{ vm.b.aircraft.reg }} <span class="sbk__actag" ng-show="vm.b.aircraft.type">{{ vm.b.aircraft.type }}</span></span>
+      <span ng-show="vm.b && !vm.isGround">{{ vm.b.aircraft.reg }} <span class="sbk__actag" ng-show="vm.b.aircraft.type">{{ vm.b.aircraft.type }}</span></span>
+      <!-- a ground session (9 Dec 2026): no aircraft — "Ground session", and the tag says so -->
+      <span ng-show="vm.b && vm.isGround" data-e2e="sbk-ground">Ground session <span class="sbk__actag">No aircraft</span></span>
       <span ng-show="!vm.b">Booking</span>
     </h3>
     <div class="sbk__range" ng-show="vm.b">{{ vm.dateText }} · <b>{{ vm.rangeText }}</b> <span ng-show="vm.durationText">· {{ vm.durationText }}</span></div>
@@ -39,10 +41,19 @@
       </div>
 
       <div class="sbk__people" ng-show="!vm.isMaint">
-        <div class="sbk__person">
+        <!-- a ground session with nobody named: its title in place of a pilot (CONTRACT §4: no_student) -->
+        <div class="sbk__person" ng-show="vm.noStudent" data-e2e="sbk-ground-title">
+          <div class="sbk__av sbk__av--plain"><i class="fas fa-chalkboard" aria-hidden="true"></i></div>
+          <div>
+            <div class="sbk__role">Title</div>
+            <div class="sbk__nm">{{ vm.groundTitle || 'No title' }}</div>
+            <div class="sbk__sub">Nobody named</div>
+          </div>
+        </div>
+        <div class="sbk__person" ng-show="!vm.noStudent">
           <div class="sbk__av sbk__av--plain" ng-class="{'sbk__av--hidden': vm.hiddenPilot}" title="{{ vm.hiddenPilot ? 'The club does not show this member\'s name' : '' }}"><i class="fas fa-user" ng-show="vm.hiddenPilot"></i><span ng-show="!vm.hiddenPilot">{{ vm.pilotInitials || '—' }}</span></div>
           <div>
-            <div class="sbk__role">Pilot</div>
+            <div class="sbk__role">{{ vm.isGround ? 'Member' : 'Pilot' }}</div>
             <div class="sbk__nm" ng-class="{'sbk__nm--hidden': vm.hiddenPilot}">{{ vm.pilotName }}</div>
             <div class="sbk__sub" ng-show="vm.pilotSub">{{ vm.pilotSub }}</div>
           </div>
@@ -99,6 +110,15 @@
         <div class="sbk__contact-row"><i class="fas fa-book-open"></i> <span>Before this lesson: <qrv-prep-word summary="vm.beforeLine"></qrv-prep-word></span> <a href="" class="sbk__contact-link" ng-click="vm.beforeOpen()" no-busy-guard>See what is set</a></div>
       </div>
 
+      <!-- planned maintenance (9 Dec 2026): what it is, when, how long, who booked it (what / notes / who for staff only) -->
+      <div class="sbk__mx" ng-if="vm.mx" data-e2e="sbk-mx">
+        <div class="sbk__k">Maintenance</div>
+        <div class="sbk__mx-what">{{ vm.mx.what || 'The aircraft is booked for maintenance' }}</div>
+        <div class="sbk__mx-when" ng-if="vm.mxWhen">{{ vm.mxWhen }}<span ng-if="vm.mxLen"> · {{ vm.mxLen }}</span></div>
+        <div class="sbk__mx-notes" ng-if="vm.mx.notes">{{ vm.mx.notes }}</div>
+        <div class="sbk__mx-by" ng-if="vm.mx.by">Booked by {{ vm.mx.by.name }}</div>
+      </div>
+
       <div class="sbk__notes" ng-show="vm.notes">
         <div class="sbk__k">{{ vm.isMaint ? 'Reason' : 'Notes' }}</div>
         <div class="sbk__notes-text">{{ vm.notes }}</div>
@@ -126,10 +146,27 @@
       <button type="button" class="sbk__btn" ng-show="vm.canViewRecords" ng-click="vm.trainingRecord()" no-busy-guard title="This student's training records"><i class="fas fa-graduation-cap"></i> Training record</button>
       <button type="button" class="sbk__btn" ng-show="vm.canViewHistory" ng-click="vm.history()" no-busy-guard title="Who booked, moved or edited this booking"><i class="fas fa-history"></i> History</button>
       <button type="button" class="sbk__btn sbk__btn--primary" ng-show="vm.canEdit" ng-click="vm.edit()" no-busy-guard>{{ vm.isMaint ? 'Edit' : 'Edit booking' }}</button>
+      <button type="button" class="sbk__btn sbk__btn--primary" ng-show="vm.mxManage" ng-click="vm.mxChange()" no-busy-guard data-e2e="sbk-mx-change"><i class="fas fa-pen"></i> Change</button>
       <span class="sbk__sp"></span>
       <button type="button" class="sbk__btn sbk__btn--noshow" ng-show="vm.canMarkNoShow" ng-click="vm.startNoShow()" no-busy-guard
               title="The pilot didn't turn up: take the booking off the schedule as a no-show"><i class="fas fa-user-times"></i> No-show</button>
       <button type="button" class="sbk__btn sbk__btn--danger" ng-show="vm.canCancel" ng-click="vm.startCancel()" no-busy-guard>{{ vm.isMaint ? 'Remove' : 'Cancel booking' }}</button>
+      <button type="button" class="sbk__btn sbk__btn--danger" ng-show="vm.mxManage" ng-click="vm.mxCancelAsk()" no-busy-guard data-e2e="sbk-mx-cancel">{{ vm.mx.current ? 'End maintenance now' : 'Cancel maintenance' }}</button>
+    </div>
+  </div>
+
+  <!-- ── planned maintenance: cancel, asked in place (one covering now = back online) ── -->
+  <div class="sbk__cancel" ng-show="vm.b && vm.step === 'mxcancel'" data-e2e="sbk-mx-ask">
+    <div class="sbk__body">
+      <h4 class="sbk__cancel-title"><i class="fas fa-times-circle"></i> {{ vm.mx.current ? 'End this maintenance now?' : 'Cancel this maintenance?' }}</h4>
+      <p class="sbk__cancel-sub">{{ vm.b.aircraft.reg }} · {{ vm.mx.what }} · {{ vm.mxWhen }}. {{ vm.mx.current ? vm.b.aircraft.reg + ' is back online at once.' : '' }} {{ vm.mxCancelWords }}</p>
+    </div>
+    <div class="sbk__act">
+      <button type="button" class="sbk__btn" ng-click="vm.backToCard()" no-busy-guard ng-disabled="vm.cancelling">Keep it</button>
+      <span class="sbk__sp"></span>
+      <button type="button" class="sbk__btn sbk__btn--danger-solid" ng-click="vm.mxCancel()" ng-disabled="vm.cancelling" data-e2e="sbk-mx-cancel-yes">
+        <i class="fas" ng-class="vm.cancelling ? 'fa-circle-notch fa-spin' : 'fa-times'"></i> {{ vm.cancelling ? 'Cancelling…' : (vm.mx.current ? 'Yes, end it now' : 'Yes, cancel it') }}
+      </button>
     </div>
   </div>
 
@@ -137,10 +174,11 @@
   <div class="sbk__cancel" ng-show="vm.b && vm.step === 'cancel'">
     <div class="sbk__body">
       <h4 class="sbk__cancel-title"><i class="fas" ng-class="vm.noShow ? 'fa-user-times' : 'fa-times-circle'"></i> {{ vm.noShow ? 'Mark as a no-show?' : 'Cancel this booking?' }}</h4>
-      <p class="sbk__cancel-sub" ng-show="!vm.noShow">{{ vm.b.aircraft.reg }} · {{ vm.rangeText }} on {{ vm.dateText }}. Pick the reason — anyone on the waiting list for this aircraft is moved up automatically.</p>
+      <p class="sbk__cancel-sub" ng-show="!vm.noShow && !vm.isGround">{{ vm.b.aircraft.reg }} · {{ vm.rangeText }} on {{ vm.dateText }}. Pick the reason — anyone on the waiting list for this aircraft is moved up automatically.</p>
+      <p class="sbk__cancel-sub" ng-show="!vm.noShow && vm.isGround">{{ vm.groundLine }} · {{ vm.rangeText }} on {{ vm.dateText }}. Pick the reason: the instructor's time is free again.</p>
       <p class="sbk__cancel-sub" ng-show="vm.noShow">{{ vm.pilotName }} · {{ vm.b.aircraft.reg }} · {{ vm.rangeText }} on {{ vm.dateText }}. The booking comes off the schedule and is recorded as a no-show.</p>
       <div ng-if="vm.step === 'cancel'">
-        <cancel-reason-fields club-id="vm.b.club_id" state="vm.cancel" pilot-name="vm.pilotName" preset="vm.cancelPreset" notes-id="sbk-cancel-notes"></cancel-reason-fields>
+        <cancel-reason-fields club-id="vm.b.club_id" state="vm.cancel" pilot-name="vm.pilotName" preset="vm.cancelPreset" notes-id="sbk-cancel-notes" no-fee="vm.isGround"></cancel-reason-fields>
       </div>
     </div>
     <div class="sbk__act">

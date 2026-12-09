@@ -617,7 +617,7 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
             v ? t('', 'fa-percentage', 'VAT to declare', M(f.tax), 'The VAT on those sales. What you can claim back is in your accounts system')
               : t('', 'fa-percentage', 'VAT', 'Not registered', 'No VAT is added to anything. Set in Admin → Settings'),
             t('', 'fa-arrow-down', 'Money in', M(f.came_in), plural(money, 'payment') + (f.refunds ? ', after ' + M(f.refunds) + ' refunded' : '') + ', by the day it arrived'),
-            fees ? t('', 'fa-coins', 'Fees', M(f.fees ? f.fees.all : 0), 'GoCardless and ToAviate' + (f.fees && f.fees.later ? '. ' + plural(f.fees.later, 'direct debit') + ' not charged yet' : ''))
+            fees ? t('', 'fa-coins', 'Fees', M(f.fees ? f.fees.all : 0), 'Stripe, GoCardless and ToAviate' + (f.fees && f.fees.later ? '. ' + plural(f.fees.later, 'direct debit') + ' not charged yet' : ''))
                  : t('', 'fa-coins', 'Fees', 'Left out', 'Shown to Accounting staff, admins and super admins'),
             t(f.unpaid_count ? 'attn' : '', 'fa-hourglass-half', 'Still unpaid', M(f.unpaid), f.unpaid_count ? plural(f.unpaid_count, 'invoice') + ' of this period, as they stand today' : 'Every invoice of this period is paid',
                 f.unpaid_count ? { act: 'unpaid', go: 'See them on Invoices' } : null)
@@ -799,7 +799,7 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
     /* ═════════════ EXPORT ═════════════ */
     function exDefault() {
         var k = vm.sys ? vm.sys.k : '';
-        return { key: 'm:' + thisMonth(), what: 'all', fmt: k === 'xero' ? 'xero' : k === 'quickbooks' ? 'qb' : 'sage', onlyNew: true, unpaid: true, fees: true, asOther: false, catchUp: true, late: null };
+        return { key: 'm:' + thisMonth(), what: 'all', fmt: k === 'xero' ? 'xero' : k === 'quickbooks' ? 'qb' : 'sage', onlyNew: true, unpaid: true, fees: true, asOther: false, catchUp: true, payouts: true, late: null };
     }
     vm.ex = null;
     vm.exFile = 0;
@@ -807,6 +807,8 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
         var ex = vm.ex, p = ex.late ? { late: ex.late } : paramsOf(ex.key);
         var b = function (v) { return post ? !!v : (v ? 1 : 0); };
         p.what = ex.what; p.fmt = ex.fmt; p.only_new = b(ex.onlyNew); p.unpaid = b(ex.unpaid); p.fees = b(ex.fees && vm.fees()); p.as_other = b(ex.asOther); p.catch_up = b(ex.catchUp !== false);
+        // 9 Dec 2026: each Stripe / GoCardless payout as a transfer to the bank account (Sage 50's file and the spreadsheet)
+        p.payouts = b(ex.payouts !== false);
         return p;
     }
     var pvSeq = 0, pvTimer = null;
@@ -960,6 +962,7 @@ function McAccountingController($scope, $state, $stateParams, $timeout, $interva
         ['Bring in new customers first', 'Sage 50 refuses a line for a customer it does not know. Export “Customers” here and import it as customer records whenever someone new has been invoiced.'],
         ['File &gt; Import, and choose this file', 'Say it is audit trail transactions, in a comma-separated (CSV) file whose first row is headings. The columns are Sage 50’s own, in its order.'],
         ['Match receipts to their invoices in Sage', 'Sage 50’s import can’t tie a receipt to an invoice, so money received arrives as a payment on account (SA) with its invoice numbers in Reference. Allocate it in Customers, Receipt.'],
+        ['Tick off the bank statement by payout', 'Stripe and GoCardless pay you in lump sums. With “Include each payout to the bank” switched on, each payout is one transfer to your bank account for the amount on the statement, as a journal pair (JD and JC). Card payments and direct debits need an account of their own on the Codes tab first.'],
         ['Leave the file as it is', 'Opening it in a spreadsheet and saving it again can change the dates and break it. The accounts money lands in (Codes, “Where money lands”) must be bank accounts in Sage 50.']];
 
     /* ═════════════ CODES ═════════════ */

@@ -10,6 +10,8 @@
 //   pilot-name  who the fee would be invoiced to (copy only)
 //   preset      a reason key to pick on load ('no_show' from the card's No-show button)
 //   notes-id    the textarea id (ToastService.highlightField for "Other - please specify")
+//   no-fee      (optional) true = no fee is ever offered or mentioned: a ground session (9 Dec 2026, an instructor booked with
+//               no aircraft) is diary only, nothing to pay (CONTRACT §2: no cancellation-fee no-show marking)
 // Staff see the staff-only reasons (Late cancellation, No-show). Someone who may claim
 // gets a "Charge the fee" switch — ON by default for the staff-only reasons, OFF for the
 // member-side ones; anyone else just sees that the club may charge a fee. Nothing here
@@ -21,7 +23,7 @@ function cancelReasonFields(CancellationFeesService) {
     var seq = 0;
     return {
         restrict: 'E',
-        scope: { clubId: '=', state: '=', pilotName: '=', preset: '=', notesId: '@' },
+        scope: { clubId: '=', state: '=', pilotName: '=', preset: '=', notesId: '@', noFee: '=?' },
         templateUrl: 'views/directives/cancel_reason_fields.html',
         controllerAs: 'crf',
         bindToController: true,
@@ -47,7 +49,7 @@ function cancelReasonFields(CancellationFeesService) {
                 crf.state.key = r.key;
                 crf.state.fee = parseFloat(r.fee) || 0;
                 crf.state.currency = crf.policy.currency;
-                crf.state.canClaim = !!crf.policy.can_claim;
+                crf.state.canClaim = !!crf.policy.can_claim && !crf.noFee;
                 crf.state.feeName = CancellationFeesService.feeName(r.key);
                 // staff-only reasons (no-show / late cancellation) are why the fee exists → on by default;
                 // an unwell / unavailable pilot is charged only when staff choose to
@@ -61,6 +63,11 @@ function cancelReasonFields(CancellationFeesService) {
                     crf.policy = policy;
                     crf.reasons = policy.reasons;
                     crf.anyFees = policy.reasons.some(function (r) { return parseFloat(r.fee) > 0; });
+                }
+                // no fee here (a ground session): the same reasons, none of them priced (copies: the policy is cached and shared)
+                if (crf.noFee) {
+                    crf.reasons = crf.reasons.map(function (r) { return angular.extend({}, r, { fee: 0 }); });
+                    crf.anyFees = false;
                 }
                 var want = (crf.state && crf.state.key) || crf.preset;
                 var hit = null;

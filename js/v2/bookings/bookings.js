@@ -53,7 +53,7 @@ app.factory('BookingsV2Data', BookingsV2Data);
 BookingsV2Data.$inject = ['$http', '$location', 'SchedulerV2Service'];
 function BookingsV2Data($http, $location, SchedulerV2Service) {
     // tables first (a var below the return is hoisted but never assigned)
-    var KIND_ICONS = { dual: 'fa-user-friends', solo: 'fa-user', hire: 'fa-key', trial: 'fa-star', maint: 'fa-wrench' };
+    var KIND_ICONS = { dual: 'fa-user-friends', solo: 'fa-user', hire: 'fa-key', trial: 'fa-star', maint: 'fa-wrench', ground: 'fa-chalkboard' };
     var WALL = 'YYYY-MM-DD HH:mm:ss';
     var service = {};
 
@@ -84,8 +84,24 @@ function BookingsV2Data($http, $location, SchedulerV2Service) {
     service.potentialSolo = function (b) { return !!b && !b.skill_test && SchedulerV2Service.potentialSolo(b.kind, service.hasInstructor(b)); };
     service.whatLabel = function (b) { return b && b.skill_test ? (b.skill_test.title || 'Skill test') : service.kindLabel(service.flownKind(b)); };
     service.whatIcon = function (b) { return b && b.skill_test ? 'fa-clipboard-check' : service.kindIcon(service.flownKind(b)); };
-    // the words in one line: "Dual lesson" + mid ("with Kate Ellis") + " · potential solo" on a potential solo
-    service.whatWords = function (b, mid) { return service.whatLabel(b) + (mid || '') + (service.potentialSolo(b) ? ' · potential solo' : ''); };
+    // the words in one line: "Dual lesson" + mid ("with Kate Ellis") + " · potential solo" on a potential solo; a ground session
+    // its own line (groundWords below), whatever `mid` says
+    service.whatWords = function (b, mid) { return service.isGround(b) ? service.groundWords(b) : service.whatLabel(b) + (mid || '') + (service.potentialSolo(b) ? ' · potential solo' : ''); };
+    // a ground session (owner, 9 Dec 2026: an instructor booked with no aircraft). Nobody named = no_student, or its pilot is its own
+    // instructor (CONTRACT §1). Its words (SchedulerV2Service.groundWords): "Ground session · <the member>" to the instructor,
+    // "Ground session · <its title>" with nobody named, "Ground session" to the member it is with (the instructor is beside it)
+    service.isGround = function (b) { return SchedulerV2Service.isGround(b); };
+    service.groundNobody = function (b) {
+        if (!service.isGround(b)) { return false; }
+        if (b.no_student === true || !(b.pilot && +b.pilot.id > 0)) { return true; }
+        return !!(b.instructor && +b.instructor.id > 0 && +b.pilot.id === +b.instructor.id);
+    };
+    service.groundTitle = function (b) { return String((b && (b.title || b.notes || b.description)) || '').replace(/\[BS:[^\]]*\]/g, '').trim(); };
+    service.groundWords = function (b) {
+        var nobody = service.groundNobody(b);
+        var name = !nobody && b.role === 'instructor' && b.pilot ? String(b.pilot.name || '') : '';
+        return SchedulerV2Service.groundWords(name, nobody ? service.groundTitle(b) : '');
+    };
     service.state = state;
     service.paxState = paxState;
     service.notFinal = notFinal;
@@ -265,6 +281,7 @@ function BookingCancelV2Controller($scope, $element, $timeout, $document, Cancel
     // "Lesson with Kate Ellis" / "Sam Carter with Alex Reynier" (instructor view) / "Self-fly hire"
     cx.withWho = function () {
         var b = cx.booking || {};
+        if (BookingsV2Data.isGround(b)) { return BookingsV2Data.groundWords(b) + (b.role !== 'instructor' && b.instructor ? ' with ' + b.instructor.name : ''); }   // 9 Dec 2026
         if (b.role === 'instructor') { return (b.pilot && b.pilot.name ? b.pilot.name : 'Student') + (b.instructor ? ' with ' + b.instructor.name : ''); }
         var mid = b.instructor ? ' with ' + b.instructor.name : '';   // a potential solo: "Dual lesson with Kate Ellis · potential solo" (29 Nov 2026)
         return b.lesson ? b.lesson.title + mid : BookingsV2Data.whatWords(b, mid);
@@ -620,12 +637,13 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
     function uniq(a) { var o = []; a.forEach(function (x) { if (o.indexOf(x) < 0) { o.push(x); } }); return o; }
 
     // card words
-    function title(b) { return b.lesson ? b.lesson.title : D.whatLabel(b); }
+    function title(b) { return D.isGround(b) ? D.groundWords(b) : (b.lesson ? b.lesson.title : D.whatLabel(b)); }   // a ground session: "Ground session · …" (9 Dec 2026)
     function subParts(b) {
         var p = [];
         // the kind's word, "Dual lesson" on a potential solo too (owner, 29 Nov 2026: flown dual first; the Potential solo pill beside
         // it is the lesson's marker); left out only where the pill alone says it (a potential solo with no instructor on it)
-        if (b.lesson && !(b.solo && !D.potentialSolo(b))) { p.push(D.whatLabel(b)); }
+        if (D.isGround(b)) { if (b.lesson) { p.push(b.lesson.title); } }
+        else if (b.lesson && !(b.solo && !D.potentialSolo(b))) { p.push(D.whatLabel(b)); }
         if (b.course) { p.push(b.course.title); }
         if (b.voucher_id > 0) { p.push('Voucher'); }
         if (vm.multiClub() && b.club_name) { p.push(b.club_name); }
@@ -633,6 +651,7 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
     }
     // who's on it from the viewer's side: the student (instructor view, grey icon) or the instructor (initials circle)
     function who(b) {
+        if (D.groundNobody(b)) { return { kind: 'ground', name: '' }; }   // a ground session with nobody named: its title says what it is
         if (b.role === 'instructor') { return { kind: 'member', name: (b.pilot && b.pilot.name) || 'Student', title: 'Student' }; }
         if (b.instructor) { return { kind: 'instructor', name: b.instructor.name, code: b.instructor.code, colour: b.instructor.colour, title: b.instructor.name + ' (instructor)' }; }
         if (b.skill_test) { return { kind: 'examiner', name: b.skill_test.examiner_name || 'The examiner', title: 'Examiner' }; }   // 29 Nov 2026 (skilltests)

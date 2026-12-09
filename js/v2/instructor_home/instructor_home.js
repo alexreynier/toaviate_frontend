@@ -97,7 +97,10 @@ function InsHomeV2Data(InsCore) {
         awaiting_club: { tone: 'pend', label: 'Awaiting club approval', ic: 'fa-hourglass-half' },
         debriefed: { tone: 'good', label: 'Debriefed', ic: 'fa-clipboard-check' },
         // booked in, but no record is due from you (C43, 10 Nov): never "Debriefed"
-        landed: { tone: 'good', label: 'Landed', ic: 'fa-plane-arrival' }
+        landed: { tone: 'good', label: 'Landed', ic: 'fa-plane-arrival' },
+        // a ground session (owner, 9 Dec 2026: an instructor booked with no aircraft): a quiet pill and NO action — nothing to
+        // brief, book out or debrief (CONTRACT §4: state 'ground')
+        ground: { tone: 'muted', label: 'No aircraft', ic: 'fa-chalkboard' }
     };
     /* the first thing to do is highlighted: the first lesson to debrief, else the first request, else the first to brief */
     var LEAD_ORDER = ['to_debrief', 'request', 'to_brief'];
@@ -113,7 +116,8 @@ function InsHomeV2Data(InsCore) {
         solo: { ic: 'fa-user', label: 'Potential solo', title: 'Potential solo' },
         hire: { ic: 'fa-key', label: 'Self-fly hire', title: 'Self-fly hire' },
         trial: { ic: 'fa-star', label: 'Trial lesson', title: 'Trial lesson' },
-        maint: { ic: 'fa-wrench', label: 'Maintenance', title: 'Maintenance' }
+        maint: { ic: 'fa-wrench', label: 'Maintenance', title: 'Maintenance' },
+        ground: { ic: 'fa-chalkboard', label: 'Ground session', title: 'Ground session' }   // 9 Dec 2026: no aircraft
     };
     var POTENTIAL = { ic: 'fa-user-friends', label: 'Dual lesson · potential solo', title: 'Dual lesson · potential solo' };
     var SOLO_AUTHORISED = { ic: 'fa-user', label: 'Supervised solo', title: 'Supervised solo' };
@@ -131,6 +135,13 @@ function InsHomeV2Data(InsCore) {
     function kindOf(k) { return KINDS[k] || KINDS.dual; }
     function stateOf(s) { return STATES[s] || STATES.to_brief; }
     function nameOf(b) { return (b.pilot && String(b.pilot.name || '').trim()) || 'No student named'; }
+    /* a ground session with nobody named (no_student, or its pilot is its own instructor — the viewer): its title stands in for
+       the student (9 Dec 2026) */
+    function groundNobody(b) {
+        if (!(b && (b.kind === 'ground' || b.ground === true))) { return false; }
+        return b.no_student === true || !(b.pilot && +b.pilot.id > 0) || +b.pilot.id === C.myId();
+    }
+    function groundTitle(b) { return String((b && (b.title || b.description || b.notes)) || '').replace(/\[BS:[^\]]*\]/g, '').trim(); }
 
     /* one chip of "Needs you" (the server's title and sub; our icon and verb) */
     function needOf(a) {
@@ -156,29 +167,31 @@ function InsHomeV2Data(InsCore) {
        authorised solo: solo_sent / authorised_by_me) → "Supervised solo"; a potential solo not sent → a dual lesson with
        "potential solo" beside it; anything else its kind */
     function flownOf(b) {
-        var sent = !!(b.authorised_by_me || b.solo_sent) && b.kind !== 'maint' && b.kind !== 'trial';
+        var sent = !!(b.authorised_by_me || b.solo_sent) && b.kind !== 'maint' && b.kind !== 'trial' && b.kind !== 'ground';
         if (sent) { return { kind: 'solo', k: SOLO_AUTHORISED }; }
         if (b.kind === 'solo') { return { kind: 'dual', k: POTENTIAL }; }
         return { kind: KINDS[b.kind] ? b.kind : 'dual', k: kindOf(b.kind) };
     }
     function lessonRow(b, clubName) {
-        var fk = flownOf(b), k = fk.k, who = nameOf(b), ac = b.aircraft ? C.ac(b.aircraft) : null;
+        var fk = flownOf(b), k = fk.k, nobody = groundNobody(b), who = nobody ? (groundTitle(b) || 'Nobody named') : nameOf(b), ac = b.aircraft ? C.ac(b.aircraft) : null;
         var r = {
             id: +b.booking_id, clubId: +b.club_id || 0, start: b.start, end: b.end, kind: fk.kind, k: k,
-            state: STATES[b.state] ? b.state : 'to_brief', pendingBy: b.pending_by || null, who: who, first: C.firstName(who), ac: ac && ac.reg ? ac : null,
+            state: fk.kind === 'ground' ? 'ground' : (STATES[b.state] ? b.state : 'to_brief'), pendingBy: b.pending_by || null, who: who, first: C.firstName(who), ac: ac && ac.reg ? ac : null,
+            ground: fk.kind === 'ground', nobody: nobody,
             acStyle: ac && ac.colour ? '--ac: ' + ac.colour : '', acTitle: ac ? ac.reg + (ac.type ? ' · ' + ac.type : '') : '',
             lessonId: b.lesson && b.lesson.id ? +b.lesson.id : 0,
             // the booking's lesson; a lesson not chosen yet shows its course
             lessonT: b.lesson && b.lesson.title ? b.lesson.title : (b.course && b.course.title ? b.course.title : ''),
             sheetId: +b.sheet_id || 0, outAt: b.out_at || null, landedAt: b.landed_at || null, mine: !!b.authorised_by_me,
             canApprove: !!b.can_approve,
+            canBookIn: !!b.can_book_in,   // the server's rule (the booking's own pilot or instructor), as My schedule
             range: hhmm(b.start) + '–' + hhmm(b.end), dur: C.len(C.minutesBetween(b.start, b.end)),
             club: clubName || '',
             // a solo sent on this lesson's book-in, still to be booked out as its own leg (29 Nov 2026, round 2; Models\SoloToRecord)
             srec: b.solo_to_record && b.solo_to_record.student ? b.solo_to_record : null
         };
         r.title = k.title + ' · ' + who;
-        r.aria = k.label + ' with ' + who + (r.ac ? ', ' + r.ac.reg : '') + ', ' + r.range;
+        r.aria = k.label + (r.ground ? ' · ' : ' with ') + who + (r.ac ? ', ' + r.ac.reg : '') + ', ' + r.range;
         return decorate(r);
     }
     /* the state's pill, facts and next action (again after Accept) */
@@ -196,7 +209,10 @@ function InsHomeV2Data(InsCore) {
         if (s === 'request') { r.facts.push({ ic: 'fa-info-circle', t: r.first + ' can’t fly until ' + (r.pendingBy === 'both' ? 'you or the club accept' : 'you accept') }); }
         if (s === 'awaiting_club') { r.facts.push({ ic: 'fa-info-circle', t: 'The club approves this one' }); }
         if (r.club) { r.facts.push({ ic: 'fa-map-marker-alt', t: r.club }); }   // today's lessons are at more than one of your clubs
-        r.act = s === 'to_debrief' ? 'debrief' : s === 'to_brief' ? 'brief' : s === 'briefed' ? 'open' : (s === 'request' && r.canApprove) ? 'answer' : '';
+        r.act = s === 'to_debrief' ? 'debrief' : s === 'to_brief' ? 'brief' : s === 'briefed' ? 'open' : (s === 'request' && r.canApprove) ? 'answer'
+            // a flight that is out: "Book in" at the end of its line (owner, 9 Dec 2026: an instructor saw "Flying" here and
+            // could not book in from this page). The pill stays; the button is My schedule's own ("Book in G-BNHJ").
+            : (s === 'flying' && r.canBookIn && r.sheetId) ? 'bookin' : '';
         // the solo still to record comes first: its book-out, then its book-in, which leads on to the debrief (round 2, 29 Nov 2026)
         if (r.srec) {
             r.st = { tone: 'warn', label: 'Solo to record', ic: 'fa-user-graduate' };
@@ -215,7 +231,8 @@ function InsHomeV2Data(InsCore) {
     function upRow(b) {
         var ac = b.aircraft ? C.ac(b.aircraft) : null;
         var fk = flownOf(b);   // a potential solo: the dual icon, "potential solo" said in the chip's words (29 Nov 2026)
-        return { id: +b.booking_id, kind: fk.kind, k: fk.k, when: C.fDay(b.start) + ' · ' + hhmm(b.start), sub: nameOf(b) + (ac && ac.reg ? ' · ' + ac.reg : '') + (fk.k === POTENTIAL ? ' · potential solo' : '') };
+        var nm = groundNobody(b) ? (groundTitle(b) || 'Nobody named') : nameOf(b);   // a ground session with nobody named: its title (9 Dec 2026)
+        return { id: +b.booking_id, kind: fk.kind, k: fk.k, when: C.fDay(b.start) + ' · ' + hhmm(b.start), sub: nm + (ac && ac.reg ? ' · ' + ac.reg : '') + (fk.k === POTENTIAL ? ' · potential solo' : '') };
     }
     /* the four groups with each tile's live line, tone and badge */
     function tilesOf(res) {
@@ -262,8 +279,8 @@ function InsHomeV2Data(InsCore) {
 
 /* ═════ the page ═════ */
 app.controller('InstructorHomeV2Controller', InstructorHomeV2Controller);
-InstructorHomeV2Controller.$inject = ['$scope', '$state', '$q', '$timeout', 'InsCore', 'InsHomeV2Data', 'InsScheduleV2Data', 'ToastService', 'DesignService', 'DesignRoutes', 'BriefFlowData'];
-function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHomeV2Data, InsScheduleV2Data, ToastService, DesignService, DesignRoutes, BriefFlowData) {
+InstructorHomeV2Controller.$inject = ['$scope', '$state', '$q', '$timeout', 'InsCore', 'InsHomeV2Data', 'InsScheduleV2Data', 'ToastService', 'DesignService', 'DesignRoutes', 'BriefFlowData', 'BookoutService', 'SwitchV2Data'];
+function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHomeV2Data, InsScheduleV2Data, ToastService, DesignService, DesignRoutes, BriefFlowData, BookoutService, SwitchV2Data) {
     var vm = this, C = InsCore, D = InsHomeV2Data;
     var QUIET = { confetti: false };
     var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -356,7 +373,10 @@ function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHo
     }
     function relead() {
         vm.leadId = D.leadOf(vm.rows);
-        vm.todayLine = vm.dayLabel + (vm.rows.length ? ' · ' + C.plural(vm.rows.length, 'lesson') + (vm.todayClub ? ' at ' + vm.todayClub : '') : '');
+        // "3 lessons · 1 ground session": a ground session (9 Dec 2026, no aircraft) is not a lesson flown
+        var nG = vm.rows.filter(function (r) { return r.ground; }).length, nL = vm.rows.length - nG;
+        var what = [nL ? C.plural(nL, 'lesson') : '', nG ? C.plural(nG, 'ground session') : ''].filter(Boolean).join(' · ');
+        vm.todayLine = vm.dayLabel + (vm.rows.length ? ' · ' + what + (vm.todayClub ? ' at ' + vm.todayClub : '') : '');
     }
 
     $scope.$on('$destroy', function () { gen++; });
@@ -382,6 +402,51 @@ function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHo
     /* a briefed lesson books out from its row too (29 Nov 2026, polish fix: it took Open brief › Go flying again); the book-out
        shows "From the brief" by itself (the booking is briefed) */
     vm.bookOut = function (r) { if (r && r.id && !vm.busy[r.id]) { go('dashboard.my_account.bookout_with_booking', { booking_id: r.id }); } };
+    /* a flight that is out books in from its row (9 Dec 2026): the book-in page of its sheet, in whichever design is on */
+    vm.bookIn = function (r) { if (r && r.sheetId && !vm.busy[r.id]) { go('dashboard.my_account.book_in', { id: r.sheetId }); } };
+
+    /* ── "Not flying G-…?" beside Book in (owner, 9 Dec 2026: the same pair as My Account's flying row) ──
+       The shared sheet <swa-not-flying>: take another aircraft, or cancel the book-out with a reason. What it may offer
+       (another aircraft to take, how many tower lines a cancel withdraws) is the sheet's own `switch` block on
+       plane_log_sheets/incomplete/{me}, which lists flights the viewer instructs too; read when the button is pressed.
+       If that read fails the sheet still opens, with cancelling only. */
+    vm.nf = null;        // the row whose sheet is open
+    vm.nfSw = null;      // its switch block {other_aircraft, airfield_lines}
+    vm.nfBusy = false;   // cancelling
+    vm.nfOpening = 0;    // the booking whose sheet is on its way
+    vm.notFlying = function (r) {
+        if (!r || !r.sheetId || vm.nfOpening || vm.busy[r.id]) { return; }
+        vm.nfOpening = r.id;
+        BookoutService.GetBookoutsToComplete(C.myId()).then(function (res) {
+            var list = (res && res.bookouts) || [], sw = null;
+            for (var i = 0; i < list.length; i++) { if (+list[i].id === r.sheetId) { sw = list[i]['switch'] || null; } }
+            return sw;
+        }, function () { return null; }).then(function (sw) {
+            vm.nfOpening = 0;
+            vm.nfSw = sw;
+            vm.nf = r;
+        });
+    };
+    vm.nfCanSwitch = function () { return !!(vm.nf && vm.nfSw && vm.nfSw.other_aircraft > 0); };
+    vm.nfLines = function () { return vm.nfSw && typeof vm.nfSw.airfield_lines === 'number' ? vm.nfSw.airfield_lines : undefined; };
+    vm.nfSub = function () { return vm.nf && vm.nf.outAt ? 'Booked out at ' + D.hhmm(vm.nf.outAt) : 'Booked out'; };
+    vm.nfClose = function () { if (!vm.nfBusy) { vm.nf = null; vm.nfSw = null; } };
+    vm.nfSwitch = function () { var r = vm.nf; vm.nf = null; vm.nfSw = null; if (r) { $state.go('dashboard.v2.switch_aircraft', { booking_id: r.id }); } };
+    vm.nfCancel = function (reason) {
+        var r = vm.nf;
+        if (!r || vm.nfBusy) { return; }
+        vm.nfBusy = true;
+        SwitchV2Data.CancelBookout(r.sheetId, reason).then(function (res) {
+            vm.nfBusy = false;
+            if (res && res.success) {
+                vm.nf = null; vm.nfSw = null;
+                ToastService.success('Book-out cancelled', (r.ac ? r.ac.reg : 'The aircraft') + ' is back to ready to book out.', { confetti: false });
+                refresh();
+            } else {
+                ToastService.error('Not cancelled', errText(res, 'The book-out could not be cancelled.'));
+            }
+        });
+    };
 
     /* ── a request on today's list (D6): Accept in place; Decline asks first (inline), then the row leaves ── */
     vm.accept = function (r) {

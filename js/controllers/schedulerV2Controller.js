@@ -11,9 +11,9 @@
 app.controller('SchedulerV2Controller', SchedulerV2Controller);
 
 SchedulerV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$uibModal', '$q', '$interval', '$timeout',
-    'SchedulerV2Service', 'WaitingRequestsService', 'BookingService', 'MemberService', 'ToastService'];
+    'SchedulerV2Service', 'WaitingRequestsService', 'BookingService', 'MemberService', 'ToastService', 'McRoles'];
 function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibModal, $q, $interval, $timeout,
-    SchedulerV2Service, WaitingRequestsService, BookingService, MemberService, ToastService) {
+    SchedulerV2Service, WaitingRequestsService, BookingService, MemberService, ToastService, McRoles) {
 
     var vm = this;
     var STATE = 'dashboard.scheduler_v2';
@@ -151,6 +151,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 }
                 // Re-allocate aircraft follows the server for the chosen club (its super admin, as ToAviate staff)
                 vm.isManager = isManagerAnywhere() || !!staffShown;
+                refreshOpsClubs();
                 // staff: the club's open requests; member: their own open ones (backend counts both)
                 if (typeof data.waiting_requests_open !== 'undefined') { vm.waitingBadge = parseInt(data.waiting_requests_open, 10) || 0; }
                 return data;
@@ -380,8 +381,11 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 return $q.reject({ ok: false });
             }
             var original = data.booking;
-            var evnt = buildLegacyPayload(original, change, kind);
-            if (!evnt.plane_id) {
+            // a ground session (9 Dec 2026: an instructor booked with no aircraft) moves along its instructor's row or onto
+            // another instructor's: no aircraft key at all, `ground: true` + its club (groundPayload)
+            var ground = isGroundBooking(booking, original);
+            var evnt = ground ? groundPayload(original, change) : buildLegacyPayload(original, change, kind);
+            if (!ground && !evnt.plane_id) {
                 // never PUT an empty aircraft id — the backend answers "not assigned to aircraft ID ."
                 ToastService.error('Cannot change booking', 'The aircraft for this booking could not be worked out — reload the page and try again.');
                 return $q.reject({ ok: false });
@@ -469,6 +473,35 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         // Rental items (23 Nov 2026): this page can ask. A rental item that is not left at the new time comes back as a
         // conflict that names it; "Move it without them" re-sends with rental_items_ack (never dropped silently).
         evnt.rental_items_strict = true;
+        return evnt;                                       // updateBooking adds person_editing
+    }
+
+    // ── a ground session (owner, 9 Dec 2026: an instructor booked with NO aircraft; Bookings::is_ground, CONTRACT §3) ──
+    // The day read says kind 'ground' (and ground: true); the legacy edit shape has no aircraft for it (plane null).
+    function isGroundBooking(booking, legacy) {
+        return SchedulerV2Service.isGround(booking) || !!(legacy && legacy.ground === true);
+    }
+    // The drop on the legacy edit shape, as a ground edit: NO aircraft key (plane_id / resourceId / resourceIds / plane), none
+    // of what a ground session cannot have (waiting list, rental items, passengers, voucher, maintenance, solo), `ground: true`
+    // and its club. A drop onto another instructor's row moves it to them; with nobody named (its pilot is its own instructor)
+    // the pilot follows, so it stays "nobody named" (the library never offers an aircraft row: refused there, 1.4.0).
+    function groundPayload(legacy, change) {
+        var booking = change.booking || {};
+        var evnt = angular.extend({}, legacy);
+        ['_start', '_end', '_id', 'source', '_allDay', 'allDay', 'className', 'plane', 'title', 'editable', 'resourceIds', 'resourceId',
+            'plane_id', 'color', 'opacity', 'passengers', 'rental_items', 'free_seats', 'voucher_id', 'maintenance_flight', 'solo',
+            'waiting_list', 'changed_to_waiting_list', 'tuition_required'].forEach(function (k) { delete evnt[k]; });
+        var curIns = parseInt((legacy.instructor && legacy.instructor.id) || booking.instructor_id || 0, 10) || 0;
+        var newIns = parseInt(change.instructor_id, 10);
+        var ins = (!isNaN(newIns) && newIns > 0) ? newIns : curIns;
+        var nobody = booking.no_student === true || (curIns > 0 && parseInt(legacy.user_id, 10) === curIns);
+        evnt.ground = true;
+        evnt.club_id = parseInt(legacy.club_id || booking.club_id, 10) || 0;
+        evnt.start = SchedulerV2Service.toLegacyDateTime(change.start);
+        evnt.end = SchedulerV2Service.toLegacyDateTime(change.end);
+        evnt.instructor_id = String(ins);
+        evnt.instructor = ins > 0 ? { id: ins } : '';
+        if (nobody && ins > 0) { evnt.user_id = ins; }
         return evnt;                                       // updateBooking adds person_editing
     }
 
@@ -676,6 +709,8 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 });
             } else if (res.action === 'refetch') {
                 vm.refetch();
+            } else if (res.action === 'plan_change') {
+                vm.planChange(res.booking || {});
             }
         }, function () {});
     };
@@ -755,6 +790,39 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
             }).result.then(function (r) { if (r && r.changed) { vm.refetch(); } }, function (r) { if (r && r.changed) { vm.refetch(); } });
         });
     };
+
+    // Book maintenance (owner, 9 Dec 2026): for the clubs where the viewer holds the Ops area (Ops staff, admins, super admins,
+    // ToAviate staff: McRoles, the server's answer); the club is chosen the way Re-allocate chooses it (the scheduler's club filter
+    // when it is one of them, else the default club, else the first). The shared dialog (js/v2/mc_fleet/mc_fleet_plan.js) asks
+    // for the aircraft; the scheduler refetches after a save. The booking card's "Change" opens it on that maintenance.
+    vm.opsClubs = [];
+    var opsAsked = '';
+    function refreshOpsClubs() {
+        var ids = (vm.clubs || []).map(function (c) { return parseInt(c.id, 10); }).filter(function (id) { return id > 0; });
+        var key = ids.join(',');
+        if (key === opsAsked) { return; }
+        opsAsked = key;
+        $q.all(ids.map(function (id) { return McRoles.load(id).then(function () { return McRoles.can('ops', id) ? id : 0; }, function () { return 0; }); }))
+            .then(function (list) { if (!page_left && opsAsked === key) { vm.opsClubs = list.filter(function (id) { return id > 0; }); } });
+    }
+    function planClub() {
+        var mine = vm.opsClubs.map(function (id) { return { id: id }; });
+        if (!mine.length) { return 0; }
+        var pick = (vm.clubFilter && vm.opsClubs.indexOf(vm.clubFilter) > -1) ? vm.clubFilter : defaultClubId(mine);
+        return vm.opsClubs.indexOf(parseInt(pick, 10)) > -1 ? parseInt(pick, 10) : vm.opsClubs[0];
+    }
+    vm.plan = null;
+    vm.openPlan = function () {
+        var club = planClub();
+        if (!club) { ToastService.warning('Ops staff and admins only', 'Booking maintenance is for the club’s Ops staff, admins and super admins.'); return; }
+        vm.plan = { club: club, plane: null, fixed: false, day: vm.date };
+    };
+    vm.planChange = function (b) {
+        var m = (b && b.maintenance) || {};
+        vm.plan = { club: parseInt(b.club_id, 10), plane: parseInt(m.plane_id || (b.aircraft && b.aircraft.id), 10), fixed: true,
+            item: { booking_id: b.id, from: m.from || b.start, until: m.until || b.end, what: m.what, notes: m.notes, whole_days: m.whole_days } };
+    };
+    vm.planSaved = function () { vm.plan = null; vm.refetch(); };
 
     function openStaffPanel(clubs, slot, opts) {
         opts = opts || {};

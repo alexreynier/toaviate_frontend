@@ -52,7 +52,8 @@ function InsScheduleV2Data($q, InsCore, BookingService) {
     var C = InsCore;
     var KINDS = {
         dual: { ic: 'fa-user-friends', label: 'Dual lesson' }, solo: { ic: 'fa-user', label: 'Potential solo' }, hire: { ic: 'fa-key', label: 'Self-fly hire' },   // a booking only MIGHT be a solo (29 Nov 2026)
-        trial: { ic: 'fa-star', label: 'Trial lesson' }, maint: { ic: 'fa-wrench', label: 'Maintenance' }
+        trial: { ic: 'fa-star', label: 'Trial lesson' }, maint: { ic: 'fa-wrench', label: 'Maintenance' },
+        ground: { ic: 'fa-chalkboard', label: 'Ground session' }   // 9 Dec 2026: an instructor booked with no aircraft
     };
     var DOW_KEY = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     var MAX_TIMES = 3;
@@ -150,14 +151,18 @@ function InsScheduleV2Data($q, InsCore, BookingService) {
     }
     function normBooking(b) {
         var f = b.flight || {}, start = wall(b.start), end = wall(b.end);
+        // a ground session (9 Dec 2026): no aircraft; nobody named = no_student, or its pilot is its own instructor (the viewer)
+        var ground = b.kind === 'ground' || b.ground === true;
+        var nobody = ground && (b.no_student === true || !(b.pilot && +b.pilot.id > 0) || +b.pilot.id === C.myId());
         return {
+            ground: ground, nobody: nobody, title: ground ? String(b.title || b.notes || '').replace(/\[BS:[^\]]*\]/g, '').trim() : '',
             key: 'b' + b.id, src: 'booking', id: +b.id, club_id: +b.club_id || 0, club_name: b.club_name || '',
             start: start, end: end, day: start.slice(0, 10), mins: +b.minutes || C.minutesBetween(start, end),
             kind: KINDS[b.kind] ? b.kind : 'dual', status: b.status === 'pending' ? 'pending' : 'confirmed', pending_by: b.pending_by || null,
             can_approve: !!b.can_approve, waiting: +b.waiting_list || 0, waiting_pos: +b.waiting_position || 0,
             lesson: b.lesson && b.lesson.title ? b.lesson : null, course: b.course && b.course.title ? b.course : null,
             voucher: b.voucher && (b.voucher.code || b.voucher.id) ? b.voucher : null,
-            pilot: pilot(b.pilot), ac: ac(b.aircraft), notes: b.notes || '', passengers: b.passengers || [], rental: b.rental_items || [],
+            pilot: nobody ? null : pilot(b.pilot), ac: ac(b.aircraft), notes: b.notes || '', passengers: b.passengers || [], rental: b.rental_items || [],
             booked_by: b.booked_by || null, created_at: wall(b.created_at),
             briefed: !!b.briefed, debriefed: !!b.debriefed, complete: !!b.complete,
             flight: { sheet_id: +f.sheet_id || 0, out: !!f.booked_out, in: !!f.booked_in, out_at: wall(f.out_at), landed_at: wall(f.landed_at), record: f.record || null },
@@ -421,7 +426,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
     function released(r) { return r.src === 'offer'; }
     function isAsk(r) { return isReq(r) || isBack(r); }
     function liveTimes(r) { return r.offer ? r.offer.times.filter(function (t) { return !t.gone; }) : []; }
-    function who(r) { return r.pilot && r.pilot.name ? r.pilot.name : 'No pilot'; }
+    function who(r) { return r.pilot && r.pilot.name ? r.pilot.name : (r.nobody ? (r.title || 'Nobody named') : 'No pilot'); }   // a ground session with nobody named: its title
     function first(r) { return C.firstName(who(r)); }
     /* only flight.record 'to_file' means a record is due from you (and so in your Debriefs list). alex-3e's one rule (10 Nov):
        to_file | filed | not_landed | not_required | not_needed | other_instructor, null only when there's no flight sheet */
@@ -481,7 +486,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         if (acScore(r.ac, q) > 0) { return true; }
         if (r.pilot && nameScore(r.pilot.name, q) > 0) { return true; }
         var list = M.toks(q);
-        return list.length > 0 && list.every(function (t) { return t.length >= 3 && wordHit((r.lesson ? r.lesson.title : '') + ' ' + D.kindLabel(r.kind) + ' ' + D.kindLabel(flownKind(r)) + ' ' + (r.voucher ? r.voucher.code || '' : ''), t); });
+        return list.length > 0 && list.every(function (t) { return t.length >= 3 && wordHit((r.lesson ? r.lesson.title : '') + ' ' + D.kindLabel(r.kind) + ' ' + D.kindLabel(flownKind(r)) + ' ' + (r.voucher ? r.voucher.code || '' : '') + ' ' + (r.title || ''), t); });
     }
     function filtering() { var S = vm.S; return !!(S.pickT || (S.q || '').trim() || S.kind !== 'all'); }
 
@@ -492,6 +497,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         var st = {}, sk = [], ac = {}, ak = [];
         L.forEach(function (r) {
             if (r.pilot) { var k = pilotKey(r); if (!st[k]) { st[k] = { key: k, name: r.pilot.name, n: 0, next: null }; sk.push(k); } st[k].n++; if (!st[k].next && r.end > now) { st[k].next = r; } }
+            if (!r.ac.reg) { return; }   // a ground session has no aircraft (9 Dec 2026)
             if (!ac[r.ac.reg]) { ac[r.ac.reg] = { a: r.ac, n: 0, next: null, club: r.club_name }; ak.push(r.ac.reg); }
             ac[r.ac.reg].n++; if (!ac[r.ac.reg].next && r.end > now) { ac[r.ac.reg].next = r; }
         });
@@ -586,14 +592,15 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         var asksAll = L.filter(isAsk);
         if (next) {
             var m = C.minutesBetween(now, next.start);
-            T.next = { v: whenShort(next.start) + (m < 24 * 60 ? ' · in ' + C.len(m) : ''), s: who(next) + ' · ' + next.ac.reg + ' · ' + (next.lesson ? next.lesson.title : D.kindLabel(flownKind(next))) };
+            T.next = { v: whenShort(next.start) + (m < 24 * 60 ? ' · in ' + C.len(m) : ''), s: [who(next), next.ac.reg, next.lesson ? next.lesson.title : D.kindLabel(flownKind(next))].filter(Boolean).join(' · ') };
         }
         if (asksAll.length) {
             var oldest = asksAll.map(function (r) { return isBack(r) ? r.offer.replied_at : r.created_at; }).filter(Boolean).sort()[0];
             T.attn = { v: asksAll.length, s: (asksAll.length === 1 ? 'student is' : 'students are') + ' waiting for your yes or no' + (oldest ? ' — the oldest asked ' + asked(oldest) : ''), go: 'Answer ' + (asksAll.length === 1 ? 'it' : 'them') };
         }
         var tm = todayLive.reduce(function (s, r) { return s + r.mins; }, 0), deb = todayLive.filter(toFile).length;
-        T.today = { v: C.plural(todayLive.length, 'flight'), s: todayLive.length ? D.hhmm(todayLive[0].start) + '–' + D.hhmm(todayLive[todayLive.length - 1].end) + ' · ' + C.len(tm) + ' booked' + (deb ? ' · ' + C.plural(deb, 'debrief') + ' to file' : '') : 'Nothing booked with you today' };
+        var tg = todayLive.filter(function (r) { return r.ground; }).length;   // a ground session (9 Dec 2026) is not a flight
+        T.today = { v: tg && tg === todayLive.length ? C.plural(tg, 'ground session') : C.plural(todayLive.length - tg, 'flight') + (tg ? ' · ' + C.plural(tg, 'ground session') : ''), s: todayLive.length ? D.hhmm(todayLive[0].start) + '–' + D.hhmm(todayLive[todayLive.length - 1].end) + ' · ' + C.len(tm) + ' booked' + (deb ? ' · ' + C.plural(deb, 'debrief') + ' to file' : '') : 'Nothing booked with you today' };
         var month = live.filter(function (r) { return r.start >= now || r.day === today; }), ppl = {};
         month.forEach(function (r) { if (r.pilot) { ppl[pilotKey(r)] = 1; } });
         T.month = { v: month.length, s: 'bookings with ' + C.plural(Object.keys(ppl).length, 'person', 'people') + ' · ' + C.len(month.reduce(function (s, r) { return s + r.mins; }, 0)) + ' booked (not flight time)' };
@@ -602,10 +609,10 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         /* chips */
         var base = L.filter(searchHit), n = { all: base.length, confirm: base.filter(isAsk).length };
         // "Dual" counts the potential solos too: they are flown dual first (owner, 29 Nov 2026); "Potential solo" is their marker
-        ['dual', 'solo', 'trial'].forEach(function (k) { n[k] = base.filter(function (r) { return kindIs(r, k); }).length; });
+        ['dual', 'solo', 'trial', 'ground'].forEach(function (k) { n[k] = base.filter(function (r) { return kindIs(r, k); }).length; });
         var chips = [{ k: 'all', t: 'All', n: n.all }];
         if (n.confirm) { chips.push({ k: 'confirm', t: 'To confirm', n: n.confirm, attn: true }); }
-        [['dual', 'Dual'], ['solo', 'Potential solo'], ['trial', 'Trial lessons']].forEach(function (k) {   /* the kind's word (29 Nov 2026, round 2) */ if (n[k[0]]) { chips.push({ k: k[0], t: k[1], n: n[k[0]], ic: D.kindIcon(k[0]) }); } });
+        [['dual', 'Dual'], ['solo', 'Potential solo'], ['trial', 'Trial lessons'], ['ground', 'Ground sessions']].forEach(function (k) {   /* the kind's word (29 Nov 2026, round 2) */ if (n[k[0]]) { chips.push({ k: k[0], t: k[1], n: n[k[0]], ic: D.kindIcon(k[0]) }); } });
         V.chips = chips;
         V.found = (S.pickT || (S.q && S.q.trim())) ? { n: C.plural(base.length, 'booking'), how: S.pickT === 'st' ? 'with' : S.pickT === 'ac' ? 'in' : 'matching',
             what: S.pickT ? (S.pickT === 'st' ? (base[0] && base[0].pilot ? base[0].pilot.name : '') : S.pickK) : '“' + S.q.trim() + '”', typed: !S.pickT } : null;
@@ -702,13 +709,13 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
         var st = status(r), pend = r.status === 'pending' || r.waiting > 0, acts = [];
         if (isAsk(r)) {
             acts.push({ k: 'decline', cls: 'ta-btn--danger', ic: 'fa-times', t: 'Decline' });
-            acts.push({ k: 'suggest', cls: '', ic: 'fa-exchange-alt', t: isBack(r) ? 'Suggest other times' : 'Suggest a time' });
+            if (!r.ground) { acts.push({ k: 'suggest', cls: '', ic: 'fa-exchange-alt', t: isBack(r) ? 'Suggest other times' : 'Suggest a time' }); }
             if (!isBack(r)) { acts.push({ k: 'approve', cls: 'ta-btn--good', ic: 'fa-check', t: 'Confirm' }); }
         } else if (isOpenOffer(r)) {
             if (r.can_revise) { acts.push({ k: 'suggest', cls: '', ic: 'fa-pen', t: 'Change times' }); }
         } else if (toFile(r) && r.flight.sheet_id) {
             acts.push({ k: 'debrief', cls: 'ta-btn--primary', ic: 'fa-clipboard-check', t: 'File the debrief' });
-        } else if (o.next && r.can_book_out) {
+        } else if (o.next && r.can_book_out && !r.ground) {
             acts.push({ k: 'bookout', cls: 'ta-btn--good', ic: 'fa-plane-departure', t: 'Book out', reg: r.ac.reg });
         }
         var tags = [], fk = flownKind(r);
@@ -721,7 +728,7 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
             r: r, st: st, acts: acts, tags: tags, solo: soloMark, kind: fk, day: o.day ? C.fDay(r.start) : '',
             kic: D.kindIcon(fk), klabel: D.kindLabel(fk) + (soloMark ? ' · potential solo' : ''), time: D.hhmm(r.start), endT: D.hhmm(r.end), len: C.len(r.mins), who: who(r), nm: first(r),
             what: D.kindLabel(fk) + (r.lesson ? ' · ' + r.lesson.title : '') + (r.voucher ? ' · ' : ''), vch: r.voucher ? (r.voucher.code || '#' + r.voucher.id) : '',
-            acTitle: r.ac.reg + (r.ac.model ? ' · ' + r.ac.model : ''), askedAt: r.created_at ? asked(r.created_at) : '',
+            acTitle: r.ground ? 'No aircraft: a ground session' : r.ac.reg + (r.ac.model ? ' · ' + r.ac.model : ''), askedAt: r.created_at ? asked(r.created_at) : '', ground: !!r.ground, nobody: !!r.nobody,
             cls: 'msc-bk--' + fk + (pend ? ' msc-bk--pend' : '') + (released(r) ? ' msc-bk--moved' : '') + (r.complete ? ' msc-bk--done' : '') + (r.justNow ? ' msc-bk--hi' : ''),
             acts3: acts.length === 3, ask: isReq(r), offer: released(r) ? offerVm(r) : null, det: detailVm(r),
             // how to reach the student, shown without opening the row (final fix 15): only when there is a person (a voucher
@@ -745,8 +752,10 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
     function detailVm(r) {
         var facts = [], today = vm.today();
         facts.push({ k: 'When', v: C.fDayLong(r.start), s: ' · ' + range(r) + ' · ' + C.len(r.mins) });
-        facts.push({ k: 'Aircraft', v: r.ac.reg, s: r.ac.model ? ' · ' + r.ac.model : '' });
-        facts.push({ k: r.pilot && r.pilot.student ? 'Student' : 'Pilot', v: r.pilot && r.pilot.name ? r.pilot.name : 'None' });   // how to reach them: the <ta-contact> block above (final fix 15)
+        if (r.ground) { facts.push({ k: 'Aircraft', v: 'None', s: ' · a ground session' }); }   // 9 Dec 2026
+        else { facts.push({ k: 'Aircraft', v: r.ac.reg, s: r.ac.model ? ' · ' + r.ac.model : '' }); }
+        if (r.nobody) { facts.push({ k: 'Title', v: r.title || 'No title', s: ' · nobody named' }); }
+        else { facts.push({ k: r.ground ? 'Member' : (r.pilot && r.pilot.student ? 'Student' : 'Pilot'), v: r.pilot && r.pilot.name ? r.pilot.name : 'None' }); }   // how to reach them: the <ta-contact> block above (final fix 15)
         if (r.course) { facts.push({ k: 'Course', v: r.course.title }); }
         if (r.lesson) { facts.push({ k: 'Lesson', v: r.lesson.title, s: r.solo_source === 'lesson' ? ' · solo lesson' : r.solo ? ' · flagged as a potential solo' : '' }); }
         if (r.voucher) { facts.push({ k: 'Paid with', v: 'Voucher ' + (r.voucher.code || ('#' + r.voucher.id)), s: ' · trial lesson' }); }
@@ -757,12 +766,12 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
             var by = r.booked_by ? (+r.booked_by.id === C.myId() ? 'you' : r.booked_by.name) : '';
             facts.push({ k: 'Booked', v: C.fDate(r.created_at), s: by ? ' · by ' + by : '' });
         }
-        if (r.lesson && !r.complete && r.briefed !== null) { facts.push({ k: 'Brief', v: r.briefed ? 'Given' : 'Not given yet' }); }
+        if (r.lesson && !r.complete && r.briefed !== null && !r.ground) { facts.push({ k: 'Brief', v: r.briefed ? 'Given' : 'Not given yet' }); }
         var right = [];
         if (isAsk(r)) {
             right.push({ k: 'decline', cls: 'ta-btn--danger', ic: 'fa-times', t: 'Decline' });
             right.push({ k: 'suggest', cls: '', ic: 'fa-exchange-alt', t: isBack(r) ? 'Suggest other times' : 'Suggest a time' });
-            if (!isBack(r)) { right.push({ k: 'approve', cls: 'ta-btn--good', ic: 'fa-check', t: 'Confirm ' + first(r) }); }
+            if (!isBack(r)) { right.push({ k: 'approve', cls: 'ta-btn--good', ic: 'fa-check', t: 'Confirm ' + (r.nobody ? 'it' : first(r)) }); }
         } else if (isOpenOffer(r)) {
             if (r.can_withdraw) { right.push({ k: 'decline', cls: 'ta-btn--danger', ic: 'fa-times', t: 'Close the request' }); }
             if (r.can_revise) { right.push({ k: 'suggest', cls: '', ic: 'fa-pen', t: 'Change times' }); }
@@ -770,12 +779,12 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
             right.push({ k: 'debrief', cls: 'ta-btn--primary', ic: 'fa-clipboard-check', t: 'File the debrief' });
         } else if (flying(r) && r.can_book_in && r.flight.sheet_id) {
             right.push({ k: 'bookin', cls: 'ta-btn--good', ic: 'fa-plane-arrival', t: 'Book in ' + r.ac.reg });
-        } else if (r.day === today && !r.complete && !flying(r) && r.can_book_out && r.status === 'confirmed') {
+        } else if (r.day === today && !r.complete && !flying(r) && r.can_book_out && r.status === 'confirmed' && !r.ground) {
             right.push({ k: 'bookout', cls: 'ta-btn--good', ic: 'fa-plane-departure', t: 'Book out ' + r.ac.reg });
         }
         return {
             facts: facts, right: right,
-            records: !!(r.pilot && r.pilot.student && r.pilot.id), brief: !!(r.lesson && r.lesson.id && !r.complete && r.briefed === false && !isAsk(r)),
+            records: !!(r.pilot && r.pilot.student && r.pilot.id), brief: !!(r.lesson && r.lesson.id && !r.complete && r.briefed === false && !isAsk(r) && !r.ground),
             askNote: isReq(r), openNote: isOpenOffer(r), clubNote: r.status === 'pending' && !r.can_approve && r.src === 'booking' && !r.waiting,
             fileNote: toFile(r), flyNote: flying(r)
         };

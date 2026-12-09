@@ -1,7 +1,7 @@
  app.controller('InvitationsSignupController', InvitationsSignupController);
 
-    InvitationsSignupController.$inject = ['UserService', 'MemberService', 'GoCardService', '$http', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$cookies', '$log', 'ToastService', 'PaymentService', 'EnvConfig', 'SignupDraftService', 'SignupPreviewService', 'PasswordPolicyService', 'AuthenticationService'];
-    function InvitationsSignupController(UserService, MemberService, GoCardService, $http, $rootScope, $location, $scope, $state, $stateParams, $cookies, $log, ToastService, PaymentService, EnvConfig, SignupDraftService, SignupPreviewService, PasswordPolicyService, AuthenticationService, LogbookSignupService) {
+    InvitationsSignupController.$inject = ['UserService', 'MemberService', 'GoCardService', '$http', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$cookies', '$log', 'ToastService', 'PaymentService', 'EnvConfig', 'SignupDraftService', 'SignupPreviewService', 'PasswordPolicyService', 'AuthenticationService', 'LogbookSignupService', '$timeout'];
+    function InvitationsSignupController(UserService, MemberService, GoCardService, $http, $rootScope, $location, $scope, $state, $stateParams, $cookies, $log, ToastService, PaymentService, EnvConfig, SignupDraftService, SignupPreviewService, PasswordPolicyService, AuthenticationService, LogbookSignupService, $timeout) {
         	
         	var vm = this;
 
@@ -86,7 +86,35 @@
         	// (we never store the password, so after a refresh the user is
         	// sent back to re-enter it — everything else is restored).
         	// Steps 5-6 run AFTER the account exists — never bounce those.
+        	// Has the payment step been finished (in this visit, or before it)?
+        	function paymentFinished() {
+        		return !!$scope.invPaymentDone || ['direct_debit', 'stripe', 'skipped'].indexOf($scope.invPaymentResult) > -1;
+        	}
+        	// Once the account exists, the earlier steps can change nothing: what is typed there is never
+        	// saved again (9 Dec 2026: people pressed Back to "Your details" to fix a mistyped mobile number,
+        	// retyped it, and the account silently kept the old one). Send them to the step that still does
+        	// something: the payment choice while that is unfinished, the code step after it.
+        	function guardAfterAccount(stateName) {
+        		if (!$scope.account_created || isPreview) { return false; }
+        		var early = (stateName === 'invitations.introduction' || stateName === 'invitations.your_details' || stateName === 'invitations.next_of_kin');
+        		var done = paymentFinished();
+        		if (!early && !(done && (stateName === 'invitations.your_club' || stateName === 'invitations.tnc'))) { return false; }
+        		if (done) {
+        			if (!$scope.verified_mobile) {
+        				ToastService.success('Your Account Is Already Created', 'Your details are saved. To correct your mobile number, use "Wrong number?" on this step.');
+        			}
+        			$scope.invStep = 6;
+        			$state.go('invitations.verified', { token: $stateParams.token }, { location: 'replace' });
+        		} else {
+        			ToastService.success('Your Account Is Already Created', 'Your details are saved - only the payment step is left.');
+        			$scope.invStep = 4;
+        			$state.go('invitations.your_club', { token: $stateParams.token }, { location: 'replace' });
+        		}
+        		return true;
+        	}
+
         	function guardStep(stateName) {
+        		if (guardAfterAccount(stateName)) { return; }
         		if (stateName !== 'invitations.next_of_kin' && stateName !== 'invitations.your_club' && stateName !== 'invitations.tnc') { return; }
         		if ($scope.account_created) { return; }   // resumed: the account exists, no password needed
         		if (!$scope.formData.password) {
@@ -1348,7 +1376,27 @@ vm.selected_phone;
 		    			// account exists but payment never finished — straight to the
 		    			// payment step when this browser is logged in as that account,
 		    			// otherwise ask for a login (the login gate brings them back).
-		    			if (data.signup_status === 'completed') {
+		    			if (data.signup_status === 'completed' && Number(data.phone_to_confirm) === 1 && Number(data.user_id) > 0 && loggedInUserId() === Number(data.user_id)) {
+		    				// Back / reload / a return to the link with the mobile number still unconfirmed
+		    				// (owner, 9 Dec 2026): this used to say "You've already signed up" and the code
+		    				// step was gone for good. Signed in as that account → straight back to the code
+		    				// step (nothing is texted by arriving; the number can be corrected there).
+		    				$scope.signup_uid = Number(data.user_id);
+		    				$scope.account_created = true;
+		    				$scope.invResumed = true;
+		    				$scope.invPaymentDone = true;
+		    				$scope.invCodeResume = true;
+		    				clearPaymentGate();
+		    				var providerReturn = $location.search().redirect_flow_id || $location.search().setup_intent || $location.search().stripe_success;
+		    				if (providerReturn) {
+		    					// a provider return replayed from the browser's history: the payment is done already
+		    					if ($scope.invPaymentResult === 'failed') { $scope.invPaymentResult = null; $scope.invPaymentError = ''; }
+		    					if ($scope.pendingSetupIntent) { $scope.pendingSetupIntent = null; $scope.invPaymentResult = 'stripe'; }   // the card was confirmed the first time
+		    				} else {
+		    					$scope.invStep = 6;
+		    					$state.go('invitations.verified', { token: $stateParams.token }, { location: 'replace' });
+		    				}
+		    			} else if (data.signup_status === 'completed') {
 		    				$scope.invAlreadyDone = true;
 		    				clearPaymentGate();
 		    			} else if (data.signup_status === 'pending' && Number(data.bs_merge) === 1 && Number(data.user_id) > 0) {
@@ -1400,7 +1448,8 @@ vm.selected_phone;
 		    				if (draft.selected_phone) { vm.selected_phone = draft.selected_phone; }
 		    				// Dates come back from JSON as ISO strings — revive for the date input.
 		    				if (typeof $scope.formData.dob === 'string') { $scope.formData.dob = new Date($scope.formData.dob); }
-		    				if (draft.formData.dob || draft.formData.phone_number || (draft.formData.nok && draft.formData.nok.first_name)) {
+		    				// (not once the account exists: those steps are behind them, and the notice sat on top of the one that matters)
+		    				if (!$scope.account_created && (draft.formData.dob || draft.formData.phone_number || (draft.formData.nok && draft.formData.nok.first_name))) {
 		    					ToastService.success('Progress Restored', 'Welcome back — we saved what you had entered so far.');
 		    				}
 		    			}
@@ -1464,6 +1513,8 @@ vm.selected_phone;
 		    			$scope.invPaymentResult = 'direct_debit';
 		    			$cookies.remove("gcl_session");
 		    			clearPaymentGate();
+		    		} else if ($scope.invPaymentDone) {
+		    			$scope.invPaymentResult = null;   // replayed from history: the mandate was saved the first time
 		    		} else {
 		    			$scope.invPaymentResult = 'failed';
 		    			$scope.invPaymentError = (data && data.message) || "The Direct Debit could not be completed.";
@@ -2203,6 +2254,7 @@ vm.selected_phone;
 		    	if(isPreview){
 		    		ToastService.success('Preview', 'Verification SMS simulated.');
 		    		$scope.codeSent = true;
+		    		pnSet('');
 		    		$state.go('invitations.verified');
 		    		return;
 		    	}
@@ -2215,6 +2267,7 @@ vm.selected_phone;
 		    		if(data && data.success){
 		    			$scope.codeSent = true;
 		    			$scope.checkedcode = 0;
+		    			pnSet(data.phone_number);
 		    			$state.go("invitations.verified");
 		    		} else {
 		    			ToastService.error('Code Not Sent', (data && data.message) || "We couldn't text you the code just now. Please try again in a moment.");
@@ -2232,17 +2285,165 @@ vm.selected_phone;
 		    	var user_id = inviteeUid();
 		    	if (!user_id) { return; }
 		    	$scope.resendBusy = true;
-		    	MemberService.ResendPhoneCode(user_id).then(function (data) {
+		    	MemberService.ResendPhoneCode(user_id, $stateParams.token).then(function (data) {
 		    		$scope.resendBusy = false;
 		    		if (data && data.success) {
 		    			$scope.codeSent = true;
-		    			$scope.checkedcode = 0;
-		    			$scope.codeError = '';
-		    			$scope.formcode = [];
-		    			for (var i = 0; i < 6; i++) { var el = document.getElementById('index' + i); if (el) { el.value = ''; } }
-		    			ToastService.success('Code Sent', (data.message) || 'A new code is on its way to your phone.');
+		    			pnSet(data.phone_number);
+		    			clearCodeBoxes();
+		    			ToastService.success('Code Sent', $scope.pn.shown ? ('A new code is on its way to ' + $scope.pn.shown + '.') : ((data.message) || 'A new code is on its way to your phone.'));
 		    		} else {
 		    			ToastService.error('Not Sent', (data && data.message) || "We couldn't send a new code just now.");
+		    		}
+		    	});
+		    };
+
+		    function clearCodeBoxes(){
+		    	$scope.checkedcode = 0;
+		    	$scope.codeError = '';
+		    	$scope.formcode = [];
+		    	for (var i = 0; i < 6; i++) { var el = document.getElementById('index' + i); if (el) { el.value = ''; } }
+		    }
+
+
+		    // ── Which number, and correcting a mistyped one (owner, 9 Dec 2026) ──
+		    // The account is created with the number typed on "Your details" BEFORE
+		    // this step, and the code screen neither said where the text went nor
+		    // let anyone fix a typo: a wrong digit was a dead end. $scope.pn holds
+		    // the number as the server has it (never only what this browser typed)
+		    // and the small "change it" form. The server allows a change only
+		    // while the number is unconfirmed, and texts a fresh code to the new one.
+		    $scope.pn = { number: '', shown: '', loaded: false, canChange: true, editing: false, prefix: null, national: '', error: '', busy: false, justChanged: false };
+
+		    // "+447700900123" → the country row it starts with (longest prefix wins: "+1242" before "+1")
+		    function pnSplit(e164){
+		    	var n = String(e164 || ''), best = null, i, c;
+		    	if (n.charAt(0) !== '+' || /[^+\d]/.test(n)) { return null; }   // masked, or not international: nothing to split
+		    	for (i = 0; i < vm.countries.length; i++) {
+		    		c = vm.countries[i];
+		    		if (c.CountryCode && n.indexOf(c.CountryCode) === 0 && (!best || c.CountryCode.length > best.CountryCode.length)) { best = c; }
+		    	}
+		    	if (best && best.CountryCode === '+44') {   // several rows share +44: the United Kingdom's, not the Isle of Man's
+		    		for (i = 0; i < vm.countries.length; i++) { if (vm.countries[i].CountryCodeISO === 'GB') { best = vm.countries[i]; break; } }
+		    	}
+		    	return best ? { country: best, national: n.substring(best.CountryCode.length) } : null;
+		    }
+
+		    // "+447700900123" → "+44 7700 900123" (UK mobiles); otherwise the country code, a space, the rest
+		    function pnPretty(e164){
+		    	var parts = pnSplit(e164);
+		    	if (!parts) { return String(e164 || ''); }
+		    	var rest = parts.national;
+		    	if (parts.country.CountryCode === '+44' && rest.length === 10) { rest = rest.substring(0, 4) + ' ' + rest.substring(4); }
+		    	return parts.country.CountryCode + ' ' + rest;
+		    }
+
+		    // what this browser typed on "Your details" (only a stand-in until the server answers)
+		    function pnTyped(){
+		    	if (!$scope.formData || !$scope.formData.phone_number) { return ''; }
+		    	return e164Phone(vm.selected_phone && vm.selected_phone.CountryCode, $scope.formData.phone_number);
+		    }
+
+		    function pnSet(number){
+		    	var n = String(number || '').trim() || $scope.pn.number || pnTyped();
+		    	$scope.pn.number = n;
+		    	$scope.pn.shown = pnPretty(n);
+		    }
+
+		    var pnLoading = false;
+		    function loadInvitedPhone(){
+		    	if (isPreview) { $scope.pn.loaded = true; pnSet(''); return; }
+		    	var user_id = inviteeUid();
+		    	if (!user_id || pnLoading || $scope.pn.loaded) { return; }
+		    	pnLoading = true;
+		    	MemberService.GetInvitedPhone(user_id, $stateParams.token).then(function (data) {
+		    		pnLoading = false;
+		    		if (data && data.success) {
+		    			$scope.pn.loaded = true;
+		    			$scope.pn.canChange = data.can_change !== false;
+		    			$scope.pn.number = '';
+		    			pnSet(data.phone_number);
+		    		} else {
+		    			pnSet('');   // an older server, or no proof: show what was typed here, if anything
+		    		}
+		    	});
+		    }
+		    $scope.$on('$stateChangeSuccess', function (event, toState) {
+		    	if (toState.name === 'invitations.direct_debit' || toState.name === 'invitations.verified') { loadInvitedPhone(); }
+		    });
+		    $scope.$watch(function () { return inviteeUid(); }, function (uid) {
+		    	if (uid && ($state.current.name === 'invitations.direct_debit' || $state.current.name === 'invitations.verified')) { loadInvitedPhone(); }
+		    });
+
+		    $scope.pnEdit = function(){
+		    	var parts = pnSplit($scope.pn.number);
+		    	$scope.pn.prefix = parts ? parts.country : (vm.selected_phone || null);
+		    	$scope.pn.national = parts ? parts.national : '';
+		    	$scope.pn.error = '';
+		    	$scope.pn.justChanged = false;
+		    	$scope.pn.editing = true;
+		    	$timeout(function () { var el = document.getElementById('field-inv-new-phone'); if (el) { el.focus(); el.select(); } }, 60);
+		    };
+		    // From the payment-result page: straight to the code step with the form open, nothing texted yet.
+		    $scope.pnEditFirst = function(){
+		    	$scope.invStep = 6;
+		    	$state.go('invitations.verified').then(function () { $scope.pnEdit(); });
+		    };
+		    // Enter in the number field saves (and must never submit the wizard's own form around it); Esc backs out.
+		    $scope.pnKey = function(e){
+		    	if (e.keyCode === 13) { e.preventDefault(); e.stopPropagation(); $scope.pnSave(); }
+		    	else if (e.keyCode === 27 && !$scope.pn.busy) { e.preventDefault(); $scope.pnCancel(); }
+		    };
+		    $scope.pnCancel = function(){
+		    	$scope.pn.editing = false;
+		    	$scope.pn.error = '';
+		    };
+		    $scope.pnSave = function(){
+		    	if ($scope.pn.busy) { return; }
+		    	var national = String($scope.pn.national || '').trim();
+		    	if (!$scope.pn.prefix || !$scope.pn.prefix.CountryCode) { $scope.pn.error = 'Please choose the country prefix.'; return; }
+		    	if (national.replace(/\D/g, '').length < 6) { $scope.pn.error = 'Please enter your mobile number.'; return; }
+		    	var number = e164Phone($scope.pn.prefix.CountryCode, national);
+		    	$scope.pn.error = '';
+		    	if (isPreview) {
+		    		$scope.pn.number = ''; pnSet(number);
+		    		$scope.pn.editing = false; $scope.pn.justChanged = true; $scope.codeSent = true;
+		    		clearCodeBoxes();
+		    		ToastService.success('Preview', 'Number changed and code sent (simulated).');
+		    		return;
+		    	}
+		    	var user_id = inviteeUid();
+		    	if (!user_id) { $scope.pn.error = "We couldn't find your new account - please reload the page from your invitation link."; return; }
+		    	$scope.pn.busy = true;
+		    	MemberService.ChangeInvitedPhone(user_id, $stateParams.token, number).then(function (data) {
+		    		$scope.pn.busy = false;
+		    		if (data && data.success) {
+		    			$scope.pn.number = '';
+		    			pnSet(data.phone_number || number);
+		    			$scope.pn.editing = false;
+		    			// keep "Your details" in step, in case the wizard is walked again in this visit
+		    			if ($scope.formData) { $scope.formData.phone_number = national; vm.selected_phone = $scope.pn.prefix; }
+		    			if (data.changed === false) {
+		    				ToastService.success('Number Unchanged', 'That is the number we already have' + ($scope.codeSent ? '.' : ': tap "Send me the code" when you are ready.'));
+		    				return;
+		    			}
+		    			$scope.pn.justChanged = true;
+		    			clearCodeBoxes();
+		    			if (data.sent === false) {
+		    				$scope.codeSent = false;
+		    				ToastService.warning('Number Saved', 'We saved ' + $scope.pn.shown + ' but could not text it just now. Tap "Send me the code" in a moment.');
+		    			} else {
+		    				$scope.codeSent = true;
+		    				ToastService.success('Code Sent', 'We have texted a new code to ' + $scope.pn.shown + '.');
+		    			}
+		    			$timeout(function () { var el = document.getElementById('index0'); if (el) { el.focus(); } }, 80);
+		    		} else {
+		    			// said in the form itself; the write guard's generic "Not saved" toast stays quiet
+		    			ToastService.handledInline();
+		    			var msg = data && data.message;
+		    			if (msg && typeof msg === 'object') { msg = msg.message; }
+		    			if (data && data.error === 'ALREADY_VERIFIED') { $scope.pn.canChange = false; $scope.pn.editing = false; ToastService.warning('Already Confirmed', msg || 'This mobile number is already confirmed.'); return; }
+		    			$scope.pn.error = (typeof msg === 'string' && msg) ? msg : "We couldn't save the new number just now. Please try again.";
 		    		}
 		    	});
 		    };

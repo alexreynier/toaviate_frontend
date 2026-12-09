@@ -171,6 +171,7 @@
             var sd = vm.new_booking && vm.new_booking.start_date, ed = vm.new_booking && vm.new_booking.end_date;
             $scope.clear_booking();
             if(sd){ vm.new_booking.start_date = sd; vm.new_booking.end_date = ed || sd; }
+            if(vm.bkf_ground){ vm.booking_self = false; vm.bkf_ground_err = {}; vm.bkf_ground_refusal = ''; if(vm.bkf_ground_fixed_ins()){ bkf_ground_fix_instructor(); } }   // a ground session stays one (9 Dec 2026)
             bkf_rent_clear();                               // the rental items chosen so far go with the rest
             vm.bkf_touched = false;
             vm.bkf_confirm_discard = false;
@@ -371,7 +372,7 @@
             return [a.instructor, a.manager, a.super_admin].some(function(list){ return angular.isArray(list) && list.indexOf(club) > -1; });
         };
         vm.bkf_solo_visible = function(){
-            return !!(vm.is_v2 && vm.new_booking && !vm.new_booking.maintenance_flight && vm.bkf_is_staff());
+            return !!(vm.is_v2 && vm.new_booking && !vm.new_booking.maintenance_flight && !vm.bkf_ground && vm.bkf_is_staff());
         };
         vm.bkf_solo_on = function(){ return !!(vm.new_booking && parseInt(vm.new_booking.solo, 10) === 1); };
         vm.bkf_solo_from_lesson = function(){
@@ -496,6 +497,7 @@
         vm.bkf_show_booking_for = function(){
             // ToAviate staff at a club they do not belong to book for its members only: no "Myself" choice there
             if(vm.bkf_staff_view_at(vm.bkf_who_club())){ return false; }
+            if(vm.bkf_ground){ return false; }               // a ground session: the member is optional, never "Myself" (9 Dec 2026)
             return !!(vm.bkf_can_book_others() && vm.show_self_option && !(vm.is_restricted_member && vm.action != 'edit'));
         };
         // "Another member" needs staff rights at the booking's club (the aircraft's once chosen)
@@ -852,7 +854,7 @@
         function bkf_load_instructors(club, from, to){
             var seq = ++bkf_ins_seq;
             // v1's rule (show_all = edit || booking for someone else), and club staff always see every row annotated
-            var show_all = (vm.is_edit_show_all || !vm.booking_self || vm.bkf_is_staff_at(club)) ? 1 : 0;
+            var show_all = (vm.is_edit_show_all || !vm.booking_self || vm.bkf_is_staff_at(club) || vm.bkf_ground) ? 1 : 0;   // a ground session: every instructor, annotated
             vm.bkf_ins_loading = true;
             BookingService.GetClubInstructors(vm.user.id, club, from, to, show_all, (vm.action == 'edit' && vm.new_booking.id) ? vm.new_booking.id : 0)
             .then(function(data){
@@ -988,6 +990,222 @@
             $scope.$watch(bkf_ins_planes_key, function(){ bkf_sync_instructor_planes(); });
             $scope.$watchCollection('vm.planes', function(){ bkf_build_clubs(); bkf_refresh_views(); });
             $scope.$watchCollection('vm.courses', function(){ bkf_refresh_views(); });
+        }
+
+        // ── Ground session (owner, 9 Dec 2026: "the ability for an instructor to be booked WITHOUT an aircraft allocation - for
+        // instance, booked for groundschool"). v2 panel only; contract: scratchpad ground/CONTRACT.md §2–§5. ──
+        // The What card starts with "With an aircraft" | "No aircraft: ground session" for a viewer who may book one at the Who
+        // club: an instructor there (booking THEMSELVES as the instructor), or its Ops staff / admins / super admins, or ToAviate
+        // staff. The server is the judge: its refusal (FORBIDDEN ground_not_allowed, VALIDATION_ERROR + field) is said in the
+        // panel. Ground chosen: no aircraft, solo, rental items, passengers or voucher (the cards hide them, the body never
+        // carries them); the instructor is required (an instructor who is not Ops / admin staff of the club: themselves, fixed);
+        // the member is optional ("Nobody named") and then the title (the booking's description) is required; course / lesson
+        // stay optional. Diary only: nothing is charged. An edit of a ground session opens in ground mode; "With an aircraft"
+        // on it asks for the aircraft and saves an ordinary booking; "No aircraft" on an ordinary booking sends ground: true.
+        vm.bkf_ground = false;
+        vm.bkf_ground_err = {};              // field → the server's sentence (description | user_id | instructor_id | club_id)
+        vm.bkf_ground_refusal = '';          // ground_not_allowed / ground_not_possible / ground_no_*: the server's sentence, under the choice
+        var bkf_ground_kept = null;          // what "No aircraft" set aside, given back by "With an aircraft": { plane, self, explicit }
+        var bkf_ground_saved_nobody = false; // an edit of a ground session with nobody named (its pilot is its own instructor)
+        function bkf_in(list, club){ return angular.isArray(list) && list.map(String).indexOf(String(club)) > -1; }
+        // Ops staff, admins, super admins of the club (access.mc_areas, else the manager / super-admin arrays), ToAviate staff
+        function bkf_ground_staff_at(club){
+            club = parseInt(club, 10);
+            if(!(club > 0) || !vm.user || !vm.user.access){ return false; }
+            if(vm.bkf_staff_view_at(club) || ($rootScope.isToAviateStaff && $rootScope.isToAviateStaff())){ return true; }
+            var a = vm.user.access, areas = (a.mc_areas && a.mc_areas[String(club)]) || [];
+            if(angular.isArray(areas) && (areas.indexOf('ops') > -1 || areas.indexOf('admin') > -1 || areas.indexOf('super_admin') > -1)){ return true; }
+            return bkf_in(a.manager, club) || bkf_in(a.super_admin, club);
+        }
+        function bkf_ground_instructor_at(club){
+            var a = vm.user && vm.user.access;
+            return !!(parseInt(club, 10) > 0 && a && bkf_in(a.instructor, club));
+        }
+        vm.bkf_ground_offered = function(){
+            if(!vm.is_v2 || !vm.new_booking || (vm.is_restricted_member && vm.action != 'edit')){ return false; }
+            if(vm.bkf_ground){ return true; }                      // chosen (or an edit of one): the choice stays in view
+            if(vm.bkf_wrq || vm.bkf_wrq_loading){ return false; } // booked from the waiting list: a flight was asked for
+            var nb = vm.new_booking;
+            if(parseInt(nb.voucher_id, 10) > 0 || +nb.maintenance_flight === 1 || nb.maintenance_flight === true){ return false; }   // never a ground session
+            var club = vm.bkf_who_club();
+            return bkf_ground_staff_at(club) || bkf_ground_instructor_at(club);
+        };
+        // an instructor who is not Ops / admin staff of the club books THEMSELVES as the ground session's instructor
+        vm.bkf_ground_fixed_ins = function(){ return !!(vm.bkf_ground && !bkf_ground_staff_at(vm.bkf_who_club())); };
+        // the Instructor field: the picker, or the "you" stub (a ground session's fixed instructor, or the aircraft rule)
+        vm.bkf_ins_picker = function(){ return vm.bkf_ground ? !vm.bkf_ground_fixed_ins() : !vm.bkf_auto_instructor(); };
+        vm.bkf_ins_stub = function(){ return vm.bkf_ground ? vm.bkf_ground_fixed_ins() : vm.bkf_auto_instructor(); };
+        function bkf_ground_member_id(){
+            var u = vm.new_booking && vm.new_booking.user;
+            return (u && typeof u === 'object') ? (parseInt(u.user_id || u.id, 10) || 0) : 0;
+        }
+        function bkf_ground_instructor_id(){
+            if(vm.bkf_ground_fixed_ins()){ return parseInt(vm.user.id, 10) || 0; }
+            var i = vm.new_booking && vm.new_booking.instructor;
+            return (i && typeof i === 'object') ? (parseInt(i.id || i.user_id, 10) || 0) : 0;
+        }
+        // nobody named: no member picked, or the member picked is the instructor themselves (CONTRACT §1)
+        vm.bkf_ground_nobody = function(){
+            if(!vm.bkf_ground){ return false; }
+            var m = bkf_ground_member_id();
+            return !(m > 0) || m === bkf_ground_instructor_id();
+        };
+        function bkf_ground_fix_instructor(){
+            var me = parseInt(vm.user.id, 10);
+            var cur = vm.new_booking.instructor;
+            if(cur && (parseInt(cur.id, 10) === me || parseInt(cur.user_id, 10) === me)){ return; }
+            vm.new_booking.instructor = (vm.instructors || []).find(function(i){ return parseInt(i.id, 10) === me || parseInt(i.user_id, 10) === me; })
+                || { id: me, user_id: me, first_name: vm.user.first_name, last_name: vm.user.last_name };
+        }
+        vm.bkf_set_ground = function(on){
+            on = !!on;
+            if(on === vm.bkf_ground || !vm.new_booking || (on && !vm.bkf_ground_offered())){ return; }
+            var nb = vm.new_booking;
+            vm.bkf_ground_refusal = ''; vm.bkf_ground_err = {};
+            bkf_clear_marks();
+            if(on){
+                var club = (nb.plane && parseInt(nb.plane.club_id, 10)) || 0;
+                bkf_ground_kept = { plane: nb.plane || null, self: vm.booking_self, explicit: vm.bkf_self_explicit, solo: nb.solo };
+                if(club > 0 && vm.action != 'edit'){ vm.bkf_set_club(club); }   // the aircraft's club stays the booking's club
+                nb.plane = undefined;
+                nb.solo = 0;
+                vm.bkf_ground = true;
+                vm.booking_self = false;                       // the member picker (optional); "Booking for" is not asked
+                if(vm.bkf_ground_fixed_ins()){ bkf_ground_fix_instructor(); }
+                bkf_load_members();
+                bkf_sync_who(true);                            // the club's every instructor (Ops staff pick one: the list was the bookable ones)
+            } else {
+                vm.bkf_ground = false;
+                var k = bkf_ground_kept; bkf_ground_kept = null;
+                if(k){ vm.booking_self = k.self; vm.bkf_self_explicit = k.explicit; nb.solo = k.solo; }
+                if(k && k.plane && !nb.plane){ nb.plane = k.plane; $scope.getPlaneInstructors(); }
+                // an edit of a ground session given an aircraft: the member stays; nobody named → pick the member
+                if(!k && bkf_ground_saved_nobody){ nb.user = undefined; }
+                $scope.check_plane_availability();
+            }
+            vm.bkf_touched = true;
+        };
+        // the edit shape of a ground session (no aircraft, an instructor; never maintenance or a voucher): ground mode
+        function bkf_ground_from_edit(b){
+            var pid = parseInt((b.plane && b.plane.id) || 0, 10) || 0;
+            var ins = parseInt((b.instructor && b.instructor.id) || b.instructor_id || 0, 10) || 0;
+            var ground = b.ground === true || b.kind === 'ground' || (!(pid > 0) && ins > 0 && +b.maintenance_flight !== 1 && !(parseInt(b.voucher_id, 10) > 0));
+            var nobody = b.no_student === true || parseInt(b.user_id, 10) === ins;
+            // the edit shape's own ground / no_student keys are read here, never sent back (a PUT carrying `ground: true` is a ground PUT)
+            delete vm.new_booking.ground; delete vm.new_booking.no_student;
+            if(!ground){ return; }
+            vm.bkf_ground = true;
+            vm.booking_self = false;
+            bkf_ground_saved_nobody = nobody;
+            vm.new_booking.plane = undefined;
+            if(bkf_ground_saved_nobody){ vm.new_booking.user = undefined; }
+        }
+        // the panel's own checks before a ground session is sent (the server checks them again)
+        function bkf_ground_invalid(){
+            bkf_clear_marks();
+            var nb = vm.new_booking || {}, title = String(nb.description || '').trim();
+            var checks = [
+                { ok: nb.start_time, id: 'field-start-time', label: 'Start time' },
+                { ok: nb.end_time, id: 'field-end-time', label: 'End time' },
+                { ok: bkf_ground_instructor_id() > 0, id: vm.bkf_ground_fixed_ins() ? 'field-instructor-auto' : 'field-instructor', label: 'Instructor' },
+                { ok: !vm.bkf_ground_nobody() || !!title || !!vm.bkf_import_tags, id: 'field-title', label: 'Title', sub: 'With nobody named, give the ground session a title (for example "Air law exam").' },
+                { ok: title.length <= 200, id: 'field-title', label: 'Title', sub: 'The title can be up to 200 characters.' }
+            ];
+            for(var j = 0; j < checks.length; j++){
+                if(!checks[j].ok){
+                    bkf_mark_field(checks[j].id);
+                    ToastService.error('Missing: ' + checks[j].label, checks[j].sub || 'Please fill in the highlighted field before saving.');
+                    return checks[j].label;
+                }
+            }
+            return null;
+        }
+        // CONTRACT §2: POST bookings (and §3: PUT bookings/{id}) for a ground session — no aircraft key, nothing a ground
+        // session cannot have; user_id = the member, or the instructor when nobody is named
+        function bkf_ground_body(){
+            var nb = vm.new_booking, club = vm.bkf_who_club(), ins = bkf_ground_instructor_id(), member = bkf_ground_member_id();
+            vm.club_id = club;
+            var body = {
+                ground: true,
+                club_id: club,
+                instructor_id: ins,
+                instructor: { id: ins },
+                user_id: (member > 0 && member !== ins) ? member : ins,
+                description: String(nb.description || '').trim(),
+                start: nb.start_datetime,
+                end: nb.end_datetime,
+                course_id: (nb.tuition_required && parseInt(nb.tuition_required.id, 10) > 0) ? parseInt(nb.tuition_required.id, 10) : 0,
+                lesson_id: nb.lesson_id,
+                lesson: nb.lesson,
+                booked_by: vm.user.id,
+                booked_by_admin_instructor: 1      // an instructor's / the office's own booking: never waits for approval (the server keeps it for staff only)
+            };
+            bkf_lesson_payload(body);
+            // the overrides pressed in the conflict popup ride along (an instructor clash, the member's overlapping booking)
+            ['override', 'admin_override', 'override_overbooking', 'instructor_override', 'force_override'].forEach(function(k){ if(nb[k]){ body[k] = nb[k]; } });
+            return body;
+        }
+        // the edit's PUT: the same body on the booking, its BookedScheduler reference put back on the notes
+        function bkf_ground_put_body(){
+            var body = bkf_ground_body();
+            delete body.booked_by; delete body.booked_by_admin_instructor;   // a create's keys: who made it is not changed by an edit
+            body.id = vm.new_booking.id;
+            body.edit_booking = 1;                 // check_before_changing_event → back to the scheduler on success
+            if(vm.bkf_import_tags){ body.description = (body.description + ' ' + vm.bkf_import_tags).trim(); }
+            return body;
+        }
+        // a refusal of a ground session, said in the panel: a field's sentence under that field (VALIDATION_ERROR + field),
+        // ground_not_allowed / ground_not_possible / ground_no_* under the choice. True when it was one.
+        var BKF_GROUND_FIELD_IDS = { description: 'field-title', user_id: 'field-member', instructor_id: 'field-instructor', club_id: 'field-who-club', start: 'field-start-time', end: 'field-end-time' };
+        function bkf_ground_refused(data, ground, title){
+            if(!vm.is_v2 || !data || data.success){ return false; }
+            var msg = bkf_msg(data.message, ''), reason = String(data.reason || '');
+            if(ground && data.error === 'VALIDATION_ERROR' && BKF_GROUND_FIELD_IDS[data.field] && !/^ground_no_/.test(reason)){
+                vm.bkf_ground_err = {};
+                vm.bkf_ground_err[data.field] = msg || 'Check this field.';
+                var id = BKF_GROUND_FIELD_IDS[data.field];
+                if(data.field === 'instructor_id' && vm.bkf_ground_fixed_ins()){ id = 'field-instructor-auto'; }
+                if(!document.getElementById(id)){ id = data.field === 'club_id' ? 'card-who' : 'field-ground'; }
+                bkf_mark_field(id);
+                ToastService.handledInline();
+                ToastService.error(title, vm.bkf_ground_err[data.field]);
+                return true;
+            }
+            if(reason === 'ground_not_allowed' || reason === 'ground_not_possible' || /^ground_no_/.test(reason)){
+                vm.bkf_ground_refusal = msg || 'This booking cannot be a ground session.';
+                bkf_mark_field('field-ground');
+                ToastService.handledInline();
+                ToastService.error(title, vm.bkf_ground_refusal);
+                return true;
+            }
+            // a ground session with nobody named given an aircraft without naming a member (today's instructor_is_the_pilot):
+            // the member is what is missing
+            if(!ground && bkf_ground_saved_nobody && reason === 'instructor_is_the_pilot'){
+                bkf_mark_field('field-member');
+                ToastService.handledInline();
+                ToastService.error(title, msg || 'Choose the member it is with, or take the instructor off for their own flying.');
+                return true;
+            }
+            return false;
+        }
+        function bkf_clear_marks(){
+            var prev = document.querySelectorAll('.bkf .bkf-field.field-error, .bkf .bkf-card.field-error');
+            for(var i = 0; i < prev.length; i++){ prev[i].classList.remove('field-error'); }
+        }
+        function bkf_mark_field(id){
+            bkf_clear_marks();
+            var el = id ? document.getElementById(id) : null;
+            if(el){ el.classList.add('field-error'); if(el.scrollIntoView){ el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
+        }
+        if(vm.is_v2){
+            // what the server said about a field goes when that field changes
+            $scope.$watch(function(){
+                var nb = vm.new_booking || {};
+                return [String(nb.description || ''), bkf_ground_member_id(), bkf_ground_instructor_id(), vm.bkf_who_club()].join('|');
+            }, function(nv, ov){ if(nv !== ov){ vm.bkf_ground_err = {}; } });
+            // a ground session's fixed instructor stays the person booking it (Clear, a club change, the club list landing)
+            $scope.$watch(function(){ return vm.bkf_ground_fixed_ins() ? bkf_ground_instructor_id() + '|' + ((vm.new_booking && vm.new_booking.instructor && vm.new_booking.instructor.id) || 0) : ''; },
+                function(v){ if(v){ bkf_ground_fix_instructor(); } });
         }
 
         // ── Edit window helper: mirrors backend is_within_edit_window logic ──
@@ -1348,6 +1566,7 @@
                                 if(vm.new_booking.instructor && vm.new_booking.instructor.id == vm.user_id){
                                     vm.booking_self = false;
                                 }
+                                if(vm.is_v2){ bkf_ground_from_edit(data.booking); }   // a ground session (no aircraft) opens in ground mode (9 Dec 2026)
 
 
                                  //this will require breaking up quite a bit... but to access the parent one...
@@ -1823,7 +2042,7 @@
                 ////console.log("PLANE", vm.new_booking.plane);
 
                 for(var i = 0; i<vm.planes.length; i++){
-                    if(vm.planes[i].id == vm.new_booking.plane.id){
+                    if(vm.new_booking.plane && vm.planes[i].id == vm.new_booking.plane.id){
                         reset_chosen = 0;
                         vm.new_booking.plane = vm.planes[i];
                         //chosen is still available WOOOO
@@ -2529,6 +2748,13 @@
 
         generate_datetimes();
 
+        // v2 panel (9 Dec 2026): an aircraft booking says what is missing — a ground session given an aircraft has none chosen yet,
+        // and nobody named has no member (the form only ever went quiet, and a missing member threw)
+        if(vm.is_v2 && !vm.bkf_ground){
+            if(!vm.new_booking.plane){ bkf_mark_field('field-aircraft'); ToastService.error('Missing: Aircraft', 'Please fill in the highlighted field before saving.'); return false; }
+            if(!vm.booking_self && !vm.new_booking.user){ bkf_mark_field('field-member'); ToastService.error('Missing: Member', 'Please fill in the highlighted field before saving.'); return false; }
+        }
+
         if(valid){
 
                 // //console.log("VALID SUBMISSION");
@@ -2584,6 +2810,13 @@
                 // //console.log("START", booking.start);
                 // //console.log("END", booking.end);
 
+                // a ground session (9 Dec 2026): CONTRACT §3's PUT — no aircraft key, ground: true + its club
+                if(vm.is_v2 && vm.bkf_ground){
+                    if(bkf_ground_invalid()){ return false; }
+                    check_before_changing_event(bkf_ground_put_body());
+                    return;
+                }
+                delete booking.ground; delete booking.no_student;   // an aircraft PUT (a ground session given an aircraft, 9 Dec 2026)
                 ////console.log("PLANE", vm.new_booking.plane);
                 booking.resourceId = vm.new_booking.plane.id;
 
@@ -2866,8 +3099,12 @@
         
         // console.log("here");
 
+        // a ground session's PUT (v2, 9 Dec 2026) names no aircraft at all
+        var bkf_ground_put = !!(vm.is_v2 && event.ground === true);
         //this covers the change of plane for the booking...
-        if(event.resourceId && event.resourceId !== ""){
+        if(bkf_ground_put){
+            // (no plane_id / resourceId: CONTRACT §3)
+        } else if(event.resourceId && event.resourceId !== ""){
             evnt.plane_id = event.resourceId;
         } else if(event.resourceIds && event.resourceIds.length > 0){
             for(var i=0;i<event.resourceIds.length;i++){
@@ -2902,6 +3139,7 @@
         // Rental items (23 Nov 2026): the v2 panel can ask (a rental item that is not left then is a conflict that names
         // it, with "Save without it"); the classic pages cannot, and are answered as before
         if(vm.is_v2){ evnt.rental_items_strict = true; }
+        if(bkf_ground_put){ delete evnt.update_rental_items; delete evnt.rental_items_strict; delete evnt.rental_items; delete evnt.plane_id; delete evnt.resourceId; }
 
         // //console.log("EVENT CHANGE", evnt);
 
@@ -3020,6 +3258,8 @@
 
 
             } else {
+                // a ground session refused (9 Dec 2026), or an ordinary booking that cannot become one: said in the panel
+                if(vm.is_v2 && bkf_ground_refused(data, bkf_ground_put, 'Changes not saved')){ return data; }
                 if(vm.is_v2 && data.error === 'DOUBLE_BOOKING_NOT_ALLOWED'){
                     bkf_double_booking_toast(data);
                     return;
@@ -4244,7 +4484,7 @@
                         // Check that .user is a proper member object (has first_name);
                         // the API may return .user as a string name or number.
                         var hasValidUser = vm.new_booking.user && typeof vm.new_booking.user === 'object' && vm.new_booking.user.first_name;
-                        if(!hasValidUser && vm.new_booking.user_id){
+                        if(!hasValidUser && vm.new_booking.user_id && !(vm.is_v2 && vm.bkf_ground && bkf_ground_saved_nobody)){
 
                             // First try matching from the active members we already loaded
                             var uid = vm.new_booking.user_id;
@@ -5395,6 +5635,7 @@
     // ── Field validation helper ──
     // Returns the first missing field name, highlights + scrolls to it, or null if all ok
     function validateBookingFields() {
+        if(vm.is_v2 && vm.bkf_ground){ return bkf_ground_invalid(); }   // a ground session (9 Dec 2026): no aircraft, the member optional
         // Clear previous error markers
         var prev = document.querySelectorAll('.make_booking_table tr.field-error, .bkf-field.field-error');
         for (var i = 0; i < prev.length; i++) { prev[i].classList.remove('field-error'); }
@@ -5489,6 +5730,10 @@
 
 
 
+                // a ground session (9 Dec 2026): CONTRACT §2's body, nothing of the aircraft path below
+                var bkf_ground_now = !!(vm.is_v2 && vm.bkf_ground);
+                if(bkf_ground_now){ booking = bkf_ground_body(); }
+                if(!bkf_ground_now){
                 booking.override = (vm.new_booking.override) ? vm.new_booking.override : 0;
 
                 if(vm.booking_self){
@@ -5536,6 +5781,7 @@
                 bkf_currency_payload(booking);   // v2 only: currency_ack (E18)
 
                 booking.maintenance_flight = vm.new_booking.maintenance_flight;
+                }
                 // //console.log("UUID ",booking.user_id);
 
                 // return false;
@@ -5543,7 +5789,7 @@
                 // //console.log("new booking obj to be sent... ",booking);
 
                 // the v2 success toast names the aircraft — clear_booking() empties vm.new_booking before it shows
-                var bkf_reg = vm.new_booking.plane ? (vm.new_booking.plane.registration || vm.new_booking.plane.title || '') : '';
+                var bkf_reg = bkf_ground_now ? 'Ground session' : (vm.new_booking.plane ? (vm.new_booking.plane.registration || vm.new_booking.plane.title || '') : '');
                 //make booking call with new_booking as items to send! :D wooohoooooooo :P
                 BookingService.Create(vm.user.id, booking)
                 .then(function(data){
@@ -5604,6 +5850,8 @@
                         $state.go('dashboard.add_booking');
                     } else {
 
+                        // a ground session refused (9 Dec 2026): the server's sentence under its field / the choice
+                        if(vm.is_v2 && bkf_ground_refused(data, bkf_ground_now, 'Ground session not booked')){ return; }
                         if(vm.is_v2 && data.error === 'DOUBLE_BOOKING_NOT_ALLOWED'){
                             // clubs.double_booking_by: a second booking on a taken slot (the waiting list) is
                             // not allowed for this user here — never overridable, one clear toast.

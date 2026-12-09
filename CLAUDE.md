@@ -1630,7 +1630,10 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   read it here. Who gets it is each read's own gate, unchanged: `scheduler/v2/booking/{id}` `contact` (the club's instructors,
   admins, super admins, Ops staff), `bookings/v2/upcoming?role=instructor` `pilot` (the booking's instructor), `waiting_requests`
   `user` for the staff role (instructors, admins, super admins; a member's own rows stay `{id, name}`); values are null, not `''`,
-  when nothing is held. `<ta-contact contact first size="inline|block">` (js/v2/core/contact.js, `.ta-contact*` in ta-base.css):
+  when nothing is held. One member's page (Manage Club v2) carries it too since 9 Dec 2026 (owner: the address in the head
+  was easily missed and the phone number was shown nowhere): the read's `contact` (same gate as the read; null on an older
+  server, when the page falls back to `phone` + the head's address) drawn as the FIRST card of the Overview, "How to reach
+  X" (`.mbr-reach`, `_overview.html` and `_temp.html`; walk scratch `reach/walk.js`, 16). `<ta-contact contact first size="inline|block">` (js/v2/core/contact.js, `.ta-contact*` in ta-base.css):
   inline = the number and address on a list row (two 44px buttons on phones), block = Call · Text · E-mail · Copy; "From
   BookedScheduler" / "Possibly incorrect" tags; nothing held = "No phone number or e-mail on file". Its hrefs are set straight on
   the element (`sms:` is not in Angular's href whitelist). Drawn on v2 My Schedule (rows and the opened row), the scheduler's
@@ -1720,6 +1723,66 @@ questionnaire review, brief-to-book-out, examiner "Built · 28 Nov · gaps" (gap
   the person's own Profile only, never a staff screen. On a local copy the code is read from `sms_log` (log-only rows keep the
   text). Tests `PhoneChangeTest` (18); walk scratch `b28/final-fix20/walk.js <uid> <password> <width> <light|night> [full]` (54–57 a
   run; fixture `fix.php make | clean`).
+- **Delete a flight = `Models\McFlightDelete`** (owner, 9 Dec 2026: "super-admins should have the ability to delete a flight (with a
+  warning first of course)"; v2 only; models/mc_flight_delete.model.php, table `deleted_flights`, migration `2026_12_09_100000`;
+  without the table `can.delete` is false and the endpoints answer `NOT_AVAILABLE`). **Who:** `McAccess` `super_admin` (the club's
+  super admins; ToAviate staff pass); the flight read's `can.delete` draws the button, at the end of Change a flight
+  (`views/v2/mc_flights/_delete.html`, `vm.del…` in McFlightChangeController, `.fl-del*`). `POST manage_club/v2/flights/{club}/
+  flights/{pls}/delete_preview` (nothing written: `kind` unclaimed | claimed | split | open_bookout, `effects` sentences, `money`
+  + `options`, `blockers`, `needs_ack`) and `…/delete {reason, understood, financial_action?, refund_amount?,
+  acknowledge_other_leg?}`. **A claimed flight goes through the ONE Cancel claim engine first** (`FlightEdits::cancel_claim`, the
+  money as chosen; its split-pair rule and blockers are called, never copied), then the record is removed in one transaction: the
+  `deleted_flights` row (facts, who / when (UTC) / why, the money sentence, a JSON snapshot of every row removed), the rows in
+  `McFlightDelete::REMOVE` (a NEW table that only exists for a sheet is added there), the sheets (both halves of a split, and any
+  record merged into them). An open book-out uses `BookoutSwitch::cancel_open_sheet`. Cancel claim commits first, so a failure of
+  the second step answers `PARTLY_DONE` (the flight is a cancelled claim; deleting again finishes it). History, log, repair and
+  `archived_*` rows are never deleted; the booking stays, `claim_cancelled`. **A tracker flight never comes back:** its
+  `fox_entries` row is kept and marked `claimed = 1, duplicated = 3` (`McFlightDelete::FOX_DELETED`); every path that makes or lists
+  a sheet from a Fox entry skips it (the model's header lists them; `fox_trackers.model.php` float / claim floating / regenerate /
+  unmatched / `match_entry` test for it). **A new path that makes a sheet from an existing Fox entry must skip `duplicated = 3`.**
+  Refused with `BLOCKED` + one sentence each: a skill test's booking, another live flight on the same booking, an invoice not on
+  its booking (a fuel or oil receipt's own money invoice excepted), a signed-off check flight, an unrefunded course fee, a logbook
+  endorsement, a pending import row, a "flights made twice" repair, half of a split with no tracker, nobody named but something
+  charged. **A fuel or oil receipt never blocks** (owner, 9 Dec 2026: "return it to fuel + oil to settle"): in the same transaction
+  each is kept, taken off the flight (`plane_log_sheet_id` NULL, `source` 'bookin', a missing `bought_on` fixed to the flight's day)
+  and settled on Manage Club › Fuel and oil by its own engine (`McFlightDelete::receipts_of` / `detach_receipts`): not checked or
+  waiting for a photo stays so; a decided one goes back to "To check" only when the money its decision left standing went with the
+  flight's invoice; the rows as they were are in the snapshot (`detached`). Who is paid back is `FuelClaims::holder`: the ledger's
+  `credited_user_id` (whoever the book-in credited), else the filer; Fuel rows carry `flight_deleted`
+  (`FuelClaims::flight_deleted`: no sheet + source 'bookin'). The aircraft's logbooks
+  are rebuilt (`AirborneTime::finalize_planes`); "Changes made" shows kind `deleted` (the flight's facts from the record,
+  `flight.deleted`). Codes `DELETE_FAILED`, `PARTLY_DONE` … are in `HANDLED_V2_CODES`. Tests `McFlightDeleteTest` (15), `FuelClaimsTest`; walk scratch
+  `del/walk.js` (60; fixture `del/walkfix.php`; read-only query helper `del/q.php "<SELECT>"`).
+- **Recorded twice (v2 Flights › Needs a look; owner, 9 Dec 2026: two flights an hour apart were each offered with the OTHER
+  flight's recording).** `FlightMerge::get_merge_candidates` is a full cross product (every member's record × every unclaimed
+  tracker record of the aircraft within 60 minutes): nothing picks a best match. v2's `needs` now drops a crossed pair
+  (`McFlights::without_crossed`, v2 only; the v1 `flight_merge/*` answers are unchanged): a pair is not offered while BOTH its
+  records have another offered partner at most a third as far apart (`CROSSED_RATIO`); a pair within 5 minutes always is; a
+  record that already absorbed another in a merge counts as having a partner 0 minutes away; judged among pairs still offered,
+  so dismissing the right pairs brings the others back. Gap and confidence are ONE rule, `FlightMerge::pair_gap` /
+  `gap_confidence`. **"Not this recording? Choose another":** `GET manage_club/v2/flights/{club}/twins/{manual}/trackers
+  ?tracker_pls_id=` lists the aircraft's unclaimed recordings from the day before to the day after, nearest first, shaped like
+  the list's flights + `gap_seconds`, `confidence` (null = over the hour), `dismissed`, `suggested`; the row swaps in place
+  (table, money, headline, pill) and compare / merge use `tOf(it)`, never `it.t`; a pair once dismissed can still be chosen and
+  merged. **"They are two different flights"** leaves "Left as two flights · Undo" in place for the visit
+  (`vm.done[key].kind = 'not_twin'`). Known limits: candidates are only the last 90 days; dismissals are kept by sheet id, so a
+  rebuilt tracker record brings a dismissed pair back; a workbook row typed in UK summer time sits an hour from its recording.
+  **Where the person's record came from** is said plainly, never "by hand" (owner, 9 Dec): `it.origin` in `decoItem` (import ·
+  SkyDemon log · typed in by the office · booked in from a tracker record · times typed in at book-in). A flight the workbook
+  import inserted carries `imported: true` on the list's flight shape (`shape_rows`; `source` stays "hand", the chips count on it).
+  Tests in `McFlightsTest` (25); walk scratch `twins/walk.js` (87; fixture `twins/twinfix.php make|clean`).
+- **Instructor Dashboard v2, Today: a flight that is out has "Book in G-…" at the end of its line** (owner, 9 Dec 2026: an
+  instructor saw "Flying" and could not book in from there). The pill stays; the button (`l.act === 'bookin'`, `vm.bookIn`,
+  js/v2/instructor_home) shows only when the summary's `can_book_in` is true and the row has a `sheet_id` (the server's rule:
+  the booking's own pilot or instructor, as My Schedule), and opens `dashboard.my_account.book_in {id: sheet}`. Beside it,
+  My Account's other button **"Not flying G-…?"** (`vm.notFlying`): the shared `<swa-not-flying>` sheet (take another
+  aircraft → `dashboard.v2.switch_aircraft`, or cancel the book-out with a reason through `SwitchV2Data.CancelBookout`); its
+  `switch` block (`other_aircraft`, `airfield_lines`) is read from `plane_log_sheets/incomplete/{me}` when the button is
+  pressed (that list holds the flights the viewer instructs too); a failed read still opens the sheet, with cancelling only.
+  Check: scratch `ihbook/walk.js` (23; the summary, the open-flights read and the cancel answered in the browser).
+- **9 Dec 2026, small moves (owner):** the Manage Club home lists "Schedule display (TV)" under Scheduler (mc_home_index.js, id
+  `tv` unchanged); the v2 book-out's pre-flight check card is step 4, ABOVE the Aircraft card (step 5), and the readiness list
+  follows; the v2 book-in's defects card has its own "Report another defect" button once one is reported (`bki-def-more`).
 - **Workbook import rows are checked again when their aircraft joins the club = `TpcImport::recheck_aircraft($club, $reg = null,
   &$detail)`** (final fix 21, owner 4 Dec 2026: "if the aircraft was added later, can you just re-check and re-match them?"). A
   row's `plane_id` and its `unknown_aircraft` mark were set only when the workbook was read, so an aircraft added to the fleet
@@ -2991,6 +3054,14 @@ Contract: backend repo `FRONTEND_SCHEDULER_V2_GUIDE.md` (§1 reads, §2 waiting 
 - **Scroll to now** (lib, 2026-11-03): `render()` calls `_scrollToNowOnce()`, which retries on animation frames until the
   `.tas__scroll` grid has a width — the first render happens before the route fade lays the page out, so a one-shot
   `scrollToNow()` silently did nothing (`scrolledToNow` was set true with scrollLeft 0). Per date/range change it re-arms.
+- **3 / 7 days in Safari (9 Dec 2026):** the row of dates over the hours was missing. `.tas__axis--multi`'s height lost to
+  `.tas__axis`'s own (same weight, later in the file), so the axis stayed one row high with two rows in it: Chrome squeezed
+  them in (and left a blank band under the hours), Safari kept their sizes and pushed the dates out of the top, under the
+  legend. Now `.tas__axis.tas__axis--multi` and the corner are 22px (dates) + `--tas-axis-multi-h` (24px, hours) and neither
+  row shrinks; hour labels may overflow their cell (they were cut to "07:0" on 7 days). ⚠️ In this stylesheet a modifier
+  written BEFORE its base rule needs two classes. **Safari can be tested locally:** Playwright's WebKit is installed
+  (`const { webkit } = require('playwright')`, `webkit.launch()`); scratch `planmx/safari.js` + `safari2.js` compare it
+  with Chrome.
 - Library drag callbacks are not `ng-click`, so the busy guard does not cover them: the controller's own `inFlight` flag rejects
   a second move while one is saving. The lib reverts a chip when the promise rejects or resolves `{ok:false}`.
 - **Club filter** (2026-11-03): chips in the page bar (All clubs · one chip per club, only when the viewer has >1 club) → `club_id` on day/month/version calls; remembered in localStorage `toaviate_sv2_club` (0 = all); busy-dot caches reset on change.
@@ -3170,6 +3241,27 @@ scripts). Rules to keep:
   `/invitations/{token}/your_club`, the wizard resumes at step 4 (logged in) or asks to log in, and clears the flag on completion.
 - **Phone codes are 6 digits everywhere**; `users/verify_invited_user` needs the invitation token (or the login) and is
   rate-limited; every code screen has a resend. `ng-input` is not a directive — the input event is bound in JS.
+- **The invitation's code step names the number and lets it be corrected** (owner, 9 Dec 2026: a mistyped number was a dead
+  end). The account is created with the typed number BEFORE the code step, so the number shown is the SERVER's: `$scope.pn` in
+  invitationsSignupController.js (`loadInvitedPhone`, `pnEdit`, `pnEditFirst`, `pnSave`; `.inv-sentto*` / `.inv-newphone*` in
+  snazzy-pages.css). The payment-result page says "We will text a 6-digit code to +44 7700 900123 · Wrong number?" before
+  anything is texted; the code step says "Code sent to …" with the same button. `POST users/invited_phone {id, token}` reads
+  it (nothing sent), `POST users/change_invited_phone {id, token, phone_number}` writes a corrected MOBILE (country code
+  required) with a new code and texts it: only while `phone_number_verified` is not 1 (`ALREADY_VERIFIED`; a confirmed number
+  changes on the v2 Profile), only with proof (`UsersTwo::invited_account_proof`: the invitation token of that account, or
+  signed in as it; the id alone is FORBIDDEN), 30 s apart and 5 a day. `verify_invited_user` / `resend_phone_code` answer with
+  `phone_number` (resend only with the token). ⚠️ The whole wizard sits inside `form#signup-form`: never put a `<form>` in a
+  step (HTML drops a nested form), and give a step's own buttons `type="button"`.
+  **Back, a reload or the link opened again never dead-ends while the number is unconfirmed** (owner, 9 Dec): `GET
+  invitations/{token}` carries `phone_to_confirm` (a flag: signup completed, number unconfirmed; never for a passenger
+  invitation or a merge into an account that already existed); with it, and this browser signed in as that account,
+  `applyInvite` goes to the code step (`invCodeResume`, nothing texted by arriving, "Go to My Account" offered) instead of
+  "You've already signed up" (still shown to a browser that is not signed in, and once the number is confirmed). Once the
+  account exists the earlier steps save nothing, so `guardAfterAccount` sends introduction / details / next of kin (and the
+  payment choice once paid) to the step that still does something, with a notice saying where the number is corrected.
+  The link ALONE proves a signup only while it is under way: never for a merge, and for 24 hours after the invitation was
+  accepted (`invitations.updated_at`); after that only the signed-in account sees or changes the number.
+  Tests `InvitationSignupFlowTest` (14); walk scratch `phone/walk.js` (45; fixture `phone/fix.php make|clean`).
 - **Club / maintenance signup:** the verification email IS sent (club → `club_signup2/verified/…`, maintenance →
   `registration_verification/…`); a verified existing email returns `existing_account` (nothing created, "log in");
   only whitelisted club / organisation columns are inserted; result screens reflect the API's answer; a signed-in user
@@ -3377,6 +3469,102 @@ scheduler stays mounted behind it.
   reduced motion, `animation-fill-mode: backwards` on purpose (a persisting transform would trap the fixed popups).
 - The v1 pages (`views/bookings/new_add_booking.html`, `new_edit_booking.html`, states `dashboard.add_booking`
   / `edit_booking` / `edit_from_bookout`) are untouched and keep their embedded calendar.
+
+## Ground sessions: an instructor booked with no aircraft (owner, 9 Dec 2026; v2 only; not committed; no migration)
+
+Owner: "the ability for an instructor to be booked WITHOUT an aircraft allocation - for instance, booked for groundschool",
+by "the individual instructor themselves, and by any ops / admin / super-admin (and ToAviate staff)". His answers: the
+student is OPTIONAL (nobody named = a title is required); diary only (never charged, no cancellation fee); afterwards
+nothing (no brief, book-out or debrief; not in Hours Instructed or a training record). Contract + walks: scratch `ground/`
+(`CONTRACT.md`, `BACKEND_DONE.md`, `fe/walk_real.js` 42, `fe/walk_sched.js`, `fe/walk_pages.js` 140, `fe/walk_mci.js` 20,
+`fe/classic_smoke.js` 6; fixture `fe/fix.php make|clean`); endpoints `../backend/ops/design_endpoints/ground_sessions.md`.
+- **What one IS (derived, no column):** `Bookings::is_ground($row)` / its SQL twin `Bookings::ground_sql($alias)`: an
+  instructor, no aircraft, not maintenance, no voucher, no skill test. Never hand-write it. Nobody named = `user_id` equals
+  `instructor_id` with a title in `description` (`ground_no_student`, `ground_title` strips the sync's `[BS:…]` tag);
+  `self_instructor_refusal` lets exactly that through. Kind `ground` (order maint > trial > ground > solo > dual > hire);
+  the words are "Ground session", never "lesson" / "flight". The Pilot Centre's 163 BookedScheduler rows with an instructor
+  and no aircraft ARE ground sessions by this rule (about 24 of them are old "not available" blocks; owner, 9 Dec: the
+  sync's time-off rule stays as it is). ⚠️ They were never drawn before: the v2 day and card were built only from bookings
+  on aircraft; `scheduler/v2/day` now adds ground sessions itself (`Bookings::ground_rows`) on the instructor's row and
+  keeps that instructor's row. Classic still never shows them.
+- **Who (create, change, cancel-by-staff):** `Bookings::ground_may_manage` = the instructor themselves (their own live
+  instructor row, `isClubInstructorOwn`) or McAccess `ops` (Ops staff, admins, super admins, ToAviate staff); anyone else
+  `FORBIDDEN` reason `ground_not_allowed`. The named member may cancel theirs, never edit it.
+- **Writes:** `POST bookings {ground: true, club_id, instructor_id, user_id?, description, start, end, course_id?,
+  lesson_id?}` → `add_ground` (a body WITHOUT `ground` is exactly today's). `PUT bookings/{id}` leaving no aircraft →
+  `ground_change` (`ground: true` on an ordinary booking takes its aircraft away: `ground_not_possible` when booked out,
+  with a sheet, voucher, skill test, rental items or maintenance; passengers are soft-removed; the freed slot promotes its
+  waiting list); a PUT giving a ground session an aircraft → the ordinary path with every ordinary rule (`ground_route`).
+  Refusals are `VALIDATION_ERROR` + `field` with reasons `ground_club | ground_instructor | ground_member | ground_title |
+  ground_times | ground_no_<aircraft | voucher | maintenance | solo | rental_items | passengers | waiting_list>`. Kept from
+  ordinary bookings: the instructor's clash when someone ELSE books them and the person's overlapping booking, with today's
+  override rules (an instructor booking themselves is not checked against their own diary, as with lessons). Skipped:
+  everything about an aircraft or flying it (currency, airworthiness, double-booking rule, max future bookings, the
+  new-member one-booking rule: a ground session neither is refused by them nor counts in them). E-mails on create only
+  (member + instructor, ground wording, `.ics`); nobody named = no member e-mail.
+- **Reads:** keys `ground`, `no_student`, `title` (day, card, `bookings/v2/upcoming`, the edit fetch; `title` also on the
+  dashboard rows and Manage Club › Instructors); nobody named = pilot `{id: 0}`; `can_book_out / can_book_in /
+  can_mark_no_show` false; Instructor Dashboard `state: 'ground'`; left OUT of briefings to give, the new-member place,
+  re-allocate aircraft, Manage Club › Today; a fee claim on a cancelled one answers `NO_FEE`. A new reader that lists
+  bookings "to fly" must exclude `ground_sql`.
+- **Screens:** name one only through `SchedulerV2Service.isGround / groundWords` (My Account: `BookingsV2Data.isGround,
+  groundNobody, groundTitle, groundWords`): "Ground session · <member, else title>". Colour `--ta-t-ground` #9d174d (wash
+  `--ta-wash-ground`, night value in ta-night.css), icon `fa-chalkboard`. The v2 panel: `#field-ground` "With an aircraft" |
+  "No aircraft: ground session" (`vm.bkf_ground`, `bkf_ground_offered()`, `bkf_set_ground()`; bodies `bkf_ground_body()` /
+  `bkf_ground_put_body()`; refusals `bkf_ground_refused()`); an instructor who is not Ops / admin staff is fixed as the
+  instructor. ⚠️ The edit fetch carries `ground: true`: never copy it onto an aircraft PUT (the panel deletes it). Scheduler
+  library 1.4.0: chip, legend, phone "Ground sessions" group; a ground chip dragged onto anything but an instructor row is
+  refused ("No aircraft: a ground session"); drags send `schedulerV2Controller.groundPayload` (no plane keys). TV library
+  1.1.0. `<cancel-reason-fields no-fee>`. The dashboard's pill reads "No aircraft" with no action button.
+- Tests `GroundSessionsTest` (15). Fixtures: `members.mute_booking_emails` defaults to 1, so an instructor fixture gets no
+  e-mail unless it is set to 0.
+
+## Planned maintenance: an aircraft booked out for maintenance ahead (owner, 9 Dec 2026; v2 only; not committed; no migration)
+
+Owner: Ops / admin / super admins / ToAviate staff "book an aircraft out for maintenance": a 50-hour check on Friday for 6
+hours, or an annual from 10 to 25 Jan; and for the bookings in the way, "the option to put bookings on waiting list or
+re-allocate affected bookings to other aircraft of the same type when possible". It sits on what "Take offline" already
+was: a `bookings` row with `maintenance_flight = 1`, which grounds the aircraft while it covers now
+(`AircraftAirworthiness::grounding`). Walks: scratch `planmx/` (`walk.js` 100, `walk_due390.js` 9; `fix.php make|clean`);
+endpoints `../backend/ops/design_endpoints/planned_maintenance.md`.
+- **The rule:** `Models\PlannedMaintenance` (models/planned_maintenance.model.php): `sql($alias)` / `is_one($row)` = a
+  maintenance booking of the AIRCRAFT (not waiting, real start before end, no instructor, booked by the person it is
+  under); old rows with NULL / zero times are left out. `description($what, $notes)` writes "<what>" or "<what> — <notes>"
+  and `read_description()` reads it back (an older Take-offline note reads as the what when it is one short line).
+- **Routes** (`manage_club/v2/fleet/{club}/…`, `McFleet`; every write behind `offline_gate` = the Ops area): `GET
+  planes/{plane}/maintenance_bookings` · `POST planes/{plane}/maintenance_preview` (nothing written) · `POST
+  planes/{plane}/maintenance_bookings {from, until, what, notes?, affected, understood}` · `PUT
+  maintenance_bookings/{booking}` · `POST maintenance_bookings/{booking}/cancel` (or DELETE; one covering now = Back
+  online). ⚠️ The router reads at most 7 URL segments: never design a v2 route deeper than that. The fleet and aircraft
+  reads carry `planned` (the next 3 per aircraft); `scheduler/v2/day` rows and the card carry `maintenance {what, notes,
+  planned, can_manage}` (what / notes to staff only; members see "booked for maintenance").
+- **Bookings in the way** (this club's, not booked out, not ended; a shared aircraft's other club is never touched; a
+  booked-out one is listed apart): the person CHOOSES, nothing preselected, `affected: 'waiting_list' | 'reallocate'`
+  (missing with bookings in the way = `VALIDATION_ERROR` field `affected`; `understood` missing = `CONFIRM_REQUIRED`).
+  Re-allocate = another aircraft of the same type, free for the whole booking (any club's live bookings and maintenance),
+  never hidden or out of service, and one the crew may fly: `BookoutSwitch::crew_why_not()` is THE crew rule (moved out of
+  `fleet()`, unchanged). Never moved (they go to the waiting list with a `why`): a skill test's booking, an aircraft the
+  member chose, one already waiting. Pilot and instructor are e-mailed either way. Changing or cancelling later promotes
+  the waiting ones; the re-allocated ones stay on their new aircraft (`moved_away`, counted from the fleet audit lines).
+  `Bookings::plane_maintenance` is now three pieces (`maintenance_in_the_way`, `move_for_maintenance`,
+  `insert_maintenance_booking`) that Take offline also calls, unchanged in behaviour.
+- **Screens:** ONE dialog `<flt-plan-dialog plan on-close on-saved>` (js/v2/mc_fleet/mc_fleet_plan.js, `FltPlan`,
+  `_plan_dialog.html`, `.flt-plan*`): aircraft, what (the usual checks or typed), from / until with times or "Whole days",
+  the length in words, the live preview with each booking's outcome, the two `.ta-opt` choices, the `.ta-oath` tick.
+  Opened from What's due (bar action, row button; rows say "Maintenance booked · …"), one aircraft's "Planned maintenance"
+  card (Change / Cancel asked in place; "Book the hangar slot" opens it with the next check filled in), and the
+  scheduler's "Book maintenance" bar button (Ops area, `McRoles`); a maintenance chip's card offers Change / "Cancel
+  maintenance" to Ops staff instead of Edit / Cancel.
+- **Known, the owner's call (not changed):** the booking panel's "Free flight" tick ALSO writes `maintenance_flight = 1`,
+  so `grounding` reads the aircraft as offline during that flight, a "force" book-out policy would block the crew's own
+  free flight, and Back online (or cancelling a running maintenance) ends every maintenance row covering now, a running
+  free flight included. A free flight a staff member booked for themselves alone is indistinguishable from planned
+  maintenance by the rule above. A cancelled maintenance is archived like any cancellation (Cancellations panel, statistics).
+- **A whole-day booking never opens the scheduler's whole 24 hours** (owner, 9 Dec 2026): `SchedulerV2::
+  widen_hours_for_bookings` skips a booking from 00:00 to 23:59 or later (as it already skipped a block of a day or more
+  over midnight); its chip fills whatever hours are shown. A booking that only reaches outside the hours (06:00–08:00,
+  00:00–10:00) still widens them. `SchedulerV2Test::testAWholeDayBookingDoesNotWidenTheDay`; check scratch `planmx/wholeday.js`.
+- Tests `PlannedMaintenanceTest` (11), `OfflineMaintenanceBookingTest`, `BookoutSwitchTest`.
 
 ## Style reminders for edits
 

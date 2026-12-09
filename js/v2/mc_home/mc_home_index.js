@@ -62,7 +62,9 @@ function McHomeIndex($state) {
             ]),
             sec('diary', 'Scheduler', 'fa-calendar-alt', [
                 p('scheduler', 'Scheduler', 'fa-calendar-alt', ['dashboard.scheduler_v2', {}], 'bookings, diary, calendar, timetable, lessons, slots, waiting list, cancellations, book a lesson', { states: [] }),
-                p('instructors', 'Instructors’ week', 'fa-user-tie', v('mc_instructors'), 'availability, rota, time off, holiday, days off, who is working, instructor hours, team', { states: ['mc_instructor'] })
+                p('instructors', 'Instructors’ week', 'fa-user-tie', v('mc_instructors'), 'availability, rota, time off, holiday, days off, who is working, instructor hours, team', { states: ['mc_instructor'] }),
+                // under Scheduler, named with "TV" (owner, 9 Dec 2026: people could not find it under Aircraft)
+                p('tv', 'Schedule display (TV)', 'fa-tv', v('mc_schedule_display'), 'tv, telly, television, screen, club-house, clubhouse, display, pair, monitor, schedule display')
             ]),
             sec('flights', 'Flights', 'fa-paper-plane', [
                 p('flights', 'Flights', 'fa-paper-plane', v('mc_flights'), 'flight log, every flight, edit flight, split flights, split review, claim, tracker flights, hours flown, landings', { states: ['mc_flights_review'] }),
@@ -74,7 +76,6 @@ function McHomeIndex($state) {
                     { states: ['mc_maintenance_aircraft', 'mc_record_check', 'mc_airframe_logbook', 'mc_engine_logbook', 'mc_propeller_logbook', 'mc_journey_log'] }),
                 p('fuel-oil', 'Fuel and oil', 'fa-gas-pump', v('mc_fuel_oil'), 'fuel, avgas, petrol, oil, uplift, lubricant, receipts, claims, reimburse, pay back, lubricant approval', { also: ['accounting'], states: ['mc_fuel_oil_all'] }),
                 p('airfield', 'Airfield', 'fa-broadcast-tower', v('mc_airfield'), 'tower, atc, book-out board, ppr, airfieldhub, pilot form, movements, visitors'),
-                p('tv', 'Schedule display', 'fa-tv', v('mc_schedule_display'), 'tv, telly, screen, club-house, clubhouse, display, pair, monitor'),
                 p('trackers', 'Trackers', 'fa-map-marker-alt', v('mc_trackers'), 'fox, tracker, gps, units, track, replay, tracker returns, tracker orders, tracker activity, quiet tracker', { also: ['accounting'] })   // also Accounting (E25, 22 Nov): the page and its server let them in (read)
             ]),
             sec('people', 'Members', 'fa-users', [
@@ -376,7 +377,7 @@ function McHomeIndex($state) {
         s('conn-stripe', 'Stripe (card payments)', 'super_admin', G7, 'stripe connect, card payments, payouts, bank account', { also: ['accounting'] }),
         s('conn-gocardless', 'GoCardless (direct debit)', 'super_admin', G7, 'direct debit, mandate, bank', { also: ['accounting'] }),
         s('conn-stripe.mode', 'Payment mode: test or live', 'super_admin', G7, 'sandbox, test payments, live payments', { only: 'staff', who: 'ToAviate staff' }),
-        s('schedule-display', 'When the TV moves on to tomorrow', 'ops', 'Schedule display', 'tv, tomorrow, day switch', { on: 'tv' }),
+        s('schedule-display', 'When the TV moves on to tomorrow', 'ops', 'Schedule display (TV)', 'tv, tomorrow, day switch', { on: 'tv' }),
         s('safety-posts', 'Safety post holders', 'safety', 'Safety settings', 'safety manager, accountable manager, cfi, head of training, compliance manager', { on: 'safety-settings', only: 'admin', who: 'Club admins' })
     ];
 

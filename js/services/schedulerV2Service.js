@@ -34,6 +34,8 @@ function SchedulerV2Service($http, $location, $q) {
     service.flownAs = flownAs;
     service.kindWords = kindWords;
     service.statusLabel = statusLabel;
+    service.isGround = isGround;                           // 9 Dec 2026: a ground session (an instructor booked with no aircraft)
+    service.groundWords = groundWords;
     service.fmtTime = fmtTime;
     service.fmtRange = fmtRange;
     service.fmtDuration = fmtDuration;
@@ -49,8 +51,9 @@ function SchedulerV2Service($http, $location, $q) {
     var monthCache = {};                 // 'club|YYYY-MM' → { at, data }
     var MONTH_TTL = 10 * 60 * 1000;
     // a booking of the 'solo' kind is a lesson that MAY go solo: "Potential solo", never "Solo" (owner, 27 Nov 2026; 29 Nov polish fix)
-    var KIND_LABELS = { dual: 'Dual lesson', solo: 'Potential solo', hire: 'Self-fly hire', trial: 'Trial lesson', maint: 'Maintenance' };
-    var KIND_COLOURS = { dual: '#2d5a8e', solo: '#7c3aed', hire: '#0d9488', trial: '#d97706', maint: '#94a3b8' };
+    // 'ground' (owner, 9 Dec 2026): an instructor booked with NO aircraft — ground school, a briefing, an exam (Bookings::is_ground)
+    var KIND_LABELS = { dual: 'Dual lesson', solo: 'Potential solo', hire: 'Self-fly hire', trial: 'Trial lesson', maint: 'Maintenance', ground: 'Ground session' };
+    var KIND_COLOURS = { dual: '#2d5a8e', solo: '#7c3aed', hire: '#0d9488', trial: '#d97706', maint: '#94a3b8', ground: '#9d174d' };
     var WALL_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/;   // the wall-clock digits of any API/lib datetime string
     var OFFSET_RE = /(Z|[+-]\d{2}:?\d{2})$/;                                      // …and whether it carries a zone suffix
     return service;
@@ -153,6 +156,14 @@ function SchedulerV2Service($http, $location, $q) {
     function flownAs(kind, hasInstructor) { return potentialSolo(kind, hasInstructor) ? 'dual' : kind; }
     function kindWords(kind, hasInstructor) { return potentialSolo(kind, hasInstructor) ? KIND_LABELS.dual + ' · potential solo' : kindLabel(kind); }
     function statusLabel(status) { return status === 'pending' ? 'Awaiting instructor confirmation' : 'Confirmed'; }
+    /* A ground session (kind 'ground', 9 Dec 2026): an instructor with no aircraft. ONE place for its words: "Ground session ·
+       <the member it is with>", or, with nobody named, "Ground session · <its title>" (never "lesson" / "flight").
+       isGround(b): the kind, or the read's own `ground: true`. groundWords(name, title): the line. */
+    function isGround(b) { return !!b && (b.kind === 'ground' || b.ground === true); }
+    function groundWords(name, title) {
+        var w = String(name || '').trim() || String(title || '').trim();
+        return KIND_LABELS.ground + (w ? ' · ' + w : '');
+    }
 
     // ── Times ──────────────────────────────────────────────────────────
     // The app's convention (v1 FullCalendar `timezone:'UTC'`): a stored booking
