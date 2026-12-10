@@ -3062,6 +3062,28 @@ Contract: backend repo `FRONTEND_SCHEDULER_V2_GUIDE.md` (§1 reads, §2 waiting 
   written BEFORE its base rule needs two classes. **Safari can be tested locally:** Playwright's WebKit is installed
   (`const { webkit } = require('playwright')`, `webkit.launch()`); scratch `planmx/safari.js` + `safari2.js` compare it
   with Chrome.
+- **List view (owner, 10 Dec 2026: "view aircraft availability as a list", for everyone, "so that you can see the long
+  term booking possibilities ie: taking the aircraft away"):** a fourth choice "List" beside Day / 3 / 7 days, in the
+  library (1.5.0: view `'avail'`, `setView / setAvailability / setAvailRange / setOnlyFree / mountSlot`, `.tas-list*`,
+  tokens `--tas-free*`), one implementation at every width. `GET scheduler/v2/availability?date&days(1–31, default
+  14)&club_id&plane_ids` (ids and / or `type:C152`) = `SchedulerV2::availability()`, which runs the day read's own
+  `build()` over the range, so the gate, the aircraft in scope, hidden aircraft and who sees which name are the
+  timeline's; ground sessions are left out. THE SERVER works out, per day and aircraft: `hours` (the club's opening hours
+  that weekday, else the default day window; a closed day offers no free time and says so, though opening hours stay
+  soft), `free[]` (gaps of 30 minutes or more not covered by a non-waiting booking; today from now rounded up to the half
+  hour, Europe/London; none on a past day), `state` (`past | closed | hidden | maintenance | full | free_all_day |
+  partly`), day `totals`, and per aircraft `whole_days[]` (runs of consecutive free-all-day days from today; an empty
+  closed day neither counts nor breaks a run). The page: a range choice 7 / 14 / 30 days, `<mc-ac-pick multi types>` parked
+  in the library's slot inside a `.v2-host`, "Only free time", the "Free for whole days" strip (five aircraft or fewer),
+  then a section per day: free-all-day aircraft as one line of chips, the others as blocks of booking and Free rows; Book
+  opens the panel as a drag-select does (shown where the timeline offers "+ New booking"), a booking row opens the card.
+  URL `?view=list&range&ac&free` while the list shows; remembered in session `toaviate_sv2_view` + localStorage
+  `toaviate_sv2_list`. ⚠️ styles.css / calendar.css give EVERY `section` 50px / 40px of padding: reset it on any `section`
+  drawn in the app. Leaving the booking panel now calls `syncUrl()` (a partial query was left in the address).
+  `SchedulerV2::$frozen_now` is for tests. 31 days at The Pilot Centre: about 150 ms from today, 680 ms for staff over a
+  fully booked past month. Tests `SchedulerAvailabilityListTest` (12); walk scratch `availlist/walk.js ABCDE` (83, Chrome +
+  WebKit; `fix.php make|clean`). Known, not changed: the day read's `now` is UTC while bookings are club wall-clock, so in
+  British Summer Time the timeline's now-line and "ended" checks are an hour out (the list uses Europe/London).
 - Library drag callbacks are not `ng-click`, so the busy guard does not cover them: the controller's own `inFlight` flag rejects
   a second move while one is saving. The lib reverts a chip when the promise rejects or resolves `{ok:false}`.
 - **Club filter** (2026-11-03): chips in the page bar (All clubs · one chip per club, only when the viewer has >1 club) → `club_id` on day/month/version calls; remembered in localStorage `toaviate_sv2_club` (0 = all); busy-dot caches reset on change.
@@ -3560,6 +3582,10 @@ endpoints `../backend/ops/design_endpoints/planned_maintenance.md`.
   free flight, and Back online (or cancelling a running maintenance) ends every maintenance row covering now, a running
   free flight included. A free flight a staff member booked for themselves alone is indistinguishable from planned
   maintenance by the rule above. A cancelled maintenance is archived like any cancellation (Cancellations panel, statistics).
+- **A maintenance booking has NO pilot** (10 Dec 2026): `Bookings::insert_maintenance_booking` (planned maintenance and
+  Take offline) writes `user_id = 0`; who booked it is `booked_by`. It carried the staff member as its pilot, so their My
+  bookings and home listed the aircraft's maintenance as their own flying. Older rows (user = booked_by) still read as
+  planned maintenance through `PlannedMaintenance::sql`.
 - **A whole-day booking never opens the scheduler's whole 24 hours** (owner, 9 Dec 2026): `SchedulerV2::
   widen_hours_for_bookings` skips a booking from 00:00 to 23:59 or later (as it already skipped a block of a day or more
   over midnight); its chip fills whatever hours are shown. A booking that only reaches outside the hours (06:00–08:00,

@@ -1,6 +1,12 @@
 <!-- one row of "Needs a look" (it): a split the recording disagrees with · impossible times · recorded twice · a split not quite right.
      It opens in place, shows the evidence and the fix, and turns green ("done") until Done. -->
-<div class="ta-row fl-row" ng-class="{'ta-row--open': vm.open === it.key, 'fl-row--attn': it.waiting, 'fl-row--done': it.done, 'fl-row--kept': !it.done && !it.waiting}" data-row="{{ it.key }}" data-kind="{{ it.kind }}">
+<!-- recorded twice, said to be two different flights: a quiet line with Undo for the rest of this visit (owner, 9 Dec 2026) -->
+<div class="ta-row fl-row fl-row--kept fl-left" ng-if="it.done.kind === 'not_twin'" data-row="{{ it.key }}" data-kind="not_twin">
+  <span class="ta-ic fl-ic--quiet"><i class="fas fa-not-equal"></i></span>
+  <span class="fl-left__t"><b>Left as two flights</b><span>{{ it.whoName }}’s record and the tracker’s · {{ it.reg }} · {{ it.date | mcDay }}</span></span>
+  <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.twinUndoNo(it)" ng-disabled="it.done.busy" data-act="undo-not-twin"><i class="fas fa-undo"></i>Undo</button>
+</div>
+<div class="ta-row fl-row" ng-if="it.done.kind !== 'not_twin'" ng-class="{'ta-row--open': vm.open === it.key, 'fl-row--attn': it.waiting, 'fl-row--done': it.done, 'fl-row--kept': !it.done && !it.waiting}" data-row="{{ it.key }}" data-kind="{{ it.kind }}">
   <button type="button" class="ta-row__main" ng-click="vm.toggle(it.key, it)" aria-expanded="{{ vm.open === it.key }}" no-busy-guard>
     <span class="ta-row__lead">
       <span class="ta-ic ta-ic--good" ng-if="it.done"><i class="fas fa-check"></i></span>
@@ -117,10 +123,33 @@
 
     <!-- ══ one flight, recorded twice ══ -->
     <div ng-if="!it.done && it.kind === 'twin'" class="ta-stack">
-      <p class="fl-say"><b>{{ it.whoName }} booked this flight out and in by hand,</b> and the tracker made its own record of the same flight, which nobody claimed. They start {{ vm.W.gap(it.x.time_difference_seconds) }} apart on the same aircraft. Choose whose times and landings to believe.</p>
+      <p class="fl-say"><b>{{ it.origin[0] }}</b> and the tracker made {{ it.a.source === 'tracker' ? 'another record' : 'its own record' }} of the same flight, which nobody claimed. They start {{ it.gapWords }} on the same aircraft. Choose whose times and landings to believe.</p>
       <div class="fl-vs" role="radiogroup" aria-label="Whose times to keep">
-        <button type="button" class="fl-vs__card" ng-class="{'fl-vs__card--on': vm.twinOf(it).src === 'manual'}" role="radio" aria-checked="{{ vm.twinOf(it).src === 'manual' }}" ng-click="vm.twinSrc(it, 'manual')" no-busy-guard><span class="fl-vs__dot"></span><span class="fl-vs__k"><i class="fas fa-user-edit"></i>{{ it.whoName }}’s record</span><span class="fl-vs__t">{{ vm.W.hm(it.a._t.off) }} → {{ vm.W.hm(it.a._t.on) }} · {{ it.a._block }}</span><span class="fl-vs__s">Typed at book-in · {{ it.a.recording ? 'recording on file' : 'no recording' }}</span></button>
-        <button type="button" class="fl-vs__card" ng-class="{'fl-vs__card--on': vm.twinOf(it).src === 'tracker'}" role="radio" aria-checked="{{ vm.twinOf(it).src === 'tracker' }}" ng-click="vm.twinSrc(it, 'tracker')" no-busy-guard><span class="fl-vs__dot"></span><span class="fl-vs__k"><i class="fas fa-satellite-dish"></i>The tracker’s record</span><span class="fl-vs__t">{{ vm.W.hm(it.b._t.off) }} → {{ vm.W.hm(it.b._t.on) }} · {{ it.b._block }}</span><span class="fl-vs__s">From GPS, to the second{{ it.x.has_flight_data_file ? ' · recording on file' : '' }}</span></button>
+        <button type="button" class="fl-vs__card" ng-class="{'fl-vs__card--on': vm.twinOf(it).src === 'manual'}" role="radio" aria-checked="{{ vm.twinOf(it).src === 'manual' }}" ng-click="vm.twinSrc(it, 'manual')" no-busy-guard><span class="fl-vs__dot"></span><span class="fl-vs__k"><i class="fas fa-user-edit"></i>{{ it.whoName }}’s record</span><span class="fl-vs__t">{{ vm.W.hm(it.a._t.off) }} → {{ vm.W.hm(it.a._t.on) }} · {{ it.a._block }}</span><span class="fl-vs__s">{{ it.origin[1] }} · {{ it.a.recording ? 'recording on file' : 'no recording' }}</span></button>
+        <button type="button" class="fl-vs__card" ng-class="{'fl-vs__card--on': vm.twinOf(it).src === 'tracker'}" role="radio" aria-checked="{{ vm.twinOf(it).src === 'tracker' }}" ng-click="vm.twinSrc(it, 'tracker')" no-busy-guard><span class="fl-vs__dot"></span><span class="fl-vs__k"><i class="fas fa-satellite-dish"></i>{{ it.chosen ? 'The recording you chose' : 'The tracker’s record' }}</span><span class="fl-vs__t">{{ vm.W.hm(it.b._t.off) }} → {{ vm.W.hm(it.b._t.on) }} · {{ it.b._block }}<small ng-if="it.chosen && it.b._day"> · {{ it.b._day }}</small></span><span class="fl-vs__s">From GPS, to the second{{ it.rec ? ' · recording on file' : '' }}</span></button>
+      </div>
+      <!-- "Not this recording? Choose another" (owner, 9 Dec 2026): the aircraft's other unclaimed recordings from the day before to the day after -->
+      <div class="fl-vs__more" ng-if="vm.act.key !== it.key" data-slot="twin-more">
+        <span class="fl-vs__note" ng-if="vm.twinOf(it).alts.loading"><span class="ta-spin ta-spin--dark"></span>Looking for other recordings…</span>
+        <button type="button" class="ta-link" ng-if="vm.twinOthers(it)" ng-click="vm.twinChoose(it)" aria-expanded="{{ !!vm.twinOf(it).choosing }}" data-act="twin-choose" no-busy-guard>{{ it.chosen ? 'Choose another recording' : 'Not this recording? Choose another' }}<i class="fas" ng-class="vm.twinOf(it).choosing ? 'fa-chevron-up' : 'fa-chevron-down'"></i></button>
+        <button type="button" class="ta-link" ng-if="it.chosen" ng-click="vm.twinPick(it, null)" data-act="twin-back" no-busy-guard><i class="fas fa-undo"></i>Back to the suggested recording</button>
+        <span class="fl-vs__note" ng-if="vm.twinOf(it).alts.rows && !vm.twinOf(it).alts.loading && !vm.twinOf(it).alts.err && !vm.twinOthers(it)" data-slot="twin-none">No other unclaimed recording of {{ it.reg }} from the day before to the day after.</span>
+        <span class="fl-vs__note" ng-if="vm.twinOf(it).alts.err">{{ vm.twinOf(it).alts.err }} <button type="button" class="ta-link" ng-click="vm.twinChoose(it)" no-busy-guard>Try again</button></span>
+      </div>
+      <div class="fl-alts" ng-if="vm.twinOf(it).choosing && vm.act.key !== it.key" role="radiogroup" aria-label="Which recording of {{ it.reg }}" data-slot="twin-alts">
+        <p class="fl-alts__hd">Unclaimed recordings of {{ it.reg }}, nearest to {{ it.first }}’s record first</p>
+        <button type="button" class="ta-opt fl-alt" ng-repeat="r in vm.twinOf(it).alts.rows track by r.id" ng-class="{'ta-opt--on': r.id === it.t}" role="radio" aria-checked="{{ r.id === it.t }}" ng-click="vm.twinPick(it, r)" data-alt="{{ r.id }}" no-busy-guard>
+          <span class="ta-opt__dot"></span>
+          <span class="fl-alt__txt">
+            <span class="ta-opt__t">{{ vm.W.hm(r._t.off) }} → {{ vm.W.hm(r._t.on) }} · {{ r._block }}<small ng-if="r._day"> · {{ r._day }}</small></span>
+            <span class="ta-opt__s">{{ r._gap }} · {{ r.recording ? 'recording on file' : 'no recording' }}</span>
+            <span class="fl-alt__marks">
+              <span class="ta-pill ta-pill--{{ r._conf[0] }}">{{ r._conf[1] }}</span>
+              <span class="ta-pill ta-pill--info" ng-if="r.suggested"><i class="fas fa-star"></i>Suggested</span>
+              <span class="ta-pill ta-pill--muted ta-pill--wrap" ng-if="r.dismissed"><i class="fas fa-not-equal"></i>Marked as two different flights</span>
+            </span>
+          </span>
+        </button>
       </div>
       <div class="fl-delta"><div class="fl-delta__row fl-delta__row--hd"><span></span><span>{{ it.first }}’s</span><span></span><span>Tracker’s</span></div>
         <div class="fl-delta__row" ng-repeat="r in vm.twinRows(it) track by r.l" ng-class="{'fl-delta__row--same': r.same}"><span>{{ r.l }}</span><b ng-if="r.kept === 'a'">{{ r.a }}</b><s ng-if="r.kept !== 'a'">{{ r.a }}</s><i class="fas" ng-class="r.same ? 'fa-equals' : 'fa-not-equal'"></i><b ng-if="r.kept === 'b'">{{ r.b }}</b><s ng-if="r.kept !== 'b'">{{ r.b }}</s></div>
@@ -143,7 +172,7 @@
       <div class="ta-field"><label class="ta-label" for="fl-tnote-{{ it.key }}">A note for the record <em>(optional)</em></label><input class="ta-input" id="fl-tnote-{{ it.key }}" maxlength="500" ng-model="vm.twin[it.key].note" placeholder="For example: the pilot logged the wrong landing time"></div>
       <div class="fl-busy" ng-if="vm.act.key === it.key && vm.act.step === 'busy'"><span class="ta-spin ta-spin--dark"></span>Merging the two records…</div>
       <div class="ta-confirm" ng-if="vm.act.key === it.key && vm.act.step === 'confirm'"><span><b>{{ vm.twinOf(it).src === 'tracker' ? 'The tracker’s times replace the member’s' : 'The member’s times are kept' }}, and one record is retired.</b> A merge can’t be taken back from here.</span><div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.twinBack()" no-busy-guard>Back</button><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.twinGo(it)" id="fl-twin-yes"><i class="fas fa-check"></i>Yes, merge them</button></div></div>
-      <div class="ta-detail__foot" ng-if="vm.act.key !== it.key"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.twinAsk(it)" ng-disabled="vm.twinOf(it).loading" no-busy-guard><i class="fas fa-clone"></i>Merge into one flight</button><button type="button" class="ta-btn" ng-click="vm.twinNo(it)" id="fl-twin-no"><i class="fas fa-not-equal"></i>They are two different flights</button></div>
+      <div class="ta-detail__foot" ng-if="vm.act.key !== it.key"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.twinAsk(it)" ng-disabled="vm.twinOf(it).loading" no-busy-guard><i class="fas fa-clone"></i>Merge into one flight</button><button type="button" class="ta-btn" ng-if="!it.chosen" ng-click="vm.twinNo(it)" id="fl-twin-no"><i class="fas fa-not-equal"></i>They are two different flights</button></div>
     </div>
 
     <!-- ══ a split that is not quite right, done ══ -->

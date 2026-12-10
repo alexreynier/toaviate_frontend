@@ -556,11 +556,121 @@
           <p class="bo-hint">Club members are added straight away; anyone else gets an email invitation.</p>
         </section>
 
-        <!-- ── 4 · Aircraft ── -->
+        <!-- ── 4 · Pre-flight check (Check A / Transit Check) ── -->
+        <section class="bo-card" id="bo-card-check" data-e2e="bo-card-check">
+          <header class="bo-card__hd">
+            <span class="bo-card__icon" ng-class="{'bo-card__icon--done': vm.bo_card_done('check')}">
+              <i class="fas" ng-class="vm.bo_card_done('check') ? 'fa-check' : 'fa-clipboard-check'"></i><span class="bo-card__step">4</span>
+            </span>
+            <div class="bo-card__ttl">
+              <h2>{{ (vm.aircraft_check.required && !vm.aircraft_check.submitted && !vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed) ? vm.bo_check_label() : 'Pre-flight check' }}</h2>
+              <p ng-if="vm.aircraft_check.loading">Checking what this flight needs…</p>
+              <p ng-if="!vm.aircraft_check.loading && vm.aircraft_check.lookup_failed">Couldn't check what this flight needs</p>
+              <p ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.submitted">Submitted for this booking</p>
+              <p ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && !vm.aircraft_check.submitted && vm.aircraft_check.required">{{ vm.bookout.plane.registration }} — required before this flight</p>
+              <p ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && !vm.aircraft_check.submitted && !vm.aircraft_check.required">Not needed this time</p>
+            </div>
+            <span class="bo-chip bo-card__chip" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.required && !vm.aircraft_check.submitted"
+                  ng-class="vm.bo_check_done() ? 'bo-chip--ok' : 'bo-chip--no'">
+              <i class="fas" ng-class="vm.bo_check_done() ? 'fa-check' : 'fa-lock'"></i>{{ vm.bo_check_done() ? 'Ready to submit' : 'Required to book out' }}
+            </span>
+          </header>
+
+          <div class="bo-note bo-note--muted bo-note--top" ng-if="vm.aircraft_check.loading">
+            <i class="fas fa-spinner fa-spin"></i><div>Checking if a pre-flight check is required…</div>
+          </div>
+
+          <!-- the lookup failed: fail CLOSED — book-out stays locked until we know -->
+          <div class="bo-note bo-note--bad bo-note--top bo-note--action" ng-if="!vm.aircraft_check.loading && vm.aircraft_check.lookup_failed">
+            <i class="fas fa-exclamation-triangle"></i>
+            <div><b>Couldn't check whether a pre-flight check is needed.</b> The book-out stays locked until we know.</div>
+            <button type="button" class="bo-btn bo-btn--quiet bo-btn--sm" ng-click="vm.bo_retry_check_lookup()" data-e2e="bo-check-retry"><i class="fas fa-redo"></i> Retry</button>
+          </div>
+
+          <div class="bo-done-banner" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.submitted">
+            <i class="fas fa-check-circle"></i>
+            <div><b>Pre-flight check complete.</b> {{ vm.bo_check_label() }} has been submitted for this booking.</div>
+          </div>
+
+          <div class="bo-note bo-note--muted bo-note--top" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && !vm.aircraft_check.required && !vm.aircraft_check.submitted">
+            <i class="fas fa-info-circle"></i><div>{{ vm.aircraft_check.message || 'No pre-flight check is needed for this booking.' }}</div>
+          </div>
+
+          <div class="bo-check" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.required && !vm.aircraft_check.submitted">
+
+            <div class="bo-note bo-note--info bo-note--top" ng-if="vm.aircraft_check.message">
+              <i class="fas fa-info-circle"></i><div>{{ vm.aircraft_check.message }}</div>
+            </div>
+
+            <!-- Pre-filled from today's A-Check (no flights since it) -->
+            <div class="bo-note bo-note--info bo-note--top" ng-if="vm.aircraft_check.prefilled">
+              <i class="fas fa-magic"></i>
+              <div><b>Pre-filled from today's A-Check.</b>
+                <span ng-if="vm.aircraft_check.flights_since_check === 0">No flights since — </span>date/time, fuel &amp; oil carried over. Please review and adjust if anything changed.</div>
+            </div>
+
+            <!-- There have been flights since the A-Check — fresh numbers required -->
+            <div class="bo-note bo-note--warn bo-note--top" ng-if="!vm.aircraft_check.prefilled && vm.aircraft_check.check_type === 'transit_check' && vm.aircraft_check.flights_since_check > 0">
+              <i class="fas fa-exclamation-circle"></i>
+              <div><b>{{ vm.aircraft_check.flights_since_check }} flight{{ vm.aircraft_check.flights_since_check == 1 ? '' : 's' }} since the A-Check.</b> Please enter the current fuel &amp; oil on board.</div>
+            </div>
+
+            <div class="bo-grid bo-grid--2">
+              <div class="bo-field">
+                <span class="bo-label">Performed by</span>
+                <div class="bo-performer"><span class="bo-av bo-av--sm">{{ vm.bo_initials(vm.user) }}</span>{{ vm.user.first_name }} {{ vm.user.last_name }}</div>
+              </div>
+              <div class="bo-field">
+                <label class="bo-label" for="check_checked_at">Date / time of check (UTC) <span class="bo-tag" ng-if="vm.aircraft_check.prefilled"><i class="fas fa-magic"></i> from A-Check</span></label>
+                <input type="datetime-local" step="60" class="bo-input" id="check_checked_at" ng-class="{'bo-input--prefilled': vm.aircraft_check.prefilled}"
+                       ng-model="vm.check_form.checked_at" ng-model-options="{timezone: 'UTC'}" data-e2e="bo-check-time" />
+              </div>
+              <div class="bo-field">
+                <label class="bo-label" for="check_fuel"><i class="fas fa-gas-pump"></i> Fuel <span class="bo-tag" ng-if="vm.aircraft_check.prefilled"><i class="fas fa-magic"></i> from A-Check</span></label>
+                <div class="bo-unit">
+                  <input type="number" step="0.01" min="0" inputmode="decimal" class="bo-input" id="check_fuel" ng-class="{'bo-input--prefilled': vm.aircraft_check.prefilled}"
+                         ng-model="vm.check_form.fuel_us_gallons" placeholder="e.g. 30.5" data-e2e="bo-check-fuel" />
+                  <span aria-hidden="true">US gal</span>
+                </div>
+              </div>
+              <div class="bo-field">
+                <label class="bo-label" for="check_oil"><i class="fas fa-oil-can"></i> Oil <span class="bo-tag" ng-if="vm.aircraft_check.prefilled"><i class="fas fa-magic"></i> from A-Check</span></label>
+                <div class="bo-unit">
+                  <input type="number" step="0.01" min="0" inputmode="decimal" class="bo-input" id="check_oil" ng-class="{'bo-input--prefilled': vm.aircraft_check.prefilled}"
+                         ng-model="vm.check_form.oil_quarts" placeholder="e.g. 6.0" data-e2e="bo-check-oil" />
+                  <span aria-hidden="true">quarts</span>
+                </div>
+              </div>
+              <div class="bo-field bo-field--span">
+                <label class="bo-label" for="check_notes">Notes <em>(optional)</em></label>
+                <textarea class="bo-input bo-textarea" id="check_notes" ng-model="vm.check_form.notes" rows="2" placeholder="Any observations from the check…"></textarea>
+              </div>
+            </div>
+
+            <div class="bo-sec">
+              <label class="bo-toggle bo-toggle--confirm" for="check_confirm" ng-class="{'bo-toggle--on': vm.check_form.confirmed}" data-e2e="bo-check-confirm">
+                <input type="checkbox" id="check_confirm" class="bo-toggle__input" ng-model="vm.check_form.confirmed" />
+                <span class="bo-switch" aria-hidden="true"></span>
+                <span class="bo-toggle__txt">
+                  <span class="bo-toggle__t">I performed this check</span>
+                  <span class="bo-toggle__s">I confirm I have performed this check and accept responsibility for its accuracy.</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="bo-note" ng-class="vm.bo_check_done() ? 'bo-note--ok' : 'bo-note--bad'" data-e2e="bo-check-lock-note">
+              <i class="fas" ng-class="vm.bo_check_done() ? 'fa-unlock' : 'fa-lock'"></i>
+              <div ng-if="vm.bo_check_done()">Done — the {{ vm.bo_check_label() }} is submitted first, then the book-out goes through.</div>
+              <div ng-if="!vm.bo_check_done()">The book-out stays locked until this {{ vm.bo_check_label() }} is complete: fuel, oil, time and your confirmation.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 5 · Aircraft (after the pre-flight check: owner, 9 Dec 2026, so the check and the reported defects sit together) ── -->
         <section class="bo-card" id="bo-card-aircraft" data-e2e="bo-card-aircraft">
           <header class="bo-card__hd">
             <span class="bo-card__icon" ng-class="{'bo-card__icon--done': vm.bo_card_done('aircraft')}">
-              <i class="fas" ng-class="vm.bo_card_done('aircraft') ? 'fa-check' : 'fa-plane'"></i><span class="bo-card__step">4</span>
+              <i class="fas" ng-class="vm.bo_card_done('aircraft') ? 'fa-check' : 'fa-plane'"></i><span class="bo-card__step">5</span>
             </span>
             <div class="bo-card__ttl">
               <h2>Aircraft</h2>
@@ -684,116 +794,6 @@
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ── 5 · Pre-flight check (Check A / Transit Check) ── -->
-        <section class="bo-card" id="bo-card-check" data-e2e="bo-card-check">
-          <header class="bo-card__hd">
-            <span class="bo-card__icon" ng-class="{'bo-card__icon--done': vm.bo_card_done('check')}">
-              <i class="fas" ng-class="vm.bo_card_done('check') ? 'fa-check' : 'fa-clipboard-check'"></i><span class="bo-card__step">5</span>
-            </span>
-            <div class="bo-card__ttl">
-              <h2>{{ (vm.aircraft_check.required && !vm.aircraft_check.submitted && !vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed) ? vm.bo_check_label() : 'Pre-flight check' }}</h2>
-              <p ng-if="vm.aircraft_check.loading">Checking what this flight needs…</p>
-              <p ng-if="!vm.aircraft_check.loading && vm.aircraft_check.lookup_failed">Couldn't check what this flight needs</p>
-              <p ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.submitted">Submitted for this booking</p>
-              <p ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && !vm.aircraft_check.submitted && vm.aircraft_check.required">{{ vm.bookout.plane.registration }} — required before this flight</p>
-              <p ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && !vm.aircraft_check.submitted && !vm.aircraft_check.required">Not needed this time</p>
-            </div>
-            <span class="bo-chip bo-card__chip" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.required && !vm.aircraft_check.submitted"
-                  ng-class="vm.bo_check_done() ? 'bo-chip--ok' : 'bo-chip--no'">
-              <i class="fas" ng-class="vm.bo_check_done() ? 'fa-check' : 'fa-lock'"></i>{{ vm.bo_check_done() ? 'Ready to submit' : 'Required to book out' }}
-            </span>
-          </header>
-
-          <div class="bo-note bo-note--muted bo-note--top" ng-if="vm.aircraft_check.loading">
-            <i class="fas fa-spinner fa-spin"></i><div>Checking if a pre-flight check is required…</div>
-          </div>
-
-          <!-- the lookup failed: fail CLOSED — book-out stays locked until we know -->
-          <div class="bo-note bo-note--bad bo-note--top bo-note--action" ng-if="!vm.aircraft_check.loading && vm.aircraft_check.lookup_failed">
-            <i class="fas fa-exclamation-triangle"></i>
-            <div><b>Couldn't check whether a pre-flight check is needed.</b> The book-out stays locked until we know.</div>
-            <button type="button" class="bo-btn bo-btn--quiet bo-btn--sm" ng-click="vm.bo_retry_check_lookup()" data-e2e="bo-check-retry"><i class="fas fa-redo"></i> Retry</button>
-          </div>
-
-          <div class="bo-done-banner" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.submitted">
-            <i class="fas fa-check-circle"></i>
-            <div><b>Pre-flight check complete.</b> {{ vm.bo_check_label() }} has been submitted for this booking.</div>
-          </div>
-
-          <div class="bo-note bo-note--muted bo-note--top" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && !vm.aircraft_check.required && !vm.aircraft_check.submitted">
-            <i class="fas fa-info-circle"></i><div>{{ vm.aircraft_check.message || 'No pre-flight check is needed for this booking.' }}</div>
-          </div>
-
-          <div class="bo-check" ng-if="!vm.aircraft_check.loading && !vm.aircraft_check.lookup_failed && vm.aircraft_check.required && !vm.aircraft_check.submitted">
-
-            <div class="bo-note bo-note--info bo-note--top" ng-if="vm.aircraft_check.message">
-              <i class="fas fa-info-circle"></i><div>{{ vm.aircraft_check.message }}</div>
-            </div>
-
-            <!-- Pre-filled from today's A-Check (no flights since it) -->
-            <div class="bo-note bo-note--info bo-note--top" ng-if="vm.aircraft_check.prefilled">
-              <i class="fas fa-magic"></i>
-              <div><b>Pre-filled from today's A-Check.</b>
-                <span ng-if="vm.aircraft_check.flights_since_check === 0">No flights since — </span>date/time, fuel &amp; oil carried over. Please review and adjust if anything changed.</div>
-            </div>
-
-            <!-- There have been flights since the A-Check — fresh numbers required -->
-            <div class="bo-note bo-note--warn bo-note--top" ng-if="!vm.aircraft_check.prefilled && vm.aircraft_check.check_type === 'transit_check' && vm.aircraft_check.flights_since_check > 0">
-              <i class="fas fa-exclamation-circle"></i>
-              <div><b>{{ vm.aircraft_check.flights_since_check }} flight{{ vm.aircraft_check.flights_since_check == 1 ? '' : 's' }} since the A-Check.</b> Please enter the current fuel &amp; oil on board.</div>
-            </div>
-
-            <div class="bo-grid bo-grid--2">
-              <div class="bo-field">
-                <span class="bo-label">Performed by</span>
-                <div class="bo-performer"><span class="bo-av bo-av--sm">{{ vm.bo_initials(vm.user) }}</span>{{ vm.user.first_name }} {{ vm.user.last_name }}</div>
-              </div>
-              <div class="bo-field">
-                <label class="bo-label" for="check_checked_at">Date / time of check (UTC) <span class="bo-tag" ng-if="vm.aircraft_check.prefilled"><i class="fas fa-magic"></i> from A-Check</span></label>
-                <input type="datetime-local" step="60" class="bo-input" id="check_checked_at" ng-class="{'bo-input--prefilled': vm.aircraft_check.prefilled}"
-                       ng-model="vm.check_form.checked_at" ng-model-options="{timezone: 'UTC'}" data-e2e="bo-check-time" />
-              </div>
-              <div class="bo-field">
-                <label class="bo-label" for="check_fuel"><i class="fas fa-gas-pump"></i> Fuel <span class="bo-tag" ng-if="vm.aircraft_check.prefilled"><i class="fas fa-magic"></i> from A-Check</span></label>
-                <div class="bo-unit">
-                  <input type="number" step="0.01" min="0" inputmode="decimal" class="bo-input" id="check_fuel" ng-class="{'bo-input--prefilled': vm.aircraft_check.prefilled}"
-                         ng-model="vm.check_form.fuel_us_gallons" placeholder="e.g. 30.5" data-e2e="bo-check-fuel" />
-                  <span aria-hidden="true">US gal</span>
-                </div>
-              </div>
-              <div class="bo-field">
-                <label class="bo-label" for="check_oil"><i class="fas fa-oil-can"></i> Oil <span class="bo-tag" ng-if="vm.aircraft_check.prefilled"><i class="fas fa-magic"></i> from A-Check</span></label>
-                <div class="bo-unit">
-                  <input type="number" step="0.01" min="0" inputmode="decimal" class="bo-input" id="check_oil" ng-class="{'bo-input--prefilled': vm.aircraft_check.prefilled}"
-                         ng-model="vm.check_form.oil_quarts" placeholder="e.g. 6.0" data-e2e="bo-check-oil" />
-                  <span aria-hidden="true">quarts</span>
-                </div>
-              </div>
-              <div class="bo-field bo-field--span">
-                <label class="bo-label" for="check_notes">Notes <em>(optional)</em></label>
-                <textarea class="bo-input bo-textarea" id="check_notes" ng-model="vm.check_form.notes" rows="2" placeholder="Any observations from the check…"></textarea>
-              </div>
-            </div>
-
-            <div class="bo-sec">
-              <label class="bo-toggle bo-toggle--confirm" for="check_confirm" ng-class="{'bo-toggle--on': vm.check_form.confirmed}" data-e2e="bo-check-confirm">
-                <input type="checkbox" id="check_confirm" class="bo-toggle__input" ng-model="vm.check_form.confirmed" />
-                <span class="bo-switch" aria-hidden="true"></span>
-                <span class="bo-toggle__txt">
-                  <span class="bo-toggle__t">I performed this check</span>
-                  <span class="bo-toggle__s">I confirm I have performed this check and accept responsibility for its accuracy.</span>
-                </span>
-              </label>
-            </div>
-
-            <div class="bo-note" ng-class="vm.bo_check_done() ? 'bo-note--ok' : 'bo-note--bad'" data-e2e="bo-check-lock-note">
-              <i class="fas" ng-class="vm.bo_check_done() ? 'fa-unlock' : 'fa-lock'"></i>
-              <div ng-if="vm.bo_check_done()">Done — the {{ vm.bo_check_label() }} is submitted first, then the book-out goes through.</div>
-              <div ng-if="!vm.bo_check_done()">The book-out stays locked until this {{ vm.bo_check_label() }} is complete: fuel, oil, time and your confirmation.</div>
             </div>
           </div>
         </section>

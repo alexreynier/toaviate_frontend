@@ -62,7 +62,37 @@
         <div class="ta-note ta-note--info flt-ext" ng-if="vm.p.m.extension"><i class="fas fa-hourglass-half"></i><span><b>Extension in force<span ng-if="vm.p.m.extension.until"> until {{ vm.p.m.extension.until | mcDate }}</span></b><span ng-if="vm.p.m.extension.until"> ({{ vm.fmt.plural(vm.extDays(vm.p.m.extension) || 0, 'day') }} left)</span><span ng-if="vm.p.m.extension.hours"><span ng-if="vm.p.m.extension.until"> and</span><span ng-if="!vm.p.m.extension.until">:</span> <b>+{{ vm.p.m.extension.hours }} hours</b> to the next check</span>.<span ng-if="vm.p.m.extension.granted_by"> Granted by {{ vm.p.m.extension.granted_by }}</span><span ng-if="vm.p.m.extension.recorded_at">, recorded {{ vm.p.m.extension.recorded_at | mcDate }}</span>.<span ng-if="vm.p.m.extension.until && vm.p.airworthiness_type !== 'ptf'"> It extends the ARC date with it.</span> It does not extend the <span ng-if="vm.p.airworthiness_type === 'ptf'">permit’s certificate of validity, the </span>radio licence or the insurance.</span>
           <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage && vm.p.m.extension.id" ng-click="vm.mxOpen('ev', vm.evById(vm.p.m.extension.id))" no-busy-guard>View or change</button></div>
         <div class="ta-note ta-note--warn" ng-if="vm.p.m.next_check_reason === 'certificate'"><i class="fas fa-certificate"></i><div><b>The date is set by the {{ vm.arcWord() }}, not by the check.</b> The {{ vm.arcWord() }} expires on {{ vm.p.m.next_maintenance | mcDate }}. Renew the {{ vm.arcWord() }} in the annual and the date moves.</div></div>
-        <div class="flt-cardfoot" ng-if="vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.record()" no-busy-guard><i class="fas fa-clipboard-check"></i>Record a check</button><button type="button" class="ta-btn" ng-click="vm.hangar()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book the hangar slot</button></div>
+        <div class="flt-cardfoot" ng-if="vm.can.manage || vm.can.offline"><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.manage" ng-click="vm.record()" no-busy-guard><i class="fas fa-clipboard-check"></i>Record a check</button><button type="button" class="ta-btn" ng-if="vm.can.offline" ng-click="vm.hangar()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book the hangar slot</button></div>
+      </section>
+      <!-- Planned maintenance (owner, 9 Dec 2026): what is on now and ahead; Book / Change / Cancel for the Ops area -->
+      <section class="ta-card" data-e2e="flt-plans"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-calendar-check"></i></span><div class="ta-card__ttl"><h3>Planned maintenance</h3><p>When {{ vm.p.reg }} is booked out for maintenance. Nobody can book it then.</p></div>
+          <span class="ta-card__right" ng-if="vm.can.offline"><button type="button" class="ta-btn ta-btn--sm ta-btn--primary" ng-click="vm.planOpen()" no-busy-guard data-e2e="flt-plans-book"><i class="fas fa-calendar-plus"></i>Book maintenance</button></span></div>
+        <mc-skel n="2" ng-if="vm.plans === null"></mc-skel>
+        <div class="ta-note ta-note--warn" ng-if="vm.plansErr"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.plansErr }}</div></div>
+        <div class="flt-plans" ng-if="vm.plans.length">
+          <div class="flt-plans__row" ng-repeat="p in vm.plans track by p.booking_id" data-e2e="flt-plan-item" data-id="{{ p.booking_id }}">
+            <div class="flt-plans__main">
+              <span class="flt-plans__t">{{ p.what }}<span class="ta-pill ta-pill--bad" ng-if="p.current"><i class="fas fa-ban"></i>On now</span><span class="ta-pill ta-pill--info" ng-if="!p.current"><i class="fas fa-calendar-alt"></i>Ahead</span></span>
+              <span class="flt-plans__s"><b>{{ vm.P.win(p.from, p.until) }}</b> · {{ vm.planLen(p) }}</span>
+              <span class="flt-plans__s" ng-if="p.notes">{{ p.notes }}</span>
+              <span class="flt-plans__s">Booked<span ng-if="p.by"> by {{ p.by.name }}</span><span ng-if="p.booked_at"> on {{ p.booked_at | mcDate }}</span><span ng-if="p.moved_away"> · {{ p.moved_away === 1 ? 'one booking' : p.moved_away + ' bookings' }} moved to another aircraft</span><span ng-if="p.comes_back"> · {{ p.comes_back === 1 ? 'one booking' : p.comes_back + ' bookings' }} on the waiting list</span></span>
+            </div>
+            <div class="flt-plans__acts" ng-if="vm.can.offline && p.can_change && vm.planAsk !== p.booking_id">
+              <button type="button" class="ta-btn ta-btn--sm" ng-click="vm.planChange(p)" no-busy-guard data-e2e="flt-plan-change"><i class="fas fa-pen"></i>Change</button>
+              <button type="button" class="ta-btn ta-btn--sm ta-btn--danger" ng-click="vm.planAsk = p.booking_id" no-busy-guard data-e2e="flt-plan-cancel"><i class="fas fa-times"></i>{{ p.current ? 'End it now' : 'Cancel' }}</button></div>
+            <div class="ta-confirm" ng-if="vm.planAsk === p.booking_id" ta-esc="vm.planAsk = null" data-e2e="flt-plan-confirm">
+              <span><b>{{ p.current ? 'End this maintenance now and put ' + vm.p.reg + ' back online?' : 'Cancel this maintenance?' }}</b> {{ vm.P.cancelWords(p) }}<span ng-if="p.comes_back"> Their members are e-mailed that the booking is confirmed.</span></span>
+              <div class="ta-confirm__btns"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.planAsk = null" ng-disabled="vm.planBusy" no-busy-guard>Keep it</button>
+                <button type="button" class="ta-btn ta-btn--sm ta-btn--danger-solid" ng-click="vm.planCancel(p)" ng-disabled="vm.planBusy" data-e2e="flt-plan-cancel-yes"><i class="fas" ng-class="vm.planBusy === p.booking_id ? 'fa-circle-notch fa-spin' : 'fa-times'"></i>{{ p.current ? 'Yes, end it now' : 'Yes, cancel it' }}</button></div>
+            </div>
+          </div>
+        </div>
+        <mc-empty ng-if="vm.plans && !vm.plans.length && !vm.plansErr" icon="fa-calendar-check" title="No maintenance booked" text="Book the hangar slot ahead: the aircraft is off the scheduler for exactly that time, and the bookings in the way are moved or put on the waiting list.">
+          <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.can.offline" ng-click="vm.planOpen()" no-busy-guard><i class="fas fa-calendar-plus"></i>Book maintenance</button></mc-empty>
+        <span class="mc-rule" ng-if="!vm.can.offline"><i class="fas fa-lock"></i>Booking maintenance is for the club’s Ops staff, admins and super admins.</span>
+        <div class="flt-plans flt-plans__old" ng-if="vm.plansEnded.length"><span class="ta-sec-k">Recently ended</span>
+          <div class="flt-plans__row" ng-repeat="p in vm.plansEnded track by p.booking_id"><div class="flt-plans__main"><span class="flt-plans__t">{{ p.what }}</span><span class="flt-plans__s">{{ vm.P.win(p.from, p.until) }} · {{ vm.planLen(p) }}<span ng-if="p.by"> · {{ p.by.name }}</span></span></div></div>
+        </div>
       </section>
       <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>The last check</h3><p>Everything is counted from here</p></div>
           <span class="ta-card__right" ng-if="vm.last && vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mxOpen('ev', vm.last)" no-busy-guard><i class="fas fa-pen"></i>Correct it</button></span></div>
@@ -220,4 +250,6 @@
 
   <div ng-include="'views/v2/mc_fleet/_mx_dialogs.html'"></div>
   <div ng-include="'views/v2/mc_fleet/_doc_dialog.html'"></div>
+  <!-- Book / change maintenance (planned maintenance, 9 Dec 2026): the shared dialog -->
+  <flt-plan-dialog ng-if="vm.plan" plan="vm.plan" on-close="vm.plan = null" on-saved="vm.planSaved(result)"></flt-plan-dialog>
 </main>

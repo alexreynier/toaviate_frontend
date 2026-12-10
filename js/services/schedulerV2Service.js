@@ -16,11 +16,13 @@ function SchedulerV2Service($http, $location, $q) {
     service.VIEW_KEY = 'toaviate_sv2_view';               // sessionStorage {date, days} — the return trip from add-booking
     service.SHOW_ALL_KEY = 'toaviate_bookings_show_all_instructors';   // v1's viewer override (read once as a seed)
     service.HIDE_KEY = 'toaviate_sv2_hide_unavailable';                 // '1'|'0' — the viewer's "hide instructors not working today" choice
+    service.LIST_KEY = 'toaviate_sv2_list';               // localStorage {view, range, ac, free} — the List view (10 Dec 2026)
 
     service.lastSettings = null;                            // settings of the last day response (day_start/day_end, clubs[] with opening_hours…)
     service.openingHoursFor = openingHoursFor;
     service.openingHoursOn = openingHoursOn;
     service.GetDay = GetDay;
+    service.GetAvailability = GetAvailability;            // GET scheduler/v2/availability — the List view (10 Dec 2026)
     service.GetBooking = GetBooking;
     service.GetMonth = GetMonth;
     service.GetVersion = GetVersion;
@@ -67,6 +69,18 @@ function SchedulerV2Service($http, $location, $q) {
         return $http.get('/api/v1/scheduler/v2/day' + query(params)).then(function (res) {
             var data = handleSuccess(res);
             // the booking panel (a child state) reads the hours the scheduler shows (day_start / day_end) from here
+            if (data && data.success && data.settings) { service.lastSettings = data.settings; }
+            return data;
+        }, handleError2);
+    }
+
+    // GET scheduler/v2/availability?date&days(1..31)&club_id&plane_ids — the List view (owner, 10 Dec 2026): per day and aircraft
+    // the bookings, the FREE time and one state, per aircraft its runs of whole free days; the server works all of it out (the
+    // day read's own scope and names). plane_ids = ids and / or 'type:C152' (every aircraft of that type), comma-separated.
+    // Its settings are the day read's: the booking panel reads them (lastSettings) the same way.
+    function GetAvailability(params) {
+        return $http.get('/api/v1/scheduler/v2/availability' + query(params)).then(function (res) {
+            var data = handleSuccess(res);
             if (data && data.success && data.settings) { service.lastSettings = data.settings; }
             return data;
         }, handleError2);

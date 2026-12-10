@@ -74,11 +74,25 @@
  * instructor; "By aircraft" lists them last under "Ground sessions". A move onto an aircraft row or a waiting list is refused
  * like a taken slot (`tas-ghost--blocked`, "No aircraft: a ground session"; reverts, the host is never called); along its
  * instructor's row, onto another instructor's row and a resize work as for any booking (plane_id stays 0).
+ *
+ * 1.5.0 (2026-12-10): the List view ("aircraft availability as a list", ToAviate's owner, 10 Dec 2026: "all the bookings on 1 or
+ * more aircraft (or all?) in a simple to see view", for everyone, "so that you can see the long term booking possibilities ie:
+ * taking the aircraft away"). A VIEW beside the timeline (`view: 'time' | 'avail'`, setView, on.viewChange), drawn the same way
+ * at every width (`.tas--avail`, `.tas-list*`): day first, then aircraft. The host feeds it the server's answer
+ * (setAvailability(resp): ToAviate's GET scheduler/v2/availability — the server works out the free time, the states and the runs
+ * of whole free days; this draws them). The toolbar keeps Today / ‹ › / the date (the list starts on it; ‹ › move by the range)
+ * and shows the range "7 days · 14 days · 30 days" where Day / 3 days / 7 days were, with "Timeline" to go back (the timeline's
+ * own toolbar gains "List", the phone list's tools a "List" button). Under it: the host's aircraft picker (mountSlot('aircraft',
+ * el): a node the library parks in `.tas-list__slot` and never redraws) and the "Only free time" switch (on.onlyFree). Five or
+ * fewer aircraft: "Free for whole days" (each run jumps to its day). A day: its heading, "Free all day" as one line of chips,
+ * then a block per aircraft with something on (its bookings and its FREE rows, each with "Book" → on.create {source: 'avail'},
+ * at most an hour; a booking row → on.openBooking). States from the server: free_all_day | partly | full | maintenance |
+ * closed | past | hidden. Tokens --tas-free* (light + night).
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.4.0';
+    var VERSION = '1.5.0';
     var ROOT = 'tas';
     var STORAGE_KEY = 'tas.groups';
     var LIST_BREAKPOINT = 700;
@@ -93,6 +107,9 @@
     var REVERT_MS = 260;
     var RESIZE_ZONE = 10;          // px at either end of a chip that act as resize handles
     var WZONE_H = 24;              // px: the "Waiting list" drop zone along the bottom of an aircraft row during a move drag
+    var AVAIL_RANGES = [7, 14, 30]; // 1.5.0: the List view's day counts
+    var AVAIL_RUNS_MAX = 5;        // "Free for whole days" is drawn for this many aircraft or fewer
+    var AVAIL_BOOK_MIN = 60;       // a "Book" from the list asks for the free time, at most an hour
 
     // ───────────────────────────── icons (16px line icons, one per booking kind) ─────────────────────────────
     var SVG_OPEN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -210,7 +227,52 @@
         months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
         monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
         am: 'AM',
-        pm: 'PM'
+        pm: 'PM',
+        // 1.5.0: the List view (availability)
+        list: 'List',
+        listTip: 'Every booking and the free time of one, several or all aircraft, day by day',
+        timeline: 'Timeline',
+        dayView: 'Day view',
+        timelineTip: 'Back to the timeline, as you left it',
+        rangeDays: '{n} days',
+        rangeTip: 'How many days the list shows, from the date above',
+        listAircraft: 'Aircraft',
+        onlyFree: 'Only free time',
+        onlyFreeOnTip: 'Showing only the free time. Click to show the bookings too.',
+        onlyFreeOffTip: 'Showing the bookings and the free time. Click to show only the free time.',
+        freeAllDay: 'Free all day',
+        freeRestOfDay: 'Free for the rest of the day',
+        freeRow: 'Free {from} to {until}',
+        booked: 'Booked',
+        tomorrow: 'Tomorrow',
+        openHours: 'Open {from}–{until}',
+        hoursShown: '{from}–{until}',
+        totalFree: '{n} free all day',
+        totalPartly: '{n} partly',
+        totalNotFree: '{n} not free',
+        wholeDays: 'Free for whole days',
+        wholeDaysTip: 'Days the aircraft is free from opening to closing: tap one to see it',
+        wholeDaysNone: 'No whole day free in these {n} days',
+        runOne: '1 day',
+        runMany: '{n} days',
+        runMore: '{n} days or more',
+        runOneMore: '1 day or more',
+        runTo: '{a} to {b}',
+        runFromToday: 'Today from {t}',
+        allDay: 'All day',
+        fromTime: 'From {t}',
+        untilTime: 'Until {t}',
+        untilDate: 'until {date}',
+        listStates: { free_all_day: 'Free', partly: 'Partly free', full: 'Booked', maintenance: 'Maintenance', closed: 'Closed', past: 'Past', hidden: 'Hidden' },
+        hiddenFromScheduler: 'Hidden from the scheduler: shown for its booking',
+        freeLeft: '{d} free',
+        dayGone: 'This day has gone.',
+        hoursOver: 'The hours for today are over.',
+        closedDay: 'The club is closed this day, so no free time is listed.',   // opening hours are soft: nothing is ever blocked by them
+        nothingFree: 'Nothing free this day.',
+        noAircraftList: 'No aircraft to show here.',
+        noneChosen: 'None of the chosen aircraft are on the scheduler in these days. Choose others above.',
+        bookAt: 'Book {reg} at {t}'
     };
 
     // ───────────────────────────── small utilities ─────────────────────────────
@@ -348,8 +410,15 @@
             days: this.o.days,
             mode: this.o.mode === 'auto' ? null : this.o.mode,
             // the "Hide instructors not working today" switch: hideToggle.on wins, then the legacy showAllInstructors (inverted), else off
-            hide: opts.hideToggle && typeof opts.hideToggle === 'object' ? !!opts.hideToggle.on : (opts.showAllInstructors !== undefined ? !opts.showAllInstructors : false)
+            hide: opts.hideToggle && typeof opts.hideToggle === 'object' ? !!opts.hideToggle.on : (opts.showAllInstructors !== undefined ? !opts.showAllInstructors : false),
+            // 1.5.0: the List view — which view, how many days it lists, and "Only free time"
+            view: opts.view === 'avail' ? 'avail' : 'time',
+            range: AVAIL_RANGES.indexOf(+opts.availRange) > -1 ? +opts.availRange : 14,
+            onlyFree: !!opts.onlyFree
         };
+        this.avail = null;              // the host's availability answer (setAvailability)
+        this._availById = {};
+        this._slots = {};               // name → a node the host owns, parked in the List view's tools (mountSlot)
         this.data = null;
         this.now = opts.now ? parseDateTime(opts.now) : null;
         this.groups = loadGroups();
@@ -406,6 +475,63 @@
     Scheduler.prototype.setNow = function (nowStr) { this.now = nowStr ? parseDateTime(nowStr) : null; this.render(); return this; };
     Scheduler.prototype.setHideToggle = function (bool) { this.state.hide = !!bool; this.render(); return this; };
     Scheduler.prototype.setShowAll = function (bool) { return this.setHideToggle(!bool); };   // deprecated alias (inverted meaning)
+    // ── 1.5.0: the List view ──
+    // 'time' (the timeline, or the phone day list under 700px) | 'avail' (the List view, the same at every width)
+    Scheduler.prototype.setView = function (view) {
+        view = view === 'avail' ? 'avail' : 'time';
+        if (view === this.state.view) { return this; }
+        this.state.view = view;
+        this._cancelDrag();
+        this._build();
+        this.render();
+        return this;
+    };
+    // the availability answer: {date, days, now, settings, aircraft[], dates[]} (ToAviate: GET scheduler/v2/availability)
+    Scheduler.prototype.setAvailability = function (resp) {
+        this.avail = resp || null;
+        var byId = {};
+        if (resp && isArray(resp.dates)) {
+            resp.dates.forEach(function (d) {
+                (d.aircraft || []).forEach(function (a) { (a.bookings || []).forEach(function (b) { if (b && b.id !== undefined) { byId[b.id] = b; } }); });
+            });
+        }
+        this._availById = byId;
+        if (resp && resp.settings) {
+            var st = resp.settings;
+            if (st.can_create !== undefined) { this.o.canCreate = !!st.can_create; }
+            if (st.is_staff !== undefined) { this.o.isStaff = !!st.is_staff; }
+            if (st.user_id) { this.o.currentUserId = +st.user_id; }
+            if (!this.data) { this._readHours(st); }      // the club titles, when no day has been read yet
+        }
+        if (resp && resp.now) { this.now = parseDateTime(resp.now); }
+        if (this.state.view === 'avail') { this.render(); }
+        return this;
+    };
+    Scheduler.prototype.setAvailRange = function (n) {
+        n = +n;
+        if (AVAIL_RANGES.indexOf(n) > -1 && n !== this.state.range) { this.state.range = n; if (this.state.view === 'avail') { this.render(); } }
+        return this;
+    };
+    Scheduler.prototype.setOnlyFree = function (bool) {
+        bool = !!bool;
+        if (bool !== this.state.onlyFree) { this.state.onlyFree = bool; if (this.state.view === 'avail') { this.render(); } }
+        return this;
+    };
+    // a node the host owns (its aircraft picker) shown in the List view's tools; the library parks it and never redraws it
+    Scheduler.prototype.mountSlot = function (name, node) {
+        if (!name || !node || node.nodeType !== 1) { return this; }
+        this._slots[name] = node;
+        this._placeSlots();
+        return this;
+    };
+    Scheduler.prototype._placeSlots = function () {
+        var k, host;
+        for (k in this._slots) {
+            if (!this._slots.hasOwnProperty(k)) { continue; }
+            host = this.el.querySelector('.tas-list__slot[data-slot="' + k + '"]');
+            if (host && this._slots[k].parentNode !== host) { host.appendChild(this._slots[k]); }
+        }
+    };
     Scheduler.prototype.highlight = function (bookingId) {
         var self = this;
         this.highlightId = bookingId;
@@ -463,7 +589,7 @@
         }
         setTimeout(poll, 30);
     };
-    Scheduler.prototype.getState = function () { return { date: this.state.date, days: this.state.days, mode: this.state.mode }; };
+    Scheduler.prototype.getState = function () { return { date: this.state.date, days: this.state.days, mode: this.state.mode, view: this.state.view, range: this.state.range, onlyFree: this.state.onlyFree }; };
     Scheduler.prototype.destroy = function () {
         this._cancelDrag();
         this._unbind();
@@ -471,7 +597,8 @@
         this._nowRetry = null;
         if (this._nowRO) { try { this._nowRO.disconnect(); } catch (e) {} this._nowRO = null; }
         this.el.innerHTML = '';
-        this.el.classList.remove(ROOT, ROOT + '--timeline', ROOT + '--list', 'is-dragging', 'is-stale');
+        this.el.classList.remove(ROOT, ROOT + '--timeline', ROOT + '--list', ROOT + '--avail', 'is-dragging', 'is-stale');
+        this._slots = {};
         this.el.removeAttribute('data-tas-version');
         this.destroyed = true;
     };
@@ -609,6 +736,10 @@
         this.index = idx;
     };
     Scheduler.prototype._isStale = function () {
+        if (this.state.view === 'avail') {     // 1.5.0: the list answer is for another start or length
+            var a = this.avail;
+            return !a || fmtDate(parseDate(a.date)) !== this.state.date || +a.days !== this.state.range;
+        }
         if (!this.data) { return true; }
         var from = parseDate(this.data.from || this.data.date), days = +this.data.days || 1;
         var d0 = parseDate(this.state.date);
@@ -625,6 +756,8 @@
         if (want !== this.state.mode) {
             this.state.mode = want;
             this._cancelDrag();
+            // 1.5.0: the List view is the same at every width — only its "Timeline" / "Day view" word follows the mode
+            if (this.state.view === 'avail') { if (this._built) { this._renderAvailBar(); } return; }
             if (rebuild !== false && this._built) { this._build(); this.render(); }
         } else if (rebuild === true) { this.render(); }
     };
@@ -632,7 +765,18 @@
     // ── skeleton: sections whose innerHTML is replaced on render ──
     Scheduler.prototype._build = function () {
         var html;
-        this.el.classList.remove(ROOT + '--timeline', ROOT + '--list');
+        this.el.classList.remove(ROOT + '--timeline', ROOT + '--list', ROOT + '--avail');
+        if (this.state.view === 'avail') {
+            // 1.5.0: the List view: its toolbar, its tools (the host's picker is parked in the slot and never redrawn), the days
+            this.el.classList.add(ROOT + '--avail');
+            this.el.innerHTML = '<div class="tas__toolbar tas-list__bar"></div>' +
+                '<div class="tas-list__tools"><div class="tas-list__slot" data-slot="aircraft"></div><div class="tas-list__switch"></div></div>' +
+                '<div class="tas-list__body"></div><div class="tas__tip" role="tooltip" hidden></div>';
+            this._built = true;
+            this.scrolledToNow = false;
+            this._placeSlots();
+            return;
+        }
         this.el.classList.add(ROOT + '--' + this.state.mode);
         if (this.state.mode === 'timeline') {
             html = '<div class="tas__toolbar"></div><div class="tas__subbar"></div><div class="tas__scroll"><div class="tas__grid" role="grid"></div></div>';
@@ -649,6 +793,10 @@
         if (this.destroyed) { return; }
         if (this.drag && this.drag.started) { this.pendingRender = true; return; }
         this.el.classList.toggle('is-stale', this._isStale());
+        if (this.state.view === 'avail') {
+            this._renderAvailBar(); this._renderAvailSwitch(); this._renderAvailBody();
+            return;
+        }
         if (this.state.mode === 'timeline') {
             this._renderToolbar(); this._renderSubbar(); this._renderGrid();
             this._scrollToNowOnce();
@@ -676,7 +824,9 @@
             '<div class="tas__tb-right"><div class="tas__views" role="group">' +
             '<button type="button" data-act="days" data-days="1" class="' + (n === 1 ? 'is-on' : '') + '">' + esc(L.day) + '</button>' +
             '<button type="button" data-act="days" data-days="3" class="' + (n === 3 ? 'is-on' : '') + '">' + esc(L.days3) + '</button>' +
-            '<button type="button" data-act="days" data-days="7" class="' + (n === 7 ? 'is-on' : '') + '">' + esc(L.days7) + '</button></div>' +
+            '<button type="button" data-act="days" data-days="7" class="' + (n === 7 ? 'is-on' : '') + '">' + esc(L.days7) + '</button>' +
+            // 1.5.0: the fourth choice, the List view
+            '<button type="button" data-act="view" data-view="avail" class="tas__views-list" data-tip="' + esc(L.listTip) + '">' + esc(L.list) + '</button></div>' +
             (this.o.canCreate ? '<button type="button" class="tas-btn tas-btn--primary" data-act="new">' + esc(L.newBooking) + '</button>' : '') +
             '</div><div class="tas__progress" aria-hidden="true"></div>';
         this.el.querySelector('.tas__toolbar').innerHTML = html;
@@ -1023,6 +1173,8 @@
             '<button type="button" data-act="groupby" data-groupby="aircraft" class="' + (gb === 'aircraft' ? 'is-on' : '') + '">' + esc(L.byAircraft) + '</button>' +
             '<button type="button" data-act="groupby" data-groupby="instructor" class="' + (gb === 'instructor' ? 'is-on' : '') + '">' + esc(L.byInstructor) + '</button></div>' +
             '<button type="button" class="tas__chip-btn' + (this.list.mine ? ' is-on' : '') + '" data-act="mine" aria-pressed="' + this.list.mine + '">' + esc(L.justMine) + '</button>' +
+            // 1.5.0: the List view (every aircraft over the coming days)
+            '<button type="button" class="tas__chip-btn tas__chip-btn--list" data-act="view" data-view="avail">' + esc(L.list) + '</button>' +
             this._hideToggleHtml();
     };
     Scheduler.prototype._renderPhoneLegend = function () { this.el.querySelector('.tas-ph__lgd').innerHTML = this._legendHtml('phone'); };
@@ -1120,6 +1272,219 @@
             '<span class="tas-card__tm">' + hm(b._s) + ' – ' + hm(b._e) + (+b.waiting_list > 0 ? ' · ' + esc(L.waitingList) : '') + (b.lesson && kind !== 'maint' ? ' · ' + esc(b.lesson) : '') + whatLine + (flagShort ? ' · <span class="tas-card__flagtx">' + esc(flagShort) + '</span>' : '') + '</span>' + side + '</button>';
     };
 
+    // ───────────────────────────── 1.5.0: the List view (availability) ─────────────────────────────
+    // What is free is the server's answer (dates[].aircraft[].free / state, aircraft[].whole_days): nothing is worked out here
+    // but words and order. A day: heading → "Free all day" chips → a block per aircraft with something on that day.
+    function hmOn(dt, day) { return dayDiff(day, dt) >= 1 ? '24:00' : hm(dt); }      // a time on `day`; the next midnight = 24:00
+    Scheduler.prototype._shortDay = function (d) { var L = this.L; return L.weekdaysShort[d.getDay()] + ' ' + d.getDate() + ' ' + L.monthsShort[d.getMonth()]; };
+    Scheduler.prototype._availTitle = function () {
+        var L = this.L, d0 = parseDate(this.state.date), d1 = addDays(d0, this.state.range - 1);
+        if (d0.getFullYear() !== d1.getFullYear()) {
+            return d0.getDate() + ' ' + L.monthsShort[d0.getMonth()] + ' ' + d0.getFullYear() + ' – ' + d1.getDate() + ' ' + L.monthsShort[d1.getMonth()] + ' ' + d1.getFullYear();
+        }
+        if (d0.getMonth() === d1.getMonth()) { return d0.getDate() + ' – ' + d1.getDate() + ' ' + L.months[d0.getMonth()] + ' ' + d1.getFullYear(); }
+        return d0.getDate() + ' ' + L.monthsShort[d0.getMonth()] + ' – ' + d1.getDate() + ' ' + L.monthsShort[d1.getMonth()] + ' ' + d1.getFullYear();
+    };
+    // the toolbar: Today ‹ › · the dates · "7 days · 14 days · 30 days" where Day / 3 / 7 are + the way back + New booking
+    Scheduler.prototype._renderAvailBar = function () {
+        var L = this.L, r = this.state.range, bar = this.el.querySelector('.tas-list__bar'), i, n;
+        if (!bar) { return; }
+        var html = '<div class="tas__tb-left">' +
+            '<button type="button" class="tas-btn" data-act="today">' + esc(L.today) + '</button>' +
+            '<button type="button" class="tas-btn tas-btn--icon" data-act="prev" aria-label="' + esc(L.prev) + '" data-tip="' + esc(L.prev) + '">‹</button>' +
+            '<button type="button" class="tas-btn tas-btn--icon" data-act="next" aria-label="' + esc(L.next) + '" data-tip="' + esc(L.next) + '">›</button></div>' +
+            '<button type="button" class="tas__date-btn" data-act="pick" aria-haspopup="dialog" data-tip="' + esc(L.pickDate) + '">' + ICON_CALENDAR + '<span class="tas__date-text">' + esc(this._availTitle()) + '</span><span class="tas__caret">▾</span></button>' +
+            '<div class="tas__tb-right"><div class="tas__views" role="group" aria-label="' + esc(L.rangeTip) + '">';
+        for (i = 0; i < AVAIL_RANGES.length; i++) {
+            n = AVAIL_RANGES[i];
+            html += '<button type="button" data-act="avrange" data-range="' + n + '" class="' + (n === r ? 'is-on' : '') + '" aria-pressed="' + (n === r) + '">' + esc(fmt(L.rangeDays, { n: n })) + '</button>';
+        }
+        html += '<button type="button" data-act="view" data-view="time" class="tas__views-back" data-tip="' + esc(L.timelineTip) + '">' + esc(this.state.mode === 'list' ? L.dayView : L.timeline) + '</button></div>' +
+            (this.o.canCreate ? '<button type="button" class="tas-btn tas-btn--primary" data-act="new">' + esc(L.newBooking) + '</button>' : '') +
+            '</div><div class="tas__progress" aria-hidden="true"></div>';
+        bar.innerHTML = html;
+    };
+    // "Only free time": updated in place, so a keyboard press keeps its focus
+    Scheduler.prototype._renderAvailSwitch = function () {
+        var L = this.L, on = this.state.onlyFree, el = this.el.querySelector('.tas-list__switch'), b;
+        if (!el) { return; }
+        b = el.querySelector('[data-act="avfree"]');
+        if (!b) {
+            el.innerHTML = '<button type="button" class="tas__chip-toggle" data-act="avfree" role="switch"><span class="tas__sw" aria-hidden="true"></span><span class="tas__chip-txt">' + esc(L.onlyFree) + '</span></button>';
+            b = el.querySelector('[data-act="avfree"]');
+        }
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-checked', String(on));
+        b.setAttribute('data-tip', on ? L.onlyFreeOnTip : L.onlyFreeOffTip);
+    };
+    Scheduler.prototype._renderAvailBody = function () {
+        var L = this.L, a = this.avail, el = this.el.querySelector('.tas-list__body'), html = '', i;
+        if (!el) { return; }
+        if (!a) { el.innerHTML = this._availSkeleton(); return; }      // first answer still on its way
+        var ac = isArray(a.aircraft) ? a.aircraft : [], byId = {};
+        for (i = 0; i < ac.length; i++) { byId[ac[i].id] = ac[i]; }
+        if (!ac.length) {
+            var any = a.resources && isArray(a.resources.aircraft) && a.resources.aircraft.length > 0;
+            el.innerHTML = '<div class="tas-list__empty">' + esc(any ? L.noneChosen : L.noAircraftList) + '</div>';
+            return;
+        }
+        var shown = ac.filter(function (p) { return !p.hidden; });
+        if (shown.length && shown.length <= AVAIL_RUNS_MAX) { html += this._availRunsHtml(shown, +a.days || this.state.range); }
+        var dates = isArray(a.dates) ? a.dates : [];
+        for (i = 0; i < dates.length; i++) { html += this._availDayHtml(dates[i], byId); }
+        el.innerHTML = html;
+    };
+    Scheduler.prototype._availSkeleton = function () {
+        var html = '', i, j;
+        for (i = 0; i < 3; i++) {
+            html += '<div class="tas-list__day tas-list__day--skel"><div class="tas-list__dhead"><span class="tas-list__skel tas-list__skel--h"></span></div>';
+            for (j = 0; j < 2; j++) { html += '<div class="tas-list__ac tas-list__ac--skel"><span class="tas-list__skel"></span><span class="tas-list__skel tas-list__skel--short"></span></div>'; }
+            html += '</div>';
+        }
+        return '<div class="tas-list__loading" role="status" aria-label="' + esc(this.L.loading) + '">' + html + '</div>';
+    };
+    // "Sat 12 to Mon 14 Dec · 3 days" / "Mon 28 Dec to Sat 2 Jan · 6 days or more" / "Today from 12:30 to Sat 12 Dec · 3 days"
+    Scheduler.prototype._runWords = function (r) {
+        var L = this.L, a = parseDate(r.from), b = parseDate(r.until), n = +r.days || 1;
+        var dayW = function (d, month) { return L.weekdaysShort[d.getDay()] + ' ' + d.getDate() + (month ? ' ' + L.monthsShort[d.getMonth()] : ''); };
+        var start = r.from_time ? fmt(L.runFromToday, { t: r.from_time }) : dayW(a, sameDay(a, b) || a.getMonth() !== b.getMonth());
+        var words = sameDay(a, b) ? start : fmt(L.runTo, { a: start, b: dayW(b, true) });
+        return words + ' · ' + (r.more ? (n === 1 ? L.runOneMore : fmt(L.runMore, { n: n })) : (n === 1 ? L.runOne : fmt(L.runMany, { n: n })));
+    };
+    Scheduler.prototype._availRunsHtml = function (ac, n) {
+        var L = this.L, self = this, html = '<div class="tas-list__runs"><h3 class="tas-list__runs-h" data-tip="' + esc(L.wholeDaysTip) + '">' + esc(L.wholeDays) + '</h3>';
+        ac.forEach(function (p) {
+            var col = safeColour(p.colour, ''), runs = isArray(p.whole_days) ? p.whole_days : [];
+            html += '<div class="tas-list__run"' + (col ? ' style="--tas-ac:' + col + '"' : '') + '><span class="tas-list__reg">' + esc(p.reg) +
+                (p.type ? ' <span class="tas__ac-tag">' + esc(p.type) + '</span>' : '') + '</span><span class="tas-list__run-list">';
+            if (!runs.length) { html += '<span class="tas-list__run-none">' + esc(fmt(L.wholeDaysNone, { n: n })) + '</span>'; }
+            runs.forEach(function (r) {
+                html += '<button type="button" class="tas-list__run-btn" data-act="avjump" data-date="' + esc(r.from) + '">' + esc(self._runWords(r)) + '</button>';
+            });
+            html += '</span></div>';
+        });
+        return html + '</div>';
+    };
+    Scheduler.prototype._availDayHtml = function (d, byId) {
+        var L = this.L, self = this, day = parseDate(d.date), onlyFree = this.state.onlyFree;
+        var todayD = parseDate(fmtDate(this.now || new Date()));
+        var title = d.today ? L.today : (dayDiff(todayD, day) === 1 ? L.tomorrow : '');
+        // the hours: one club → its opening hours (or the hours shown when it has none set) or "Club closed"; several → each named
+        var clubs = d.clubs || {}, keys = Object.keys(clubs), hours = '', closedAll = keys.length > 0;
+        keys.forEach(function (k) { if (!clubs[k].closed) { closedAll = false; } });
+        var oneHours = function (h) { return h.closed ? L.clubClosed : fmt(h.set ? L.openHours : L.hoursShown, { from: h.from, until: h.until }); };
+        if (keys.length === 1) { hours = oneHours(clubs[keys[0]]); }
+        else if (keys.length > 1) {
+            hours = keys.map(function (k) {
+                var nm = (self.clubTitles && self.clubTitles[k]) || '', h = clubs[k];
+                return h.closed ? fmt(L.clubClosedNamed, { name: nm || L.clubClosed }) : (nm ? nm + ' ' : '') + h.from + '–' + h.until;
+            }).join(' · ');
+        }
+        var t = d.totals || {}, tot = [];
+        if (+t.free_all_day) { tot.push(fmt(L.totalFree, { n: +t.free_all_day })); }
+        if (+t.partly) { tot.push(fmt(L.totalPartly, { n: +t.partly })); }
+        if (+t.not_free) { tot.push(fmt(L.totalNotFree, { n: +t.not_free })); }
+        var allFree = [], blocks = '', anyFree = false, rows = isArray(d.aircraft) ? d.aircraft : [], hoursOver = d.today && rows.length > 0;
+        rows.forEach(function (row) {
+            var p = byId[row.id];
+            if (!p) { return; }
+            var free = isArray(row.free) ? row.free : [], bks = isArray(row.bookings) ? row.bookings : [];
+            if (free.length) { anyFree = true; }
+            if (row.state !== 'past') { hoursOver = false; }
+            if (row.state === 'free_all_day' && !bks.length) { allFree.push({ p: p, row: row }); return; }
+            if (!bks.length && !free.length) { return; }                 // a closed / gone day with nothing on it: said once below
+            if (onlyFree && !free.length) { return; }
+            blocks += self._availBlockHtml(p, row, day, onlyFree);
+        });
+        var note = '';
+        if (d.past) { note = L.dayGone; }
+        else if (closedAll) { note = L.closedDay; }
+        else if (hoursOver) { note = L.hoursOver; }
+        else if (onlyFree && !anyFree) { note = L.nothingFree; }
+        var html = '<section class="tas-list__day' + (d.today ? ' is-today' : '') + (d.past ? ' is-past' : '') + (closedAll ? ' is-closed' : '') + '" data-avday="' + esc(d.date) + '">' +
+            '<div class="tas-list__dhead" tabindex="-1"><h3 class="tas-list__dtitle">' + (title ? esc(title) + ' <span class="tas-list__ddate">' + esc(this._shortDay(day)) + '</span>' : esc(this._shortDay(day))) + '</h3>' +
+            (hours ? '<span class="tas-list__hours">' + esc(hours) + '</span>' : '') +
+            (tot.length && !d.past ? '<span class="tas-list__totals">' + esc(tot.join(' · ')) + '</span>' : '') + '</div>';
+        if (note) { html += '<div class="tas-list__note">' + esc(note) + '</div>'; }
+        if (allFree.length) {
+            html += '<div class="tas-list__allfree"><span class="tas-list__allfree-t">' + esc(d.today ? L.freeRestOfDay : L.freeAllDay) + '</span><span class="tas-list__chips">';
+            allFree.forEach(function (x) { html += self._availChip(x.p, x.row); });
+            html += '</span></div>';
+        }
+        return html + blocks + '</section>';
+    };
+    // what a "Book" asks for: the free time from its start, at most an hour (the timeline's drag-select draft)
+    Scheduler.prototype._bookEnd = function (g) {
+        var s = parseDateTime(g.from), e = parseDateTime(g.until), cap = new Date(s.getTime() + AVAIL_BOOK_MIN * 60000);
+        return e < cap ? e : cap;
+    };
+    Scheduler.prototype._availChip = function (p, row) {
+        var L = this.L, col = safeColour(p.colour, ''), g = row.free && row.free[0];
+        var inner = '<b>' + esc(p.reg) + '</b>' + (p.type ? '<small>' + esc(p.type) + '</small>' : '');
+        var style = col ? ' style="--tas-ac:' + col + '"' : '';
+        if (!g || !this.o.canCreate || p.hidden) { return '<span class="tas-list__chip"' + style + '>' + inner + '</span>'; }
+        var s = parseDateTime(g.from), words = fmt(L.bookAt, { reg: p.reg, t: hm(s) });
+        return '<button type="button" class="tas-list__chip tas-list__chip--book"' + style + ' data-act="avbook" data-plane="' + esc(p.id) + '" data-start="' + fmtDateTime(s) +
+            '" data-end="' + fmtDateTime(this._bookEnd(g)) + '" data-tip="' + esc(words) + '" aria-label="' + esc(words) + '">' + inner + '</button>';
+    };
+    Scheduler.prototype._availBlockHtml = function (p, row, day, onlyFree) {
+        var L = this.L, self = this, col = safeColour(p.colour, ''), st = row.state, items = [];
+        if (!onlyFree) { (row.bookings || []).forEach(function (b) { items.push({ t: hhmmToMin(b.from, 0), k: 0, b: b }); }); }
+        (row.free || []).forEach(function (g) { items.push({ t: minutesOfDay(parseDateTime(g.from)), k: 1, g: g }); });
+        items.sort(function (x, y) { return x.t - y.t || x.k - y.k; });
+        var sum = +row.free_minutes > 0 ? fmt(L.freeLeft, { d: durationLabel(+row.free_minutes, L) }) : '';
+        var html = '<div class="tas-list__ac tas-list__ac--' + esc(st) + '"' + (col ? ' style="--tas-ac:' + col + '"' : '') + '>' +
+            '<div class="tas-list__ac-head"><span class="tas-list__reg">' + esc(p.reg) + '</span>' + (p.type ? '<span class="tas__ac-tag">' + esc(p.type) + '</span>' : '') +
+            '<span class="tas-list__state tas-list__state--' + esc(st) + '"' + (st === 'hidden' ? ' data-tip="' + esc(L.hiddenFromScheduler) + '"' : '') + '>' + esc(L.listStates[st] || st) + '</span>' +
+            (sum ? '<span class="tas-list__sum">' + esc(sum) + '</span>' : '') + '</div><div class="tas-list__rows">';
+        items.forEach(function (it) { html += it.k ? self._availFreeHtml(p, it.g, day) : self._availBookingHtml(it.b, day); });
+        return html + '</div></div>';
+    };
+    Scheduler.prototype._availBookingHtml = function (b, day) {
+        var L = this.L, kind = this._kindOf(b), pending = b.status === 'pending', mine = !!b.mine, waiting = !!b.waiting;
+        var multi = !!(b.runs_from && b.runs_until), rs = multi ? parseDateTime(b.runs_from) : null, rl = multi ? new Date(parseDateTime(b.runs_until).getTime() - 1000) : null;
+        var time;
+        if (b.all_day) { time = L.allDay; }
+        else if (multi && sameDay(rs, day) && !sameDay(rl, day)) { time = fmt(L.fromTime, { t: b.from }); }
+        else if (multi && !sameDay(rs, day) && sameDay(rl, day)) { time = fmt(L.untilTime, { t: b.until }); }
+        else { time = b.from + '–' + b.until; }
+        var name = kind === 'maint' ? L.kinds.maint + (b.maintenance && b.maintenance.what ? ' · ' + b.maintenance.what : '') : (b.name || L.booked);
+        var sub = [];
+        if (kind !== 'maint') { sub.push(this._whatText(b, kind)); }
+        if (b.instructor) { sub.push(fmt(L.withInstructor, { name: b.instructor })); }
+        if (b.lesson && kind !== 'maint') { sub.push(b.lesson); }
+        if (multi && dayDiff(day, rl) >= 1) { sub.push(fmt(L.untilDate, { date: this._shortDay(rl) })); }   // "until Mon 25 Jan"
+        if (pending) { sub.push(L.pending); }
+        var flag = this._flagHtml(b), done = this.now && parseDateTime(b.end) <= this.now;
+        var cls = 'tas-list__bk tas-list__bk--' + kind + (pending ? ' is-pending' : '') + (mine ? ' is-mine' : '') + (waiting ? ' is-waiting' : '') + (done ? ' is-done' : '');
+        return '<button type="button" class="' + cls + '" data-id="' + esc(b.id) + '" aria-label="' + esc(time + ' · ' + this._whatText(b, kind) + (name ? ' · ' + name : '') + (waiting ? ' · ' + L.waitingList : '')) + '">' +
+            '<span class="tas-list__tm">' + esc(time) + '</span>' +
+            '<span class="tas-list__ico' + this._glyphCls(b) + '"></span>' +
+            '<span class="tas-list__who"><span class="tas-list__nm">' + flag + esc(name) + (mine ? '<span class="tas-chip__you">' + esc(L.you) + '</span>' : '') + '</span>' +
+            (sub.length ? '<span class="tas-list__sub">' + esc(sub.join(' · ')) + '</span>' : '') + '</span>' +
+            (waiting ? '<span class="tas-list__tag">' + esc(L.waitingList) + '</span>' : '') + '</button>';
+    };
+    Scheduler.prototype._availFreeHtml = function (p, g, day) {
+        var L = this.L, s = parseDateTime(g.from), e = parseDateTime(g.until);
+        var from = hm(s), until = hmOn(e, day), mins = +g.minutes || Math.round((e - s) / 60000);
+        var words = fmt(L.freeRow, { from: from, until: until }) + ' · ' + durationLabel(mins, L);
+        var inner = '<span class="tas-list__tm">' + esc(from + '–' + until) + '</span><span class="tas-list__free-ico" aria-hidden="true"></span>' +
+            '<span class="tas-list__free-t"><b>' + esc(L.free) + '</b> · ' + esc(durationLabel(mins, L)) + '</span>';   // the times are in the time column
+        if (!this.o.canCreate || p.hidden) { return '<div class="tas-list__free">' + inner + '</div>'; }
+        return '<button type="button" class="tas-list__free tas-list__free--book" data-act="avbook" data-plane="' + esc(p.id) + '" data-start="' + fmtDateTime(s) +
+            '" data-end="' + fmtDateTime(this._bookEnd(g)) + '" aria-label="' + esc(words + ' · ' + L.book) + '">' + inner + '<span class="tas-list__book">' + esc(L.book) + '</span></button>';
+    };
+    // a run of whole free days → its day, brought into view and marked once
+    Scheduler.prototype._availJump = function (date) {
+        var sec = this.el.querySelector('[data-avday="' + String(date || '').replace(/[^0-9-]/g, '') + '"]');
+        if (!sec) { return; }
+        try { sec.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { sec.scrollIntoView(); }
+        sec.classList.remove('is-flash'); void sec.offsetWidth; sec.classList.add('is-flash');
+        setTimeout(function () { sec.classList.remove('is-flash'); }, HIGHLIGHT_MS);
+        var h = sec.querySelector('.tas-list__dhead');
+        if (h && h.focus) { try { h.focus({ preventScroll: true }); } catch (e2) { /* old browsers: no focus */ } }
+    };
+
     // ───────────────────────────── highlight ─────────────────────────────
     Scheduler.prototype._applyHighlight = function (on) {
         var els = toArray(this.el.querySelectorAll('.is-highlight')), i;
@@ -1198,10 +1563,31 @@
         var act = closest(e.target, '[data-act]');
         if (act) {
             var a = act.getAttribute('data-act'), todayStr = fmtDate(this.now || new Date());
+            // 1.5.0: in the List view ‹ › move by the list's own length
+            var step = this.state.view === 'avail' ? this.state.range : this.state.days;
             switch (a) {
                 case 'today': this._changeDate(todayStr); return;
-                case 'prev': this._changeDate(fmtDate(addDays(this.geo.date0, -this.state.days))); return;
-                case 'next': this._changeDate(fmtDate(addDays(this.geo.date0, this.state.days))); return;
+                case 'prev': this._changeDate(fmtDate(addDays(this.geo.date0, -step))); return;
+                case 'next': this._changeDate(fmtDate(addDays(this.geo.date0, step))); return;
+                // ── 1.5.0: the List view ──
+                case 'view':
+                    var v = act.getAttribute('data-view') === 'avail' ? 'avail' : 'time';
+                    if (v !== this.state.view) { this._hideTip(); this.setView(v); this._emit('viewChange', v); }
+                    return;
+                case 'avrange':
+                    var r = +act.getAttribute('data-range');
+                    if (AVAIL_RANGES.indexOf(r) > -1 && r !== this.state.range) { this.state.range = r; this.render(); this._emit('availRange', r); }
+                    return;
+                case 'avfree':
+                    this.state.onlyFree = !this.state.onlyFree; this._hideTip(); this.render(); this._emit('onlyFree', this.state.onlyFree);
+                    return;
+                case 'avbook':
+                    this._hideTip();
+                    this._emit('create', { plane_id: +act.getAttribute('data-plane'), instructor_id: 0, start: act.getAttribute('data-start'), end: act.getAttribute('data-end'), source: 'avail' });
+                    return;
+                case 'avjump':
+                    this._availJump(act.getAttribute('data-date'));
+                    return;
                 case 'date': this._changeDate(act.getAttribute('data-date')); return;
                 case 'pick': this._emit('pickDate', act); return;
                 case 'days':
@@ -1233,6 +1619,13 @@
         }
         var gh = closest(e.target, '.tas__ghead');
         if (gh) { this._toggleGroup(gh.getAttribute('data-group')); return; }
+        // 1.5.0: a booking row of the List view opens the same booking as a chip does
+        var lrow = closest(e.target, '.tas-list__bk');
+        if (lrow) {
+            var lb = this._availById[lrow.getAttribute('data-id')];
+            if (lb) { this._hideTip(); this._emit('openBooking', lb); }
+            return;
+        }
         var chip = closest(e.target, '.tas-chip, .tas-card');
         if (chip) {
             var b = this.index && this.index.byId[chip.getAttribute('data-id')];

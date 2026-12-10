@@ -5,11 +5,59 @@
     <p class="inv-subtitle" ng-if="codeSent">We've sent a 6-digit code to your mobile number. Enter it below to complete your registration.</p>
     <p class="inv-subtitle" ng-if="!codeSent">We need to text a 6-digit code to your mobile number. Send it, then enter it below.</p>
 
-    <div class="inv-info">
+    <!-- Which number (9 Dec 2026): always said, and correctable while it is unconfirmed -->
+    <div class="inv-sentto" ng-if="pn.shown && !pn.editing" ng-class="{'inv-sentto--new': pn.justChanged}" id="inv-sentto">
+      <span class="inv-sentto__icon"><i class="fa fa-mobile-alt"></i></span>
+      <span class="inv-sentto__main">
+        <span class="inv-sentto__label">{{ codeSent ? (pn.justChanged ? 'New code sent to' : 'Code sent to') : 'We will text' }}</span>
+        <span class="inv-sentto__number" id="inv-sentto-number">{{ pn.shown }}</span>
+      </span>
+      <button type="button" class="inv-sentto__change" ng-if="pn.canChange" ng-click="pnEdit()" id="inv-sentto-change" no-busy-guard>
+        <i class="fa fa-pen"></i> Wrong number?
+      </button>
+    </div>
+    <p class="inv-sentto__none" ng-if="!pn.shown && !pn.editing && pn.canChange">
+      Not sure which number we have? <a class="inv-sentto__link" ng-click="pnEdit()" id="inv-sentto-change">Enter your mobile number again</a>
+    </p>
+
+    <!-- (a div, not a form: the whole wizard already sits inside form#signup-form, and HTML drops a nested form) -->
+    <div class="inv-newphone" ng-if="pn.editing" id="inv-newphone">
+      <div class="inv-newphone__title">Change your mobile number</div>
+      <p class="inv-newphone__hint" ng-if="pn.shown">We have <b>{{ pn.shown }}</b>. Correct it below and we will text a new code to the new number. Any code sent before stops working.</p>
+      <div class="inv-field" ng-class="{'inv-field--error': pn.error}">
+        <label class="inv-field__label" for="field-inv-new-phone">Mobile Number <span class="inv-required">*</span></label>
+        <div class="inv-phone-group">
+          <div class="inv-phone-group__prefix">
+            <ui-select ng-model="pn.prefix" theme="bootstrap" title="Country prefix" append-to-body="false" autocomplete="off">
+              <ui-select-match placeholder="Prefix">
+                {{ $select.selected.CountryCode || "" }}
+              </ui-select-match>
+              <ui-select-choices repeat="countryCode in vm.countries | propsFilterA: {Country: $select.search, CountryCode: $select.search, CountryCodeISO: $select.search}">
+                <div ng-bind-html="countryCode.Country | highlight: $select.search"></div>
+                <div ng-bind-html="countryCode.CountryCode | highlight: $select.search"></div>
+              </ui-select-choices>
+            </ui-select>
+          </div>
+          <div class="inv-phone-group__number">
+            <input type="tel" class="inv-field__input" id="field-inv-new-phone" ng-model="pn.national" placeholder="07700 900000" autocomplete="tel-national" ng-change="pn.error = ''" ng-keydown="pnKey($event)">
+          </div>
+        </div>
+        <div class="inv-newphone__error" ng-if="pn.error" id="inv-newphone-error">{{ pn.error }}</div>
+      </div>
+      <div class="inv-newphone__actions">
+        <button type="button" class="inv-btn inv-btn--secondary" ng-click="pnCancel()" ng-disabled="pn.busy" no-busy-guard>Keep {{ pn.shown ? 'this number' : 'as it is' }}</button>
+        <button type="button" class="inv-btn inv-btn--primary" ng-click="pnSave()" ng-disabled="pn.busy" id="inv-newphone-save">
+          <i class="fa" ng-class="pn.busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i> Save and text me the code
+        </button>
+      </div>
+    </div>
+
+    <div class="inv-info" ng-if="!pn.editing">
       <i class="fa fa-sms"></i>
       <span>The code may take a moment to arrive. Check your SMS messages.</span>
     </div>
 
+    <div ng-show="!pn.editing">
     <div class="inv-code-inputs" id="codeInputGroup">
       <input class="inv-code-digit" id="index0" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" ng-model="formcode[0]" ng-keydown="onCodeKeydown($event, 0)" ng-input="onCodeInput($event, 0)" autofocus />
       <input class="inv-code-digit" id="index1" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" ng-model="formcode[1]" ng-keydown="onCodeKeydown($event, 1)" ng-input="onCodeInput($event, 1)" />
@@ -27,13 +75,22 @@
     <div class="inv-btn-group">
       <button class="inv-btn inv-btn--primary" ng-click="submitCode()" ng-disabled="codeVerifying">Verify</button>
     </div>
-    <p class="inv-code-hint" style="margin-top:14px;">
+    <p class="inv-code-hint inv-code-hint--resend">
       <span ng-if="codeSent">Didn't get it?</span>
-      <a ng-click="resendCode()" style="cursor:pointer; font-weight:600;" ng-class="{'inv-link--busy': resendBusy}">
+      <a class="inv-sentto__link" ng-click="resendCode()" ng-class="{'inv-link--busy': resendBusy}">
         <i class="fa" ng-class="resendBusy ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
         {{ codeSent ? 'Send a new code' : 'Send me the code' }}
       </a>
+      <span ng-if="codeSent && pn.shown && pn.canChange" class="inv-code-hint__or">
+        or <a class="inv-sentto__link" ng-click="pnEdit()">check the number</a>
+      </span>
     </p>
+    <!-- came back to the link with the number still unconfirmed: never a dead end -->
+    <p class="inv-code-hint inv-code-hint--later" ng-if="invCodeResume && loggedInAsInvitee()">
+      Your account is ready. You can also confirm your number later, from your Profile.
+      <a class="inv-sentto__link" href="/dashboard">Go to My Account</a>
+    </p>
+    </div>
   </div>
 
   <!-- Verified success -->

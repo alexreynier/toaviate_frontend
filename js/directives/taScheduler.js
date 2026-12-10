@@ -20,12 +20,18 @@
 //                 on-show-all-toggle="vm.toggleShowAll(on)"
 //                 on-pick-date="vm.pickDate(anchor)" host opens the date picker popover on `anchor.el`
 //                                                   (wrapped: $parse refuses a bare DOM node — isecdom)
-//                 on-group-toggle="vm.groupToggle(group, open)">
+//                 on-group-toggle="vm.groupToggle(group, open)"
+//                 view="vm.view"                    1.5.0, the List view: 'time' | 'list' (the library's 'time' | 'avail')
+//                 avail="vm.avail"                  the GET scheduler/v2/availability response, verbatim (setAvailability)
+//                 list-range="vm.listRange"         7 | 14 | 30 · list-free="vm.listFree" "Only free time"
+//                 on-view-change="vm.onViewChange(view)" on-list-range="vm.onListRange(range)" on-list-free="vm.onListFree(on)">
+//     <div data-tas-slot="aircraft">…</div>    host content (transcluded, the host's scope) parked in the List view's
+//                                              tools by mountSlot(name, node): the aircraft picker
 //   </ta-scheduler>
 //
-// The instance is created on the FIRST data (its settings seed dayStart /
-// dayEnd / slotMinutes / canCreate / isStaff / currentUserId); later data is
-// setData(). Callbacks run inside a digest; move/resize hand the library a
+// The instance is created on the FIRST data — a day, or (List view) an availability
+// answer (its settings seed dayStart / dayEnd / slotMinutes / canCreate / isStaff /
+// currentUserId); later data is setData() / setAvailability(). Callbacks run inside a digest; move/resize hand the library a
 // native Promise mirroring the host's $q promise. Everything is destroyed on
 // $destroy. When the library is missing the host shows an explanatory notice
 // instead of a blank page. Contract: FRONTEND_SCHEDULER_V2_GUIDE.md §3 / §5.
@@ -51,10 +57,19 @@ app.directive('taScheduler', ['$q', '$timeout', function ($q, $timeout) {
             onShowAllToggle: '&',
             onHideToggle:    '&',
             onPickDate:      '&',
-            onGroupToggle:   '&'
+            onGroupToggle:   '&',
+            view:            '=?',
+            avail:           '=?',
+            listRange:       '=?',
+            listFree:        '=?',
+            onViewChange:    '&?',
+            onListRange:     '&?',
+            onListFree:      '&?'
         },
+        transclude: true,
         template:
             '<div class="tas-host"></div>' +
+            '<div class="tas-slots" ng-transclude hidden></div>' +
             '<div class="tas-missing" ng-show="missing">' +
                 '<i class="fas fa-puzzle-piece"></i>' +
                 '<div><strong>The scheduler component is not loaded.</strong>' +
@@ -114,10 +129,21 @@ app.directive('taScheduler', ['$q', '$timeout', function ($q, $timeout) {
                         hideToggle: function (on) { inDigest(function () { scope.onHideToggle({ on: !!on }); }); },
                         showAllToggle: function (on) { inDigest(function () { scope.onShowAllToggle({ on: on }); }); },
                         pickDate: function (anchorEl) { inDigest(function () { scope.onPickDate({ anchor: { el: anchorEl } }); }); },
-                        groupToggle: function (group, open) { inDigest(function () { scope.onGroupToggle({ group: group, open: open }); }); }
-                    }
+                        groupToggle: function (group, open) { inDigest(function () { scope.onGroupToggle({ group: group, open: open }); }); },
+                        // 1.5.0: the List view
+                        viewChange: function (v) { inDigest(function () { if (scope.onViewChange) { scope.onViewChange({ view: v === 'avail' ? 'list' : 'time' }); } }); },
+                        availRange: function (n) { inDigest(function () { if (scope.onListRange) { scope.onListRange({ range: n }); } }); },
+                        onlyFree: function (on) { inDigest(function () { if (scope.onListFree) { scope.onListFree({ on: !!on }); } }); }
+                    },
+                    view: libView(scope.view),
+                    availRange: parseInt(scope.listRange, 10) || 14,
+                    onlyFree: !!scope.listFree
                 };
                 instance = window.ToAviateScheduler.create(host, opts);
+                // the host's slot content (the List view's aircraft picker): parked by the library in its tools
+                angular.forEach(element[0].querySelectorAll('.tas-slots [data-tas-slot]'), function (node) {
+                    if (instance.mountSlot) { instance.mountSlot(node.getAttribute('data-tas-slot'), node); }
+                });
                 scope.api = {
                     instance: instance,
                     highlight: function (id) { if (instance && instance.highlight) { instance.highlight(id); } },
@@ -145,6 +171,20 @@ app.directive('taScheduler', ['$q', '$timeout', function ($q, $timeout) {
             scope.$watch('showAll', function (on, old) { if (instance && on !== old && instance.setShowAll) { instance.setShowAll(!!on); } });
             scope.$watch('hideOn', function (on, old) { if (instance && on !== old && instance.setHideToggle) { instance.setHideToggle(!!on); } });
             scope.$watch('mode', function (m, old) { if (instance && m && m !== old && instance.setMode) { instance.setMode(m); } });
+
+            // 1.5.0: the List view — its answer, the view, the range, "Only free time" (each pushed only when it differs)
+            scope.$watch('avail', function (a) {
+                if (!a || !a.success) { return; }
+                if (!instance) { build(a); }
+                if (instance && instance.setAvailability) {
+                    if (a.date && instance.setDate && stateOf('date') !== a.date) { instance.setDate(a.date); }
+                    instance.setAvailability(a);
+                }
+            });
+            scope.$watch('view', function (v) { if (instance && instance.setView && stateOf('view') !== libView(v)) { instance.setView(libView(v)); } });
+            scope.$watch('listRange', function (n) { n = parseInt(n, 10); if (instance && n && instance.setAvailRange && stateOf('range') !== n) { instance.setAvailRange(n); } });
+            scope.$watch('listFree', function (on) { if (instance && instance.setOnlyFree && stateOf('onlyFree') !== !!on) { instance.setOnlyFree(!!on); } });
+            function libView(v) { return v === 'list' ? 'avail' : 'time'; }
 
             // the switch state the host owns: hide-on when bound, else the inverse of show-all
             function hideOn() { return typeof scope.hideOn === 'boolean' ? scope.hideOn : !scope.showAll; }

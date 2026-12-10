@@ -11,8 +11,9 @@
                    "Who teaches what" (a table on a computer, lines that open a sheet on a phone; a cell, a column, several at once)
      • one         dashboard.v2.mc_instructor    /manage_club/instructors/:user_id?tab         (v2 only; classic → the v1 page)
                    Overview · Availability · Time off · What they teach · Hours & charges, the time-off and extra-date dialogs
-   Who: the API answers `can` = { diary, configure, notes } — all three the admins' and super admins' (owner, 21 Nov 2026,
-   Q12 a: Ops staff read the page, change nothing, and never see the office notes); only what is true is drawn, a quiet
+   Who: the API answers `can` = { diary, configure, notes, time_off } — the first three the admins' and super admins' (owner,
+   21 Nov 2026, Q12 a: Ops staff read those and never see the office notes); time_off (add, change, remove, "Mark as away", the
+   lessons in it) is the Ops area's since 10 Dec 2026 (vm.canOff); only what is true is drawn, a quiet
    .mc-rule line says who can. Every choice is <mc-pick> / <ta-date-picker>; no native <select>, alert, confirm or prompt.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, DesignRoutesProvider) {
@@ -72,6 +73,11 @@ function MciData($http) {
         addOff: function (club, body) { return post(club, '/time_off', body); },
         editOff: function (club, id, body) { return put(club, '/time_off/' + (+id || 0), body); },
         delOff: function (club, id) { return del(club, '/time_off/' + (+id || 0)); },
+        /* the lessons in the way of a time off (owner, 10 Dec 2026: "instructors unavailable"): the plan (nothing written), and
+           doing it for a time off that already exists. addOff / editOff take the same {affected, choices, notify, say_reason,
+           message, understood} */
+        coverPreview: function (club, body) { return post(club, '/cover_preview', body); },
+        coverOff: function (club, id, body) { return post(club, '/time_off/' + (+id || 0) + '/cover', body); },
         hours: function (club, uid, body) { return put(club, '/hours/' + (+uid || 0), body); },
         configure: function (club, uid, body) { return put(club, '/instructor/' + (+uid || 0), body); },
         order: function (club, ids) { return put(club, '/order', { user_ids: ids }); }
@@ -167,7 +173,7 @@ function MciModel(McFmt, McPickCore, McPickLists, $state) {
         var k = KIND[l.kind] || KIND.dual;
         return { from: l.from, to: l.to, len: hm(l.minutes != null ? l.minutes : t2m(l.to) - t2m(l.from)), now: !!(now && l.from <= now && l.to > now),
             kind: k.k, ic: k.ic, who: l.who || (k.k === 'ground' ? (l.title || 'Nobody named') : 'Their own booking'), what: k.w + (l.lesson ? ' · ' + l.lesson : l.course ? ' · ' + l.course : ''),
-            reg: l.reg || '', ground: !l.reg, date: l.date, day: McFmt.day(l.date), booking_id: l.booking_id };
+            reg: l.reg || '', ground: !l.reg, date: l.date, day: McFmt.day(l.date), booking_id: l.booking_id, own: !!l.own };
     }
     /* "2 lessons", "1 lesson · 2 ground sessions": a ground session (9 Dec 2026, no aircraft) is never counted as a lesson */
     function lessonsWords(ls) {
@@ -763,6 +769,9 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
     function build(d) {
         vm.d = d;
         vm.can = d.can || {};
+        /* time off (add, change, remove, "Mark as away") is the Ops area's since 10 Dec 2026 (owner, on "instructors unavailable":
+           "ops staff should be able to do so"): the server's can.time_off. An older server has no such key: can.diary, as before. */
+        vm.canOff = vm.can.time_off !== undefined ? !!vm.can.time_off : !!vm.can.diary;
         vm.today = d.today;
         vm.now = d.now;
         var i = vm.i = d.instructor || {};
@@ -1017,7 +1026,9 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
                 _by: bs && !other ? 'from BookedScheduler' : by ? (by.self ? 'added by ' + vm.first : 'added by ' + (by.name || 'someone')) + (other ? ' at ' + club.title : '') : (other ? 'added at ' + club.title : ''),
                 _ro: !mine || bs, _bs: bs && !other,
                 _roLine: bs && !other ? 'From BookedScheduler: change or remove it there.' : !mine ? 'Added by ' + (other ? club.title : 'another club') + ': only ' + (other ? club.title + '’s' : 'that club’s') + ' admins can change or remove it.' : '',
-                _clashes: (o.clashes || []).map(function (l) { return M.lesson(l); }) });
+                _clashes: (o.clashes || []).map(function (l) { return M.lesson(l); }),
+                /* 10 Dec 2026: "Sort out these lessons" only when one of them can go to someone (their own entries never do) */
+                _sortable: (o.clashes || []).filter(function (l) { return !l.own; }).length });
         });
         /* final fix 9b: the tab's info line says the office changes time off here; a row from BookedScheduler is changed there */
         vm.offsBs = vm.offs.some(function (o) { return o._bs; });
@@ -1029,7 +1040,10 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
             vm.confirm = null;
             if (d && d.error === 'OTHER_CLUB_TIME_OFF') { ToastService.handledInline(); ToastService.warning('Not removed', d.message); load(true); return; }
             if (!d || d.success === false) { ToastService.error('Not removed', (d && d.message) || 'Try again.'); return; }
-            ToastService.success('Time off removed', vm.first + ' can be booked again' + (d.told ? ', and is told by email.' : '.'));
+            /* 10 Dec 2026: the lessons it had sent to the waiting list come back (d.back); the ones given to others stay (d.with_others) */
+            var back = (d.back || []).length, others = +d.with_others || 0;
+            ToastService.success('Time off removed', vm.first + ' can be booked again' + (d.told ? ', and is told by email.' : '.')
+                + (back ? ' ' + McFmt.plural(back, 'lesson') + ' came back off the waiting list.' : '') + (others ? ' ' + McFmt.plural(others, 'lesson') + ' given to other instructors ' + (others === 1 ? 'stays' : 'stay') + ' with them.' : ''));
             load(true);
         });
     };
@@ -1147,7 +1161,7 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
     vm.exOpts = { allowPast: false, dayOff: function (ds) { return weeklyDay(ds) && !(vm.x && !vm.x.isNew && vm.x.dates[0] === ds); } };
     /* Time off: new, "Mark as away" (today), or a change */
     vm.openOff = function (o, today) {
-        if (!vm.can.diary) { return; }
+        if (!vm.canOff) { return; }
         vm.confirm = null;
         vm.quick = quickRanges();
         if (o) {
@@ -1156,11 +1170,127 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
             var a = nowSlot() || '10:30';
             vm.x = { id: 0, isNew: true, from: vm.today, to: vm.today, whole: true, a: a, b: M.t2m(a) < M.t2m('17:30') ? '17:30' : '22:00', title: today ? 'Sick' : '', err: {} };
         }
+        coverStart();
         vm.offTimes = M.times([vm.x.a, vm.x.b]);
         vm.xDeltaRows = vm.xDelta();
         vm.dlg = 'off';
-        vm.xClash = null;
+        vm.xPlan = null;
         clashes();
+    };
+
+    /* ── The lessons in the way of a time off, and what happens to each (owner, 10 Dec 2026: "instructors unavailable").
+          The server plans it (MciData.coverPreview, nothing written): each lesson goes to another instructor who is free and
+          teaches it, to the waiting list, or stays. The office picks one way for all of them (vm.x.affected) and can change any
+          line (vm.x.choices: booking id → 'auto' | an instructor's id | 'waiting_list' | 'leave'). ── */
+    function coverStart() { angular.extend(vm.x, { affected: 'reassign', choices: {}, notify: true, sayReason: false, message: '', ack: false }); }
+    function choicesOut() {
+        var o = {};
+        angular.forEach(vm.x.choices, function (v, k) { if (v && v !== 'auto') { o[k] = (v === 'waiting_list' || v === 'leave') ? v : +v; } });
+        return o;
+    }
+    function coverOpts() {
+        return { affected: vm.x.affected, choices: choicesOut(), notify: !!vm.x.notify, say_reason: !!(vm.x.notify && vm.x.sayReason && vm.x.title), message: vm.x.notify ? (vm.x.message || '') : '', understood: !!vm.x.ack };
+    }
+    function planLine(l) {
+        var x = angular.extend(M.lesson(l), { outcome: l.outcome, fixed: !!l.fixed, can_wait: !!l.can_wait });
+        x._ic = l.outcome === 'reassigned' ? 'fa-exchange-alt' : l.outcome === 'waiting_list' ? 'fa-hourglass-half' : 'fa-thumbtack';
+        x._t = l.outcome === 'reassigned' ? 'Goes to ' + (l.give_to ? l.give_to.name : 'another instructor') : l.outcome === 'waiting_list' ? 'Goes on the waiting list' : 'Stays booked with ' + vm.first;
+        x._why = l.choice_error || l.why || '';
+        if (x._why) { x._why = x._why.charAt(0).toUpperCase() + x._why.slice(1); }
+        /* the line's own choice (<mc-pick>): only the instructors the server offers for THIS lesson (free then, teach it) */
+        x._opts = [{ v: 'auto', t: 'As above', s: 'The way chosen for all of them', ic: 'fa-magic' }].concat((l.candidates || []).map(function (c) { return { v: String(c.user_id), t: c.name, s: 'Free then and teaches it', av: 'member' }; }));
+        if (l.can_wait) { x._opts.push({ v: 'waiting_list', t: 'Waiting list', ic: 'fa-hourglass-half' }); }
+        x._opts.push({ v: 'leave', t: 'Leave it booked', ic: 'fa-thumbtack' });
+        return x;
+    }
+    function buildPlan(d) {
+        var lines = (d.lines || []).map(planLine), c = d.counts || {};
+        lines.forEach(function (l) {
+            var cur = vm.x.choices[l.booking_id];
+            // a choice the server could not keep, or one no longer on offer, goes back to "As chosen above"
+            if (cur === undefined || l.fixed || !l._opts.some(function (o) { return o.v === cur; })) { cur = 'auto'; }
+            (d.choice_errors || []).forEach(function (e) { if (+e.booking_id === l.booking_id) { cur = 'auto'; } });
+            vm.x.choices[l.booking_id] = cur;
+        });
+        return { lines: lines, counts: { reassigned: +c.reassigned || 0, waiting_list: +c.waiting_list || 0, stays: +c.stays || 0 }, options: d.options || {},
+            moved: (+c.reassigned || 0) + (+c.waiting_list || 0), movable: lines.some(function (l) { return !l.fixed; }),
+            people: +d.people || 0, notTold: d.not_told || [], elsewhere: +d.elsewhere || 0, contact: d.contact || { club: vm.clubTitle, phone: null } };
+    }
+    /* the instructors given lessons they are NOT e-mailed about: booking e-mails switched off and the lesson more than 48 hours
+       away (owner, 10 Dec 2026: "adhere to their own email settings requested, UNLESS the booking is within 48 hours") */
+    vm.xNotToldWords = function () {
+        var q = (vm.xPlan && vm.xPlan.notTold) || [];
+        if (!q.length) { return ''; }
+        var names = q.map(function (x) { return x.name; }), last = names.pop();
+        return (names.length ? names.join(', ') + ' and ' + last + ' have' : last + ' has') + ' booking e-mails switched off, so ' + (q.length === 1 ? 'is' : 'are')
+            + ' e-mailed only about a lesson in the next 48 hours. Any later lesson shows on the schedule.';
+    };
+    vm.xWay = function (k) { vm.x.affected = k; vm.x.err.plan = null; clashes(); };
+    vm.xChoice = function () { vm.x.err.plan = null; clashes(); };
+    vm.xWayWords = function (k) {
+        var o = vm.xPlan && vm.xPlan.options && vm.xPlan.options[k];
+        if (!o) { return ''; }
+        if (k === 'reassign') {
+            return (o.reassigned ? McFmt.plural(o.reassigned, 'lesson') + (o.reassigned === 1 ? ' goes' : ' go') + ' to someone who is working then and teaches it' : 'Nobody else is free for any of them')
+                + (o.waiting_list ? '; ' + o.waiting_list + (o.waiting_list === 1 ? ' goes' : ' go') + ' on the waiting list' : '') + (o.stays ? '; ' + o.stays + (o.stays === 1 ? ' stays' : ' stay') : '') + '.';
+        }
+        return (o.waiting_list ? McFmt.plural(o.waiting_list, 'lesson') + (o.waiting_list === 1 ? ' goes' : ' go') + ' on the waiting list' : 'None of them can wait') + (o.stays ? '; ' + o.stays + (o.stays === 1 ? ' stays' : ' stay') : '')
+            + '. ' + (o.waiting_list === 1 ? 'It comes back by itself' : 'They come back by themselves') + ' when ' + vm.first + ' is available again and the aircraft is still free.';
+    };
+    vm.xAckWords = function () {
+        var p = vm.xPlan, c = p ? p.counts : null;
+        if (!p || !p.moved) { return ''; }
+        var bits = [];
+        if (c.reassigned) { bits.push(McFmt.plural(c.reassigned, 'lesson') + (c.reassigned === 1 ? ' goes' : ' go') + ' to another instructor'); }
+        if (c.waiting_list) { bits.push(McFmt.plural(c.waiting_list, 'lesson') + (c.waiting_list === 1 ? ' goes' : ' go') + ' on the waiting list'); }
+        return 'I understand: ' + bits.join(' and ') + (vm.x.notify && p.people ? ', and ' + McFmt.plural(p.people, 'person', 'people') + (p.people === 1 ? ' is' : ' are') + ' e-mailed.' : '.');
+    };
+    vm.xSaveWords = function () {
+        var n = vm.xPlan ? vm.xPlan.moved : 0, move = n ? 'move ' + McFmt.plural(n, 'lesson') : '';
+        if (vm.dlg === 'cover') { return 'Move ' + McFmt.plural(n, 'lesson'); }
+        return (vm.x.isNew ? 'Add the time off' : 'Save') + (move ? ' and ' + move : '');
+    };
+    function coverToast(c) {
+        if (!c) { return ''; }
+        var r = (c.reassigned || []).length, w = (c.waiting || []).length, s = (c.skipped || []).length, bits = [];
+        if (r) { bits.push(McFmt.plural(r, 'lesson') + ' given to ' + (r === 1 ? 'another instructor' : 'other instructors')); }
+        if (w) { bits.push(w + ' on the waiting list'); }
+        if (s) { bits.push(s + ' left as ' + (s === 1 ? 'it was (it' : 'they were (they') + ' changed while you were deciding)'); }
+        return bits.length ? ' ' + bits.join(', ') + '.' + (c.emailed ? ' ' + McFmt.plural(c.emailed, 'person', 'people') + ' e-mailed.' : '') : '';
+    }
+    /* a save the server refused over the plan: the tick, or a line's choice that can no longer be kept → shown in the dialog */
+    function coverRefused(d) {
+        if (d && d.error === 'CONFIRM_REQUIRED') { vm.x.err = { ack: 'Tick the box to say you understand.' }; ToastService.handledInline(); return true; }
+        if (d && d.error === 'CHOICE_NOT_POSSIBLE') { vm.x.err = { plan: d.message || 'One of the lessons can’t go where you chose. Choose again.' }; ToastService.handledInline(); clashes(); return true; }
+        if (d && d.error === 'VALIDATION_ERROR' && d.field === 'message') { vm.x.err = { message: d.message || 'Check the message.' }; ToastService.handledInline(); return true; }
+        if (d && ((d.error === 'VALIDATION_ERROR' && (d.field === 'affected' || d.field === 'choices')) || d.error === 'NOT_READY')) { vm.x.err = { plan: d.message || 'Choose what happens to the lessons.' }; ToastService.handledInline(); return true; }
+        return false;
+    }
+    /* "Sort out these lessons": a time off that already exists (anyone who can open this page: moving a lesson is the Ops area's) */
+    vm.openCover = function (o) {
+        vm.confirm = null;
+        vm.x = { id: o.id, cover: true, isNew: false, from: o.first_day, to: o.last_day, whole: !!o.all_day, a: o.from_time || '09:00', b: o.to_time || '13:00',
+            title: o.reason_hidden ? '' : (o.title || ''), err: {} };
+        coverStart();
+        vm.dlg = 'cover';
+        vm.xPlan = null;
+        clashes();
+    };
+    vm.coverSave = function () {
+        if (!vm.xPlan || !vm.xPlan.moved) { return; }
+        if (!vm.x.ack) { vm.x.err = { ack: 'Tick the box to say you understand.' }; return; }
+        vm.xSaving = true;
+        MciData.coverOff(vm.club, vm.x.id, coverOpts()).then(function (d) {
+            vm.xSaving = false;
+            if (!d || d.success === false) {
+                if (coverRefused(d)) { return; }
+                ToastService.error('Lessons not moved', (d && d.message) || 'Nothing was changed.');
+                return;
+            }
+            vm.closeDlg();
+            ToastService.success('Lessons sorted out', coverToast(d.cover).trim() || 'Nothing needed moving.');
+            load(true);
+        });
     };
     vm.xRange = function (q) { vm.x.from = q[1]; vm.x.to = q[2]; vm.xChanged(); };
     vm.xIsRange = function (q) { return vm.x && vm.x.from === q[1] && vm.x.to === q[2]; };
@@ -1199,18 +1329,23 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
         if (clashTimer) { $timeout.cancel(clashTimer); }
         clashTimer = $timeout(clashes, 300);
     };
+    /* the lessons in this time and what happens to each (10 Dec 2026: the plan, MciData.coverPreview; it was the bare list of
+       clashes). Latest answer wins; the tick is asked again whenever what would be moved changes. */
     function clashes() {
         clashTimer = null;
-        if (!vm.x || vm.dlg !== 'off') { return; }
+        if (!vm.x || (vm.dlg !== 'off' && vm.dlg !== 'cover')) { return; }
         var e = offCheck();
-        if (e.from || e.to || e.b) { vm.xClash = null; return; }
-        var seq = ++clashSeq, b = offBody();
-        vm.xClashBusy = true;
-        MciData.clashes(vm.club, { user_id: vm.uid, from: b.from, to: b.to, all_day: b.all_day ? 1 : 0 }).then(function (d) {
-            if (seq !== clashSeq) { return; }
-            vm.xClashBusy = false;
-            if (!d || d.success === false) { vm.xClash = null; return; }
-            vm.xClash = { rows: (d.clashes || []).map(function (l) { return M.lesson(l); }), elsewhere: +d.elsewhere || 0 };
+        if (e.from || e.to || e.b) { vm.xPlan = null; return; }
+        var seq = ++clashSeq, o = coverOpts();
+        vm.xPlanBusy = true;
+        MciData.coverPreview(vm.club, angular.extend({ user_id: vm.uid, affected: o.affected, choices: o.choices }, offBody())).then(function (d) {
+            if (seq !== clashSeq || !vm.x) { return; }
+            vm.xPlanBusy = false;
+            if (!d || d.success === false) { vm.xPlan = null; if (vm.dlg === 'cover') { vm.xPlan = { lines: [], counts: {}, options: {}, moved: 0, movable: false, people: 0, elsewhere: 0, contact: {} }; vm.x.err.plan = (d && d.message) || 'The lessons could not be read. Try again.'; } return; }
+            var was = vm.xPlan ? vm.xPlan.lines.map(function (l) { return l.booking_id + ':' + l._t; }).join('|') : null;
+            vm.xPlan = buildPlan(d);
+            if (was !== vm.xPlan.lines.map(function (l) { return l.booking_id + ':' + l._t; }).join('|')) { vm.x.ack = false; }
+            if (d.choice_errors && d.choice_errors.length) { vm.x.err.plan = d.choice_errors[0].message + ' Choose again for that lesson.'; }
         });
     }
     vm.xDays = function () { var x = vm.x; if (!x || !x.from || !x.to) { return 1; } return Math.max(1, Math.round((McFmt.pd(x.to) - McFmt.pd(x.from)) / 86400000) + 1); };
@@ -1225,11 +1360,18 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
         var e = offCheck();
         if (Object.keys(e).length) { vm.x.err = e; return; }
         var body = angular.extend({ user_id: vm.uid, title: vm.x.title || '' }, offBody()), isNew = vm.x.isNew;
+        /* 10 Dec 2026: what happens to the lessons in it goes with the save (only when there are lessons that can be moved:
+           without the keys the server leaves them booked, as before) */
+        if (vm.xPlan && vm.xPlan.movable) {
+            if (vm.xPlan.moved && !vm.x.ack) { vm.x.err = { ack: 'Tick the box to say you understand.' }; return; }
+            angular.extend(body, coverOpts());
+        }
         vm.xSaving = true;
         var p = isNew ? MciData.addOff(vm.club, body) : MciData.editOff(vm.club, vm.x.id, body);
         p.then(function (d) {
             vm.xSaving = false;
             if (!d || d.success === false) {
+                if (coverRefused(d)) { return; }
                 if (d && d.error === 'VALIDATION_ERROR' && d.field) {
                     vm.x.err = {};
                     vm.x.err[d.field === 'to' ? 'to' : d.field === 'title' ? 'title' : 'from'] = d.message || 'Check this.';
@@ -1240,11 +1382,12 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
                 ToastService.error('Time off not saved', (d && d.message) || 'Nothing was changed.');
                 return;
             }
-            var n = d.time_off && d.time_off.clashes ? d.time_off.clashes.length : 0;
+            var n = d.time_off && d.time_off.clashes ? d.time_off.clashes.length : 0, back = (d.back || []).length;
             vm.closeDlg();
             vm.tab = 'off';
             sync();
-            (n ? ToastService.warning : ToastService.success)('Time off saved', (d.told ? vm.first + ' is told by email.' : '') + (n ? ' ' + McFmt.plural(n, 'lesson') + ' to move.' : ''));
+            (n ? ToastService.warning : ToastService.success)('Time off saved', ((d.told ? vm.first + ' is told by email.' : '') + coverToast(d.cover)
+                + (back ? ' ' + McFmt.plural(back, 'lesson') + ' came back off the waiting list.' : '') + (n ? ' ' + McFmt.plural(n, 'lesson') + ' still booked with ' + vm.first + ' then.' : '')).trim());
             load(true);
         });
     };

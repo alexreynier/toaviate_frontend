@@ -1,7 +1,7 @@
 <!-- Manage Club v2 › Ops › Flights › Change a flight (dashboard.v2.mc_flight_change). Design: mockups/manage-club/flights.html, page "edit"
      (flights-forms.js editPage). McFlightChangeController (js/v2/mc_flights). The form on the left; what it changes, what it costs and how
      to settle it beside it, live (POST …/preview). Prefix fl-. -->
-<main class="ta-page fl-page">
+<main class="ta-page ta-page--has-bar fl-page">
   <mc-bar icon="fa-pen" area="ops" title="Change a flight" sub="{{ vm.f ? vm.f._crew + ' · ' + vm.f.registration + ' · ' + vm.fmt.dayLong(vm.f.date) : 'One flight, put right' }}" back-state="dashboard.v2.mc_flights" back-label="Flights"></mc-bar>
 
   <section class="ta-card" aria-busy="true" ng-if="vm.loading"><mc-skel n="5"></mc-skel></section>
@@ -130,6 +130,15 @@
           <button type="button" class="ta-btn ta-btn--danger-solid" ng-if="vm.sure" ng-click="vm.save()" id="fl-edit-save"><i class="fas fa-check"></i>Yes, move it to {{ (vm.names[vm.v.who] || 'them').split(' ')[0] }}</button>
           <button type="button" class="ta-btn ta-btn--primary" ng-if="!vm.sure" ng-click="vm.save()" id="fl-edit-save" ng-disabled="!vm.canSave()"><span class="ta-spin" ng-if="vm.step === 'saving'"></span><i class="fas fa-check" ng-if="vm.step !== 'saving'"></i>{{ vm.step === 'saving' ? 'Saving…' : 'Save the ' + (vm.ch.length === 1 ? 'change' : 'changes') }}</button>
         </div>
+
+        <!-- delete the whole flight (owner, 9 Dec 2026): only for the club's super admins and ToAviate staff (the server's can.delete) -->
+        <section class="ta-card fl-del" data-card="delete" ng-if="vm.canDelete">
+          <div class="fl-del__row">
+            <span class="ta-card__icon fl-del__ic"><i class="fas fa-trash-alt"></i></span>
+            <div class="fl-del__tx"><b>Delete this flight</b><span>For a flight that should never have been recorded. Its claim and charge are undone first, then the record is removed for good. Only super admins can do this.</span></div>
+            <button type="button" class="ta-btn ta-btn--danger-line" ng-click="vm.delOpen()" id="fl-del-open" no-busy-guard><i class="fas fa-trash-alt"></i>Delete this flight</button>
+          </div>
+        </section>
       </div>
 
       <!-- the rail: what this changes -->
@@ -181,4 +190,5 @@
       </aside>
     </div>
   </div>
+  <div ng-include="'views/v2/mc_flights/_delete.html'"></div>
 </main>

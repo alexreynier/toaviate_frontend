@@ -34,18 +34,25 @@
           <span class="ta-field__msg" ng-if="vm.x.err.title">{{ vm.x.err.title }}</span>
           <span class="ta-hint">Only {{ vm.first }}, Ops staff and admins see the reason. Members see “not available”.</span></div>
 
-        <div class="mci-clash" ng-if="vm.xClash && vm.xClash.rows.length">
-          <span class="mci-clash__k"><i class="fas fa-calendar-times"></i> {{ vm.xClash.rows.length }} {{ vm.xClash.rows.length === 1 ? 'lesson' : 'lessons' }} already booked with {{ vm.first }} in this time</span>
-          <div class="mci-clash__r" ng-repeat="l in vm.xClash.rows | limitTo: 4"><span><b>{{ l.day }}</b> {{ l.from }}</span><span>{{ l.who }}{{ l.reg ? ' · ' + l.reg : '' }}</span><span></span></div>
-          <span class="mci-line" ng-if="vm.xClash.rows.length > 4">and {{ vm.xClash.rows.length - 4 }} more</span>
-          <span class="mci-line">They stay booked. After saving they are listed on Time off for you to move or give to another instructor.</span>
-        </div>
-        <div class="ta-note ta-note--good" ng-if="vm.xClash && !vm.xClash.rows.length"><i class="fas fa-check-circle"></i><div>No lessons are booked with {{ vm.first }} in this time at {{ vm.clubTitle }}.</div></div>
-        <span class="ta-hint" ng-if="vm.xClash && vm.xClash.elsewhere">{{ vm.first }} also has {{ vm.xClash.elsewhere }} {{ vm.xClash.elsewhere === 1 ? 'lesson' : 'lessons' }} at another club in this time: that club sees them.</span>
+        <!-- the lessons in the way and what happens to each (10 Dec 2026: it listed four and left them booked) -->
+        <div class="mci-inc" ng-include="'views/v2/mc_instructors/_cover.html'"></div>
         <mc-delta rows="vm.xDeltaRows"></mc-delta>
       </div>
       <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>Cancel</button><span class="ta-sp"></span>
-        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.offSave()" ng-disabled="vm.xSaving"><i class="fas fa-check"></i>{{ vm.x.isNew ? 'Add the time off' : 'Save' }}</button></div>
+        <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.offSave()" ng-disabled="vm.xSaving || vm.xPlanBusy" data-e2e="mci-off-save"><i class="fas" ng-class="vm.xSaving ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>{{ vm.xSaveWords() }}</button></div>
+    </div>
+
+    <!-- ═══ the lessons in a time off that already exists: "Sort out these lessons" (10 Dec 2026) ═══ -->
+    <div class="mci-inc" ng-if="vm.dlg === 'cover' && vm.x" data-e2e="mci-cover-dlg">
+      <div class="ta-dlg__hd" ng-attr-style="--edge:{{ vm.i._c }}"><div class="ta-dlg__grab"></div><button type="button" class="ta-dlg__x" ng-click="vm.closeDlg()" aria-label="Close" no-busy-guard>×</button>
+        <div class="ta-dlg__eyebrow"><i class="fas fa-user-friends"></i>Lessons while {{ vm.first }} is away</div>
+        <div class="ta-dlg__title" id="mci-dlg-t">{{ vm.i.name }}</div><div class="ta-dlg__sub">{{ vm.xSub() }}{{ vm.x.whole ? '' : ' · ' + vm.x.a + '–' + vm.x.b }}</div></div>
+      <div class="ta-dlg__body">
+        <mc-skel n="3" ng-if="!vm.xPlan"></mc-skel>
+        <div class="mci-inc" ng-include="'views/v2/mc_instructors/_cover.html'"></div>
+      </div>
+      <div class="ta-dlg__ft"><button type="button" class="ta-btn" ng-click="vm.closeDlg()" no-busy-guard>{{ vm.xPlan && vm.xPlan.moved ? 'Cancel' : 'Close' }}</button><span class="ta-sp"></span>
+        <button type="button" class="ta-btn ta-btn--primary" ng-if="vm.xPlan && vm.xPlan.moved" ng-click="vm.coverSave()" ng-disabled="vm.xSaving || vm.xPlanBusy" data-e2e="mci-cover-save"><i class="fas" ng-class="vm.xSaving ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>{{ vm.xSaveWords() }}</button></div>
     </div>
 
     <!-- ═══ an extra date ═══ -->

@@ -17,11 +17,12 @@
     <div class="ta-dlg__body">
       <div class="ta-field" ng-class="{'ta-field--error': cx.err, 'bkg-cx__err--reason': cx.err === 'reason', 'bkg-cx__err--notes': cx.err === 'notes'}">
         <span class="ta-label">Why {{ cx.isStaffView() ? 'is it being cancelled' : 'are you cancelling' }}?</span>
-        <cancel-reason-fields club-id="cx.booking.club_id" state="cx.state" pilot-name="cx.booking.pilot.name" notes-id="bkg-cx-notes"></cancel-reason-fields>
+        <cancel-reason-fields club-id="cx.booking.club_id" state="cx.state" pilot-name="cx.booking.pilot.name" notes-id="bkg-cx-notes" no-fee="cx.D.isGround(cx.booking)"></cancel-reason-fields>
         <span class="ta-field__msg" ng-if="cx.err === 'reason'">Pick a reason — it goes on the booking's history.</span>
         <span class="ta-field__msg" ng-if="cx.err === 'notes'">Say why — “Other” needs a short note.</span>
       </div>
-      <div class="ta-note"><i class="fas fa-users"></i><div>{{ cx.waiting() ? 'Your place goes to the next person in line.' : 'Anyone on the waiting list for ' + (cx.booking.aircraft ? cx.booking.aircraft.reg : 'this aircraft') + ' at this time moves up automatically.' }}</div></div>
+      <div class="ta-note" ng-if="cx.D.isGround(cx.booking)"><i class="fas fa-chalkboard"></i><div>A ground session: the instructor's time is free again, and nothing is charged.</div></div>
+      <div class="ta-note" ng-if="!cx.D.isGround(cx.booking)"><i class="fas fa-users"></i><div>{{ cx.waiting() ? 'Your place goes to the next person in line.' : 'Anyone on the waiting list for ' + (cx.booking.aircraft ? cx.booking.aircraft.reg : 'this aircraft') + ' at this time moves up automatically.' }}</div></div>
     </div>
 
     <div class="bkg-cx__discard" ng-if="cx.discardAsk">

@@ -2680,8 +2680,9 @@ var app = angular
             // (CLAUDE.md "Scheduler v2"). ?date&days are mirrored into the URL with a
             // notify:false + location:'replace' $state.go, so reloadOnSearch must be
             // off (same orphan-view trap as student_records above).
+            // ?view=list&range&ac&free = the List view (10 Dec 2026: aircraft availability; kept only while it is shown).
             .state('dashboard.scheduler_v2', {
-                url: '/bookings_v2?date&days',
+                url: '/bookings_v2?date&days&view&range&ac&free',
                 controller: 'SchedulerV2Controller',
                 templateUrl: 'views/scheduler_v2.html',
                 controllerAs: 'vm',

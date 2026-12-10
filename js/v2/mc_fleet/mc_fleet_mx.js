@@ -551,8 +551,9 @@ function McFleetMxAircraftController($scope, $state, $stateParams, $q, $sce, McF
     vm.hopTo = function (id) { $state.go('dashboard.v2.mc_maintenance_aircraft', { plane_id: id, tab: vm.tab === 'overview' ? null : vm.tab }); };
     vm.toPlanner = function () { $state.go('dashboard.v2.mc_maintenance'); };
     vm.record = function () { $state.go('dashboard.v2.mc_record_check', { plane_id: vm.planeId }); };
-    /* "Book the hangar slot": the planned-maintenance dialog, the next check's words filled in (9 Dec 2026; it opened the booking panel) */
-    vm.hangar = function () { var k = vm.p && vm.p.m && vm.p.m.next_check_type; vm.planOpen(FltCore.CHECK[k] ? { what: FltCore.CHECK[k].t } : null); };
+    /* "Book maintenance" on the Planned maintenance card: the planned-maintenance dialog, the next check's words filled in.
+       (Was vm.hangar behind "Book the hangar slot" on the next-check card; owner, 9 Dec 2026: one button, on the Planned maintenance card.) */
+    vm.bookMx = function () { var k = vm.p && vm.p.m && vm.p.m.next_check_type; vm.planOpen(FltCore.CHECK[k] ? { what: FltCore.CHECK[k].t } : null); };
 
     /* ── Planned maintenance (owner, 9 Dec 2026): what is on now and ahead (GET maintenance_bookings), Book / Change / Cancel ── */
     vm.P = FltPlan; vm.plan = null; vm.plans = null; vm.plansEnded = []; vm.planAsk = null; vm.planBusy = null;

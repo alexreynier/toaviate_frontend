@@ -1,0 +1,86 @@
+<!-- Change a flight › "Delete this flight" (owner, 9 Dec 2026: the club's super admins and ToAviate staff clear up erroneous
+     flights). McFlightChangeController (js/v2/mc_flights, vm.del). Steps: load (the server's preview) → ask (what deleting does,
+     the money, the other member's half, the reason, the declaration) → busy (the runway) → back to the list with a toast.
+     A flight that can't be deleted shows only the reasons. Esc / the scrim / × close it, never while it runs. Styles .fl-del* -->
+<div class="ta-dlg-scrim" ng-if="vm.del" ng-click="$event.target === $event.currentTarget && vm.delClose()" ta-esc="vm.delClose()">
+  <div class="ta-dlg fl-dlg fl-deldlg" role="dialog" ta-dlg-trap aria-modal="true" aria-labelledby="fl-del-t" data-dlg="delete" data-step="{{ vm.del.step }}">
+    <div class="ta-dlg__hd ta-dlg__hd--alert ta-dlg__hd--bad"><span class="ta-dlg__ic"><i class="fas fa-trash-alt"></i></span>
+      <div><div class="ta-dlg__title" id="fl-del-t">Delete this flight</div><div class="ta-dlg__sub">{{ vm.del.sub || (vm.f.registration + ' · ' + vm.fmt.day(vm.f.date)) }}</div></div>
+      <button type="button" class="ta-dlg__x" ng-click="vm.delClose()" aria-label="Close" ng-disabled="vm.del.step === 'busy'" no-busy-guard>×</button></div>
+
+    <!-- ═══ working out what it does ═══ -->
+    <div class="ta-dlg__body" ng-if="vm.del.step === 'load'">
+      <div class="ta-dlg__done"><span class="ta-spin ta-spin--dark"></span><h3>Working out what deleting it does</h3><p>Nothing is changed yet.</p></div>
+    </div>
+
+    <!-- ═══ could not be worked out / half done ═══ -->
+    <div class="ta-dlg__body" ng-if="vm.del.step === 'error'">
+      <div class="ta-note ta-note--bad" data-slot="delerr"><i class="fas fa-exclamation-circle"></i><div>{{ vm.del.msg }}</div></div>
+    </div>
+
+    <!-- ═══ can't be deleted: only the reasons ═══ -->
+    <div class="ta-dlg__body" ng-if="vm.del.step === 'ask' && vm.del.blocked.length">
+      <div class="ta-panel" data-slot="delblocked"><div class="ta-panel__hd"><i class="fas fa-lock"></i>It can’t be deleted yet</div>
+        <ul class="fl-blockers"><li ng-repeat="b in vm.del.blocked track by $index">{{ b }}</li></ul></div>
+      <p class="fl-say">Nothing has been changed. Put the {{ vm.del.blocked.length === 1 ? 'point' : 'points' }} above right, then delete it.</p>
+    </div>
+
+    <!-- ═══ what it does, the money, why ═══ -->
+    <div class="ta-dlg__body" ng-if="(vm.del.step === 'ask' && !vm.del.blocked.length)">
+      <p class="fl-say">For a flight that should never have been recorded. <b>The flight is removed for good</b>: undoing a mistake here means adding it again.</p>
+      <div data-slot="deleffects"><span class="ta-sec-k">What deleting does</span><mc-effects items="vm.del.fx"></mc-effects></div>
+      <div class="ta-note ta-note--warn" ng-repeat="w in vm.del.warn track by $index"><i class="fas fa-exclamation-triangle"></i><div>{{ w }}</div></div>
+
+      <div class="ta-field" id="fl-del-money" ng-if="vm.del.paid > 0" ng-class="{'ta-field--error': vm.del.err.act}">
+        <span class="ta-label" id="fl-del-money-l">{{ vm.del.paid | mcMoney }} was paid for it. What happens to it? <span class="ta-req">Required</span></span>
+        <div class="fl-opts" role="radiogroup" aria-labelledby="fl-del-money-l">
+          <button type="button" class="ta-opt" ng-repeat="o in vm.del.opts track by o.k" ng-class="{'ta-opt--on': vm.del.act === o.k}" role="radio" aria-checked="{{ vm.del.act === o.k ? 'true' : 'false' }}" ng-click="vm.delAct(o.k)" data-v="{{ o.k }}" no-busy-guard>
+            <span class="ta-opt__ic"><i class="fas {{ o.ic }}"></i></span><span><span class="ta-opt__t">{{ o.t }}</span><span class="ta-opt__s">{{ o.s }}</span></span><span class="ta-opt__dot"></span></button>
+        </div>
+        <span class="ta-field__msg" ng-if="vm.del.err.act">{{ vm.del.err.act }}</span>
+      </div>
+      <div class="ta-field" ng-if="vm.del.paid > 0 && vm.del.act && vm.del.act !== 'no_refund'" ng-class="{'ta-field--error': vm.del.err.amount || vm.delAmountError()}">
+        <label class="ta-label" for="fl-del-amt">How much goes back</label>
+        <span class="mc-money"><b>{{ vm.fmt.money(0).charAt(0) }}</b><input class="ta-input" id="fl-del-amt" inputmode="decimal" autocomplete="off" ng-model="vm.del.amount" ng-change="vm.del.err.amount = null"></span>
+        <span class="ta-field__msg" ng-if="vm.del.err.amount || vm.delAmountError()">{{ vm.del.err.amount || vm.delAmountError() }}</span>
+        <span class="ta-hint" ng-if="!vm.del.err.amount && !vm.delAmountError()">Up to {{ vm.delCap() | mcMoney }}, what was paid. Whatever is not given back is kept.</span>
+      </div>
+
+      <div class="ta-stack" ng-if="vm.del.ackNeeded" id="fl-del-ack">
+        <div class="ta-note ta-note--bad" data-slot="delother"><i class="fas fa-user-friends"></i><div><b>The other half of this split is {{ vm.del.other }}’s.</b> Deleting it releases their claim too: their half comes off their logbook and their account.</div></div>
+        <label class="ta-check"><input type="checkbox" id="fl-del-ackbox" ng-model="vm.del.ack" ng-change="vm.del.err.ack = null"><span>I understand {{ vm.del.other }}’s claim on the other half is released too</span></label>
+        <span class="ta-field__msg" ng-if="vm.del.err.ack">{{ vm.del.err.ack }}</span>
+      </div>
+
+      <div class="ta-field" ng-class="{'ta-field--error': vm.del.err.reason}">
+        <label class="ta-label" for="fl-del-why">Why is it being deleted? <span class="ta-req">Required</span></label>
+        <textarea class="ta-textarea" id="fl-del-why" maxlength="500" ng-model="vm.del.reason" ng-change="vm.del.err.reason = null" placeholder="For example: recorded twice, or the tracker made it up on the ground"></textarea>
+        <span class="ta-field__msg" ng-if="vm.del.err.reason">{{ vm.del.err.reason }}</span>
+        <span class="ta-hint" ng-if="!vm.del.err.reason">Kept with your name and the time, in “Changes made”.</span>
+      </div>
+
+      <div class="ta-field" id="fl-del-decl" ng-class="{'ta-field--error': vm.del.err.ok}">
+        <label class="ta-oath" ng-class="{'ta-oath--on': vm.del.ok}"><input type="checkbox" id="fl-del-ok" ng-model="vm.del.ok" ng-change="vm.del.err.ok = null"><span><b>I understand this can’t be undone here</b><span>The flight leaves every list, logbook and total. What it was, who deleted it and why are kept, with a copy of everything removed.</span></span></label>
+        <span class="ta-field__msg" ng-if="vm.del.err.ok">{{ vm.del.err.ok }}</span>
+      </div>
+      <div class="ta-note ta-note--bad" ng-if="vm.del.msg" data-slot="delmsg"><i class="fas fa-exclamation-circle"></i><div>{{ vm.del.msg }}</div></div>
+    </div>
+
+    <!-- ═══ while it runs ═══ -->
+    <div class="ta-dlg__body fl-del__fly" ng-if="vm.del.step === 'busy'" aria-label="Deleting the flight">
+      <ta-runway steps="vm.DEL_STEPS" step="vm.del.run" compact="true" text="Deleting the flight…"></ta-runway>
+    </div>
+
+    <!-- ═══ the foot ═══ -->
+    <div class="ta-dlg__ft" ng-if="vm.del.step === 'load' || vm.del.step === 'error' || (vm.del.step === 'ask' && vm.del.blocked.length)">
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn" ng-if="vm.del.retry" ng-click="vm.delRetry()" id="fl-del-retry" no-busy-guard><i class="fas fa-sync-alt"></i>Look again</button>
+      <button type="button" class="ta-btn ta-btn--primary" ng-click="vm.delClose()" id="fl-del-close" no-busy-guard>Close</button>
+    </div>
+    <div class="ta-dlg__ft" ng-if="vm.del.step === 'ask' && !vm.del.blocked.length">
+      <button type="button" class="ta-btn ta-btn--quiet" ng-click="vm.delClose()" no-busy-guard>Keep the flight</button>
+      <span class="ta-sp"></span>
+      <button type="button" class="ta-btn ta-btn--danger-solid" ng-click="vm.delGo()" ng-disabled="!vm.delReady()" id="fl-del-go"><i class="fas fa-trash-alt"></i>Delete the flight</button>
+    </div>
+  </div>
+</div>

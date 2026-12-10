@@ -50,6 +50,19 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     var remembered = readJson(sessionStorage, SchedulerV2Service.VIEW_KEY) || {};
     vm.date = validDate($stateParams.date) || validDate(remembered.date) || moment().format('YYYY-MM-DD');
     vm.days = validDays($stateParams.days) || validDays(remembered.days) || validDays(readLocal(SchedulerV2Service.DAYS_KEY)) || 1;
+    // ── The List view (owner, 10 Dec 2026: "view aircraft availability as a list … all the bookings on 1 or more aircraft (or
+    // all?)", for everyone). Drawn by the library (toaviate-scheduler.js 1.5.0, view 'avail') from GET scheduler/v2/availability.
+    // URL ?view=list&range=7|14|30&ac=12,type:C152&free=1 (kept only while the list is shown), else the view remembered for
+    // this tab (VIEW_KEY), else this browser's last (LIST_KEY), else the timeline, 14 days, every aircraft.
+    var listMem = readJson(localStorage, SchedulerV2Service.LIST_KEY) || {};
+    vm.view = ($stateParams.view === 'list' || $stateParams.view === 'time') ? $stateParams.view
+        : ((remembered.view === 'list' || remembered.view === 'time') ? remembered.view : (listMem.view === 'list' ? 'list' : 'time'));
+    vm.listRange = validRange($stateParams.range) || validRange(remembered.range) || validRange(listMem.range) || 14;
+    vm.listAc = cleanAc(isSet($stateParams.ac) ? $stateParams.ac : (isSet(remembered.ac) ? remembered.ac : listMem.ac));
+    vm.listFree = isSet($stateParams.free) ? $stateParams.free === '1' : (isSet(remembered.free) ? !!remembered.free : !!listMem.free);
+    vm.avail = null;            // the last GET scheduler/v2/availability response (verbatim, handed to the directive)
+    vm.listFleet = [];          // the aircraft picker's list (every aircraft in scope + any chosen one seen before)
+    var knownAc = {};           // id → picker row, every aircraft seen in a list answer (a chosen one out of range keeps its name)
     // "Hide instructors not working today" — the viewer's choice (localStorage), else
     // v1's "show all" override as a seed, else null = "the club setting decides" until
     // the first day response tells us what that is (settings.hide_unavailable_instructors).
@@ -109,6 +122,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         var seq = ++fetchSeq;
         vm.loading = true;
         vm.error = null;
+        if (vm.view === 'list') { return fetchList(seq); }
         // hide_unavailable=1 applies the one availability rule whatever the club setting;
         // show_all_instructors=1 is the viewer's override of a club that hides them.
         var params = { date: vm.date, days: vm.days };
@@ -127,6 +141,38 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 markPotentialSolos(data);
                 vm.day = data;
                 bootDone();
+                applyAnswer(data);
+                return data;
+            });
+    }
+    // The List view's read (the same club filter; plane_ids = the picker's choice, ids and 'type:<type>')
+    var askedAc = null;         // the aircraft choice the last list read asked for ('' = every aircraft)
+    function fetchList(seq) {
+        var params = { date: vm.date, days: vm.listRange };
+        if (vm.clubFilter) { params.club_id = vm.clubFilter; }
+        askedAc = vm.listAc.join(',');
+        if (vm.listAc.length) { params.plane_ids = askedAc; }
+        return SchedulerV2Service.GetAvailability(params)
+            .then(function (data) {
+                if (seq !== fetchSeq || page_left) { return data; }
+                vm.loading = false;
+                if (!data || !data.success) {
+                    // the last list stays drawn under the error card ("Try again")
+                    vm.error = textOf(data && data.message) || 'The list could not be loaded.';
+                    vm.booting = false;
+                    return data;
+                }
+                // a potential solo with its instructor reads "Dual lesson · potential solo", as its chip on the timeline
+                angular.forEach(data.dates || [], function (d) { angular.forEach(d.aircraft || [], function (a) { markPotentialSolos(a); }); });
+                vm.avail = data;
+                vm.listFleet = listFleetOf(data);
+                bootDone();
+                applyAnswer(data);
+                return data;
+            });
+    }
+    // what both reads carry: settings, the version, the clubs (chips), the waiting-list badge
+    function applyAnswer(data) {
                 vm.settings = data.settings || {};
                 vm.version = data.schedule_version;
                 if (typeof vm.settings.is_staff !== 'undefined') { vm.isStaff = !!vm.settings.is_staff; }
@@ -155,17 +201,68 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 // staff: the club's open requests; member: their own open ones (backend counts both)
                 if (typeof data.waiting_requests_open !== 'undefined') { vm.waitingBadge = parseInt(data.waiting_requests_open, 10) || 0; }
                 return data;
-            });
     }
 
     // ── URL ↔ state (replace, never push: the page is one stop in history) ──
+    // The List view's choices ride in the URL only while it is shown (a timeline URL stays ?date&days).
     function syncUrl() {
         if (page_left || $state.current.name !== STATE) { return; }
-        $state.go(STATE, { date: vm.date, days: String(vm.days) }, { notify: false, location: 'replace' });
+        var p = { date: vm.date, days: String(vm.days), view: null, range: null, ac: null, free: null };
+        if (vm.view === 'list') {
+            p.view = 'list'; p.range = String(vm.listRange);
+            p.ac = vm.listAc.length ? vm.listAc.join(',') : null;
+            p.free = vm.listFree ? '1' : null;
+        }
+        $state.go(STATE, p, { notify: false, location: 'replace' });
     }
     function rememberView() {
-        writeJson(sessionStorage, SchedulerV2Service.VIEW_KEY, { date: vm.date, days: vm.days });
+        writeJson(sessionStorage, SchedulerV2Service.VIEW_KEY, { date: vm.date, days: vm.days, view: vm.view, range: vm.listRange, ac: vm.listAc.join(','), free: vm.listFree });
         writeLocal(SchedulerV2Service.DAYS_KEY, String(vm.days));
+        writeJson(localStorage, SchedulerV2Service.LIST_KEY, { view: vm.view, range: vm.listRange, ac: vm.listAc.join(','), free: vm.listFree });
+    }
+
+    // ── The List view: which view, how many days, which aircraft, "Only free time" ──
+    vm.onViewChange = function (view) {
+        view = view === 'list' ? 'list' : 'time';
+        if (view === vm.view) { return; }
+        vm.view = view;
+        vm.error = null;
+        rememberView(); syncUrl(); fetch();
+    };
+    vm.onListRange = function (range) {
+        range = validRange(range);
+        if (!range || range === vm.listRange) { return; }
+        vm.listRange = range;
+        rememberView(); syncUrl(); fetch();
+    };
+    // drawn from the same answer: nothing to fetch
+    vm.onListFree = function (on) {
+        on = !!on;
+        if (on === vm.listFree) { return; }
+        vm.listFree = on;
+        rememberView(); syncUrl();
+    };
+    // the picker (<mc-ac-pick multi types key="id">): '' / [] = every aircraft. Its ng-model has already written vm.listAc by
+    // the time on-change runs, so the choice is compared with what the last read asked for.
+    vm.onListAircraft = function (values) {
+        vm.listAc = cleanAc(values);
+        if (vm.listAc.join(',') === askedAc) { return; }
+        rememberView(); syncUrl(); fetch();
+    };
+    // the picker's rows: every aircraft of the answer's scope (resources.aircraft, the timeline's rows), plus a chosen one not in
+    // these days (kept by name: "not on the scheduler in these days"), so a chip never shows a bare id
+    function listFleetOf(data) {
+        var out = [], seen = {};
+        angular.forEach(((data && data.resources) || {}).aircraft || [], function (a) {
+            var row = { id: String(a.id), reg: a.reg, type: a.type || '', model: String(a.model || '').replace(/[\s-]+$/, ''), c: a.colour || '',
+                sub: a.hidden ? 'Hidden from the scheduler' : '' };
+            knownAc[row.id] = row; seen[row.id] = true; out.push(row);
+        });
+        angular.forEach(vm.listAc, function (v) {
+            if (v.indexOf('type:') === 0 || seen[v] || !knownAc[v]) { return; }
+            out.push(angular.extend({}, knownAc[v], { sub: 'Not on the scheduler in these days' }));
+        });
+        return out;
     }
 
     vm.onDateChange = function (date) {
@@ -202,7 +299,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     }
     function onVisibility() { if (document.visibilityState === 'visible') { checkVersion(); } }
     function checkVersion() {
-        if (page_left || document.visibilityState !== 'visible' || vm.loading || !vm.day) { return; }
+        if (page_left || document.visibilityState !== 'visible' || vm.loading || !(vm.view === 'list' ? vm.avail : vm.day)) { return; }
         SchedulerV2Service.GetVersion(vm.clubFilter || undefined).then(function (data) {
             if (page_left || !data || !data.success) { return; }
             if (typeof vm.version !== 'undefined' && String(data.schedule_version) !== String(vm.version)) {
@@ -341,7 +438,9 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         if (page_left) { return; }
         payload = payload || {};
         var d = validDate(payload.date);
-        if (d && d !== vm.date) { vm.date = d; rememberView(); syncUrl(); }
+        // the List view keeps its start while the booking's day is in the days it lists (a booking made from it appears where it was)
+        var inList = vm.view === 'list' && d && d >= vm.date && d < moment(vm.date, 'YYYY-MM-DD').add(vm.listRange, 'days').format('YYYY-MM-DD');
+        if (d && d !== vm.date && !inList) { vm.date = d; rememberView(); syncUrl(); }
         lastRefreshAt = Date.now();
         vm.refetch();
     });
@@ -349,6 +448,8 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         if (page_left || !to || !from) { return; }
         var fromChild = String(from.name).indexOf(STATE + '.') === 0;
         if (fromChild && to.name === STATE && (Date.now() - lastRefreshAt) > 1500) { vm.refetch(); }
+        // the way back from the panel keeps only some of the query (seen 10 Dec 2026: "?view=list"): put the page's own back
+        if (fromChild && to.name === STATE) { $timeout(syncUrl, 0); }
     });
 
     // ═══════════════════════════════════════════════════════════════════
@@ -828,6 +929,9 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         opts = opts || {};
         var bookingIds = {};
         angular.forEach((vm.day && vm.day.bookings) || [], function (b) { if (b && b.id) { bookingIds[b.id] = true; } });
+        if (vm.view === 'list' && vm.avail) {     // the List view's bookings open their card from the panel too
+            angular.forEach(vm.avail.dates || [], function (d) { angular.forEach(d.aircraft || [], function (a) { angular.forEach(a.bookings || [], function (b) { if (b && b.id) { bookingIds[b.id] = true; } }); }); });
+        }
         $uibModal.open({
             templateUrl: 'views/modals/waiting_requests_panel.html',
             controller: 'WaitingRequestsPanelController',
@@ -913,9 +1017,11 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         if (vm.user.current_club_instructor) { return parseInt(vm.user.current_club_instructor, 10); }
         return clubs.length ? parseInt(clubs[0].id, 10) : null;
     }
+    // the rows of the answer on show (the List view's answer carries the day read's resources too)
+    function currentRes() { var src = (vm.view === 'list' && vm.avail) ? vm.avail : vm.day; return (src && src.resources) || {}; }
     function resourceClubIds() {
         var seen = {}, out = [];
-        var r = (vm.day && vm.day.resources) || {};
+        var r = currentRes();
         angular.forEach((r.aircraft || []).concat(r.instructors || []), function (x) {
             var id = parseInt(x.club_id, 10);
             if (id && !seen[id]) { seen[id] = 1; out.push(id); }
@@ -924,7 +1030,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     }
     function fleetTypes() {
         var seen = {}, out = [];
-        angular.forEach(((vm.day && vm.day.resources) || {}).aircraft || [], function (a) {
+        angular.forEach(currentRes().aircraft || [], function (a) {
             if (a.hidden) { return; }   // hidden from the scheduler, drawn only for its booking: never offered (final fix 10, 1 Dec 2026)
             // the model as the registry spells it, minus the trailing " -" some imports carry ("CESSNA AIRCRAFT COMPANY -")
             var model = String(a.model || '').replace(/[\s-]+$/, '');
@@ -933,7 +1039,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         return out;
     }
     function instructorList() {
-        return angular.copy(((vm.day && vm.day.resources) || {}).instructors || []);
+        return angular.copy(currentRes().instructors || []);
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -970,6 +1076,17 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     }
     function validDate(d) { return (d && /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && moment(d, 'YYYY-MM-DD', true).isValid()) ? String(d) : null; }
     function validDays(n) { n = parseInt(n, 10); return (n === 1 || n === 3 || n === 7) ? n : null; }
+    // the List view: 7 | 14 | 30 days; the aircraft chosen as ids ('12') and whole types ('type:C152'), '' / [] = every aircraft
+    function validRange(n) { n = parseInt(n, 10); return (n === 7 || n === 14 || n === 30) ? n : null; }
+    function cleanAc(v) {
+        var parts = angular.isArray(v) ? v : String(v === null || v === undefined ? '' : v).split(','), out = [];
+        angular.forEach(parts, function (p) {
+            p = String(p === null || p === undefined ? '' : p).trim();
+            if ((/^\d+$/.test(p) && parseInt(p, 10) > 0) || /^type:[A-Za-z0-9 _\-]{1,20}$/.test(p)) { if (out.indexOf(p) < 0) { out.push(p); } }
+        });
+        return out;
+    }
+    function isSet(v) { return v !== undefined && v !== null; }
     // a message fit to show: never a server error page (HTML from a PHP fatal / 500), a raw code (NOT_FOUND) or a dump
     function textOf(m) { if (!m) { return ''; } if (typeof m === 'string') { return (/<[a-z!\/]/i.test(m) || /^[A-Z0-9_]+$/.test(m) || m.length > 300) ? '' : m; } return textOf(m.message || m.error || ''); }
     function readLocal(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }

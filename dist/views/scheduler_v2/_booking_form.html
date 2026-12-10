@@ -171,7 +171,7 @@
       <span class="bkf-card__icon"><i class="fa fa-user-friends"></i></span>
       <div>
         <h3>Who</h3>
-        <p>Pilot and instructor</p>
+        <p>{{ vm.bkf_ground ? 'The instructor, and who it is with' : 'Pilot and instructor' }}</p>
       </div>
       <!-- club chooser (several clubs, nothing picked yet) / the club the booking belongs to -->
       <div class="bkf-card__hd-right bkf-clubpick" ng-if="vm.bkf_show_club_chooser()" id="field-who-club">
@@ -190,7 +190,7 @@
       </div>
       <p class="bkf-field__hint bkf-field__hint--note" ng-if="!vm.bkf_others_allowed()"><i class="fa fa-info-circle"></i> You're not staff at this club, so this booking is for you.</p>
     </div>
-    <div class="bkf-checks" ng-if="vm.show_self_option">
+    <div class="bkf-checks" ng-if="vm.show_self_option && !vm.bkf_ground">
       <label class="bkf-check" ng-class="{'bkf-check--on': vm.new_booking.maintenance_flight}" uib-tooltip="No charge to arise from flights on this booking - ie: maintenance flights">
         <input type="checkbox" id="maintenance_flight" ng-model="vm.new_booking.maintenance_flight" />
         <i class="fa fa-wrench"></i> Free flight
@@ -199,7 +199,7 @@
 
     <div class="bkf-grid">
       <!-- Instructor: the club's current instructors for the slot, each row annotated (available / booked / holiday / not working) -->
-      <div class="bkf-field" ng-class="{'bkf-field--span': vm.booking_self || !vm.show_self_option}" ng-if="!vm.bkf_auto_instructor()" id="field-instructor">
+      <div class="bkf-field" ng-class="{'bkf-field--span': (vm.booking_self || !vm.show_self_option) && !vm.bkf_ground}" ng-if="vm.bkf_ins_picker()" id="field-instructor">
         <label><i class="fa fa-chalkboard-teacher"></i> Instructor <span class="bkf-field__hint" ng-if="vm.booking_self && !(vm.is_v2 && vm.new_booking.voucher_id > 0)">(optional)</span><span class="bkf-field__hint bkf-field__hint--right" ng-if="vm.bkf_ins_loading"><i class="fa fa-circle-notch fa-spin"></i> loading</span></label>
         <ui-select class="bkf-us bkf-us--ins" ng-model="vm.new_booking.instructor" theme="bootstrap" on-select="select_plane($selected)" ng-disabled="disabled" title="Select Available Instructor" append-to-body="true">
           <ui-select-match placeholder="{{ vm.booking_self ? 'No instructor — select one if needed' : 'Select an instructor' }}" allow-clear="true">
@@ -224,16 +224,19 @@
         <!-- vouchers Q41 (owner, 21 Nov 2026): a voucher flight is a dual flight; the server refuses it otherwise (VOUCHER_NEEDS_INSTRUCTOR) -->
         <p class="bkf-field__hint bkf-field__hint--note" ng-if="vm.is_v2 && vm.new_booking.voucher_id > 0 && !(vm.new_booking.instructor.id > 0 && vm.new_booking.instructor.id != vm.new_booking.user_id)" data-e2e="bkf-voucher-ins"><i class="fa fa-gift"></i> A voucher flight is flown with an instructor{{ vm.new_booking.instructor.id > 0 ? ' who is not the person flying' : '' }}. Choose {{ vm.new_booking.instructor.id > 0 ? 'another' : 'an' }} instructor for this booking.</p>
         <p class="bkf-field__hint bkf-field__hint--note" ng-if="vm.bkf_from_instructor_row && vm.new_booking.instructor.id > 0"><i class="fa fa-info-circle"></i> {{ (vm.bkf_wrq || vm.bkf_wrq_loading) ? "The instructor the member asked for on the waiting list." : 'Pre-selected from the scheduler row.' }}</p>
+        <p class="field-error-msg" ng-if="vm.bkf_ground && vm.bkf_ground_err.instructor_id" role="alert">{{ vm.bkf_ground_err.instructor_id }}</p>
       </div>
-      <!-- an instructor (not a manager) booking for a member is the instructor on it (make_booking) -->
-      <div class="bkf-field" ng-if="vm.bkf_auto_instructor()" id="field-instructor-auto">
+      <!-- an instructor (not a manager) booking for a member is the instructor on it (make_booking); a ground session's instructor
+           who is not Ops / admin staff of the club books themselves (9 Dec 2026) -->
+      <div class="bkf-field" ng-if="vm.bkf_ins_stub()" id="field-instructor-auto">
         <label><i class="fa fa-chalkboard-teacher"></i> Instructor</label>
-        <div class="bkf-stub bkf-stub--info"><i class="fa fa-user-check"></i> You'll be the instructor on this booking</div>
+        <div class="bkf-stub bkf-stub--info"><i class="fa fa-user-check"></i> {{ vm.bkf_ground ? 'You are the instructor for this ground session' : "You'll be the instructor on this booking" }}</div>
+        <p class="field-error-msg" ng-if="vm.bkf_ground && vm.bkf_ground_err.instructor_id" role="alert">{{ vm.bkf_ground_err.instructor_id }}</p>
       </div>
-      <div class="bkf-field" ng-if="!vm.booking_self && vm.show_self_option" id="field-member">
-        <label><i class="fa fa-id-badge"></i> Member</label>
+      <div class="bkf-field" ng-if="(!vm.booking_self && vm.show_self_option) || vm.bkf_ground" id="field-member">
+        <label><i class="fa fa-id-badge"></i> Member <span class="bkf-field__hint" ng-if="vm.bkf_ground">(optional)</span></label>
         <ui-select class="bkf-us bkf-us--mem" ng-model="vm.new_booking.user" theme="bootstrap" ng-disabled="disabled" title="Select a Member" append-to-body="true">
-          <ui-select-match placeholder="Select member" allow-clear="true">
+          <ui-select-match placeholder="{{ vm.bkf_ground ? 'Nobody named' : 'Select member' }}" allow-clear="true">
             <span class="bkf-us-match"><span class="bkf-opt__av bkf-opt__av--sm bkf-opt__av--mem"><i class="fa fa-user"></i></span><span class="bkf-us-match__txt">{{ vm.new_booking.user.first_name }} {{ vm.new_booking.user.last_name }}</span></span>
           </ui-select-match>
           <ui-select-choices repeat="student in vm.members | propsFilterA: {first_name: $select.search, last_name: $select.search, email: $select.search, id: $select.search}" refresh="vm.get_members($select.search)"refresh-delay="250">
@@ -249,6 +252,8 @@
             <span>No current member matches — try another spelling.</span>
           </ui-select-no-choice>
         </ui-select>
+        <p class="bkf-field__hint bkf-field__hint--note" ng-if="vm.bkf_ground && vm.bkf_ground_nobody()" data-e2e="bkf-ground-nobody"><i class="fa fa-info-circle"></i> Nobody named: a class, an exam or a briefing. Give it a title in the What card.</p>
+        <p class="field-error-msg" ng-if="vm.bkf_ground && vm.bkf_ground_err.user_id" role="alert">{{ vm.bkf_ground_err.user_id }}</p>
       </div>
     </div>
   </section>
@@ -256,16 +261,33 @@
   <!-- ══════════ WHAT — aircraft and tuition, narrowed to what the chosen instructor may instruct on / teach ══════════ -->
   <section class="bkf-card" id="card-what">
     <div class="bkf-card__hd">
-      <span class="bkf-card__icon"><i class="fa fa-plane"></i></span>
+      <span class="bkf-card__icon"><i class="fa" ng-class="vm.bkf_ground ? 'fa-chalkboard' : 'fa-plane'"></i></span>
       <div>
         <h3>What</h3>
-        <p>Aircraft and tuition</p>
+        <p>{{ vm.bkf_ground ? 'A ground session: the instructor, no aircraft' : 'Aircraft and tuition' }}</p>
       </div>
       <span class="bkf-card__hd-right bkf-chip bkf-chip--solo bkf-what__chip" ng-if="vm.bkf_solo_on()" title="Potential solo"><i class="fa fa-user"></i> Solo</span>
     </div>
 
+    <!-- Ground session (owner, 9 Dec 2026): an instructor booked with no aircraft — ground school, a briefing, an exam. Offered to an
+         instructor of the Who club booking themselves, and to its Ops staff / admins / super admins / ToAviate staff; the server judges. -->
+    <div class="bkf-field bkf-groundpick" ng-if="vm.bkf_ground_offered()" id="field-ground">
+      <div class="bkf-seg" role="radiogroup" aria-label="Does this booking have an aircraft?">
+        <button type="button" class="bkf-seg__btn" ng-class="{'bkf-seg__btn--on': !vm.bkf_ground}" ng-click="vm.bkf_set_ground(false)" role="radio" aria-checked="{{ !vm.bkf_ground ? 'true' : 'false' }}" no-busy-guard data-e2e="bkf-ground-off"><i class="fa fa-plane"></i> With an aircraft</button>
+        <button type="button" class="bkf-seg__btn" ng-class="{'bkf-seg__btn--on': vm.bkf_ground}" ng-click="vm.bkf_set_ground(true)" role="radio" aria-checked="{{ vm.bkf_ground ? 'true' : 'false' }}" no-busy-guard data-e2e="bkf-ground-on"><i class="fa fa-chalkboard"></i> No aircraft: ground session</button>
+      </div>
+      <p class="bkf-field__hint bkf-field__hint--note" ng-if="vm.bkf_ground"><i class="fa fa-info-circle"></i> Only the instructor's time is booked: no aircraft, and nothing to pay.</p>
+      <p class="bkf-note bkf-note--danger bkf-groundpick__no" ng-if="vm.bkf_ground_refusal" role="alert" data-e2e="bkf-ground-refusal"><i class="fa fa-exclamation-circle"></i> <span>{{ vm.bkf_ground_refusal }}</span></p>
+    </div>
+    <!-- the ground session's title (its description): required with nobody named, else optional notes -->
+    <div class="bkf-field bkf-mb" ng-if="vm.bkf_ground" id="field-title">
+      <label for="bkf-ground-title"><i class="fa fa-tag"></i> {{ vm.bkf_ground_nobody() ? 'Title' : 'Title or notes' }} <span class="bkf-field__hint">{{ vm.bkf_ground_nobody() ? '(needed when nobody is named)' : '(optional)' }}</span></label>
+      <input type="text" id="bkf-ground-title" class="bkf-input" maxlength="200" ng-model="vm.new_booking.description" ng-change="vm.bkf_touched = true" placeholder="For example: Air law exam, Met briefing" autocomplete="off">
+      <p class="field-error-msg" ng-if="vm.bkf_ground_err.description" role="alert">{{ vm.bkf_ground_err.description }}</p>
+    </div>
+
     <div class="bkf-grid">
-      <div class="bkf-field" ng-class="{'bkf-field--span': !((vm.new_booking.instructor.id && vm.new_booking.instructor.id > 0) || !vm.booking_self)}" id="field-aircraft">
+      <div class="bkf-field" ng-if="!vm.bkf_ground" ng-class="{'bkf-field--span': !((vm.new_booking.instructor.id && vm.new_booking.instructor.id > 0) || !vm.booking_self)}" id="field-aircraft">
         <label><i class="fa fa-plane"></i> Aircraft
           <!-- admin override: a club manager / super-admin may lift the instructor's list -->
           <a class="bkf-field__link" ng-if="vm.bkf_can_override() && vm.bkf_ins_plane_ids" ng-click="vm.bkf_toggle_all_planes()" no-busy-guard>{{ vm.bkf_show_all_planes ? "Only " + vm.bkf_ins_name() + "'s" : 'Show all' }}</a>
@@ -293,7 +315,7 @@
         <p class="bkf-field__hint bkf-field__hint--off" ng-if="vm.new_booking.plane && vm.bkf_plane_off(vm.new_booking.plane)" id="note-aircraft-off"><i class="fa fa-minus-circle"></i> Not on {{ vm.bkf_ins_name() }}'s list — kept as you chose it.</p>
         <p class="bkf-field__hint" ng-if="vm.bkf_planes_narrowed() && !(vm.new_booking.plane && vm.bkf_plane_off(vm.new_booking.plane))">Aircraft are limited to the ones {{ vm.bkf_ins_name() }} instructs on.</p>
       </div>
-      <div class="bkf-field" ng-if="(vm.new_booking.instructor.id && vm.new_booking.instructor.id > 0) || !vm.booking_self" id="field-course">
+      <div class="bkf-field" ng-if="(vm.new_booking.instructor.id && vm.new_booking.instructor.id > 0) || !vm.booking_self" ng-class="{'bkf-field--span': vm.bkf_ground}" id="field-course">
         <label><i class="fa fa-graduation-cap"></i> Course / tuition
           <a class="bkf-field__link" ng-if="vm.bkf_can_override() && vm.bkf_effective_instructor().courses_restricted" ng-click="vm.bkf_toggle_all_courses()" no-busy-guard>{{ vm.bkf_show_all_courses ? "Only " + vm.bkf_ins_name() + "'s" : 'Show all' }}</a>
         </label>
@@ -369,7 +391,7 @@
   </section>
 
   <!-- ══════════ EXTRAS ══════════ -->
-  <section class="bkf-card" id="card-extras">
+  <section class="bkf-card" id="card-extras" ng-if="!vm.bkf_ground">
     <div class="bkf-card__hd">
       <span class="bkf-card__icon"><i class="fa fa-suitcase"></i></span>
       <div>
@@ -512,7 +534,7 @@
       </div>
     </div>
     <div class="cancel-confirm__reason" ng-if="vm.is_v2">
-      <cancel-reason-fields club-id="vm.new_booking.club_id" state="vm.cancel_confirm.state" pilot-name="vm.cancel_confirm.booking.title" notes-id="bkf-cancel-notes"></cancel-reason-fields>
+      <cancel-reason-fields club-id="vm.new_booking.club_id" state="vm.cancel_confirm.state" pilot-name="vm.cancel_confirm.booking.title" notes-id="bkf-cancel-notes" no-fee="vm.bkf_ground"></cancel-reason-fields>
     </div>
     <div class="cancel-confirm__actions">
       <button class="cancel-confirm__btn cancel-confirm__btn--keep" ng-click="close_cancel_confirm()" ng-disabled="vm.cancel_confirm.working">Keep booking</button>

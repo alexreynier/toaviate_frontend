@@ -108,7 +108,7 @@ function fltPlanDialogDirective($timeout, McFleetV2Data, FltPage, FltCore, FltPl
             var s = scope.s = { club: +P.club || 0, edit: !!item, item: item, fixed: !!(P.fixed || item), step: 'form', err: {}, msg: null,
                 pv: null, pvErr: null, checking: false, ack: false, affected: null, rows: [], acList: [], row: null, run: 0 };
             var x = scope.x = { plane: P.plane ? String(P.plane) : '', what: '', notes: '', whole: false, from: day, fromT: '09:00', until: day, untilT: '15:00' };
-            if (!item && P.what) { x.what = String(P.what); }   /* "Book the hangar slot": the next check's words */
+            if (!item && P.what) { x.what = String(P.what); }   /* one aircraft's "Book maintenance": the next check's words */
             if (item) {
                 x.what = item.what || ''; x.notes = item.notes || '';
                 x.from = String(item.from).slice(0, 10); x.fromT = McFmt.time(item.from);

@@ -3,7 +3,7 @@
   <mc-bar icon="fa-wrench" area="ops" title="Maintenance" sub="{{ vm.rows.length ? 'What is due next across the fleet, most urgent first' : 'Checks, certificates and defects for every aircraft' }}">
     <div class="ta-bar__row ta-bar__row--tools mc-bartools">
       <div ng-include="'views/v2/mc_fleet/_subnav.html'" ng-init="on = 'mx'"></div>
-      <span class="mc-baracts" ng-if="vm.rows.length > 1 && vm.can.manage"><button type="button" class="ta-btn ta-btn--primary" ng-click="vm.recForOpen()" no-busy-guard data-e2e="flt-recfor"><i class="fas fa-clipboard-check"></i><span>Record a check</span></button></span>
+      <span class="mc-baracts" ng-if="(vm.rows.length > 1 && vm.can.manage) || (vm.rows.length && vm.can.offline)"><button type="button" class="ta-btn" ng-if="vm.rows.length && vm.can.offline" ng-click="vm.planOpen()" no-busy-guard data-e2e="flt-plan-open"><i class="fas fa-calendar-plus"></i><span>Book maintenance</span></button><button type="button" class="ta-btn ta-btn--primary" ng-if="vm.rows.length > 1 && vm.can.manage" ng-click="vm.recForOpen()" no-busy-guard data-e2e="flt-recfor"><i class="fas fa-clipboard-check"></i><span>Record a check</span></button></span>
     </div>
     <div class="ta-bar__row ta-bar__row--tools" ng-if="vm.rows.length"><div class="flt-bartools mc-full"><div class="ta-chips">
       <button type="button" class="ta-chip" ng-class="{'ta-chip--on': vm.filter === 'all'}" ng-click="vm.filter = 'all'" no-busy-guard>All<span class="ta-chip__n">{{ vm.n('all') }}</span></button>
@@ -35,10 +35,12 @@
             <div class="ta-tile" ng-class="{'ta-tile--bad': r.figs.h.tone === 'bad', 'ta-tile--attn': r.figs.h.tone === 'warn'}"><span class="ta-tile__k">Hours to next check</span><span class="ta-tile__v">{{ r.figs.h.v }}</span><span class="ta-tile__s">{{ r.figs.h.s }}</span><div class="ta-meter" ng-class="r.figs.h.tone ? 'ta-meter--' + r.figs.h.tone : ''"><div class="ta-meter__bar" style="--v: {{ r.figs.h.pct }}%"></div></div></div>
             <div class="ta-tile" ng-class="{'ta-tile--bad': r.figs.d.tone === 'bad', 'ta-tile--attn': r.figs.d.tone === 'warn'}"><span class="ta-tile__k">Days to next check</span><span class="ta-tile__v">{{ r.figs.d.v }}</span><span class="ta-tile__s">{{ r.figs.d.s }}</span><div class="ta-meter" ng-class="r.figs.d.tone ? 'ta-meter--' + r.figs.d.tone : ''"><div class="ta-meter__bar" style="--v: {{ r.figs.d.pct }}%"></div></div></div>
           </div>
+          <div class="flt-planline" ng-repeat="p in r.planned | limitTo: 2" data-e2e="flt-planline"><i class="fas" ng-class="p.current ? 'fa-ban' : 'fa-calendar-check'"></i><span><b>{{ p.current ? 'In maintenance now' : 'Maintenance booked' }}</b> · {{ vm.P.win(p.from, p.until) }} · {{ p.what }}</span></div>
           <div class="flt-quick">
             <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.manage" ng-class="{'ta-btn--primary': r.st.k === 'soon' || r.st.k === 'overdue' || r.st.k === 'norecord'}" ng-click="vm.record(r.id)" no-busy-guard><i class="fas fa-clipboard-check"></i>Record a check</button>
             <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.offline && r.offline" ng-click="vm.dlgFor('online', r)" no-busy-guard><i class="fas fa-play"></i>Back online</button>
             <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.offline && !r.offline" ng-click="vm.dlgFor('offline', r)" no-busy-guard><i class="fas fa-ban"></i>Take offline</button>
+            <button type="button" class="ta-btn ta-btn--sm" ng-if="vm.can.offline" ng-click="vm.planOpen(r)" no-busy-guard data-e2e="flt-plan-row"><i class="fas fa-calendar-plus"></i>Book maintenance</button>
             <button type="button" class="ta-btn ta-btn--sm ta-phone-only" ng-click="vm.open(r)" no-busy-guard>Open <i class="fas fa-arrow-right"></i></button>
           </div>
         </div>
@@ -63,4 +65,6 @@
     </div>
   </div>
   <div ng-include="'views/v2/mc_fleet/_mx_dialogs.html'"></div>
+  <!-- Book maintenance (planned maintenance, 9 Dec 2026): the shared dialog -->
+  <flt-plan-dialog ng-if="vm.plan" plan="vm.plan" on-close="vm.plan = null" on-saved="vm.planSaved(result)"></flt-plan-dialog>
 </main>
