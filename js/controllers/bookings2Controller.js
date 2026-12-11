@@ -1531,6 +1531,9 @@
                                 } else {
                                     vm.booking_self = false;
                                 }
+                                // 11 Dec 2026: the member the booking is saved for, so a save can tell the server when the
+                                // Member picker names someone else (`change_member`; the server keeps the member otherwise)
+                                vm.bkf_saved_member = (data.booking.user_id !== undefined && data.booking.user_id !== null) ? (parseInt(data.booking.user_id, 10) || 0) : null;
 
                                 if(data.booking.maintenance_flight == 1){
                                     vm.new_booking.maintenance_flight = true;
@@ -2832,7 +2835,15 @@
                     booking.user_id = vm.user.id;
                     booking.instructor_id = (vm.new_booking.instructor) ? vm.new_booking.instructor.id : 0;
                 }
-                
+                // v2 panel, 11 Dec 2026 (owner: "the student change was not successful"): the server gives a booking to
+                // another member only when the save asks for it (Bookings::member_change); it used to keep the saved
+                // member whatever was picked here and still answer success. The classic pages never ask.
+                delete booking.change_member;
+                if(vm.is_v2 && vm.bkf_saved_member !== null && vm.bkf_saved_member !== undefined
+                    && parseInt(booking.user_id, 10) > 0 && parseInt(booking.user_id, 10) !== vm.bkf_saved_member){
+                    booking.change_member = 1;
+                }
+
                 console.log("vm.new_booking.plane", vm.new_booking);
 
                 booking.plane_id = vm.new_booking.plane.id;
@@ -3227,6 +3238,11 @@
                 // rental block and every v2 save toasted twice.)
                 if(vm.is_v2 && angular.isArray(data.rental_items_dropped) && data.rental_items_dropped.length){
                     ToastService.warning("Saved without " + data.rental_items_dropped.map(bkf_rent_dropped).join(", "), "Not left at that time. The rest of the booking is unchanged.");
+                }
+                // 11 Dec 2026: the booking went to another member in this save: the toast says who it is for now
+                else if(vm.is_v2 && data.member_changed && evnt.start && evnt.end){
+                    var bkf_now_for = (!vm.booking_self && vm.new_booking && vm.new_booking.user) ? ((vm.new_booking.user.first_name || '') + ' ' + (vm.new_booking.user.last_name || '')).trim() : '';
+                    ToastService.success("Booking updated", (bkf_now_for ? "Now for " + bkf_now_for : "Now your booking") + " · " + SchedulerV2Service.fmtShortDate(evnt.start) + " · " + SchedulerV2Service.fmtRange(evnt.start, evnt.end));
                 }
                 else if(vm.is_v2 && evnt.start && evnt.end){ ToastService.success("Booking updated", SchedulerV2Service.fmtShortDate(evnt.start) + " · " + SchedulerV2Service.fmtRange(evnt.start, evnt.end)); }
                 else { ToastService.success("Changes Saved", "Your changes were saved successfully."); }

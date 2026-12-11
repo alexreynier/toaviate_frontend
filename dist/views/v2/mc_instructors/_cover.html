@@ -1,0 +1,46 @@
+<!-- The lessons in the way of a time off and what happens to each (owner, 10 Dec 2026: "instructors unavailable"). Used by the
+     time-off dialog (add / change) and by "Sort out these lessons" on a time off that already exists. Reads vm.xPlan (the server's
+     cover_preview, MciData.coverPreview) and vm.x (affected, choices, notify, sayReason, message, ack). -->
+<div class="mci-cover" ng-if="vm.xPlan && vm.xPlan.lines.length" data-e2e="mci-cover" data-moved="{{ vm.xPlan.moved }}">
+  <span class="mci-clash__k"><i class="fas fa-calendar-times"></i> {{ vm.xPlan.lines.length }} {{ vm.xPlan.lines.length === 1 ? 'lesson' : 'lessons' }} already booked with {{ vm.first }} in this time</span>
+
+  <div class="mci-cover__ways" role="radiogroup" aria-label="What happens to these lessons" ng-if="vm.xPlan.movable">
+    <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.x.affected === 'reassign'}" role="radio" aria-checked="{{ vm.x.affected === 'reassign' ? 'true' : 'false' }}" ng-click="vm.xWay('reassign')" data-e2e="mci-cover-way" data-v="reassign" no-busy-guard>
+      <span class="ta-opt__ic"><i class="fas fa-user-friends"></i></span><span><span class="ta-opt__t">Give {{ vm.xPlan.lines.length === 1 ? 'it' : 'them' }} to another instructor where one is free</span><span class="ta-opt__s">{{ vm.xWayWords('reassign') }}</span></span><span class="ta-opt__dot"></span></button>
+    <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.x.affected === 'waiting_list'}" role="radio" aria-checked="{{ vm.x.affected === 'waiting_list' ? 'true' : 'false' }}" ng-click="vm.xWay('waiting_list')" data-e2e="mci-cover-way" data-v="waiting_list" no-busy-guard>
+      <span class="ta-opt__ic"><i class="fas fa-hourglass-half"></i></span><span><span class="ta-opt__t">Put {{ vm.xPlan.lines.length === 1 ? 'it' : 'them' }} on the waiting list</span><span class="ta-opt__s">{{ vm.xWayWords('waiting_list') }}</span></span><span class="ta-opt__dot"></span></button>
+    <button type="button" class="ta-opt" ng-class="{'ta-opt--on': vm.x.affected === 'leave'}" role="radio" aria-checked="{{ vm.x.affected === 'leave' ? 'true' : 'false' }}" ng-click="vm.xWay('leave')" data-e2e="mci-cover-way" data-v="leave" no-busy-guard>
+      <span class="ta-opt__ic"><i class="fas fa-hand-paper"></i></span><span><span class="ta-opt__t">Leave {{ vm.xPlan.lines.length === 1 ? 'it' : 'them' }} booked with {{ vm.first }}</span><span class="ta-opt__s">Nothing changes and nobody is e-mailed. You move {{ vm.xPlan.lines.length === 1 ? 'it' : 'them' }} yourself on the scheduler.</span></span><span class="ta-opt__dot"></span></button>
+  </div>
+
+  <ul class="mci-cover__list" aria-label="Each lesson and what happens to it">
+    <li class="mci-cover__li" ng-repeat="l in vm.xPlan.lines track by l.booking_id" ng-class="'mci-cover__li--' + l.outcome" data-e2e="mci-cover-line" data-id="{{ l.booking_id }}" data-out="{{ l.outcome }}">
+      <span class="mci-cover__txt"><span><b>{{ l.day }}</b> {{ l.from }}–{{ l.to }} · {{ l.who }}{{ l.reg ? ' · ' + l.reg : '' }}</span>
+        <span class="mci-cover__out"><i class="fas" ng-class="l._ic"></i><span>{{ l._t }}<small ng-if="l._why">{{ l._why }}</small></span></span></span>
+      <!-- the one picker (no native drop-down on Manage Club v2): only the instructors the server offers for this lesson -->
+      <span class="mci-cover__pick" ng-if="!l.fixed" data-e2e="mci-cover-pick"><mc-pick pick-id="mci-cover-pick-{{ l.booking_id }}" ng-model="vm.x.choices[l.booking_id]" list="l._opts" noun="choice" tight wide
+        search-sub="false" label="What happens to the lesson on {{ l.day }} at {{ l.from }}" on-change="vm.xChoice()"></mc-pick></span>
+    </li>
+  </ul>
+  <span class="mci-line" ng-if="vm.xPlan.elsewhere">{{ vm.first }} also has {{ vm.xPlan.elsewhere }} {{ vm.xPlan.elsewhere === 1 ? 'lesson' : 'lessons' }} at another club in this time: that club sorts those out.</span>
+
+  <div class="mci-cover__tell" ng-if="vm.xPlan.moved">
+    <label class="ta-toggle"><input type="checkbox" class="ta-toggle__input" ng-model="vm.x.notify" data-e2e="mci-cover-notify"><span class="ta-toggle__txt"><span class="ta-toggle__t">E-mail the people on these lessons</span>
+      <span class="ta-toggle__s">{{ vm.xPlan.people === 1 ? 'One person' : vm.xPlan.people + ' people' }}: each student, and the instructors taking a lesson over as their own e-mail settings allow. {{ vm.first }} is told either way.</span></span><span class="ta-switch"></span></label>
+    <!-- owner, 10 Dec 2026: "adhere to their own email settings requested, UNLESS the booking is within 48 hours" -->
+    <span class="ta-hint" ng-if="vm.x.notify && vm.xPlan.notTold.length" data-e2e="mci-cover-quiet"><i class="fas fa-bell-slash" aria-hidden="true"></i> {{ vm.xNotToldWords() }}</span>
+    <label class="ta-toggle" ng-if="vm.x.notify && vm.x.title"><input type="checkbox" class="ta-toggle__input" ng-model="vm.x.sayReason" data-e2e="mci-cover-reason"><span class="ta-toggle__txt"><span class="ta-toggle__t">Say why</span>
+      <span class="ta-toggle__s">Adds “Reason: {{ vm.x.title }}” to their e-mails. Left off, they read only that {{ vm.first }} is not available.</span></span><span class="ta-switch"></span></label>
+    <div class="ta-field" ng-if="vm.x.notify" ng-class="{'ta-field--error': vm.x.err.message}"><label class="ta-label" for="mci-cover-msg">A message for them <em>(optional)</em></label>
+      <textarea class="ta-textarea" id="mci-cover-msg" rows="2" maxlength="600" ng-model="vm.x.message" placeholder="Anything you want to add to the e-mail" data-e2e="mci-cover-msg"></textarea>
+      <span class="ta-field__msg" ng-if="vm.x.err.message">{{ vm.x.err.message }}</span>
+      <span class="ta-hint" ng-if="vm.xPlan.counts.waiting_list">A student whose lesson goes on the waiting list is asked to call {{ vm.xPlan.contact.club }}{{ vm.xPlan.contact.phone ? ' on ' + vm.xPlan.contact.phone : '' }} to see if another instructor can take it.<span ng-if="!vm.xPlan.contact.phone"> The club has no Ops phone number set, so the e-mail names the club only.</span></span></div>
+    <div ng-class="{'ta-field--error': vm.x.err.ack}">
+      <label class="ta-oath" ng-class="{'ta-oath--on': vm.x.ack}"><input type="checkbox" ng-model="vm.x.ack" ng-change="vm.x.err.ack = null" data-e2e="mci-cover-ack"><span><b>{{ vm.xAckWords() }}</b>
+        <span>{{ vm.x.notify ? 'The e-mails go as soon as it is saved, and can’t be taken back.' : 'Nobody on the lessons is e-mailed.' }}</span></span></label>
+      <span class="ta-field__msg" ng-if="vm.x.err.ack">{{ vm.x.err.ack }}</span></div>
+  </div>
+  <div class="ta-note ta-note--bad" ng-if="vm.x.err.plan"><i class="fas fa-exclamation-triangle"></i><div>{{ vm.x.err.plan }}</div></div>
+</div>
+<div class="ta-note ta-note--good" ng-if="vm.xPlan && !vm.xPlan.lines.length" data-e2e="mci-cover-none"><i class="fas fa-check-circle"></i><div>No lessons are booked with {{ vm.first }} in this time at {{ vm.clubTitle }}.</div></div>
+<span class="ta-hint" ng-if="vm.xPlan && !vm.xPlan.lines.length && vm.xPlan.elsewhere">{{ vm.first }} also has {{ vm.xPlan.elsewhere }} {{ vm.xPlan.elsewhere === 1 ? 'lesson' : 'lessons' }} at another club in this time: that club sees them.</span>
