@@ -19,7 +19,7 @@
 
 <!-- ═══ adding a document: the image first, then its details ═══ -->
 <div class="mbr-doc2__grid" ng-if="dv.mode === 'add'">
-  <div class="mbr-doc2__view" flow-init="{target: '/upload.php'}" flow-files-submitted="$flow.upload()" flow-file-success="$file.file_return = $message" flow-file-error="$file.file_return = $message || '{"success":false}'" flow-complete="dv.upDone($flow)">
+  <div class="mbr-doc2__view" flow-init="{target: '/upload.php', query: {pdf: 1}}" flow-files-submitted="$flow.upload()" flow-file-success="$file.file_return = $message" flow-file-error="$file.file_return = $message || '{"success":false}'" flow-complete="dv.upDone($flow)">
     <button type="button" class="ta-drop ta-drop--lg" flow-btn flow-drop ng-if="!dv.addImgs.length"><span class="ta-drop__ic"><i class="fas" ng-class="$flow.isUploading() ? 'fa-circle-notch fa-spin' : 'fa-cloud-upload-alt'"></i></span><h4>Drop a photo or a PDF here</h4><p>Or choose a file · JPG, PNG, HEIC or PDF · each page of a PDF becomes an image</p></button>
     <div class="ta-note ta-note--good" ng-if="dv.addImgs.length"><i class="fas fa-check-circle"></i><div><b>{{ dv.addImgs.length === 1 ? '1 image' : dv.addImgs.length + ' images' }} ready.</b> {{ dv.addNames() }} <button type="button" class="ta-link" flow-btn>Add another</button></div></div>
   </div>
@@ -64,7 +64,7 @@
       <span class="mbr-line mbr-doc2__prov" ng-if="dv.clubN"><i class="fas fa-building"></i> The club changed this document: {{ dv.doc.club_changes[0].by.name || 'the club' }} on {{ dv.doc.club_changes[0].at | mcDate }}. {{ vm.first }} was told.</span>
     </div>
     <!-- add an image from the club's side -->
-    <div class="mbr-up" ng-if="dv.mode === 'up'" flow-init="{target: '/upload.php'}" flow-files-submitted="$flow.upload()" flow-file-success="$file.file_return = $message" flow-file-error="$file.file_return = $message || '{"success":false}'" flow-complete="dv.upDone($flow)">
+    <div class="mbr-up" ng-if="dv.mode === 'up'" flow-init="{target: '/upload.php', query: {pdf: 1}}" flow-files-submitted="$flow.upload()" flow-file-success="$file.file_return = $message" flow-file-error="$file.file_return = $message || '{"success":false}'" flow-complete="dv.upDone($flow)">
       <div class="mbr-up__hd"><b>Add an image from your side</b><span>When {{ vm.first }} hands you the original, or sent a better copy by email.</span></div>
       <div class="ta-seg ta-seg--row" style="--seg-n:2" role="radiogroup" aria-label="What to do with it"><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': dv.upMode !== 'repl'}" ng-click="dv.upMode = 'add'" role="radio" aria-checked="{{ dv.upMode !== 'repl' }}" no-busy-guard><i class="fas fa-plus"></i>Add to the {{ dv.q.n }} here</button><button type="button" class="ta-seg__opt" ng-class="{'ta-seg__opt--on': dv.upMode === 'repl'}" ng-click="dv.upMode = 'repl'" role="radio" aria-checked="{{ dv.upMode === 'repl' }}" no-busy-guard><i class="fas fa-exchange-alt"></i>Replace {{ dv.q.n > 1 ? 'all ' + dv.q.n : 'it' }}</button></div>
       <button type="button" class="ta-drop ta-drop--row" flow-btn flow-drop><span class="ta-drop__ic"><i class="fas" ng-class="$flow.isUploading() || dv.busy ? 'fa-circle-notch fa-spin' : 'fa-cloud-upload-alt'"></i></span><span class="ta-drop__txt"><b>Drop a photo or a PDF here, or choose a file</b><small>JPG, PNG, HEIC or PDF · each page of a PDF becomes an image</small></span></button>

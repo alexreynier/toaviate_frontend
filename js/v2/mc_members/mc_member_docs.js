@@ -27,11 +27,11 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
     dv.pw = { v: '', err: null, busy: false };
     dv.refs = null;
     dv.first = vm.first;
-    /* HELD BACK (20 Nov 2026, members-fe.md "Needs a backend fix"): the club's writes on a MEDICAL lose its scans —
-       MembersV2Docs::write hands Medicals::edit / add the images as arrays and Medicals::save_images reads $image->id /
-       ->temp_path (objects), so an image added, a correction or a whole medical added saves with no scan at all.
-       Licence, proof of ID and differences are fine. Flip to true once the backend reads both shapes. */
-    var MEDICAL_WRITES = false;
+    /* The club's writes on a MEDICAL (Add it for …, Correct, Add or replace). Held back from 20 Nov 2026 (members-fe.md
+       "Needs a backend fix": Medicals::save_images read the images as objects only, so a medical the club wrote saved with
+       no scan). On since 11 Dec 2026 (owner: "admins can't add medicals for members? can we create this functionality"):
+       the backend reads both shapes (api_tests/tests/McMemberDocsMedicalScansTest.php). Deploy the backend first. */
+    var MEDICAL_WRITES = true;
     dv.writes = function (k) { return !!dv.can.write && (k !== 'medical' || MEDICAL_WRITES); };
 
     function nice(d) { return d && d !== '0000-00-00' && !/^0000/.test(d) ? McFmt.date(d) : ''; }
