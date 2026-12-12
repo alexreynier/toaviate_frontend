@@ -54,8 +54,8 @@ function cstEmailsDirective() {
 }
 
 app.controller('CstEmailsController', CstEmailsController);
-CstEmailsController.$inject = ['$scope', '$state', '$timeout', '$q', '$window', '$element', 'ToastService', 'McClub', 'McFmt', 'McSetMailData', 'McSetPanels'];
-function CstEmailsController($scope, $state, $timeout, $q, $window, $element, ToastService, McClub, McFmt, McSetMailData, McSetPanels) {
+CstEmailsController.$inject = ['$scope', '$state', '$timeout', '$q', '$window', '$element', 'ToastService', 'McClub', 'McFmt', 'McSetMailData', 'McSetPanels', 'TaClock'];
+function CstEmailsController($scope, $state, $timeout, $q, $window, $element, ToastService, McClub, McFmt, McSetMailData, McSetPanels, TaClock) {
     var ml = this, D = McSetMailData, timers = [], seq = 0, PAGE = 20;
     var KIND_IC = { booking_reminder: 'fa-calendar-day', bookings: 'fa-calendar-check', money: 'fa-pound-sign', aircraft_reminder: 'fa-bell', instructor_summary: 'fa-chalkboard-teacher',
         nightly_report: 'fa-paper-plane', joining: 'fa-user-plus', vouchers: 'fa-ticket-alt', training: 'fa-graduation-cap', safety: 'fa-shield-alt', flying: 'fa-plane', other: 'fa-envelope' };
@@ -79,10 +79,11 @@ function CstEmailsController($scope, $state, $timeout, $q, $window, $element, To
     function N(n) { return (+n || 0).toLocaleString('en-GB'); }
     function P(n, w, ws) { return N(n) + ' ' + (+n === 1 ? w : (ws || w + 's')); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-    /* an email_log time is UTC ('Y-m-d H:i:s') → the viewer's own clock */
+    /* an email_log time is UTC ('Y-m-d H:i:s') → the CLUB's clock (TaClock.clubOf, 12 Dec 2026: it was the viewer's own zone, so
+       abroad the time and the server's day heading, the UK day, disagreed); a Date whose local fields are the club's digits */
     function utc(s) {
-        var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
-        return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))) : null;
+        var c = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(String(s || '')) ? TaClock.clubOf(s) : '';
+        return c ? McFmt.pd(c) : null;
     }
     function hm(s) { var d = utc(s); return d ? p2(d.getHours()) + ':' + p2(d.getMinutes()) : ''; }
     function dayHead(ymd) { var n = McFmt.daysFrom(ymd); return (n === 0 ? 'Today · ' : n === -1 ? 'Yesterday · ' : '') + McFmt.day(ymd); }

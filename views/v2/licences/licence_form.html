@@ -49,36 +49,35 @@
                     <span class="ta-field__msg" ng-if="vm.errs.number">{{ vm.errs.number }}</span>
                 </div>
                 <div class="ta-field" id="field-issued" ng-class="{'ta-field--error': vm.errs.issued}">
-                    <label class="ta-label">Issued</label>
-                    <ta-date-picker ng-model="vm.f.issued" block="true" format="short" placeholder="Pick the date" options="vm.pastOptions" ng-change="vm.clearErr('issued')"></ta-date-picker>
-                    <span class="ta-field__msg" ng-if="vm.errs.issued">{{ vm.errs.issued }}</span>
+                    <label class="ta-label" for="in-issued">Issued</label>
+                    <!-- a date you can type (12 Dec 2026): 12/02/2028, or one part changed by hand; the calendar is its button -->
+                    <ta-date-type ng-model="vm.f.issued" state="vm.st.issued" input-id="in-issued" sr-label="Issued" max="{{ vm.today }}" echo="true" show-problem="vm.tried" on-change="vm.clearErr('issued')"></ta-date-type>
+                    <span class="ta-field__msg" ng-if="vm.errs.issued && !vm.dOff(vm.st.issued)">{{ vm.errs.issued }}</span>
                 </div>
                 <div class="ta-field" id="field-expiry" ng-class="{'ta-field--error': vm.errs.expiry}">
-                    <label class="ta-label">Expires</label>
-                    <div ng-show="!vm.f.noExpiry"><ta-date-picker ng-model="vm.f.expiry" block="true" format="short" placeholder="Pick the date" options="vm.anyOptions" ng-change="vm.clearErr('expiry')"></ta-date-picker></div>
-                    <span class="tadp-field tadp-field--block" ng-show="vm.f.noExpiry"><button type="button" class="tadp-btn" disabled no-busy-guard><span class="tadp-btn__icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="4" width="15" height="13.5" rx="2.5"/><path d="M2.5 8.5h15M6.5 2v4M13.5 2v4"/></svg></span><span class="tadp-btn__text tadp-btn__text--empty">No expiry</span><span class="tadp-btn__caret" aria-hidden="true">▾</span></button></span>
+                    <label class="ta-label" for="in-expiry">Expires</label>
+                    <div ng-show="!vm.f.noExpiry"><ta-date-type ng-model="vm.f.expiry" state="vm.st.expiry" input-id="in-expiry" sr-label="Expires" echo="true" past-note="it has run out" show-problem="vm.tried" on-change="vm.clearErr('expiry')"></ta-date-type></div>
                     <label class="ta-check lic-check-row"><input type="checkbox" id="in-noexp" ng-model="vm.f.noExpiry" ng-change="vm.noExp()" no-busy-guard> It doesn't expire</label>
-                    <span class="ta-field__msg" ng-if="vm.errs.expiry">{{ vm.errs.expiry }}</span>
-                    <span class="ta-hint" ng-if="!vm.errs.expiry">UK licences are usually issued for life</span>
+                    <span class="ta-field__msg" ng-if="vm.errs.expiry && !vm.dOff(vm.st.expiry)">{{ vm.errs.expiry }}</span>
+                    <span class="ta-hint" ng-if="!vm.errs.expiry && !vm.f.noExpiry && !vm.f.expiry">UK licences are usually issued for life: tick “It doesn't expire”</span>
                 </div>
             </div>
         </section>
 
         <section class="ta-card">
-            <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-medal"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>Ratings</h3><p>Your class rating and any others, with their test and expiry dates</p></div></div>
+            <div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-medal"></i><span class="ta-card__step">2</span></span><div class="ta-card__ttl"><h3>Ratings</h3><p>Your class rating and any others, each with the date it is valid until</p></div></div>
             <div class="lic-rrows" ng-if="vm.f.ratings.length">
-                <div class="lic-rrow" ng-repeat="r in vm.f.ratings">
+                <!-- each rating (12 Dec 2026): the date it is valid until, or "It doesn't expire" (a night rating). The test
+                     date is no longer asked for: nothing reads it (one already on file is kept). r.$$st: the date box's
+                     state, left out of the form's "has it changed" snapshot. -->
+                <div class="lic-rrow lic-rrow--one" ng-repeat="r in vm.f.ratings">
                     <span class="lic-rrow__name"><b>{{ vm.ratingOf(r.id).abbreviation }}</b><span>{{ vm.ratingOf(r.id).title }}</span></span>
                     <div class="lic-rrow__dates">
-                        <div class="ta-field" id="field-r{{ $index }}test" ng-class="{'ta-field--error': vm.errs['r' + $index + 'test']}">
-                            <label class="ta-label">Test date</label>
-                            <ta-date-picker ng-model="r.test" block="true" format="short" placeholder="Pick the date" options="vm.pastOptions" ng-change="vm.clearErr('r' + $index + 'test')"></ta-date-picker>
-                            <span class="ta-field__msg" ng-if="vm.errs['r' + $index + 'test']">{{ vm.errs['r' + $index + 'test'] }}</span>
-                        </div>
                         <div class="ta-field" id="field-r{{ $index }}exp" ng-class="{'ta-field--error': vm.errs['r' + $index + 'exp']}">
-                            <label class="ta-label">Expires</label>
-                            <ta-date-picker ng-model="r.expiry" block="true" format="short" placeholder="Pick the date" options="vm.anyOptions" ng-change="vm.clearErr('r' + $index + 'exp')"></ta-date-picker>
-                            <span class="ta-field__msg" ng-if="vm.errs['r' + $index + 'exp']">{{ vm.errs['r' + $index + 'exp'] }}</span>
+                            <label class="ta-label" for="in-r{{ r.id }}exp">Valid until</label>
+                            <div ng-show="!r.noExp"><ta-date-type ng-model="r.expiry" state="r.$$st" input-id="in-r{{ r.id }}exp" sr-label="{{ vm.ratingOf(r.id).abbreviation }}, valid until" echo="true" past-note="it has run out" show-problem="vm.tried" on-change="vm.clearErr('r' + $index + 'exp')"></ta-date-type></div>
+                            <label class="ta-check lic-check-row"><input type="checkbox" id="in-r{{ r.id }}noexp" ng-model="r.noExp" ng-change="vm.ratingNoExp(r, $index)" no-busy-guard> It doesn't expire</label>
+                            <span class="ta-field__msg" ng-if="vm.errs['r' + $index + 'exp'] && !vm.dOff(r.$$st)">{{ vm.errs['r' + $index + 'exp'] }}</span>
                         </div>
                     </div>
                     <button type="button" class="ta-ib lic-rrow__x" ng-click="vm.delRow($index)" title="Remove {{ vm.ratingOf(r.id).abbreviation }}" aria-label="Remove {{ vm.ratingOf(r.id).abbreviation }}" no-busy-guard><i class="fas fa-times"></i></button>
@@ -91,7 +90,7 @@
                     <button type="button" class="ta-btn" ng-click="vm.addRow()" ng-disabled="!vm.add.id" no-busy-guard><i class="fas fa-plus"></i>Add rating</button>
                 </div>
                 <span class="ta-field__msg" ng-if="vm.errs.ratings">{{ vm.errs.ratings }}</span>
-                <span class="ta-hint" ng-if="!vm.errs.ratings && vm.action === 'add'">SEP (land) is added for you — change its dates or remove it</span>
+                <span class="ta-hint" ng-if="!vm.errs.ratings && vm.action === 'add'">SEP (land) is added for you — type its date or remove it. A night rating has no date: tick “It doesn't expire”</span>
             </div>
         </section>
 

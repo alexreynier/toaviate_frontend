@@ -1,9 +1,13 @@
  app.controller('Bookings2Controller', Bookings2Controller);
 
-    Bookings2Controller.$inject = ['UserService', 'BookoutService',  'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$timeout', 'uiCalendarConfig', 'BookingService', 'InstructorCharges', 'CourseService', 'ToastService', '$interval', 'StudentSnapshotService', 'SchedulerV2Service', 'WaitingRequestsService', 'CancellationFeesService'];
-    function Bookings2Controller(UserService, BookoutService,  MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $timeout, uiCalendarConfig, BookingService, InstructorCharges, CourseService, ToastService, $interval, StudentSnapshotService, SchedulerV2Service, WaitingRequestsService, CancellationFeesService) {
+    Bookings2Controller.$inject = ['UserService', 'BookoutService',  'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$timeout', 'uiCalendarConfig', 'BookingService', 'InstructorCharges', 'CourseService', 'ToastService', '$interval', 'StudentSnapshotService', 'SchedulerV2Service', 'WaitingRequestsService', 'CancellationFeesService', 'TaClock'];
+    function Bookings2Controller(UserService, BookoutService,  MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $timeout, uiCalendarConfig, BookingService, InstructorCharges, CourseService, ToastService, $interval, StudentSnapshotService, SchedulerV2Service, WaitingRequestsService, CancellationFeesService, TaClock) {
         
         var vm = this;
+        // The club's clock (TaClock, js/v2/core/clock.js; 12 Dec 2026): a booking's times are the CLUB's wall-clock time, so the
+        // form's "now" and "today" (the start-time list, "already started", the edit window, the default day) are the club's,
+        // never the device's (another zone for anyone abroad, or simply wrong). Until the first API answer it IS the device's.
+        function clubNow(){ return TaClock.club(); }
         var defaultStartTime = 480;
         var defaultEndTime = 1080;
 
@@ -51,6 +55,18 @@
         // the slot is pre-selected from the URL params, and every exit goes back to
         // the parent state with an 'sv2:refresh' broadcast carrying the booking's date.
         vm.is_v2 = !!($state.current.data && $state.current.data.v2);
+        // The panel left open (12 Dec 2026): every 30 s and when the tab is shown again, today's start-time list drops the
+        // times that have gone and an edited booking whose edit window has closed says so (Save off), on the club's clock.
+        if(vm.is_v2){
+            TaClock.every($scope, function(){
+                var nb = vm.new_booking;
+                if(!nb){ return; }
+                if(vm.action === 'edit' && nb.id && nb.end && !nb.after_booking_end && !isWithinEditWindow(nb.end)){ nb.after_booking_end = true; }
+                if(vm.start_times && vm.start_times.length && nb.start_date && vm.times_clean_type !== 'past' && check_relative_date(nb.start_date) === 'today'){
+                    clean_times('today', 'start_times', null, true);
+                }
+            });
+        }
         vm.preselect_plane_id = (vm.is_v2 && $stateParams.plane_id) ? parseInt($stateParams.plane_id, 10) : 0;
         // "Book" from the waiting-list panel (?request_id&request_date): the form pre-fills from that request and
         // the save PUTs its day fulfilled (CLAUDE.md "Scheduler v2" → Waiting list → Book). Loaded in the v2 init block.
@@ -148,7 +164,7 @@
         vm.v2_close = function(changed, when){
             var d = when ? moment(when) : null;
             if(!(d && d.isValid()) && vm.new_booking && vm.new_booking.start_date){ d = moment(vm.new_booking.start_date); }
-            var date = (d && d.isValid()) ? d.format('YYYY-MM-DD') : ($stateParams.date || moment().format('YYYY-MM-DD'));
+            var date = (d && d.isValid()) ? d.format('YYYY-MM-DD') : ($stateParams.date || clubNow().format('YYYY-MM-DD'));
             $rootScope.$broadcast('sv2:refresh', { date: date, changed: !!changed, booking_id: (vm.new_booking && vm.new_booking.id) ? vm.new_booking.id : null });
             $state.go('dashboard.scheduler_v2', {}, { inherit: true });
         };
@@ -549,7 +565,7 @@
                 }
                 return d.format("YYYY-MM-DDTHH:mm:ss");
             }
-            return moment().add(1, 'day').format("YYYY-MM-DDTHH:mm:ss");
+            return clubNow().add(1, 'day').format("YYYY-MM-DDTHH:mm:ss");
         }
         // Current members of the club the booking is for (members/active_club/{club}/{end}):
         // at open for staff, when "Another member" is picked, and when the aircraft's club changes.
@@ -1208,11 +1224,11 @@
                 function(v){ if(v){ bkf_ground_fix_instructor(); } });
         }
 
-        // ── Edit window helper: mirrors backend is_within_edit_window logic ──
+        // ── Edit window helper: mirrors backend is_within_edit_window logic (on the club's clock, as the server's \ClubClock) ──
         function isWithinEditWindow(bookingEnd) {
-            var endMoment = moment(Date.parse(bookingEnd));
+            var endMoment = moment(Date.parse(bookingEnd)), nowMoment = clubNow();
             // Future bookings are always editable
-            if (endMoment.isAfter(moment())) { return true; }
+            if (endMoment.isAfter(nowMoment)) { return true; }
 
             var club = vm.user.current_club_admin;
             if (!club) { return false; }
@@ -1235,7 +1251,7 @@
             // 0 means unlimited
             if (windowMinutes === 0) { return true; }
 
-            return moment().isSameOrBefore(endMoment.clone().add(windowMinutes, 'minutes'));
+            return nowMoment.isSameOrBefore(endMoment.clone().add(windowMinutes, 'minutes'));
         }
 
         // Sliding booking panel state
@@ -1251,7 +1267,7 @@
             vm.see_booking.visible = 0;
 
             // Pre-fill the booking form with the time from the clicked event
-            var now = new Date();
+            var now = TaClock.clubDate();
             var startDate = new Date(now);
             startDate.setMinutes(0);
             startDate.setSeconds(0);
@@ -1328,7 +1344,7 @@
 
         vm.no_show_cols = ["membership_start", "membership_id", "selected"];
 
-        var newDate = new Date();
+        var newDate = TaClock.clubDate();
         
         var h_start = Math.floor( defaultStartTime / 60 );          
         var i_start = defaultStartTime % 60;
@@ -1337,7 +1353,7 @@
 
         var defaultStart = new Date(newDate.getFullYear(), newDate.getMonth(), newDate.getDate(), h_start, i_start, 0);
         var defaultEnd = new Date(newDate.getFullYear(), newDate.getMonth(), newDate.getDate(), h_end, i_end, 0);
-        vm.default_date =  new Date();
+        vm.default_date =  TaClock.clubDate();
 
         vm.datepickerOptions = {
             customClass: getDayClass,
@@ -1400,7 +1416,7 @@
 
 
 
-        var today = new Date();
+        var today = TaClock.clubDate();
         today.setMinutes(0);
         today.setSeconds(0);
         // var end = moment(today);
@@ -1408,12 +1424,12 @@
         // end = new Date(end);
         // end.setSeconds(0);
 
-        var end = new Date();
+        var end = TaClock.clubDate();
         end.setHours(end.getHours() + 2);
         end.setSeconds(0);
 
 
-        var datepicker_today = new Date().format("d/M/yyyy");
+        var datepicker_today = TaClock.clubDate().format("d/M/yyyy");
 
 
         vm.start_times = [];
@@ -1903,7 +1919,7 @@
 
         if (!start) {
             // Fallback: use today's date
-            start = moment().format("Y-MM-DD");
+            start = clubNow().format("Y-MM-DD");
             end = "";
         }
 
@@ -2347,7 +2363,7 @@
 
     function check_times(clean_type = null){
 
-            var c = new Date();
+            var c = TaClock.clubDate();
             var a = (vm.new_booking.start_time) ? vm.new_booking.start_time.time.split(":") : [c.getHours(), c.getMinutes()];
             var b = new Date(vm.new_booking.start_date);
             b.setHours(a[0]);
@@ -2505,7 +2521,7 @@
                 vm.is_edit_show_all = true;
  //start_times
                 vm.times_clean_type = "start_times";
-                if(moment(vm.new_booking.start).unix() < moment().unix()){
+                if(moment(vm.new_booking.start).unix() < clubNow().unix()){
                     vm.times_clean_type = "past";
                     //clean_times(check_relative_date(vm.new_booking.start_date), "end_times");
                                 
@@ -2905,7 +2921,7 @@
          // //console.log("UPDATE BOOKINGS ");
          $scope.calendar_loading = true;
 
-         BookingService.GetAll(vm.user.id, moment().format("Y-MM-DD"), "")
+         BookingService.GetAll(vm.user.id, clubNow().format("Y-MM-DD"), "")
         .then(function(data){
             // //console.log(data);
 
@@ -5039,7 +5055,7 @@
 
         function generate_datetimes(){
             var start = new Date(vm.new_booking.start_date);
-            var c = new Date();
+            var c = TaClock.clubDate();
             var start_split = (vm.new_booking.start_time) ? vm.new_booking.start_time.time.split(":") : [c.getHours(), c.getMinutes()];
             // var start_split = vm.new_booking.start_time.time.split(":");
 
@@ -5137,13 +5153,14 @@
 
    
 
-    function clean_times(which, start_end, compared_to = null){
+    // quiet: only the list (the panel's 30 s tick): the duration is not worked out again
+    function clean_times(which, start_end, compared_to = null, quiet = false){
 
         var compare_date;
 
         switch(which){
             case 'today':
-                compare_date = new Date();
+                compare_date = TaClock.clubDate();       // the club's clock now (local fields = the club's digits)
             break;
             case 'past':
                 //we need to consider the back-dating as possible issue...
@@ -5186,7 +5203,7 @@
             });
 
         //by definition as we are changing something to cause this function from being called - we need to recalculate the times:
-        calculate_duration();
+        if(!quiet){ calculate_duration(); }
 
     }
 
@@ -5292,18 +5309,18 @@
 
 
     function booking_today(){
-        if(moment(vm.new_booking.start_date).format("DD/MM/YYYY") == moment().format("DD/MM/YYYY")){
+        if(moment(vm.new_booking.start_date).format("DD/MM/YYYY") == clubNow().format("DD/MM/YYYY")){
             // //console.log("WE ARE TODAY?");
             clean_times('today', 'start_times');
 
         } else {
             // //console.log("should get full day");
-            if(moment(vm.new_booking.start_date).isAfter(moment()) ){
+            if(moment(vm.new_booking.start_date).isAfter(clubNow()) ){
                 clean_times('future', 'start_times');
             }
         }
 
-        if(moment(vm.new_booking.end_date).format("DD/MM/YYYY") == moment().format("DD/MM/YYYY")){
+        if(moment(vm.new_booking.end_date).format("DD/MM/YYYY") == clubNow().format("DD/MM/YYYY")){
             if(vm.new_booking.start_time){
                // //console.log("START TIME", vm.new_booking.start_time);
                 add_hour_to_end(); 
@@ -5345,7 +5362,7 @@
     function check_relative_date(date, start_end = "start"){
         var relative = "today";
         // //console.log("RELATIVE TIME CHECK", date);
-        if(moment(moment(date).format("YYYY/MM/DD")).isAfter(moment().format("YYYY/MM/DD"))){
+        if(moment(moment(date).format("YYYY/MM/DD")).isAfter(clubNow().format("YYYY/MM/DD"))){
             relative = "future";
 
             //then is after today
@@ -5359,7 +5376,7 @@
                 }
             }
             
-        } else if(moment(date).format("YYYY/MM/DD") == moment().format("YYYY/MM/DD")){
+        } else if(moment(date).format("YYYY/MM/DD") == clubNow().format("YYYY/MM/DD")){
             //then today
             relative = (start_end == "start") ? "today" : "after";
         } else {

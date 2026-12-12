@@ -11,9 +11,9 @@
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('McSettingsController', McSettingsController);
 McSettingsController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$q', '$window', '$document', '$location',
-    'ToastService', 'McClub', 'McFmt', 'McPickLists', 'McSetCat', 'McSettingsData', 'McSetLink', 'TaDocFull', 'EnquiryAsk', 'McSetPanels'];
+    'ToastService', 'McClub', 'McFmt', 'McPickLists', 'McSetCat', 'McSettingsData', 'McSetLink', 'TaDocFull', 'EnquiryAsk', 'McSetPanels', 'TaClock'];
 function McSettingsController($scope, $state, $stateParams, $timeout, $q, $window, $document, $location,
-    ToastService, McClub, McFmt, McPickLists, McSetCat, McSettingsData, McSetLink, TaDocFull, EnquiryAsk, McSetPanels) {
+    ToastService, McClub, McFmt, McPickLists, McSetCat, McSettingsData, McSetLink, TaDocFull, EnquiryAsk, McSetPanels, TaClock) {
     var vm = this, C = McSetCat, D = McSettingsData, data = ($state.current && $state.current.data) || {};
     var IMPACT = ['opening-hours', 'booking-slots', 'two-step', 'two-step-admins', 'two-step-documents', 'max-future-bookings', 'payment-method-to-book', 'instructor-confirms', 'double-booking',
         'name-visibility', 'flight-tracks', 'unairworthy-booking', 'unairworthy-bookout', 'pilot-checks-bookout', 'solo-hire-currency', 'new-member-bookings',
@@ -64,11 +64,12 @@ function McSettingsController($scope, $state, $stateParams, $timeout, $q, $windo
     function lc(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
     function esc(s) { return C.esc(s); }
     function p2(n) { return (n < 10 ? '0' : '') + n; }
-    /* a history / health time is UTC ('Y-m-d H:i:s') → the viewer's own clock */
+    /* a history / health time is UTC ('Y-m-d H:i:s') → the CLUB's clock (TaClock.clubOf, 12 Dec 2026: it was the viewer's own
+       zone), as a Date whose local fields are the club's digits, like every other time on these pages */
     function utc(s) {
         if (!s) { return null; }
-        var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
-        return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))) : McFmt.pd(s);
+        var c = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(String(s)) ? TaClock.clubOf(s) : '';
+        return c ? McFmt.pd(c) : McFmt.pd(s);
     }
     function when(d) {
         if (!d) { return ''; }

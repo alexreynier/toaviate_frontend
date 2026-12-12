@@ -82,8 +82,8 @@ app.directive('trnTabsInView', ['$timeout', function ($timeout) {
 
 /* ═════ data + words for the training pages (one helper per domain — no raw value reaches the page) ═════ */
 app.factory('TrnV2Data', TrnV2Data);
-TrnV2Data.$inject = ['$q', '$http', '$state', 'CourseService', 'QuestionnaireService', 'CourseMaterialService', 'TimeDisplayService', 'CourseAssignmentService', 'QxV2Data', 'PrsWords'];
-function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, CourseMaterialService, TimeDisplayService, CourseAssignmentService, QxV2Data, PrsWords) {
+TrnV2Data.$inject = ['$q', '$http', '$state', 'CourseService', 'QuestionnaireService', 'CourseMaterialService', 'TimeDisplayService', 'CourseAssignmentService', 'QxV2Data', 'PrsWords', 'TaClock'];
+function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, CourseMaterialService, TimeDisplayService, CourseAssignmentService, QxV2Data, PrsWords, TaClock) {
     var D = {};
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -101,7 +101,7 @@ function TrnV2Data($q, $http, $state, CourseService, QuestionnaireService, Cours
     D.fDay = function (s) { var d = D.pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] : ''; };
     D.fDayLong = function (s) { var d = D.pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
     D.monthKey = function (s) { var d = D.pd(s); return d ? MONTH[d.getMonth()] + ' ' + d.getFullYear() : 'No date'; };
-    D.today = function () { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    D.today = function () { return TaClock.clubToday(); };     // the club's day (TaClock, 12 Dec 2026), never the device's
     D.hm = function (mins) { var m = Math.round(Math.abs(+mins || 0)); return Math.floor(m / 60) + ':' + pad(m % 60); };
     D.hoursToMins = function (h) { var n = parseFloat(h); return isNaN(n) ? 0 : Math.round(n * 60); };
     D.plural = function (n, w, many) { return n + ' ' + (n === 1 ? w : (many || w + 's')); };

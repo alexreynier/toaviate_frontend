@@ -481,7 +481,7 @@ function VcuClaimController($scope, $state, $stateParams, $timeout, $interval, V
         if (!b || !b.start) { return null; }
         return { title: (vm.flight().title || 'Voucher flight') + ' · ' + (vm.club.title || ''), start: b.start, end: b.end, location: vm.club.title || '', arrive: 15 };
     }
-    vm.deskWhen = function () { var b = vm.v && vm.v.voucher && vm.v.voucher.booking; if (!b) { return ''; } var today = McFmt.ymd(new Date()) === String(b.start).slice(0, 10); return (today ? 'today' : McFmt.day(b.start)) + ' at ' + McFmt.time(b.start); };
+    vm.deskWhen = function () { var b = vm.v && vm.v.voucher && vm.v.voucher.booking; if (!b) { return ''; } var today = McFmt.today() === String(b.start).slice(0, 10);   /* the club's day (TaClock via McFmt) */ return (today ? 'today' : McFmt.day(b.start)) + ' at ' + McFmt.time(b.start); };
 
     /* ─────────── start ─────────── */
     if (vm.desk) {

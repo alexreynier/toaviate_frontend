@@ -300,8 +300,8 @@ function SchedulerConflictController($uibModalInstance, dialog) {
 // Member: new waiting request + my requests
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('WaitingRequestFormController', WaitingRequestFormController);
-WaitingRequestFormController.$inject = ['$scope', '$uibModalInstance', '$timeout', 'WaitingRequestsService', 'MemberService', 'CourseService', 'ToastService', 'ctx'];
-function WaitingRequestFormController($scope, $uibModalInstance, $timeout, WaitingRequestsService, MemberService, CourseService, ToastService, ctx) {
+WaitingRequestFormController.$inject = ['$scope', '$uibModalInstance', '$timeout', 'WaitingRequestsService', 'MemberService', 'CourseService', 'ToastService', 'ctx', 'TaClock'];
+function WaitingRequestFormController($scope, $uibModalInstance, $timeout, WaitingRequestsService, MemberService, CourseService, ToastService, ctx, TaClock) {
     var vm = this;
     vm.ctx = ctx || {};
     vm.enums = WaitingRequestsService.enums;
@@ -453,6 +453,7 @@ function WaitingRequestFormController($scope, $uibModalInstance, $timeout, Waiti
         attached = window.ToAviateDatePicker.attach(btn, {
             value: vm.ctx.date || null,
             allowPast: false,
+            today: function () { return TaClock.clubToday(); },      // the club's day (TaClock), not the device's
             dots: false,
             shortcuts: true,
             onPick: function (dateStr) { $scope.$evalAsync(function () { vm.addDate(dateStr); }); }
@@ -461,7 +462,7 @@ function WaitingRequestFormController($scope, $uibModalInstance, $timeout, Waiti
     vm.addDate = function (dateStr) {
         if (!dateStr) { return; }
         dateStr = String(dateStr).substr(0, 10);
-        if (moment(dateStr).isBefore(moment(), 'day')) { ToastService.warning('Past date', 'Pick today or a later date.'); return; }
+        if (dateStr < TaClock.clubToday()) { ToastService.warning('Past date', 'Pick today or a later date.'); return; }   // the club's today
         for (var i = 0; i < vm.form.dates.length; i++) { if (vm.form.dates[i].date === dateStr) { return; } }
         if (vm.form.dates.length >= 10) { ToastService.warning('That is plenty', 'Up to 10 dates per request.'); return; }
         vm.form.dates.push({ date: dateStr, preference: 'any' });
@@ -591,14 +592,14 @@ function WaitingRequestFormController($scope, $uibModalInstance, $timeout, Waiti
 // Matches for a freed slot render as the top block of the day view, in queue order.
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('WaitingRequestsPanelController', WaitingRequestsPanelController);
-WaitingRequestsPanelController.$inject = ['$scope', '$uibModalInstance', '$uibModal', '$timeout', 'WaitingRequestsService', 'SchedulerV2Service', 'ToastService', 'ctx'];
-function WaitingRequestsPanelController($scope, $uibModalInstance, $uibModal, $timeout, WaitingRequestsService, SchedulerV2Service, ToastService, ctx) {
+WaitingRequestsPanelController.$inject = ['$scope', '$uibModalInstance', '$uibModal', '$timeout', 'WaitingRequestsService', 'SchedulerV2Service', 'ToastService', 'ctx', 'TaClock'];
+function WaitingRequestsPanelController($scope, $uibModalInstance, $uibModal, $timeout, WaitingRequestsService, SchedulerV2Service, ToastService, ctx, TaClock) {
     var vm = this;
     var WRS = WaitingRequestsService;
     vm.ctx = ctx || {};
     vm.clubs = vm.ctx.clubs || [];
     vm.club_id = vm.ctx.club_id || (vm.clubs.length ? parseInt(vm.clubs[0].id, 10) : null);
-    vm.today = moment().format('YYYY-MM-DD');
+    vm.today = TaClock.clubToday();       // the club's day (TaClock, 12 Dec 2026), never the device's
     // the day shown: the slot's day when opened for a freed slot, else the scheduler's current date
     vm.day = (vm.ctx.slot && vm.ctx.slot.start) ? String(SchedulerV2Service.toWallClock(vm.ctx.slot.start)).substr(0, 10)
         : (vm.ctx.date || vm.ctx.from || vm.today);
@@ -631,7 +632,7 @@ function WaitingRequestsPanelController($scope, $uibModalInstance, $uibModal, $t
     vm.dayTitle = function () {
         var m = moment(vm.day);
         if (vm.day === vm.today) { return 'Today · ' + m.format('ddd D MMM'); }
-        if (m.isSame(moment().add(1, 'day'), 'day')) { return 'Tomorrow · ' + m.format('ddd D MMM'); }
+        if (vm.day === moment(vm.today, 'YYYY-MM-DD').add(1, 'day').format('YYYY-MM-DD')) { return 'Tomorrow · ' + m.format('ddd D MMM'); }
         return m.format('dddd D MMMM');
     };
     vm.isToday = function () { return vm.day === vm.today; };
@@ -662,10 +663,11 @@ function WaitingRequestsPanelController($scope, $uibModalInstance, $uibModal, $t
     vm.dayTone = function (r) { var d = vm.rowDay(r); return d ? WRS.dateTone(d) : 'open'; };
     vm.isElsewhere = function (d) { return !!(d && d.status === 'fulfilled' && parseInt(d.fulfilled_elsewhere, 10) === 1); };
     // "Contacted · 10:32 by Alex"
+    // status_at is a UTC stamp: shown on the club's clock (TaClock.clubOf, 12 Dec 2026)
     vm.stamp = function (d) {
         if (!d || !d.status_at) { return ''; }
-        var m = moment(String(d.status_at).replace(' ', 'T'));
-        var when = m.isValid() ? (m.isSame(moment(), 'day') ? m.format('HH:mm') : m.format('D MMM HH:mm')) : '';
+        var m = moment(TaClock.clubOf(d.status_at), 'YYYY-MM-DD HH:mm:ss');
+        var when = m.isValid() ? (m.format('YYYY-MM-DD') === TaClock.clubToday() ? m.format('HH:mm') : m.format('D MMM HH:mm')) : '';
         var who = d.status_by_user && d.status_by_user.name ? vm.firstName(d.status_by_user.name) : '';
         return (when ? ' · ' + when : '') + (who ? ' by ' + who : '');
     };
@@ -871,8 +873,8 @@ function WaitingRequestsPanelController($scope, $uibModalInstance, $uibModal, $t
 // collected yet. Contract: CancellationFeesService (backend models/cancellation_fees.model.php).
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('CancellationsPanelController', CancellationsPanelController);
-CancellationsPanelController.$inject = ['$uibModalInstance', 'CancellationFeesService', 'ToastService', 'ctx'];
-function CancellationsPanelController($uibModalInstance, CancellationFeesService, ToastService, ctx) {
+CancellationsPanelController.$inject = ['$uibModalInstance', 'CancellationFeesService', 'ToastService', 'ctx', 'TaClock'];
+function CancellationsPanelController($uibModalInstance, CancellationFeesService, ToastService, ctx, TaClock) {
     var vm = this;
     ctx = ctx || {};
     vm.clubs = (ctx.clubs || []).map(function (c) { return { id: parseInt(c.id, 10), title: String(c.title || '').trim() }; });
@@ -899,8 +901,9 @@ function CancellationsPanelController($uibModalInstance, CancellationFeesService
         var s = moment(r.start, 'YYYY-MM-DD HH:mm:ss'), e = moment(r.end, 'YYYY-MM-DD HH:mm:ss');
         return s.isValid() ? s.format('ddd D MMM') + ' · ' + s.format('HH:mm') + (e.isValid() ? '–' + e.format('HH:mm') : '') : '';
     };
+    // cancelled_at is a UTC stamp (cancelled_bookings.deleted_at): shown on the club's clock (TaClock.clubOf, 12 Dec 2026)
     vm.cancelledText = function (r) {
-        var m = moment(r.cancelled_at, 'YYYY-MM-DD HH:mm:ss');
+        var m = moment(TaClock.clubOf(r.cancelled_at), 'YYYY-MM-DD HH:mm:ss');
         var who = (r.cancelled_by && r.cancelled_by.name) ? ' by ' + r.cancelled_by.name : '';
         return 'Cancelled ' + (m.isValid() ? m.format('D MMM HH:mm') : '') + who;
     };
@@ -951,8 +954,9 @@ function CancellationsPanelController($uibModalInstance, CancellationFeesService
         if (!vm.club_id) { vm.loading = false; vm.error = 'Pick a club.'; return; }
         vm.loading = true;
         vm.error = null;
-        var from = moment().subtract(parseInt(vm.range, 10) || 30, 'days').format('YYYY-MM-DD');
-        var to = moment().format('YYYY-MM-DD');
+        var today = TaClock.club();      // the club's day (TaClock)
+        var from = today.clone().subtract(parseInt(vm.range, 10) || 30, 'days').format('YYYY-MM-DD');
+        var to = today.format('YYYY-MM-DD');
         CancellationFeesService.Policy(vm.club_id).then(function (p) {
             vm.anyFees = !!(p && p.success && (p.reasons || []).some(function (r) { return parseFloat(r.fee) > 0; }));
         });
@@ -986,13 +990,13 @@ function CancellationsPanelController($uibModalInstance, CancellationFeesService
    Backend: POST scheduler/v2/reallocate {club_id, date, apply} · scheduler/v2/reallocate_batch {club_id, days}.
    ═══════════════════════════════════════════════════════════════════ */
 app.controller('ReallocatePanelController', ReallocatePanelController);
-ReallocatePanelController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'ToastService', 'ctx'];
-function ReallocatePanelController($scope, $uibModalInstance, SchedulerV2Service, ToastService, ctx) {
+ReallocatePanelController.$inject = ['$scope', '$uibModalInstance', 'SchedulerV2Service', 'ToastService', 'ctx', 'TaClock'];
+function ReallocatePanelController($scope, $uibModalInstance, SchedulerV2Service, ToastService, ctx, TaClock) {
     var vm = this;
     ctx = ctx || {};
     vm.clubs = (ctx.clubs || []).map(function (c) { return { id: parseInt(c.id, 10), title: String(c.title || '').trim() }; });
     vm.club_id = parseInt(ctx.club_id, 10) || (vm.clubs.length ? vm.clubs[0].id : 0);
-    vm.today = moment().format('YYYY-MM-DD');
+    vm.today = TaClock.clubToday();       // the club's day (TaClock, 12 Dec 2026), never the device's
     vm.day = validDate(ctx.date) || vm.today;
     vm.mode = 'day';                    // 'day' | 'batch'
     vm.pickerOptions = { allowPast: false, dots: false, shortcuts: true };

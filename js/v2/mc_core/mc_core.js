@@ -78,14 +78,14 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 
 /* ═════════════ McFmt — one wording for every Manage Club page (the mockup kit's helpers) ═════════════ */
 app.factory('McFmt', McFmt);
-McFmt.$inject = ['McClub'];
-function McFmt(McClub) {
+McFmt.$inject = ['McClub', 'TaClock'];
+function McFmt(McClub, TaClock) {
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var AREA = { ops: 'Ops', accounting: 'Accounting', admin: 'Admin', super_admin: 'Super admin', safety: 'Safety', staff: 'ToAviate' };
     var SYM = { GBP: '£', EUR: '€', USD: '$' };
     var f = {
-        money: money, pd: pd, ymd: ymd, today: today, addDays: addDays, addMonths: addMonths, daysFrom: daysFrom,
+        money: money, pd: pd, ymd: ymd, today: today, nowDate: nowDate, addDays: addDays, addMonths: addMonths, daysFrom: daysFrom,
         day: day, dayLong: dayLong, date: date, time: time, inDays: inDays, plural: plural, hm: hm, areaWord: areaWord, p2: p2, card: card, sym: sym
     };
     return f;
@@ -115,7 +115,10 @@ function McFmt(McClub) {
         return new Date(d[0], d[1] - 1, d[2], t[0] || 0, t[1] || 0, t[2] || 0);
     }
     function ymd(d) { d = pd(d); return d ? d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) : ''; }
-    function today() { return ymd(new Date()); }
+    /* today, and now as a Date whose local fields are the club's time (to compare with pd() of a booking's time): the CLUB's
+       clock, TaClock (12 Dec 2026), never the device's, which is another day / zone for anyone abroad */
+    function today() { return TaClock.clubToday(); }
+    function nowDate() { return TaClock.clubDate(); }
     function addDays(s, n) { var d = pd(s); if (!d) { return ''; } d.setDate(d.getDate() + n); return ymd(d); }
     function addMonths(s, n) { var d = pd(s); if (!d) { return ''; } d.setMonth(d.getMonth() + n); return ymd(d); }
     /* whole days from today to s (negative = gone) */

@@ -598,8 +598,8 @@ function crsStArrangeDirective($animate) {
     };
 }
 app.controller('McCrsStArrangeController', McCrsStArrangeController);
-McCrsStArrangeController.$inject = ['$scope', '$q', '$timeout', 'McCrsSkillTests', 'McCrsKit', 'McFmt', 'McPickLists', 'ToastService'];
-function McCrsStArrangeController($scope, $q, $timeout, McCrsSkillTests, McCrsKit, McFmt, McPickLists, ToastService) {
+McCrsStArrangeController.$inject = ['$scope', '$q', '$timeout', 'McCrsSkillTests', 'McCrsKit', 'McFmt', 'McPickLists', 'ToastService', 'TaClock'];
+function McCrsStArrangeController($scope, $q, $timeout, McCrsSkillTests, McCrsKit, McFmt, McPickLists, ToastService, TaClock) {
     var dl = this, W = McCrsSkillTests, K = McCrsKit, E = W.esc, o = dl.opts || {}, slotSeq = 0, slotT = null, optSeq = 0;
     dl.W = W; dl.LENS = W.LENS; dl.LEN_ALL = W.LEN_ALL;
     dl.loading = true; dl.err = null; dl.busy = false; dl.saving = false;
@@ -626,8 +626,6 @@ function McCrsStArrangeController($scope, $q, $timeout, McCrsSkillTests, McCrsKi
                 return;
             }
             dl.op = d; dl.T = d.test || {}; dl.C = (d.course && d.course.short) || dl.C;
-            /* the club's clock (UK) as the server read it, kept ticking: today's past starts are not offered */
-            dl.clock = d.day && d.day.today && d.day.now ? { today: d.day.today, now: mins(d.day.now), at: Date.now() } : null;
             if (firstTime) { init(d); }
             build();
             if (dl.x.who && !d.chosen && !dl.editing) { /* a student chosen meanwhile */ }
@@ -683,12 +681,12 @@ function McCrsStArrangeController($scope, $q, $timeout, McCrsSkillTests, McCrsKi
     function hours() { var d = dl.op.day || {}; return dl.slot && dl.slot.date === dl.x.date && dl.slot.hours ? dl.slot.hours : W.hoursOn(d.opening_hours, dl.x.date, d); }
     function mins(t) { var a = String(t || '0:0').split(':'); return +a[0] * 60 + +a[1]; }
     function hhmm(m) { return McFmt.p2(Math.floor(m / 60) % 24) + ':' + McFmt.p2(m % 60); }
-    /* the club's minute of the day now, on the day chosen when it is today (else null) */
+    /* the club's minute of the day now, on the day chosen when it is today (else null): the club's clock (TaClock, 12 Dec
+       2026: the server's moment + the time gone by), so today's past starts are not offered, on a device in any zone */
     function nowOn(ymd) {
-        var c = dl.clock, today = c ? c.today : McFmt.today();
-        if (ymd !== today) { return null; }
-        if (!c) { var n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
-        return c.now + Math.floor((Date.now() - c.at) / 60000);
+        var c = TaClock.club();
+        if (ymd !== c.format('YYYY-MM-DD')) { return null; }
+        return c.hours() * 60 + c.minutes();
     }
     function times() {
         var h = hours(), L = +dl.x.len || 240, open = mins(h.open), last = Math.max(open, mins(h.close) - L), first = open, now = nowOn(dl.x.date);

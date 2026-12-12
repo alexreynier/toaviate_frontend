@@ -50,8 +50,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 // BookingsV2Data — bookings/v2/upcoming + ONE helper per domain (guidelines §7: raw enums never reach the screen)
 // ═══════════════════════════════════════════════════════════════════════
 app.factory('BookingsV2Data', BookingsV2Data);
-BookingsV2Data.$inject = ['$http', '$location', 'SchedulerV2Service'];
-function BookingsV2Data($http, $location, SchedulerV2Service) {
+BookingsV2Data.$inject = ['$http', '$location', 'SchedulerV2Service', 'TaClock'];
+function BookingsV2Data($http, $location, SchedulerV2Service, TaClock) {
     // tables first (a var below the return is hoisted but never assigned)
     var KIND_ICONS = { dual: 'fa-user-friends', solo: 'fa-user', hire: 'fa-key', trial: 'fa-star', maint: 'fa-wrench', ground: 'fa-chalkboard' };
     var WALL = 'YYYY-MM-DD HH:mm:ss';
@@ -145,13 +145,14 @@ function BookingsV2Data($http, $location, SchedulerV2Service) {
     function History(id) { return $http.get('/api/v1/bookings/v2/history/' + id).then(handleSuccess, handleError2); }
 
     // a row's last_change (someone else's latest change) in words: { verb: 'Moved'|'Extended'|'Changed', who, when, summary }
+    // lc.at is a UTC stamp (booking_audit_trail.created_at): shown on the club's clock (TaClock.clubOf, 12 Dec 2026)
     function lastChange(lc, today) {
         if (!lc || !lc.by) { return null; }
-        var f = lc.fields || [];
+        var f = lc.fields || [], at = TaClock.clubOf(lc.at) || lc.at;
         var verb = lc.action === 'extended' ? 'Extended' : (f.indexOf('start') > -1 || f.indexOf('end') > -1 || f.indexOf('plane_id') > -1) ? 'Moved' : 'Changed';
-        var d = daysBetween(today || moment().format('YYYY-MM-DD'), String(lc.at).slice(0, 10));
-        var rel = d === 0 ? 'today' : d === -1 ? 'yesterday' : (d < 0 && d > -7) ? (-d) + ' days ago' : fDay(lc.at);
-        return { verb: verb, who: lc.by.name || 'Someone', first: firstName(lc.by.name || 'Someone'), rel: rel, time: fTime(lc.at), summary: lc.summary || '' };
+        var d = daysBetween(today || TaClock.clubToday(), String(at).slice(0, 10));
+        var rel = d === 0 ? 'today' : d === -1 ? 'yesterday' : (d < 0 && d > -7) ? (-d) + ' days ago' : fDay(at);
+        return { verb: verb, who: lc.by.name || 'Someone', first: firstName(lc.by.name || 'Someone'), rel: rel, time: fTime(at), summary: lc.summary || '' };
     }
 
     // the fee on a cancellation, as the design writes it: "No-show fee of £50.00 charged · invoice TPC2563"
@@ -177,11 +178,12 @@ function BookingsV2Data($http, $location, SchedulerV2Service) {
     function fDay(s) { var m = parse(s); return m.isValid() ? m.format('ddd D MMM') : ''; }
     function fDayLong(s) { var m = parse(s); return m.isValid() ? m.format('ddd D MMM YYYY') : ''; }
     function fDate(s) { var m = parse(s); return m.isValid() ? m.format('D MMM YYYY') : ''; }
-    function todayOf(now) { var m = parse(now); return (m.isValid() ? m : moment()).format('YYYY-MM-DD'); }
+    // the club's day of a wall-clock `now`; with none, the club's today (TaClock: never the device's day)
+    function todayOf(now) { var m = parse(now); return m.isValid() ? m.format('YYYY-MM-DD') : TaClock.clubToday(); }
     function daysBetween(a, b) { return Math.round(parse(String(b).slice(0, 10)).diff(parse(String(a).slice(0, 10)), 'days', true)); }
     // Today / Tomorrow / Yesterday / "Tue 10 Nov"
     function dayWord(s, today) {
-        var d = daysBetween(today || moment().format('YYYY-MM-DD'), s);
+        var d = daysBetween(today || TaClock.clubToday(), s);
         return d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : fDay(s);
     }
     function minutesBetween(a, b) { return Math.round(parse(b).diff(parse(a), 'minutes', true)); }
@@ -204,7 +206,7 @@ function BookingsV2Data($http, $location, SchedulerV2Service) {
     }
     // a moment in words, relative to today: "today 11:20", "yesterday 18:30", "tomorrow 09:00", "Wed 4 Nov 18:30"
     function rel(s, today) {
-        var d = daysBetween(today || moment().format('YYYY-MM-DD'), s);
+        var d = daysBetween(today || TaClock.clubToday(), s);
         return (d === 0 ? 'today' : d === -1 ? 'yesterday' : d === 1 ? 'tomorrow' : fDay(s)) + ' ' + fTime(s);
     }
 
@@ -347,8 +349,8 @@ function BookingCancelV2Controller($scope, $element, $timeout, $document, Cancel
 // My bookings (Upcoming)
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('BookingsV2Controller', BookingsV2Controller);
-BookingsV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$q', 'BookingsV2Data', 'MemberService', 'ToastService'];
-function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout, $q, BookingsV2Data, MemberService, ToastService) {
+BookingsV2Controller.$inject = ['$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$q', 'BookingsV2Data', 'MemberService', 'ToastService', 'TaClock'];
+function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout, $q, BookingsV2Data, MemberService, ToastService, TaClock) {
     var vm = this;
     var D = vm.D = BookingsV2Data;
     var PER_PAGE = 20;
@@ -363,8 +365,10 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
     vm.rows = [];
     vm.summary = null;
     vm.pagination = null;
-    vm.today = moment().format('YYYY-MM-DD');
-    vm.nowStr = moment().format('YYYY-MM-DD HH:mm:ss');
+    // the club's clock (TaClock, 12 Dec 2026): booking times are the club's; "Next flight … in 1h30", Today / Tomorrow and an
+    // offered time's "Gone" follow it while the page is open (tick), never the device's clock or a read's frozen `now`
+    vm.today = TaClock.clubToday();
+    vm.nowStr = TaClock.clubNowString();
     vm.club = 0;                  // 0 = all clubs
     vm.clubs = [];                // [{id, name}] — only drawn with more than one
     vm.q = '';
@@ -443,6 +447,16 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
     };
 
     fetch(false);
+    TaClock.every($scope, tick);
+
+    // the time moves on (every 30 s and when the tab is shown again): the groups, the tiles and the offers follow, no read
+    function tick() {
+        vm.today = TaClock.clubToday();
+        vm.nowStr = TaClock.clubNowString();
+        if (vm.load !== 'ready') { return; }
+        vm.offers.forEach(function (it) { decorateOffer(it, offerColours()); });
+        rebuild();
+    }
 
     function isStaff() {
         var a = (vm.user && vm.user.access) || {};
@@ -462,8 +476,9 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
                 else { ToastService.error('Couldn\'t load more bookings', 'The connection dropped — try Show more again.'); }
                 return;
             }
-            vm.today = D.todayOf(data.now);
-            vm.nowStr = data.now || vm.nowStr;
+            // today / now: the club's clock (TaClock), not the read's `now` (UTC before 12 Dec: an hour behind in summer)
+            vm.today = TaClock.clubToday();
+            vm.nowStr = TaClock.clubNowString();
             var rows = (data.bookings || []).map(decorate);
             if (append) {
                 var seen = {};
@@ -520,7 +535,7 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
         if (b.waiting_list > 0) { return null; }
         if (b.can_approve) { return 'confirm'; }
         if (declined(b)) { return 'pax'; }
-        if (b.status === 'pending' && b.created_at && D.daysBetween(String(b.created_at).slice(0, 10), vm.today) >= 2) { return 'pending'; }
+        if (b.status === 'pending' && b.created_at && D.daysBetween((TaClock.clubOf(b.created_at) || String(b.created_at)).slice(0, 10), vm.today) >= 2) { return 'pending'; }
         return null;
     }
     function declined(b) {
@@ -694,9 +709,14 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
     // offer.state only (never open_until: a taken or withdrawn offer keeps a future open_until).
     function setOffers(list) {
         if (!angular.isArray(list)) { list = []; }
-        var colours = {};      // instructor colours from the booking rows (an offer names people by id + name only)
-        vm.rows.forEach(function (b) { if (b.instructor && b.instructor.id && b.instructor.colour) { colours[b.instructor.id] = b.instructor.colour; } });
+        var colours = offerColours();
         vm.offers = list.map(function (it) { return decorateOffer(it, colours); });
+    }
+    // instructor colours from the booking rows (an offer names people by id + name only)
+    function offerColours() {
+        var colours = {};
+        vm.rows.forEach(function (b) { if (b.instructor && b.instructor.id && b.instructor.colour) { colours[b.instructor.id] = b.instructor.colour; } });
+        return colours;
     }
 
     // a lesson request an instructor declined: one quiet line under "Your requests" for 48 h, with their reason when given
@@ -740,9 +760,10 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
             : ins ? insF + ' can\'t do ' + asked + ', so ' + byF + ' has suggested other times.'
             : 'The club can\'t do ' + asked + (by ? ', so ' + byF + ' has' : ' and has') + ' suggested other times.';
         it._agreed = 'Take one and it\'s booked: ' + (insF ? insF + ' has' : 'the club has') + ' already agreed.';
-        it._sent = o.sent_at ? D.rel(o.sent_at, vm.today) : '';
+        // sent_at / replied_at are UTC stamps: on the club's clock (TaClock.clubOf); open_until and closes_at arrive on it already
+        it._sent = o.sent_at ? D.rel(TaClock.clubOf(o.sent_at) || o.sent_at, vm.today) : '';
         it._until = until ? D.fDay(until) + ' ' + D.fTime(until) : '';
-        it._replied = o.replied_at ? D.rel(o.replied_at, vm.today) : '';
+        it._replied = o.replied_at ? D.rel(TaClock.clubOf(o.replied_at) || o.replied_at, vm.today) : '';
         it._times = o.times.slice().sort(function (a, b) { return (+a.index || 0) - (+b.index || 0); }).map(function (t) {
             var pl = t.plane || {};
             // a replied / ended offer has nothing to take (alex-3e: every time reads gone until new times are sent)
@@ -954,8 +975,8 @@ function BookingsV2Controller($rootScope, $scope, $state, $stateParams, $timeout
 // Booking history — one booking's trail as a timeline, ids turned into names
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('BookingHistoryV2Controller', BookingHistoryV2Controller);
-BookingHistoryV2Controller.$inject = ['$rootScope', '$state', '$stateParams', '$q', 'BookingsV2Data', 'BookingAuditTrailService', 'SchedulerV2Service', 'CourseService', 'CancellationFeesService'];
-function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, BookingsV2Data, BookingAuditTrailService, SchedulerV2Service, CourseService, CancellationFeesService) {
+BookingHistoryV2Controller.$inject = ['$rootScope', '$state', '$stateParams', '$q', 'BookingsV2Data', 'BookingAuditTrailService', 'SchedulerV2Service', 'CourseService', 'CancellationFeesService', 'TaClock'];
+function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, BookingsV2Data, BookingAuditTrailService, SchedulerV2Service, CourseService, CancellationFeesService, TaClock) {
     var vm = this;
     var D = vm.D = BookingsV2Data;
 
@@ -967,7 +988,7 @@ function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, Bookin
     vm.order = 'new';
     vm.tech = null;
     vm.staffView = false;          // the trail came with emails / IPs → staff
-    vm.today = moment().format('YYYY-MM-DD');
+    vm.today = TaClock.clubToday();
 
     // name maps: plane id → {reg, type, colour}; user id → {name, code, colour, instructor}; lesson id → title
     var planes = {}, people = {}, lessons = {};
@@ -997,7 +1018,7 @@ function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, Bookin
                 vm.load = forbidden ? 'denied' : 'error';
                 return;
             }
-            if (up && up.success) { vm.today = D.todayOf(up.now); }
+            vm.today = TaClock.clubToday();
             var entries = trail.entries || trail.audit_trail || [];
             vm.staffView = entries.some(function (e) { return !!(e.actor_email || e.ip_address); });
             var row = null;
@@ -1181,7 +1202,8 @@ function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, Bookin
         if (reason) { reason.fee = fee; reason.feeTone = e.fee ? e.fee.outcome : ''; }
         return {
             id: e.id, at: e.created_at, meta: meta, you: you, actor: actor, actorId: uid, role: role, rows: rows, reason: reason,
-            when: D.fDay(e.created_at) + ', ' + D.fTime(e.created_at), rel: relDay(e.created_at),
+            // created_at is a UTC stamp: shown on the club's clock, as the page says ("times are club local time"; 12 Dec 2026)
+            when: D.fDay(clubAt(e.created_at)) + ', ' + D.fTime(clubAt(e.created_at)), rel: relDay(clubAt(e.created_at)),
             tech: (e.actor_email || e.ip_address || e.user_agent) ? { email: e.actor_email, ip: e.ip_address, ua: e.user_agent } : null,
             text: e.action === 'approved' ? 'The booking is confirmed and shows solid on the scheduler.' : e.action === 'briefed' ? 'The instructor marked the lesson as briefed.'
                 : other ? other : e.synthetic ? 'From the club\'s cancellation record — this booking was cancelled before the history was kept.' : '',
@@ -1226,6 +1248,7 @@ function BookingHistoryV2Controller($rootScope, $state, $stateParams, $q, Bookin
     function personName(id) { id = parseInt(id, 10) || 0; return id ? ((people[id] && people[id].name) || 'Member #' + id) : 'None'; }
     function lessonTxt(id) { id = parseInt(id, 10) || 0; return id ? (lessons[id] || 'Lesson #' + id) : 'None'; }
     function timeTxt(s, e, withDate) { return s ? (withDate ? D.fDay(s) + ' · ' : '') + D.fTime(s) + '–' + D.fTime(e) : '—'; }
+    function clubAt(at) { return TaClock.clubOf(at) || at; }
     function relDay(at) {
         var d = D.daysBetween(vm.today, String(at).slice(0, 10));
         return d === 0 ? 'today' : d === -1 ? 'yesterday' : (d < 0 && d > -7) ? (-d) + ' days ago' : '';

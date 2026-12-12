@@ -46,10 +46,10 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 app.controller('HomeV2Controller', HomeV2Controller);
 HomeV2Controller.$inject = ['$rootScope', '$scope', '$state', '$location', '$timeout', '$q', '$http', 'BookingsV2Data', 'BookingService', 'BookoutService',
     'MemberService', 'PaymentModeService', 'PaymentService', 'VoucherService', 'CourseAssignmentService', 'CourseService',
-    'ExamSalesService', 'CaaFormsService', 'ToastService', 'SalesEnquiryService', 'EnquiryAsk', 'SwitchV2Data', 'PkgHome'];
+    'ExamSalesService', 'CaaFormsService', 'ToastService', 'SalesEnquiryService', 'EnquiryAsk', 'SwitchV2Data', 'PkgHome', 'TaClock'];
 function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $http, BookingsV2Data, BookingService, BookoutService,
     MemberService, PaymentModeService, PaymentService, VoucherService, CourseAssignmentService, CourseService,
-    ExamSalesService, CaaFormsService, ToastService, SalesEnquiryService, EnquiryAsk, SwitchV2Data, PkgHome) {
+    ExamSalesService, CaaFormsService, ToastService, SalesEnquiryService, EnquiryAsk, SwitchV2Data, PkgHome, TaClock) {
 
     var vm = this;
     var D = vm.D = BookingsV2Data;
@@ -59,8 +59,11 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     var contacts = {};                   // club id + '_' + user id → how to reach a student (loadContacts, 4 Dec 2026)
 
     vm.user = $rootScope.globals.currentUser;
-    vm.today = moment().format('YYYY-MM-DD');
-    vm.nowStr = moment().format('YYYY-MM-DD HH:mm:ss');
+    // the club's clock (TaClock, 12 Dec 2026): a booking's times are the club's, so "today" and "now" are too, never the
+    // device's; and they move while the page is open (tick, below): "Flying now" becomes "Overdue" without a reload
+    vm.today = TaClock.clubToday();
+    vm.nowStr = TaClock.clubNowString();
+    var built = null;          // what the rows were last built from (tick rebuilds them as the time moves on)
     vm.loading = true;
     vm.loadFailed = false;
     vm.rows = [];              // today: [{type: bookout|split|topay|booking|next, key, b, raw, lead, state, title, sub, ...}]
@@ -125,6 +128,15 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
     loadAccountSummary();
     loadPackages();
     buildGroups();
+    TaClock.every($scope, tick);
+
+    // the time moves on (every 30 s, and when the tab is shown again): today's rows and the "Next" line follow, no read
+    function tick() {
+        var today = TaClock.clubToday();
+        vm.nowStr = TaClock.clubNowString();
+        if (today !== vm.today) { vm.today = today; }
+        if (built) { build.apply(null, built); buildGroups(); }
+    }
 
     // ═══ today's rows ═══
     function loadRows() {
@@ -137,15 +149,17 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
         ]).then(function (res) {
             vm.loading = false;
             var bo = res[0] || {}, td = res[1] || {}, up = res[2] || {};
+            // today and now are the club's clock (TaClock), not the read's `now` (it was UTC, an hour behind in summer)
+            vm.today = TaClock.clubToday();
+            vm.nowStr = TaClock.clubNowString();
             if (up.success) {
-                vm.today = D.todayOf(up.now);
-                vm.nowStr = up.now || vm.nowStr;
                 vm.summary = up.summary || null;
                 vm.offerAttn = offerChips(up.offers);
                 mergeAttn();
             }
             if (!up.success && !bo.success && !td.bookings) { vm.loadFailed = true; }
-            build(bo.bookouts || [], td, up.success ? (up.bookings || []) : [], up.success ? (up.solos_to_record || []) : []);
+            built = [bo.bookouts || [], td, up.success ? (up.bookings || []) : [], up.success ? (up.solos_to_record || []) : []];
+            build.apply(null, built);
             buildGroups();
             loadContacts();
         }, function () { vm.loading = false; vm.loadFailed = true; });
@@ -225,7 +239,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
                 title: (soloNow && b.role === 'instructor' && first) ? first + '’s solo' : what + (b.role === 'instructor' && first ? ' with ' + first : '') + mark,   /* whatLabel: a skill test says so (29 Nov 2026) */
                 sub: b.lesson ? b.lesson.title : '',
                 from: airfield(x.from_airport), to: airfield(x.to_airport),
-                outAt: x.created_at ? D.fTime(x.created_at) : '', pob: soloNow ? null : x.pob   // a solo has its student alone aboard: the dual part's count is not repeated (final fix 3)
+                outAt: x.created_at ? D.fTime(TaClock.clubOf(x.created_at)) : '', pob: soloNow ? null : x.pob   // a solo has its student alone aboard: the dual part's count is not repeated (final fix 3)
             });
         });
         var blocker = rows.length ? rows[0].b : null;
@@ -272,7 +286,7 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
             rows.push({
                 type: 'topay', key: 'p' + x.id, b: b, raw: x, role: b.role,
                 state: { tone: 'warn', label: 'To finish & pay', icon: 'fa-receipt' },
-                title: 'Finish your flight', sub: x.booked_in_at ? 'booked in at ' + D.fTime(x.booked_in_at) + ', not paid yet' : 'booked in, not paid yet',
+                title: 'Finish your flight', sub: x.booked_in_at ? 'booked in at ' + D.fTime(TaClock.clubOf(x.booked_in_at)) + ', not paid yet' : 'booked in, not paid yet',
                 blockedBy: blocker && blocker.aircraft ? blocker.aircraft.reg : (blocker ? 'the aircraft' : '')
             });
         });
@@ -589,8 +603,8 @@ function HomeV2Controller($rootScope, $scope, $state, $location, $timeout, $q, $
         PaymentModeService.GetStatus(membership.club_id).then(function (status) {
             if (vm.payment_switch_banner) { return; }
             if (!status || !status.success || !status.payment_mode_switched_at) { return; }
-            var switched = moment(status.payment_mode_switched_at);
-            if (!switched.isValid() || moment().diff(switched, 'days') > PM_SWITCH_RECENT_DAYS) { return; }
+            var switched = TaClock.utcMs(status.payment_mode_switched_at);     // a UTC stamp, aged on the server's clock
+            if (switched === null || (TaClock.instant() - switched) / 86400000 > PM_SWITCH_RECENT_DAYS) { return; }
             if (bannerDismissed(membership.club_id, status.payment_mode_switched_at)) { return; }
             if (membership.has_direct_debit) { return; }
             PaymentService.GetMemberCards({ user_id: vm.user.id, club_id: membership.club_id }).then(function (cardData) {

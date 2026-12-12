@@ -28,8 +28,8 @@
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 app.factory('BriefFlowData', BriefFlowData);
-BriefFlowData.$inject = ['$http', '$q', '$window', '$timeout', '$state', '$rootScope', 'InsCore', 'PrsData', 'PrsWords', 'PrsSheets', 'SoloRequirementsService', 'MemberService', 'ToastService'];
-function BriefFlowData($http, $q, $window, $timeout, $state, $rootScope, InsCore, PrsData, PrsWords, PrsSheets, SoloRequirementsService, MemberService, ToastService) {
+BriefFlowData.$inject = ['$http', '$q', '$window', '$timeout', '$state', '$rootScope', 'InsCore', 'PrsData', 'PrsWords', 'PrsSheets', 'SoloRequirementsService', 'MemberService', 'ToastService', 'TaClock'];
+function BriefFlowData($http, $q, $window, $timeout, $state, $rootScope, InsCore, PrsData, PrsWords, PrsSheets, SoloRequirementsService, MemberService, ToastService, TaClock) {
     var A = '/api/v1/';
     var REDUCE = $window.matchMedia ? $window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     function ok(res) { var d = res && res.data; return angular.isObject(d) ? d : { success: false, error: 'REQUEST_FAILED', message: '' }; }
@@ -37,14 +37,15 @@ function BriefFlowData($http, $q, $window, $timeout, $state, $rootScope, InsCore
     function me() { var g = $rootScope.globals; return g && g.currentUser ? g.currentUser : {}; }
     function nm(p) { return p ? ((p.first_name || '') + ' ' + (p.last_name || '')).replace(/\s+/g, ' ').trim() : ''; }
     function pad(n) { return (n < 10 ? '0' : '') + n; }
-    /* "2026-11-28 21:05:00" in UTC → { day: 'YYYY-MM-DD', time: 'HH:mm' } on this device's clock (the club's) */
+    /* "2026-11-28 21:05:00" in UTC → { day: 'YYYY-MM-DD', time: 'HH:mm' } on the CLUB's clock (TaClock.clubOf, 12 Dec 2026: it
+       was the device's own zone, which is the club's only on a device set to UK time) */
     function fromUtc(s) {
-        var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-        if (!m) { return null; }
-        var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
-        return { day: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), time: pad(d.getHours()) + ':' + pad(d.getMinutes()) };
+        if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(String(s || ''))) { return null; }
+        var c = TaClock.clubOf(s);
+        return c ? { day: c.slice(0, 10), time: c.slice(11, 16) } : null;
     }
-    function nowParts() { var d = new Date(); return { day: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), time: pad(d.getHours()) + ':' + pad(d.getMinutes()) }; }
+    /* now on the club's clock: "Might Laura go solo today?" names the booking's day against the club's today */
+    function nowParts() { var c = TaClock.clubNowString(); return { day: c.slice(0, 10), time: c.slice(11, 16) }; }
     function store() { try { return $window.sessionStorage; } catch (e) { return null; } }
 
     var X = {

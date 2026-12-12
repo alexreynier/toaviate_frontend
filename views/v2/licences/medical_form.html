@@ -45,10 +45,11 @@
                     <span class="ta-field__msg" ng-if="vm.errs.number">{{ vm.errs.number }}</span>
                 </div>
                 <div class="ta-field" id="field-exam" ng-class="{'ta-field--error': vm.errs.exam}">
-                    <label class="ta-label">Examination date</label>
-                    <ta-date-picker ng-model="vm.f.exam" block="true" format="short" placeholder="Pick the date" options="vm.pastOptions" ng-change="vm.clearErr('exam')"></ta-date-picker>
-                    <span class="ta-field__msg" ng-if="vm.errs.exam">{{ vm.errs.exam }}</span>
-                    <span class="ta-hint" ng-if="!vm.errs.exam">The day of your medical</span>
+                    <label class="ta-label" for="in-exam">Date of the examination</label>
+                    <!-- a date you can type (12 Dec 2026): 12/02/2028, or one part changed by hand; the calendar is its button -->
+                    <ta-date-type ng-model="vm.f.exam" state="vm.st.exam" input-id="in-exam" sr-label="Date of the examination" max="{{ vm.today }}" echo="true" show-problem="vm.tried" on-change="vm.clearErr('exam')"></ta-date-type>
+                    <span class="ta-field__msg" ng-if="vm.errs.exam && !vm.dOff(vm.st.exam)">{{ vm.errs.exam }}</span>
+                    <span class="ta-hint" ng-if="!vm.errs.exam && !vm.f.exam">The day the doctor examined you, not the day it runs out</span>
                 </div>
                 <div class="ta-field" id="field-limitations" ng-class="{'ta-field--error': vm.errs.limitations}">
                     <label class="ta-label" for="in-limits">Limitations</label>
@@ -66,9 +67,9 @@
                     <span class="lic-rrow__name"><b>{{ vm.compOf(c.id).title }}</b><span>{{ vm.compOf(c.id).description }}</span></span>
                     <div class="lic-rrow__dates">
                         <div class="ta-field" id="field-c{{ $index }}" ng-class="{'ta-field--error': vm.errs['c' + $index]}">
-                            <label class="ta-label">{{ +vm.compOf(c.id).is_certificate === 1 ? 'Expires' : 'Date done' }}</label>
-                            <ta-date-picker ng-model="c.expiry" block="true" format="short" placeholder="Pick the date" options="vm.anyOptions" ng-change="vm.clearErr('c' + $index)"></ta-date-picker>
-                            <span class="ta-field__msg" ng-if="vm.errs['c' + $index]">{{ vm.errs['c' + $index] }}</span>
+                            <label class="ta-label" for="in-c{{ c.id }}">{{ +vm.compOf(c.id).is_certificate === 1 ? 'Expires' : 'Date done' }}</label>
+                            <ta-date-type ng-model="c.expiry" state="c.$$st" input-id="in-c{{ c.id }}" sr-label="{{ vm.compOf(c.id).title }}, {{ +vm.compOf(c.id).is_certificate === 1 ? 'expires' : 'date done' }}" echo="true" past-note="{{ +vm.compOf(c.id).is_certificate === 1 ? 'it has run out' : '' }}" show-problem="vm.tried" on-change="vm.clearErr('c' + $index)"></ta-date-type>
+                            <span class="ta-field__msg" ng-if="vm.errs['c' + $index] && !vm.dOff(c.$$st)">{{ vm.errs['c' + $index] }}</span>
                         </div>
                     </div>
                     <button type="button" class="ta-ib lic-rrow__x" ng-click="vm.delRow($index)" title="Remove {{ vm.compOf(c.id).title }}" aria-label="Remove {{ vm.compOf(c.id).title }}" no-busy-guard><i class="fas fa-times"></i></button>

@@ -59,7 +59,7 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 }]);
 
 /* ═════ shared formatting for this screen (one helper per domain — no raw value reaches the page) ═════ */
-app.factory('VdV2Fmt', function () {
+app.factory('VdV2Fmt', ['TaClock', function (TaClock) {
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var SYM = { GBP: '£', EUR: '€', USD: '$' };
@@ -74,7 +74,9 @@ app.factory('VdV2Fmt', function () {
     };
     f.ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
     f.stamp = function (d) { return f.ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
-    f.today = function () { return f.ymd(new Date()); };
+    // today and "now" on the CLUB's clock (TaClock, 12 Dec 2026): a voucher flight's time is club time; the device's own
+    // clock is another zone for anyone abroad ("in 5 hours", "Awaiting sign-off", the 48-hour warning)
+    f.today = function () { return TaClock.clubToday(); };
     f.addDays = function (s, n) { var d = f.pd(s); d.setDate(d.getDate() + n); return f.ymd(d); };
     f.daysBetween = function (a, b) { var x = f.pd(a), y = f.pd(b); if (!x || !y) { return 0; } return Math.round((y - x) / 86400000); };
     f.fDate = function (s) { var d = f.pd(s); return d ? d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
@@ -155,10 +157,12 @@ app.factory('VdV2Fmt', function () {
         if (v.expiry_date && v.expiry_date < f.today()) { return { k: 'expired', tone: 'bad', ic: 'fa-times-circle', label: 'Expired' }; }
         return { k: 'ready', tone: 'info', ic: 'fa-gift', label: 'Ready to use' };
     };
-    f.hoursUntil = function (dt) { var d = f.pd(dt); return d ? (d - new Date()) / 3600000 : 0; };
+    f.hoursUntil = function (dt) { var d = f.pd(dt); return d ? (d - TaClock.clubDate()) / 3600000 : 0; };
     f.leftText = function (n) { return n <= 0 ? 'Last day to book' : f.plural(n, 'day') + ' left to book'; };
+    // a UTC stamp of now ('YYYY-MM-DD HH:mm:ss'): what a document's created / updated stamps are compared with
+    f.utcStamp = function () { return TaClock.utc().format('YYYY-MM-DD HH:mm:ss'); };
     return f;
-});
+}]);
 
 /* ═════ Club documents hub: Documents + Price list (one controller, like v1's AllDocumentsController) ═════ */
 app.controller('ClubDocsV2Controller', ClubDocsV2Controller);
@@ -319,12 +323,12 @@ function ClubDocsV2Controller($rootScope, $scope, $state, $http, $window, $timeo
     // ── "New" pills: compared with this browser's last visit ──
     function readSeen() {
         var s = readLocal(SEEN_KEY, true);
-        if (!s || !s.last) { s = { last: F.stamp(new Date()), ids: {} }; writeLocal(SEEN_KEY, s, true); }   // first visit: nothing is "new"
+        if (!s || !s.last) { s = { last: F.utcStamp(), ids: {} }; writeLocal(SEEN_KEY, s, true); }   // first visit: nothing is "new" (a UTC stamp, as the documents' own)
         s.ids = s.ids || {};
         return s;
     }
     function markSeen(d) { if (!d.fresh) { return; } d.mark = null; if (d.toldAt) { d.toldAt = null; } vm.seen.ids[d.key] = 1; writeLocal(SEEN_KEY, vm.seen, true); recompute(); }
-    function markAllSeen() { vm.seen = { last: F.stamp(new Date()), ids: {} }; writeLocal(SEEN_KEY, vm.seen, true); recompute(); ToastService.success('Marked as seen', 'New and changed documents are no longer highlighted.'); }
+    function markAllSeen() { vm.seen = { last: F.utcStamp(), ids: {} }; writeLocal(SEEN_KEY, vm.seen, true); recompute(); ToastService.success('Marked as seen', 'New and changed documents are no longer highlighted.'); }
 
     // ── open / save a file: fetched as before (club_documents/show_file), typed from its name ──
     function fetchFile(d) {

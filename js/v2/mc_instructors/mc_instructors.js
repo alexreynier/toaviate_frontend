@@ -713,8 +713,8 @@ function McInstructorsTeamController($scope, $state, $stateParams, $window, $doc
 
 /* ═════════════ ONE INSTRUCTOR: five tabs, the time-off and extra-date dialogs ═════════════ */
 app.controller('McInstructorController', McInstructorController);
-McInstructorController.$inject = ['$scope', '$state', '$stateParams', '$document', '$timeout', 'MciData', 'MciModel', 'McClub', 'McFmt', 'ToastService'];
-function McInstructorController($scope, $state, $stateParams, $document, $timeout, MciData, MciModel, McClub, McFmt, ToastService) {
+McInstructorController.$inject = ['$scope', '$state', '$stateParams', '$document', '$timeout', 'MciData', 'MciModel', 'McClub', 'McFmt', 'ToastService', 'TaClock'];
+function McInstructorController($scope, $state, $stateParams, $document, $timeout, MciData, MciModel, McClub, McFmt, ToastService, TaClock) {
     var vm = this, M = MciModel;
     var TABS = ['overview', 'avail', 'off', 'teach', 'hours'];
     /* the write guard refuses emoji before sending and toasts it itself (writeGuardService.js); the page says it on the field */
@@ -773,7 +773,7 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
            "ops staff should be able to do so"): the server's can.time_off. An older server has no such key: can.diary, as before. */
         vm.canOff = vm.can.time_off !== undefined ? !!vm.can.time_off : !!vm.can.diary;
         vm.today = d.today;
-        vm.now = d.now;
+        vm.now = clubHm();
         var i = vm.i = d.instructor || {};
         i._c = M.colourOf(i);
         vm.first = M.firstOf(i) || 'They';
@@ -801,6 +801,17 @@ function McInstructorController($scope, $state, $stateParams, $document, $timeou
         buildRail();
         buildHours();
     }
+
+    /* the club's time now, 'HH:mm' (TaClock, 12 Dec 2026): today's "Teaching now" and the time-off default follow it while
+       the page is open (the tick below), never the device's clock or the read's frozen `now` */
+    function clubHm() { return TaClock.club().format('HH:mm'); }
+    TaClock.every($scope, function () {
+        if (!vm.d || !vm.i) { return; }
+        var hm = clubHm();
+        if (hm === vm.now) { return; }
+        vm.now = hm;
+        if (vm.today === TaClock.clubToday()) { buildToday(); }
+    });
 
     /* ── Overview ── */
     function buildToday() {

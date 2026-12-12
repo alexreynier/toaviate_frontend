@@ -1,36 +1,143 @@
 <!-- the fields of a document the club corrects or adds (members-be.md documents/write: poid · licence · medical · differences).
-     Scope: dv.f = the draft, dv.refs = licence types, authorities, differences, ratings, medical classes. -->
+     Scope: dv.f = the draft, dv.refs = licence types, authorities, differences, ratings, medical classes; dv.errs = what Save
+     found missing (dv.bad(key)); dv.st / row._st = the state of each typed date. Redone 12 Dec 2026 (owner: "It doesn't make it
+     clear you need an expiry, not clear if you managed to select a class … the examined on is again not clear … type the date"):
+     Required on every needed field, the message on the field, classes as ticks with their date under them, typed dates. -->
 <!-- proof of ID -->
 <div ng-if="dv.q.k === 'poid'" class="mbr-dc">
-  <div class="ta-field"><label class="ta-label" for="rev-f-title">Document</label><mc-pick ng-model="dv.f.title" list="[{v: 'Passport', t: 'Passport'}, {v: 'Driving licence', t: 'Driving licence'}, {v: 'National identity card', t: 'National identity card'}]" pick-id="rev-f-title" noun="document" icon="fa-id-card" free="Another document" wide></mc-pick></div>
-  <div class="ta-field"><span class="ta-label">Expires</span><span><ta-date-picker ng-model="dv.f.expiry_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('title')}">
+    <label class="ta-label" for="rev-f-title">Kind of document <span class="ta-req">Required</span></label>
+    <mc-pick ng-model="dv.f.title" list="[{v: 'Passport', t: 'Passport'}, {v: 'Driving licence', t: 'Driving licence'}, {v: 'National identity card', t: 'National identity card'}]" pick-id="rev-f-title" noun="document" icon="fa-id-card" free="Another document" error="dv.errs.title" wide></mc-pick>
+    <span class="ta-field__msg" ng-if="dv.errs.title">{{ dv.errs.title }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('expiry_date')}">
+    <label class="ta-label" for="rev-f-exp">Expires on <span class="ta-req">Required</span></label>
+    <ta-date-type ng-model="dv.f.expiry_date" state="dv.st.expiry_date" input-id="rev-f-exp" sr-label="Expires on" echo="true" past-note="it has run out" show-problem="dv.tried"></ta-date-type>
+    <span class="ta-field__msg" ng-if="dv.errs.expiry_date">{{ dv.errs.expiry_date }}</span>
+    <span class="ta-hint" ng-if="!dv.bad('expiry_date') && !dv.f.expiry_date">“Date of expiry” on a passport, 4b on a driving licence</span>
+  </div>
 </div>
+
 <!-- licence -->
 <div ng-if="dv.q.k === 'licence'" class="mbr-dc">
-  <div class="ta-field"><label class="ta-label" for="rev-f-lic">Licence</label><mc-pick ng-model="dv.f.licence_id" list="dv.refs.types" pick-id="rev-f-lic" noun="licence" icon="fa-id-badge" placeholder="Choose…" wide></mc-pick></div>
-  <div class="ta-field"><label class="ta-label" for="rev-f-auth">Issued by</label><mc-pick ng-model="dv.f.authority_id" list="dv.refs.auth" pick-id="rev-f-auth" noun="authority" icon="fa-landmark" placeholder="Choose…" wide></mc-pick></div>
-  <div class="ta-field"><label class="ta-label" for="rev-f-no">Number</label><input class="ta-input" id="rev-f-no" ng-model="dv.f.licence_number" maxlength="120" autocomplete="off"></div>
-  <div class="ta-field"><span class="ta-label">Issued on</span><span><ta-date-picker ng-model="dv.f.licence_issue_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
-  <div class="ta-field"><span class="ta-label">The licence expires <em>if it does</em></span><span><ta-date-picker ng-model="dv.f.licence_expiry_date" placeholder="Does not expire" format="short" block="true"></ta-date-picker></span></div>
-  <div class="ta-field" ng-repeat="r in dv.f.ratings"><span class="ta-label">{{ r.title }} valid until</span><span><ta-date-picker ng-model="r.expiry_date" placeholder="Does not expire" format="short" block="true"></ta-date-picker></span></div>
-  <div class="ta-field" ng-if="dv.mode === 'add'"><label class="ta-label" for="rev-f-rat">Add a rating</label><mc-pick ng-model="dv.newRating" list="dv.refs.ratings" pick-id="rev-f-rat" noun="rating" icon="fa-star" placeholder="Choose…" wide on-change="dv.addRating(value)"></mc-pick></div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('licence_id')}">
+    <label class="ta-label" for="rev-f-lic">Licence <span class="ta-req">Required</span></label>
+    <mc-pick ng-model="dv.f.licence_id" list="dv.refs.types" pick-id="rev-f-lic" noun="licence" icon="fa-id-badge" placeholder="Choose the licence" error="dv.errs.licence_id" wide></mc-pick>
+    <span class="ta-field__msg" ng-if="dv.errs.licence_id">{{ dv.errs.licence_id }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('authority_id')}">
+    <label class="ta-label" for="rev-f-auth">Issued by <span class="ta-req">Required</span></label>
+    <mc-pick ng-model="dv.f.authority_id" list="dv.refs.auth" pick-id="rev-f-auth" noun="country" icon="fa-landmark" placeholder="Choose the country" error="dv.errs.authority_id" wide></mc-pick>
+    <span class="ta-field__msg" ng-if="dv.errs.authority_id">{{ dv.errs.authority_id }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('licence_number')}">
+    <label class="ta-label" for="rev-f-no">Licence number <span class="ta-req">Required</span></label>
+    <input class="ta-input" id="rev-f-no" ng-model="dv.f.licence_number" maxlength="120" autocomplete="off">
+    <span class="ta-field__msg" ng-if="dv.errs.licence_number">{{ dv.errs.licence_number }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('licence_issue_date')}">
+    <label class="ta-label" for="rev-f-iss">Issued on <span class="ta-req">Required</span></label>
+    <ta-date-type ng-model="dv.f.licence_issue_date" state="dv.st.licence_issue_date" input-id="rev-f-iss" sr-label="Issued on" max="{{ dv.today }}" echo="true" show-problem="dv.tried"></ta-date-type>
+    <span class="ta-field__msg" ng-if="dv.errs.licence_issue_date">{{ dv.errs.licence_issue_date }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('licence_expiry_date')}">
+    <label class="ta-label" for="rev-f-lexp">The licence is valid until <span class="ta-req">Required</span></label>
+    <div ng-show="!dv.f.noExpiry"><ta-date-type ng-model="dv.f.licence_expiry_date" state="dv.st.licence_expiry_date" input-id="rev-f-lexp" sr-label="The licence is valid until" echo="true" past-note="it has run out" show-problem="dv.tried"></ta-date-type></div>
+    <label class="ta-check mbr-noexp"><input type="checkbox" id="rev-f-lnoexp" ng-model="dv.f.noExpiry" ng-change="dv.noExp()" no-busy-guard> It doesn’t expire</label>
+    <span class="ta-field__msg" ng-if="dv.errs.licence_expiry_date">{{ dv.errs.licence_expiry_date }}</span>
+    <span class="ta-hint" ng-if="!dv.bad('licence_expiry_date') && !dv.f.noExpiry && !dv.f.licence_expiry_date">UK licences are usually issued for life: tick “It doesn’t expire”</span>
+  </div>
+
+  <span class="ta-sec-k mbr-fsec">Ratings on the licence</span>
+  <!-- each rating: the date it is valid until, or the tick that it doesn't expire (a night rating). The test date is not
+       asked for: nothing in ToAviate reads it (one already on file is kept as it is). -->
+  <div class="mbr-sub" ng-repeat="r in dv.f.ratings">
+    <span class="mbr-sub__hd"><b class="mbr-sub__t"><i class="fas fa-medal"></i>{{ r.title }}</b>
+      <button type="button" class="ta-ib mbr-sub__x" ng-click="dv.dropRating(r)" title="Take {{ r.title }} off" aria-label="Take {{ r.title }} off" no-busy-guard><i class="fas fa-times"></i></button></span>
+    <div class="ta-field" ng-class="{'ta-field--error': dv.bad('r' + r.id)}">
+      <label class="ta-label" for="rev-f-rat-{{ r.id }}">Valid until <span class="ta-req">Required</span></label>
+      <div ng-show="!r.noExp"><ta-date-type ng-model="r.expiry_date" state="r._st" input-id="rev-f-rat-{{ r.id }}" sr-label="{{ r.title }}, valid until" echo="true" past-note="it has run out" show-problem="dv.tried"></ta-date-type></div>
+      <label class="ta-check mbr-noexp"><input type="checkbox" id="rev-f-rnoexp-{{ r.id }}" ng-model="r.noExp" ng-change="dv.ratingNoExp(r)" no-busy-guard> It doesn’t expire</label>
+      <span class="ta-field__msg" ng-if="dv.errs['r' + r.id]">{{ dv.errs['r' + r.id] }}</span>
+    </div>
+  </div>
+  <div class="ta-field">
+    <label class="ta-label" for="rev-f-rat">Add a rating <em>each one printed on the licence</em></label>
+    <mc-pick ng-model="dv.newRating" list="dv.ratingList" pick-id="rev-f-rat" noun="rating" icon="fa-medal" placeholder="Choose a rating" wide on-change="dv.addRating(value)"></mc-pick>
+    <span class="ta-hint">Each rating needs the “valid until” date printed beside it. One with no date, such as a night rating: tick “It doesn’t expire”.</span>
+  </div>
 </div>
+
 <!-- medical -->
 <div ng-if="dv.q.k === 'medical'" class="mbr-dc">
-  <div class="ta-field"><label class="ta-label" for="rev-f-mauth">Authority</label><mc-pick ng-model="dv.f.authority_id" list="dv.refs.auth" pick-id="rev-f-mauth" noun="authority" icon="fa-landmark" placeholder="Choose…" wide></mc-pick></div>
-  <div class="ta-field" ng-repeat="c in dv.f.components"><span class="ta-label">{{ c.title }} valid until</span><span><ta-date-picker ng-model="c.expiry_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
-  <div class="ta-field" ng-if="dv.mode === 'add'"><label class="ta-label" for="rev-f-cls">Add a class</label><mc-pick ng-model="dv.newComp" list="dv.refs.comps" pick-id="rev-f-cls" noun="class" icon="fa-heartbeat" placeholder="Choose…" wide on-change="dv.addComp(value)"></mc-pick></div>
-  <div class="ta-field"><label class="ta-label" for="rev-f-cert">Certificate number</label><input class="ta-input" id="rev-f-cert" ng-model="dv.f.certificate_number" maxlength="120" autocomplete="off"></div>
-  <div class="ta-field"><span class="ta-label">Examined on</span><span><ta-date-picker ng-model="dv.f.examination_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
-  <div class="ta-field"><label class="ta-label" for="rev-f-lim">Limitations</label><input class="ta-input" id="rev-f-lim" ng-model="dv.f.limitations" maxlength="120" placeholder="None" autocomplete="off"></div>
+  <div class="ta-field" id="rev-f-classes" ng-class="{'ta-field--error': dv.bad('components')}">
+    <span class="ta-label">Class of medical <span class="ta-req">Required</span></span>
+    <div class="ta-chips ta-chips--wrap mbr-ticks" role="group" aria-label="Class of medical">
+      <button type="button" class="ta-chip" ng-repeat="c in dv.refs.comps | filter:{cert: true}" ng-class="{'ta-chip--on': dv.hasComp(c.v)}" ng-click="dv.toggleComp(c.v)" aria-pressed="{{ dv.hasComp(c.v) }}" title="{{ c.s }}" no-busy-guard><i class="fas" ng-class="dv.hasComp(c.v) ? 'fa-check' : 'fa-plus'"></i>{{ c.t }}</button>
+    </div>
+    <span class="ta-field__msg" ng-if="dv.errs.components">{{ dv.errs.components }}</span>
+    <span class="ta-hint" ng-if="!dv.bad('components')">{{ (dv.f.components | filter:dv.isCert).length ? 'Tick every class printed on the certificate. Each has its own date, below.' : 'Tick the class printed on the certificate, then type the date it runs out. Most private pilots hold Class 2 or LAPL.' }}</span>
+  </div>
+  <div class="ta-field mbr-sub" ng-repeat="c in dv.f.components | filter:dv.isCert" ng-class="{'ta-field--error': dv.bad('c' + c.id)}">
+    <label class="ta-label" for="rev-f-comp-{{ c.id }}">{{ c.title }} is valid until <span class="ta-req">Required</span></label>
+    <ta-date-type ng-model="c.expiry_date" state="c._st" input-id="rev-f-comp-{{ c.id }}" sr-label="{{ c.title }} is valid until" echo="true" past-note="it has run out" show-problem="dv.tried"></ta-date-type>
+    <span class="ta-field__msg" ng-if="dv.errs['c' + c.id]">{{ dv.errs['c' + c.id] }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('authority_id')}">
+    <label class="ta-label" for="rev-f-mauth">Issued by <span class="ta-req">Required</span></label>
+    <mc-pick ng-model="dv.f.authority_id" list="dv.refs.auth" pick-id="rev-f-mauth" noun="country" icon="fa-landmark" placeholder="Choose the country" error="dv.errs.authority_id" wide></mc-pick>
+    <span class="ta-field__msg" ng-if="dv.errs.authority_id">{{ dv.errs.authority_id }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('certificate_number')}">
+    <label class="ta-label" for="rev-f-cert">Certificate number <span class="ta-req">Required</span></label>
+    <input class="ta-input" id="rev-f-cert" ng-model="dv.f.certificate_number" maxlength="120" autocomplete="off">
+    <span class="ta-field__msg" ng-if="dv.errs.certificate_number">{{ dv.errs.certificate_number }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('examination_date')}">
+    <label class="ta-label" for="rev-f-exam">Date of the examination <span class="ta-req">Required</span></label>
+    <ta-date-type ng-model="dv.f.examination_date" state="dv.st.examination_date" input-id="rev-f-exam" sr-label="Date of the examination" max="{{ dv.today }}" echo="true" show-problem="dv.tried"></ta-date-type>
+    <span class="ta-field__msg" ng-if="dv.errs.examination_date">{{ dv.errs.examination_date }}</span>
+    <span class="ta-hint" ng-if="!dv.bad('examination_date') && !dv.f.examination_date">The day the doctor examined them, printed as “Date of examination”. Not the day it runs out.</span>
+  </div>
+  <div class="ta-field">
+    <label class="ta-label" for="rev-f-lim">Limitations <em>optional</em></label>
+    <input class="ta-input" id="rev-f-lim" ng-model="dv.f.limitations" maxlength="120" placeholder="None" autocomplete="off">
+    <span class="ta-hint">Codes printed on the certificate, such as VML. Leave it empty when there are none.</span>
+  </div>
+  <div class="ta-field">
+    <span class="ta-label">ECG and audiogram <em>optional</em></span>
+    <div class="ta-chips ta-chips--wrap mbr-ticks" role="group" aria-label="ECG and audiogram">
+      <button type="button" class="ta-chip" ng-repeat="c in dv.refs.comps | filter:{cert: false}" ng-class="{'ta-chip--on': dv.hasComp(c.v)}" ng-click="dv.toggleComp(c.v)" aria-pressed="{{ dv.hasComp(c.v) }}" title="{{ c.s }}" no-busy-guard><i class="fas" ng-class="dv.hasComp(c.v) ? 'fa-check' : 'fa-plus'"></i>{{ c.t }}</button>
+    </div>
+  </div>
+  <div class="ta-field mbr-sub" ng-repeat="c in dv.f.components | filter:dv.notCert" ng-class="{'ta-field--error': dv.bad('c' + c.id)}">
+    <label class="ta-label" for="rev-f-comp-{{ c.id }}">{{ c.title }} done on <span class="ta-req">Required</span></label>
+    <ta-date-type ng-model="c.expiry_date" state="c._st" input-id="rev-f-comp-{{ c.id }}" sr-label="{{ c.title }} done on" max="{{ dv.today }}" echo="true" show-problem="dv.tried"></ta-date-type>
+    <span class="ta-field__msg" ng-if="dv.errs['c' + c.id]">{{ dv.errs['c' + c.id] }}</span>
+  </div>
 </div>
+
 <!-- differences -->
 <div ng-if="dv.q.k === 'differences'" class="mbr-dc">
-  <div class="ta-field" ng-if="dv.mode === 'add'"><label class="ta-label" for="rev-f-diff">Differences training</label><mc-pick ng-model="dv.f.differences_id" list="dv.refs.diffs" pick-id="rev-f-diff" noun="differences training" icon="fa-exchange-alt" placeholder="Choose…" wide></mc-pick></div>
-  <div class="ta-field"><span class="ta-label">Signed off on</span><span><ta-date-picker ng-model="dv.f.sign_off_date" placeholder="Pick the date" format="short" block="true"></ta-date-picker></span></div>
-  <div class="ta-field"><span class="ta-label">Conditions</span><div class="ta-chips">
-    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.day}" ng-click="dv.f.day = !dv.f.day" aria-pressed="{{ dv.f.day }}" no-busy-guard>Day</button>
-    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.night}" ng-click="dv.f.night = !dv.f.night" aria-pressed="{{ dv.f.night }}" no-busy-guard>Night</button>
-    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.vfr}" ng-click="dv.f.vfr = !dv.f.vfr" aria-pressed="{{ dv.f.vfr }}" no-busy-guard>VFR</button>
-    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.ifr}" ng-click="dv.f.ifr = !dv.f.ifr" aria-pressed="{{ dv.f.ifr }}" no-busy-guard>IFR</button></div></div>
+  <div class="ta-field" ng-if="dv.mode === 'add'" ng-class="{'ta-field--error': dv.bad('differences_id')}">
+    <label class="ta-label" for="rev-f-diff">Differences training <span class="ta-req">Required</span></label>
+    <mc-pick ng-model="dv.f.differences_id" list="dv.refs.diffs" pick-id="rev-f-diff" noun="differences training" icon="fa-exchange-alt" placeholder="Choose which one" error="dv.errs.differences_id" wide></mc-pick>
+    <span class="ta-field__msg" ng-if="dv.errs.differences_id">{{ dv.errs.differences_id }}</span>
+  </div>
+  <div class="ta-field" ng-if="dv.mode !== 'add'">
+    <span class="ta-label">Differences training</span>
+    <span class="mbr-fixed"><i class="fas fa-exchange-alt"></i>{{ dv.f.title || 'Differences training' }}</span>
+  </div>
+  <div class="ta-field" ng-class="{'ta-field--error': dv.bad('sign_off_date')}">
+    <label class="ta-label" for="rev-f-sign">Signed off on <span class="ta-req">Required</span></label>
+    <ta-date-type ng-model="dv.f.sign_off_date" state="dv.st.sign_off_date" input-id="rev-f-sign" sr-label="Signed off on" max="{{ dv.today }}" echo="true" show-problem="dv.tried"></ta-date-type>
+    <span class="ta-field__msg" ng-if="dv.errs.sign_off_date">{{ dv.errs.sign_off_date }}</span>
+    <span class="ta-hint" ng-if="!dv.bad('sign_off_date') && !dv.f.sign_off_date">The date of the instructor’s entry in the logbook</span>
+  </div>
+  <div class="ta-field"><span class="ta-label">Signed off for <em>optional</em></span><div class="ta-chips ta-chips--wrap mbr-ticks" role="group" aria-label="Signed off for">
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.day}" ng-click="dv.f.day = !dv.f.day" aria-pressed="{{ dv.f.day }}" no-busy-guard><i class="fas" ng-class="dv.f.day ? 'fa-check' : 'fa-plus'"></i>Day</button>
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.night}" ng-click="dv.f.night = !dv.f.night" aria-pressed="{{ dv.f.night }}" no-busy-guard><i class="fas" ng-class="dv.f.night ? 'fa-check' : 'fa-plus'"></i>Night</button>
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.vfr}" ng-click="dv.f.vfr = !dv.f.vfr" aria-pressed="{{ dv.f.vfr }}" no-busy-guard><i class="fas" ng-class="dv.f.vfr ? 'fa-check' : 'fa-plus'"></i>VFR</button>
+    <button type="button" class="ta-chip" ng-class="{'ta-chip--on': dv.f.ifr}" ng-click="dv.f.ifr = !dv.f.ifr" aria-pressed="{{ dv.f.ifr }}" no-busy-guard><i class="fas" ng-class="dv.f.ifr ? 'fa-check' : 'fa-plus'"></i>IFR</button></div>
+    <span class="ta-hint">Tick what the sign-off covers, when it says</span></div>
 </div>

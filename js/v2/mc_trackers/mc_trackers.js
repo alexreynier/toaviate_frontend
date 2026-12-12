@@ -149,8 +149,8 @@ function McTrkModel(McFmt) {
 
 /* ═════════════ the page ═════════════ */
 app.controller('McTrackersController', McTrackersController);
-McTrackersController.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$timeout', '$interval', '$window', 'McTrkData', 'McTrkModel', 'McClub', 'McRoles', 'McFleet', 'McFmt', 'ToastService'];
-function McTrackersController($scope, $rootScope, $state, $stateParams, $timeout, $interval, $window, McTrkData, McTrkModel, McClub, McRoles, McFleet, McFmt, ToastService) {
+McTrackersController.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$timeout', '$interval', '$window', 'McTrkData', 'McTrkModel', 'McClub', 'McRoles', 'McFleet', 'McFmt', 'ToastService', 'TaClock'];
+function McTrackersController($scope, $rootScope, $state, $stateParams, $timeout, $interval, $window, McTrkData, McTrkModel, McClub, McRoles, McFleet, McFmt, ToastService, TaClock) {
     var vm = this, M = McTrkModel;
     var me = ($rootScope.globals && $rootScope.globals.currentUser) || {};
     var staffViewer = !!($rootScope.isToAviateStaff && $rootScope.isToAviateStaff());
@@ -481,8 +481,9 @@ function McTrackersController($scope, $rootScope, $state, $stateParams, $timeout
 
     /* ═════ ToAviate staff: fit, move, take out (a dry run first; the server's plan) ═════ */
     vm.openMove = function (tid, mode, planeId) {
-        var t = tid ? vm.byId[tid] : null;
-        vm.mv = { pick: !t, tid: t ? String(t.id) : '', mode: mode || (t && t.plane_id ? 'move' : 'fit'), target: planeId ? String(planeId) : '', whenK: 'now', day: McFmt.ymd(vm.now),
+        // the dialog's day ("At, club time") is the club's today when it opens (TaClock, 12 Dec 2026), not the day the page was read
+        var t = tid ? vm.byId[tid] : null, today = TaClock.clubToday();
+        vm.mv = { pick: !t, tid: t ? String(t.id) : '', mode: mode || (t && t.plane_id ? 'move' : 'fit'), target: planeId ? String(planeId) : '', whenK: 'now', day: today,
             time: '', note: '', err: null, errMsg: '', stage: 'form', plan: null, planning: false };
         if (t && !t.plane_id) {
             var first = (t.flights || []).filter(function (f) { return f.state === 'float'; }).slice(-1)[0];
@@ -490,7 +491,7 @@ function McTrackersController($scope, $rootScope, $state, $stateParams, $timeout
             var bare = (vm.data.fleet || []).filter(function (p) { return !p.tracker_id; });
             if (!vm.mv.target && bare.length === 1) { vm.mv.target = String(bare[0].plane_id); }
         }
-        vm.dayOpts = { allowPast: true, max: McFmt.ymd(vm.now) };
+        vm.dayOpts = { allowPast: true, max: today };
         mvRefresh();
         // a preset day / time (the first flight with no aircraft, 08:00) that is earlier than allowed starts at the earliest instead
         if (vm.mv.whenK === 'earlier' && vm.mv.min && mvAt() && mvAt() + ':00' < vm.mv.min.min) { vm.mv.day = vm.mv.min.day; vm.mv.time = vm.mv.min.time; mvRefresh(); }

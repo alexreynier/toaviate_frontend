@@ -57,6 +57,7 @@ function McFleetV2Data($http, $q, $rootScope) {
     }
     function get(u) { return $http.get(u).then(ok, err); }
     function post(u, b) { return $http.post(u, b || {}).then(ok, err); }
+    function utcBody(b) { return angular.extend({}, b || {}, { utc: true }); }
     function put(u, b) { return $http.put(u, b || {}).then(ok, err); }
     function del(u, b) { return $http({ method: 'DELETE', url: u, data: b, headers: { 'Content-Type': 'application/json' } }).then(ok, err); }
     function qs(o) {
@@ -99,10 +100,13 @@ function McFleetV2Data($http, $q, $rootScope) {
         rebuild: function (c, id) { return post(base(c) + 'planes/' + id + '/rebuild_logbooks', {}); },
         placeholders: function (c, id) { return post(base(c) + 'planes/' + id + '/rebuild_placeholders', {}); },
         fixUncombined: function (c) { return post(base(c) + 'fix_uncombined', {}); },
-        /* today's endpoints (fleet-be.md "v1 endpoints the v2 screens keep using") */
-        maintenance: function (id, body) { return post(A + 'planes/' + id + '/maintenance', body); },
+        /* today's endpoints (fleet-be.md "v1 endpoints the v2 screens keep using"). The moments these pages type are UTC and they
+           say so with `utc: true` (12 Dec 2026, am revision 1): the server stores and stamps them as UTC. It is the ONLY signal on
+           the hours corrections POST and the release certificate without a check (the classic pages send the same shape); it is
+           harmless on the others, which the server also recognises by themselves */
+        maintenance: function (id, body) { return post(A + 'planes/' + id + '/maintenance', utcBody(body)); },
         events: function (id) { return get(A + 'planes/' + id + '/maintenance_events'); },
-        updateEvent: function (eventId, body) { return put(A + 'maintenance_events/' + eventId, body); },
+        updateEvent: function (eventId, body) { return put(A + 'maintenance_events/' + eventId, utcBody(body)); },
         workpacks: function (planeId) { return get(A + 'maintenance_workpacks/plane/' + planeId); },
         workpack: function (id) { return get(A + 'maintenance_workpacks/' + id); },
         createWorkpack: function (body) { return post(A + 'maintenance_workpacks', body); },
@@ -111,7 +115,7 @@ function McFleetV2Data($http, $q, $rootScope) {
         linkMaintenance: function (wpId, checkId) { return put(A + 'maintenance_workpacks/link_maintenance/' + wpId, { maintenance_check_id: checkId }); },
         reportDefect: function (body) { return post(A + 'plane_tech_log_sheets', body); },
         setDefectStatus: function (id, status) { return put(A + 'plane_tech_log_sheets/' + id, { status: status }); },
-        crs: function (body) { return post(A + 'plane_crs', body); },
+        crs: function (body) { return post(A + 'plane_crs', utcBody(body)); },
         organise: function (order) { return post(A + 'planes/organise', { order: order }); },
         toggleHidden: function (planeId, clubId, hidden) { return post(A + 'planes/' + planeId + '/toggle_hidden_from_booking', { club_id: clubId, hidden_from_booking: hidden ? 1 : 0 }); },
         orgSave: function (planeId, clubId, orgId) { return post(A + 'plane_maintenance_org', { plane_id: planeId, club_id: clubId, maintenance_org_id: orgId }); },
@@ -121,10 +125,10 @@ function McFleetV2Data($http, $q, $rootScope) {
         docRename: function (id, title) { return put(A + 'plane_documents/' + id, { title: title }); },
         docDelete: function (id) { return del(A + 'plane_documents/' + id); },
         corrections: function (planeId) { return get(A + 'logbook_hours_corrections/' + planeId); },
-        correct: function (kind, body) { return post(A + 'logbook_hours_corrections/' + kind, body); },
+        correct: function (kind, body) { return post(A + 'logbook_hours_corrections/' + kind, utcBody(body)); },
         /* move a correction to its real date and time (owner's answer to E12, 22 Nov 2026); the preview is a GET, nothing written */
         movePreview: function (id, to) { return get(A + 'logbook_hours_corrections/move_preview/' + id + qs({ to: to })); },
-        moveCorrection: function (id, body) { return put(A + 'logbook_hours_corrections/' + id, body); },
+        moveCorrection: function (id, body) { return put(A + 'logbook_hours_corrections/' + id, utcBody(body)); },
         availableLogbooks: function (planeId) { return get(A + 'maintenance_check_logbook_links/available_logbooks/' + planeId); },
         bulkLink: function (checkId, logbooks) { return put(A + 'maintenance_check_logbook_links/bulk_link/' + checkId, { logbooks: logbooks }); },
         /* a file to the app's temp store (upload_documents.php, as the classic forms do) → {temp_path, extension, save_name, name} */
@@ -320,8 +324,10 @@ function FltCore(McFmt, McFleet) {
         add('noise', 'Noise certificate', 'fa-volume-down', nz, { expiry: false, route: 'plane_noise_certificate',
             noExp: nz ? 'Doesn’t expire' + (nz.date_issued ? ' · issued ' + McFmt.date(nz.date_issued) : '') + (num(nz.noise_level) ? ' · ' + nz.noise_level + ' dB' : '') : null });
         var crs = src.crs && src.crs.certificate ? src.crs : null;
+        function crsTime(c) { var t = String(c.release_time_utc || c.release_time || ''); return t && !/^00:00(:00)?$/.test(t) ? t.slice(0, 5) : ''; }
         add('crs', 'Certificate of release to service (CRS)', 'fa-file-signature', crs, { expiry: false, route: 'plane_crs',
-            noExp: crs ? 'Released ' + McFmt.date(crs.release_date) + (crs.release_time ? ' at ' + String(crs.release_time).slice(0, 5) : '') : null });
+            // the release in UTC (release_date_utc / release_time_utc: read through the certificate's own clock, 12 Dec 2026)
+            noExp: crs ? 'Released ' + McFmt.date(crs.release_date_utc || crs.release_date) + (crsTime(crs) ? ' at ' + crsTime(crs) + ' UTC' : '') : null });
         return out;
     }
     function docPill(d) {

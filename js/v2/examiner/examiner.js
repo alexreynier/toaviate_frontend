@@ -136,8 +136,8 @@ function ExmV2Data($http, InsCore, McCrsSkillTests) {
 // PAGE 2 — the sign-in (/examiner): an e-mailed 6-digit code, or the e-mail's "Sign me in" link, never a password
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('ExmSignInController', ExmSignInController);
-ExmSignInController.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$timeout', '$location', 'ExmV2Data', 'AuthenticationService', 'ToastService', 'WebauthnService'];
-function ExmSignInController($scope, $rootScope, $state, $stateParams, $timeout, $location, ExmV2Data, AuthenticationService, ToastService, WebauthnService) {
+ExmSignInController.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$timeout', '$location', 'ExmV2Data', 'AuthenticationService', 'ToastService', 'WebauthnService', 'TaClock'];
+function ExmSignInController($scope, $rootScope, $state, $stateParams, $timeout, $location, ExmV2Data, AuthenticationService, ToastService, WebauthnService, TaClock) {
     var vm = this, D = ExmV2Data, REQ = 'toaviate_exm_request', TOK = 'toaviate_exm_t', PK = 'toaviate_exm_passkey', REQ_MS = 600000;
     var sentAt = 0, left = false;
     vm.year = new Date().getFullYear();
@@ -322,11 +322,12 @@ function ExmSignInController($scope, $rootScope, $state, $stateParams, $timeout,
             finish(r, !!r.stay);
         });
     }
-    /* "yesterday at 18:03" · "today at 09:12" · "Thu 5 Nov at 18:03" (the server sends UTC; shown in the browser's own time) */
+    /* "yesterday at 18:03" · "today at 09:12" · "Thu 5 Nov at 18:03" (the server sends UTC; shown on the club's clock, TaClock,
+       12 Dec 2026: it was the browser's own zone) */
     function whenWords(utc) {
-        var d = new Date(String(utc).replace(' ', 'T') + 'Z');
-        if (isNaN(d.getTime())) { return ''; }
-        var local = D.C.ymd(d) + ' ' + D.C.p2(d.getHours()) + ':' + D.C.p2(d.getMinutes()), w = D.C.dayWord(local);
+        var local = TaClock.clubOf(utc).slice(0, 16);
+        if (!local) { return ''; }
+        var w = D.C.dayWord(local);
         return (w ? w.toLowerCase() : 'on ' + D.day(local)) + ' at ' + local.slice(11, 16);
     }
     vm.deadSend = function () {
@@ -561,9 +562,9 @@ function exmZone(z, DesignService) {
 // ═══════════════════════════════════════════════════════════════════════
 app.controller('ExmTestController', ExmTestController);
 ExmTestController.$inject = ['$scope', '$rootScope', '$state', '$stateParams', '$timeout', '$q', '$window', 'ExmV2Data', 'CffV2Data', 'TrnV2Data', 'StuV2Data',
-    'DesignService', 'ToastService', 'TaDocFull', 'PrsWords'];
+    'DesignService', 'ToastService', 'TaDocFull', 'PrsWords', 'TaClock'];
 function ExmTestController($scope, $rootScope, $state, $stateParams, $timeout, $q, $window, ExmV2Data, CffV2Data, TrnV2Data, StuV2Data,
-    DesignService, ToastService, TaDocFull, PrsWords) {
+    DesignService, ToastService, TaDocFull, PrsWords, TaClock) {
     var vm = this, D = ExmV2Data, C = D.C, F = CffV2Data, T = TrnV2Data, id = +$stateParams.id || 0, left = false, urls = [], itemTimer = null, itemsQ = {};
     var GRADE_HELP = { good: 'meets the standard', warn: 'practise it again', bad: 'teach it again', muted: 'not covered on that flight', info: 'graded' };
     vm.page = ($state.current.data && $state.current.data.exmPage) || 'test';
@@ -578,6 +579,15 @@ function ExmTestController($scope, $rootScope, $state, $stateParams, $timeout, $
     $scope.$on('$destroy', function () { left = true; urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* gone */ } }); if (itemTimer) { $timeout.cancel(itemTimer); } });
 
     load();
+    // "Starts · In 25 min" / "Now" / "not booked in yet" move on with the page open (the club's clock, TaClock, 12 Dec 2026)
+    TaClock.every($scope, function () {
+        if (left || vm.st !== 'ready' || !vm.t) { return; }
+        var today = C.today(), now = C.now();
+        if (now === vm.now && today === vm.today) { return; }
+        vm.now = now;
+        if (today !== vm.today) { vm.today = today; D.W.today = today; }
+        hero();
+    });
     function load(quiet) {
         if (!id) { vm.st = 'notfound'; return $q.when(); }
         if (!quiet) { vm.st = 'loading'; }
@@ -600,7 +610,8 @@ function ExmTestController($scope, $rootScope, $state, $stateParams, $timeout, $
     /* ── who is looking, and the facts every page uses ── */
     function build(r) {
         vm.d = r; var t = r.test || {}, v = r.viewer || {};
-        vm.t = t; vm.K = t.kind || {}; vm.today = r.today || C.today(); vm.now = r.now || C.now();
+        // today and now on the club's clock (TaClock, 12 Dec 2026), moving while the page is open (the tick below)
+        vm.t = t; vm.K = t.kind || {}; vm.today = C.today(); vm.now = C.now();
         D.W.today = vm.today;
         var role = v.role || '';
         vm.V = { role: role, as: v.as || null, ex: role === 'examiner', visiting: (v.examiner_kind || (t.examiner && t.examiner.kind)) === 'visiting',
@@ -645,8 +656,9 @@ function ExmTestController($scope, $rootScope, $state, $stateParams, $timeout, $
         // a visiting examiner is pinned to their skill tests (app.js): no button may lead to another page (review finding 4)
         vm.pinned = !!($rootScope.globals && $rootScope.globals.currentUser && ($rootScope.globals.currentUser.access || {}).examiner_only);
         if (vm.pinned) { exmDeviceMark(C.myId()); }
-        vm.savedAt = t.recorded && t.recorded.at ? C.fTime(t.recorded.at) : '';
-        vm.savedOn = t.recorded && t.recorded.at ? C.fDay(t.recorded.at) : '';
+        // recorded.at is a UTC stamp: shown on the club's clock (TaClock.clubOf, 12 Dec 2026)
+        vm.savedAt = t.recorded && t.recorded.at ? C.fTime(TaClock.clubOf(t.recorded.at) || t.recorded.at) : '';
+        vm.savedOn = t.recorded && t.recorded.at ? C.fDay(TaClock.clubOf(t.recorded.at) || t.recorded.at) : '';
         vm.formSigned = !!(t.form && t.form.status && t.form.status !== 'draft' && t.form.status !== 'cancelled');
         earlierCard(); hero(); nowCard();
         if (vm.page === 'test') { acCard(); checksCard(); docsCard(); recCard(); accessCard(); }
@@ -897,12 +909,15 @@ function ExmTestController($scope, $rootScope, $state, $stateParams, $timeout, $
             line: vm.carry && vm.carry.same ? 'The same examiner does the retest, so the partial pass carries over.' : 'Usually the same examiner does the retest, so the partial pass simply carries over. Another examiner, as here, sees the first examiner’s ' + ((f && f.code) || 'SRG2129') + ' as it was signed.' };
     }
 
+    /* when the examiner last opened the record (last_at is a UTC stamp, read here on the club's clock): "today at 09:12" */
+    function openedWhen(at) { return String(at).slice(0, 10) === vm.today ? 'today at ' + C.fTime(at) : C.fDay(at) + ' at ' + C.fTime(at); }
+
     /* ── the student's record for this test ── */
     function recCard() {
         var t = vm.t, V = vm.V, rc = vm.d.record || null, sf = vm.sf;
         if (V.student) {
             var o = vm.d.opened || {};
-            vm.rec = { mode: 'student', visiting: vm.V.visiting, opened: o.last_at ? vm.exf + ' opened your record ' + (String(o.last_at).slice(0, 10) === vm.today ? 'today at ' + C.fTime(o.last_at) : C.fDay(o.last_at) + ' at ' + C.fTime(o.last_at)) + '.' : 'Not opened yet. You see each time it is.',
+            vm.rec = { mode: 'student', visiting: vm.V.visiting, opened: o.last_at ? vm.exf + ' opened your record ' + openedWhen(TaClock.clubOf(o.last_at) || o.last_at) + '.' : 'Not opened yet. You see each time it is.',
                 win: vm.V.visiting && t.window ? 'From ' + C.fDay(t.window.opens_on) + ', when the club put ' + vm.exf + ' on your test, ' + untilWords() + '.' : '' };
             return;
         }

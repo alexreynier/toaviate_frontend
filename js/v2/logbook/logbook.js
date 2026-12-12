@@ -418,9 +418,9 @@ function LogbookV2Data($http, $location) {
 app.controller('LogbookV2Controller', LogbookV2Controller);
 
 LogbookV2Controller.$inject = ['PersonalLogbookService', 'LogbookEndorsementsService', 'InstructorService', 'ToastService', 'TaComboMatch', 'LgbFmt', 'LogbookV2Data', 'DesignService',
-    '$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$q', '$window', '$document'];
+    '$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$q', '$window', '$document', 'TaClock'];
 function LogbookV2Controller(PersonalLogbookService, LogbookEndorsementsService, InstructorService, ToastService, TaComboMatch, LgbFmt, LogbookV2Data, DesignService,
-    $rootScope, $scope, $state, $stateParams, $timeout, $q, $window, $document) {
+    $rootScope, $scope, $state, $stateParams, $timeout, $q, $window, $document, TaClock) {
     var vm = this, F = LgbFmt, M = TaComboMatch;
 
     vm.Fmt = F;
@@ -433,7 +433,9 @@ function LogbookV2Controller(PersonalLogbookService, LogbookEndorsementsService,
         var ini = f ? f.charAt(0).toUpperCase() + '.' : '';
         return { ini: l ? ini : '', strong: l || f || 'Self', short: l ? (ini ? ini + ' ' : '') + l : (f || 'Self') };
     })();
-    vm.T = F.today();
+    // a logbook's days are the flights' UTC days (their times are UTC): "today" here is the UTC day, from the server's moment
+    // (TaClock, 12 Dec 2026), never the device's own (a new flight's default date, the pickers' latest day, the date scopes)
+    vm.T = TaClock.utcToday();
     vm.tab = vm.screen === 'list' ? 'logbook' : vm.screen === 'stats' ? 'stats' : (vm.screen === 'import' || vm.screen === 'skydemon') ? 'import' : 'entry';
     vm.loading = false;
     vm.loadError = false;
@@ -584,6 +586,13 @@ function LogbookV2Controller(PersonalLogbookService, LogbookEndorsementsService,
         NUM.forEach(function (f) { e[f] = num(e[f]); });
         e.day_landings = Math.round(e.day_landings); e.night_landings = Math.round(e.night_landings);
         e.flight_date = String(e.flight_date || '').slice(0, 10);
+        // a club line's times in UTC (12 Dec 2026, the two clocks): departure_time_utc / arrival_time_utc are the same times read
+        // through the sheet's clock (a hand book-in was kept in club time); times_how 'kept' = a workbook row in summer whose clock
+        // is not known, shown as recorded. An older backend sends neither: the line is shown as it is kept
+        if (e.kind === 'club' && e.departure_time_utc !== undefined) {
+            e.departure_time = e.departure_time_utc || e.departure_time; e.arrival_time = e.arrival_time_utc || e.arrival_time;
+        }
+        e._asRec = e.times_how === 'kept';
         e._k = e.kind + '-' + e.ref_id;
         e._src = e.kind === 'club' ? 'club' : (e.track_source === 'SD' || e.source === 'SkyDemon') ? 'sd' : 'manual';
         e._srcInfo = srcInfo(e);

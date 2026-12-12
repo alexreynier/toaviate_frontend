@@ -15,11 +15,15 @@
  * Dates are strings 'YYYY-MM-DD' (local time) at every API boundary — no Date
  * objects leak in or out. No dependencies. ES5 only (babel + uglify downstream).
  * CSS: libs/css/toaviate-datepicker.css
+ *
+ * 1.0.1 (2026-12-12): `today` may be a function returning 'YYYY-MM-DD', asked each time the picker draws. The app passes
+ * the CLUB's day (TaClock.clubToday(), the server's clock): the device's own date is another day for anyone abroad near
+ * midnight, and decides allowPast / dimPast / the today ring / the Today and Tomorrow shortcuts.
  */
 (function (window, document) {
     'use strict';
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';
 
     // ─────────────────────────────────────────────────────────────────────
     // Defaults (every string the picker renders is in `locale`, escapable)
@@ -57,7 +61,7 @@
         min: null,            // 'YYYY-MM-DD' inclusive
         max: null,            // 'YYYY-MM-DD' inclusive
         dayOff: null,         // function (dateStr) -> true greys that day out (can't be picked), like a day past max (22 Nov 2026)
-        today: null,          // 'YYYY-MM-DD' override (tests / fixed-clock harnesses)
+        today: null,          // 'YYYY-MM-DD', or a function returning one (the club's day); null = the device's date
         locale: null,         // partial override of DEFAULT_LOCALE
         getBusy: null,        // function (dateStr) -> 0..3, synchronous (call refresh() when data arrives)
         onPick: null,         // function (dateStr, done)
@@ -134,7 +138,11 @@
         return wd + ' ' + d.getDate() + ' ' + loc.monthsShort[d.getMonth()] + ' ' + d.getFullYear();
     }
 
-    function todayDate(o) { var t = o.today ? parse(o.today) : null; if (!t) { var n = new Date(); t = D(n.getFullYear(), n.getMonth(), n.getDate()); } return t; }
+    function todayDate(o) {
+        var v = typeof o.today === 'function' ? o.today() : o.today, t = v ? parse(v) : null;
+        if (!t) { var n = new Date(); t = D(n.getFullYear(), n.getMonth(), n.getDate()); }
+        return t;
+    }
 
     function matches(el, sel) {
         var fn = el.matches || el.msMatchesSelector || el.webkitMatchesSelector;

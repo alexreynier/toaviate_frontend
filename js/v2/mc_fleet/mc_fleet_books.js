@@ -19,6 +19,7 @@ function McFleetLogbookController($scope, $state, $stateParams, $q, $timeout, $u
     vm.q = $stateParams.q || '';
     vm.day = $stateParams.day || null;
     vm.loading = true; vm.logs = []; vm.days = []; vm.can = {}; vm.pastOpts = { max: McFmt.today() };
+    vm.pastUtcOpts = { max: TaUtc.now().day };   // a correction's date goes with its UTC time (12 Dec 2026)
     vm.tabs = [['airframe', 'fa-plane', 'Airframe'], ['engine', 'fa-cog', 'Engine'], ['propeller', 'fa-fan', 'Propeller'], ['journey', 'fa-route', 'Journey log']];
 
     function load() {
@@ -140,7 +141,10 @@ function McFleetLogbookController($scope, $state, $stateParams, $q, $timeout, $u
     }
     /* one correction as the list draws it; a date later than now is flagged so it can be moved (owner's answer to E12, 22 Nov 2026) */
     function corrView(c) {
-        c._future = !!(vm.cxLatest && c.correction_datetime && String(c.correction_datetime) > vm.cxLatest);
+        // its moment in UTC (correction_datetime_utc: read through its own clock, 12 Dec 2026; a classic correction was typed in club
+        // time) and the server's own "later than now" (it compared club digits with the UTC moment before); an older backend: as before
+        c._at = c.correction_datetime_utc || c.correction_datetime;
+        c._future = c.later_than_now !== undefined ? !!c.later_than_now : !!(vm.cxLatest && c.correction_datetime && String(c.correction_datetime) > vm.cxLatest);
         c._changes = (c.changes || []).map(function (x) {
             return { from: whenOf(x.from), to: whenOf(x.to), by: x.by || '', on: McFmt.date(x.at), reason: x.reason || '', only: x.mode === 'record_only' };
         });
@@ -192,12 +196,12 @@ function McFleetLogbookController($scope, $state, $stateParams, $q, $timeout, $u
        GET …/move_preview/{id}?to= draws "what this changes" (nothing written); PUT …/{id} {correction_datetime, reason} moves it.
        The latest correction of a logbook is re-anchored (its hours hold at the new moment); an earlier one changes its record only. */
     vm.moveOpen = function (c) {
-        var at = String(c.correction_datetime || ''), day = at.slice(0, 10);
+        var at = String(c._at || c.correction_datetime || ''), day = at.slice(0, 10);
         vm.mv = { c: c, date: day && day <= utcToday() ? day : '', time: at.slice(11, 16), why: '', err: false, whenErr: null, whyErr: null, prev: null, prevErr: null, rows: null, only: false, busy: false };
         vm.dlg = 'move';
     };
     var mvT = null;
-    function sameAsNow(m) { return (m.date + ' ' + m.time) === String(m.c.correction_datetime || '').slice(0, 16); }
+    function sameAsNow(m) { return (m.date + ' ' + m.time) === String(m.c._at || m.c.correction_datetime || '').slice(0, 16); }
     $scope.$watchGroup(['vm.mv.date', 'vm.mv.time'], function () {
         var m = vm.mv; if (!m || vm.dlg !== 'move') { return; }
         m.whenErr = null; m.rows = null; m.prev = null;

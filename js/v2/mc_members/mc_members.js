@@ -113,6 +113,8 @@ function McMbrData($http) {
         docCheck: function (club, m, body) { return post(club, '/documents/' + id(m) + '/check', body); },
         docQuery: function (club, m, body) { return post(club, '/documents/' + id(m) + '/query', body); },
         docWrite: function (club, m, body) { return post(club, '/documents/' + id(m) + '/write', body); },
+        /* the scans just uploaded for a document being added ({images: [{temp_path}]}), to show beside its form */
+        docStaged: function (club, m, body) { return post(club, '/documents/' + id(m) + '/staged', body); },
         aircraft: function (club, m) { return get(club, '/aircraft/' + id(m)); },
         saveAircraft: function (club, m, planes) { return put(club, '/aircraft/' + id(m), { planes: planes }); },
         money: function (club, m, filter) { return get(club, '/money/' + id(m), { filter: filter, limit: 20 }); },

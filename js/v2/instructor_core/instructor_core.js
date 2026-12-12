@@ -20,8 +20,8 @@
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 app.factory('InsCore', InsCore);
-InsCore.$inject = ['$http', '$location', '$rootScope'];
-function InsCore($http, $location, $rootScope) {
+InsCore.$inject = ['$http', '$location', '$rootScope', 'TaClock'];
+function InsCore($http, $location, $rootScope, TaClock) {
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -53,8 +53,9 @@ function InsCore($http, $location, $rootScope) {
     }
     function ymd(d) { d = pd(d); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
     function stamp(d) { d = pd(d); return ymd(d) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
-    function now() { return stamp(new Date()); }
-    function today() { return ymd(new Date()); }
+    /* now and today on the CLUB's clock (TaClock, 12 Dec 2026): a booking's times are the club's, never the device's */
+    function now() { return TaClock.clubNowString().slice(0, 16); }
+    function today() { return TaClock.clubToday(); }
     function addDays(str, n) { var d = pd(str); d.setDate(d.getDate() + n); return ymd(d); }
     function daysBetween(a, b) { return Math.round((pd(ymd(b)) - pd(ymd(a))) / 86400000); }
     function minutesBetween(a, b) { return Math.round((pd(b) - pd(a)) / 60000); }

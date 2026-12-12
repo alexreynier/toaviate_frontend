@@ -116,7 +116,7 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
         if (k === 'medical') {
             rows.push(['Authority', f.authority || '—', 'authority_id']);
             (doc.components || []).forEach(function (c) { rows.push([(c.title || 'Medical') + ' valid until', nice(c.expiry_date) || '—', 'component:' + c.component_id]); });
-            rows.push(['Certificate number', f.certificate_number || '—', 'certificate_number'], ['Examined on', nice(f.examination_date) || '—', 'examination_date'], ['Limitations', f.limitations || 'None', 'limitations']);
+            rows.push(['Certificate number', f.certificate_number || '—', 'certificate_number'], ['Date of the examination', nice(f.examination_date) || '—', 'examination_date'], ['Limitations', f.limitations || 'None', 'limitations']);
         }
         if (k === 'differences') {
             var cond = [+f.day ? 'Day' : '', +f.night ? 'Night' : '', +f.vfr ? 'VFR' : '', +f.ifr ? 'IFR' : ''].filter(Boolean).join(', ');
@@ -145,11 +145,12 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
     $scope.$watch(function () { return vm.ok + '|' + (vm.left || []).length; }, function () { if (dv.qh) { then(); } });
 
     dv.open = function (k) {
+        if (dv.form()) { dv.cancel(); }           // a form left half-way: its staged files go with it
         dv.cur = k; dv.mode = null; dv.all = false; vm.confirm = null;
         stage();
         if (vm.phone) { dv.sheet = true; }
     };
-    dv.closeSheet = function () { if (dv.busy) { return; } dv.sheet = false; dv.mode = null; };
+    dv.closeSheet = function () { if (dv.busy) { return; } if (dv.form()) { dv.cancel(); } dv.sheet = false; dv.mode = null; };
 
     /* ── the scans (encrypted): fetched decrypted for this page, the password asked again when the API wants it ── */
     function key(k, doc) { return k + ':' + (doc && doc.id); }
@@ -184,7 +185,10 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
                     : (d && typeof d.message === 'string' && d.message) || 'The scans could not be opened just now.' };
         });
     }
-    dv.im = function () { return dv.q && dv.doc ? dv.imgs[key(dv.q.k, dv.doc)] : null; };
+    dv.im = function () {
+        if (dv.mode === 'add') { return { st: 'ok', list: dv.addImgs || [] }; }      // a document being added: the scans just uploaded
+        return dv.q && dv.doc ? dv.imgs[key(dv.q.k, dv.doc)] : null;
+    };
     /* the decision (It matches · Something's different · Undo) is offered only once the scans are on the screen */
     dv.seen = function () { var im = dv.im(); return !!(im && im.st === 'ok'); };
     dv.retry = function () { if (dv.q && dv.doc) { loadImgs(dv.q.k, dv.doc, true); } };
@@ -209,7 +213,7 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
         full = TaDocFull.open({
             index: dv.page, actions: false,
             count: function () { var x = dv.im(); return x && x.list ? x.list.length : 0; },
-            at: function (n) { var x = dv.im(), it = x && x.list ? x.list[n] : null; return { url: it ? it.url : null, kind: 'image', title: q.name + ' · ' + vm.m._name, sub: dv.line || '' }; },
+            at: function (n) { var x = dv.im(), it = x && x.list ? x.list[n] : null; return { url: it ? it.url : null, kind: 'image', title: q.name + ' · ' + vm.m._name, sub: dv.mode === 'add' ? 'Not saved yet' : (dv.line || '') }; },
             onIndex: function (n) { dv.page = n; },
             onClose: function () { full = null; }
         });
@@ -252,72 +256,211 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
     };
     function refresh() { return vm.reloadDocs().then(function () { vm.afterDocs(); }); }
 
-    /* ── Correct the details · Add a document: the draft and its fields ── */
+    /* ── Correct the details · Add a document: the draft, its fields and what they must say ──
+       Redone on 12 Dec 2026 (owner: "It doesn't make it clear you need an expiry, not clear if you managed to select a class
+       for the medical, and the examined on is again not clear. Also - it doesn't show you the image / pdf / file on the left
+       hand side so that you are able to read these details … it would be nice if you could type the date"):
+       every needed field says Required and Save marks what is missing on the field itself (dv.errs); a medical's classes are
+       ticks with their date under them; the dates are typed (<ta-date-type>, its state in dv.st / row._st); and the scans the
+       admin uploads are drawn beside the form (dv.addImgs, read back by documents/…/staged). */
+    dv.today = (function () { var n = new Date(); function p(x) { return (x < 10 ? '0' : '') + x; } return n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate()); })();
+    dv.st = {}; dv.errs = {}; dv.tried = false;
+    var refsP = null;
     function refs() {
-        if (!dv.refs) {
+        if (!refsP) {
             dv.refs = { loading: true };
-            $q.all([LicenceService.GetLicenceTypes(), LicenceService.GetAuthority(), DifferencesService.GetDifferences(), LicenceService.GetRatings(), MedicalService.GetComponents()]).then(function (r) {
+            refsP = $q.all([LicenceService.GetLicenceTypes(), LicenceService.GetAuthority(), DifferencesService.GetDifferences(), LicenceService.GetRatings(), MedicalService.GetComponents()]).then(function (r) {
                 function arr(x) { return angular.isArray(x) ? x : (x && angular.isArray(x.items) ? x.items : []); }
                 dv.refs = {
                     types: arr(r[0]).map(function (t) { return { v: +t.id, t: t.abbreviation || t.title, s: t.abbreviation ? t.title : '' }; }),
                     auth: arr(r[1]).map(function (a) { return { v: +a.id, t: a.country || a.title || a.abbreviation, s: a.abbreviation || '' }; }),
                     diffs: arr(r[2]).map(function (x) { return { v: +x.id, t: x.title }; }),
                     ratings: arr(r[3]).map(function (x) { return { v: +x.id, t: x.abbreviation || x.title, s: x.abbreviation ? x.title : '' }; }),
-                    comps: arr(r[4]).map(function (x) { return { v: +x.id, t: x.title }; })
+                    /* cert: a class of medical (it runs out); the others are dates done (the last ECG, the last audiogram) */
+                    comps: arr(r[4]).map(function (x) { return { v: +x.id, t: x.title, s: x.description || '', cert: x.is_certificate === undefined || +x.is_certificate === 1 }; })
                 };
             });
         }
+        return refsP.then(lists);
+    }
+    function compRef(id) { return ((dv.refs && dv.refs.comps) || []).filter(function (x) { return x.v === +id; })[0] || null; }
+    dv.isCert = function (c) { var r = compRef(c.id); return !r || r.cert; };
+    dv.notCert = function (c) { return !dv.isCert(c); };
+    /* the rating picker's list: what is already on the licence is grey and says so */
+    function lists() {
+        if (!dv.refs || dv.refs.loading || !dv.f || !dv.f.ratings) { return; }
+        var has = {};
+        dv.f.ratings.forEach(function (r) { has[r.id] = true; });
+        dv.ratingList = (dv.refs.ratings || []).map(function (r) { return has[r.v] ? { v: r.v, t: r.t, s: r.s, off: 'Already on the licence' } : r; });
     }
     function draftOf(k, doc) {
         var f = (doc && doc.fields) || {};
         if (k === 'poid') { return { title: f.title || 'Passport', expiry_date: ymdOk(f.expiry_date) }; }
         if (k === 'licence') {
+            /* noExpiry (the licence) and noExp (each rating): "It doesn't expire", said on purpose with a tick (an empty date
+               is never read as that in the form). On file, a licence or a rating with no date is one that does not expire
+               (12 Dec 2026: the server sends no_expiry with each rating and takes it back). The test date of a rating is
+               not asked for (nothing reads it); one on file rides along unseen, so a correction keeps it. */
             return { licence_id: +f.licence_id || 0, authority_id: +f.authority_id || 0, licence_number: f.licence_number || '', licence_issue_date: ymdOk(f.licence_issue_date), licence_expiry_date: ymdOk(f.licence_expiry_date),
-                ratings: ((doc && doc.ratings) || []).map(function (r) { return { id: +r.rating_id, title: r.abbreviation || r.title, test_date: ymdOk(r.test_date), expiry_date: ymdOk(r.expiry_date) }; }) };
+                noExpiry: !!doc && !ymdOk(f.licence_expiry_date),
+                ratings: ((doc && doc.ratings) || []).map(function (r) { return { id: +r.rating_id, title: r.abbreviation || r.title, test_date: ymdOk(r.test_date), expiry_date: ymdOk(r.expiry_date), noExp: !ymdOk(r.expiry_date) }; }) };
         }
         if (k === 'medical') {
             return { authority_id: +f.authority_id || 0, certificate_number: f.certificate_number || '', examination_date: ymdOk(f.examination_date), limitations: f.limitations || '',
                 components: ((doc && doc.components) || []).map(function (c) { return { id: +c.component_id, title: c.title, expiry_date: ymdOk(c.expiry_date) }; }) };
         }
-        return { differences_id: +f.differences_id || 0, sign_off_date: ymdOk(f.sign_off_date), day: !!+f.day, night: !!+f.night, vfr: !!+f.vfr, ifr: !!+f.ifr };
+        return { differences_id: +f.differences_id || 0, title: f.title || '', sign_off_date: ymdOk(f.sign_off_date), day: !!+f.day, night: !!+f.night, vfr: !!+f.vfr, ifr: !!+f.ifr };
     }
-    dv.editOn = function () { refs(); dv.mode = 'edit'; dv.f = draftOf(dv.q.k, dv.doc); dv.f0 = angular.copy(dv.f); dv.err = null; };
-    dv.cancel = function () { dv.mode = null; dv.f = null; dv.err = null; dv.addImgs = null; };
+    /* the draft as the server takes it (documents/write "fields"): nothing of the form's own (noExpiry, the states) */
+    function bodyOf(k, f) {
+        function t(x) { return String(x == null ? '' : x).trim(); }
+        if (k === 'poid') { return { title: t(f.title), expiry_date: f.expiry_date || null }; }
+        if (k === 'licence') {
+            return { licence_id: +f.licence_id || null, authority_id: +f.authority_id || null, licence_number: t(f.licence_number), licence_issue_date: f.licence_issue_date || null,
+                licence_expiry_date: f.noExpiry ? null : (f.licence_expiry_date || null),
+                ratings: f.ratings.map(function (r) { return { id: r.id, test_date: r.test_date || null, expiry_date: r.noExp ? null : (r.expiry_date || null), no_expiry: !!r.noExp }; }) };
+        }
+        if (k === 'medical') {
+            return { authority_id: +f.authority_id || null, certificate_number: t(f.certificate_number), examination_date: f.examination_date || null, limitations: t(f.limitations),
+                components: f.components.map(function (c) { return { id: c.id, expiry_date: c.expiry_date || null }; }) };
+        }
+        return { differences_id: +f.differences_id || null, sign_off_date: f.sign_off_date || null, day: f.day ? 1 : 0, night: f.night ? 1 : 0, vfr: f.vfr ? 1 : 0, ifr: f.ifr ? 1 : 0 };
+    }
+    /* what to send: everything said (adding), or only what changed (correcting) */
     function diff(k, f, f0, all) {
-        var out = {};
-        Object.keys(f).forEach(function (x) {
-            if (x === 'ratings' || x === 'components') {
-                var a = f[x].map(function (r) { return x === 'ratings' ? { id: r.id, test_date: r.test_date || null, expiry_date: r.expiry_date || null } : { id: r.id, expiry_date: r.expiry_date || null }; });
-                if (all ? a.length : JSON.stringify(a) !== JSON.stringify(f0[x].map(function (r) { return x === 'ratings' ? { id: r.id, test_date: r.test_date || null, expiry_date: r.expiry_date || null } : { id: r.id, expiry_date: r.expiry_date || null }; }))) { out[x] = a; }
-                return;
-            }
-            var v = f[x], v0 = f0[x];
-            if (typeof v === 'boolean') { v = v ? 1 : 0; v0 = v0 ? 1 : 0; }
-            if (all ? (v !== '' && v !== null && v !== 0) : String(v == null ? '' : v) !== String(v0 == null ? '' : v0)) { out[x] = v === '' ? null : v; }
+        var a = bodyOf(k, f), b = bodyOf(k, f0), out = {};
+        Object.keys(a).forEach(function (x) {
+            var v = a[x];
+            if (all) { if (angular.isArray(v) ? v.length : (v !== null && v !== '' && v !== 0)) { out[x] = v; } return; }
+            if (JSON.stringify(v) !== JSON.stringify(b[x])) { out[x] = v === '' ? null : v; }
         });
         return out;
     }
+    /* what the document must say before it is saved → { field: 'what to do' } ('' = the date field says it itself).
+       Correcting: a detail that was already empty may stay empty (an old record), one that was filled may not be emptied. */
+    function validate() {
+        var q = dv.q, f = dv.f, f0 = dv.f0, add = dv.mode === 'add', e = {};
+        if (!q || !f) { return e; }
+        function none(v) { return v === null || v === undefined || v === '' || v === 0; }
+        function off(st) { return st === 'part' || st === 'bad' || st === 'range'; }
+        function need(key, v, v0, msg) { if (none(v) && (add || !none(v0))) { e[key] = msg; } }
+        function date(key, st, v, v0, msg) { if (off(st)) { e[key] = ''; } else { need(key, v, v0, msg); } }
+        /* a row's date as it was before (a rating, a class): a row that is new here has none, so its date is needed */
+        function was(list, id, key) { var r = (list || []).filter(function (x) { return x.id === id; })[0]; return r ? r[key] : 'new'; }
+        if (q.k === 'poid') {
+            need('title', String(f.title || '').trim(), f0.title, 'Say what kind of document it is');
+            date('expiry_date', dv.st.expiry_date, f.expiry_date, f0.expiry_date, 'Type the date it expires, as printed on it');
+        }
+        if (q.k === 'licence') {
+            need('licence_id', f.licence_id, f0.licence_id, 'Choose the licence');
+            need('authority_id', f.authority_id, f0.authority_id, 'Choose the country that issued it');
+            need('licence_number', String(f.licence_number || '').trim(), f0.licence_number, 'Type the licence number');
+            date('licence_issue_date', dv.st.licence_issue_date, f.licence_issue_date, f0.licence_issue_date, 'Type the date it was issued');
+            if (!f.noExpiry) {
+                if (off(dv.st.licence_expiry_date)) { e.licence_expiry_date = ''; }
+                else if (!f.licence_expiry_date) { e.licence_expiry_date = 'Type the date, or tick “It doesn’t expire”'; }
+                else if (f.licence_issue_date && f.licence_expiry_date <= f.licence_issue_date) { e.licence_expiry_date = 'It can’t expire before it was issued'; }
+            }
+            /* each rating: its date, or the tick (the server asks the same of every rating it is sent) */
+            f.ratings.forEach(function (r) {
+                if (r.noExp) { return; }
+                if (off(r._st)) { e['r' + r.id] = ''; }
+                else if (!r.expiry_date) { e['r' + r.id] = 'Type the date it is valid until, or tick “It doesn’t expire”'; }
+            });
+        }
+        if (q.k === 'medical') {
+            if (!f.components.filter(dv.isCert).length && (add || f0.components.filter(dv.isCert).length)) { e.components = 'Tick the class printed on the certificate'; }
+            f.components.forEach(function (c) {
+                date('c' + c.id, c._st, c.expiry_date, was(f0.components, c.id, 'expiry_date'), dv.isCert(c) ? 'Type the date this class runs out' : 'Type the date it was done');
+            });
+            need('authority_id', f.authority_id, f0.authority_id, 'Choose the country that issued it');
+            need('certificate_number', String(f.certificate_number || '').trim(), f0.certificate_number, 'Type the number printed on the certificate');
+            date('examination_date', dv.st.examination_date, f.examination_date, f0.examination_date, 'Type the date of the examination');
+        }
+        if (q.k === 'differences') {
+            if (add && !f.differences_id) { e.differences_id = 'Choose which differences training'; }
+            date('sign_off_date', dv.st.sign_off_date, f.sign_off_date, f0.sign_off_date, 'Type the date it was signed off');
+        }
+        if (add && q.k !== 'differences' && !(dv.addImgs || []).length) { e.images = 'Add a photo or a PDF of it first'; }
+        return e;
+    }
+    dv.errN = function () { return Object.keys(dv.errs).length; };
+    dv.bad = function (key) { return dv.errs[key] !== undefined; };
+    /* Save was pressed with something missing: mark it, say how much, bring the first one into view */
+    function refuse() {
+        dv.tried = true;
+        dv.errs = validate();
+        var n = dv.errN();
+        if (!n) { return false; }
+        ToastService.warning(n === 1 ? 'One thing to fix' : n + ' things to fix', n === 1 ? 'It is marked in the form.' : 'They are marked in the form.');
+        $timeout(function () {
+            var el = document.querySelector('.mbr-doc2 .ta-field--error');
+            if (el && el.scrollIntoView) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        }, 60);
+        return true;
+    }
+    /* once Save has been pressed, the marks follow the typing: a fixed field clears at once */
+    $scope.$watch(function () { return dv.tried && dv.f ? angular.toJson(dv.f) + angular.toJson(dv.st) + (dv.addImgs || []).length : ''; }, function () { if (dv.tried && dv.f) { dv.errs = validate(); } });
+    function start(mode, doc) {
+        dv.mode = mode; dv.st = {}; dv.errs = {}; dv.tried = false; dv.err = null; dv.addImgs = null; dv.page = 0;
+        dv.f = draftOf(dv.q.k, doc); dv.f0 = angular.copy(dv.f);
+        return refs();
+    }
+    function reset() { dv.mode = null; dv.f = null; dv.err = null; dv.addImgs = null; dv.errs = {}; dv.tried = false; dv.page = 0; }
+    dv.form = function () { return dv.mode === 'add' || dv.mode === 'edit'; };
+    dv.editOn = function () { start('edit', dv.doc); };
+    /* Cancel: the files staged for a document that is not being added after all are thrown away */
+    dv.cancel = function () { (dv.addImgs || []).forEach(function (x) { LicenceService.DeleteTmp(x.temp_path); }); reset(); };
+    dv.noExp = function () { if (dv.f.noExpiry) { dv.f.licence_expiry_date = ''; } };
     dv.save = function () {
+        if (refuse()) { return; }
         var q = dv.q, fields = diff(q.k, dv.f, dv.f0, false);
-        if (!Object.keys(fields).length) { dv.cancel(); ToastService.success('Nothing changed', ''); return; }
+        if (!Object.keys(fields).length) { reset(); ToastService.success('Nothing changed', ''); return; }
         dv.busy = true; dv.err = null;
         McMbrData.docWrite(vm.club, vm.mid, { kind: q.k, doc_id: dv.doc.id, mode: 'correct', fields: fields }).then(function (d) {
             dv.busy = false;
             if (!d || d.success === false) { ToastService.handledInline(); dv.err = (d && d.message) || 'Not saved. Try again.'; return; }
             var n = (d.changes || []).length || Object.keys(fields).length;
             ToastService.success(McFmt.plural(n, 'detail') + ' corrected', d.emailed ? vm.first + ' is told by email.' : '');
-            dv.cancel(); refresh();
+            reset(); refresh();
         });
     };
     /* ── add an image or replace them (the club's side) ── */
     dv.upOn = function () { dv.mode = dv.mode === 'up' ? null : 'up'; dv.upMode = 'add'; dv.err = null; };
+    /* the scans just uploaded for a document being added, read back so they can be shown beside its form (a PDF's pages
+       too: the browser can't draw the staged copy itself). st: 'loading' | 'ok' | 'fail'; a scan that can't be drawn is
+       still uploaded and still saved. */
+    function showStaged(imgs) {
+        for (var i = 0; i < imgs.length; i += 4) { (function (part) {
+            McMbrData.docStaged(vm.club, vm.mid, { images: part.map(function (x) { return { temp_path: x.temp_path }; }) }).then(function (d) {
+                var by = {};
+                ((d && d.images) || []).forEach(function (x) { by[x.temp_path] = x.data_uri; });
+                if (!d || d.success === false) { ToastService.handledInline(); }
+                part.forEach(function (x) { x.url = /^data:image\//.test(by[x.temp_path] || '') ? by[x.temp_path] : null; x.st = x.url ? 'ok' : 'fail'; });
+            });
+        })(imgs.slice(i, i + 4)); }
+    }
+    dv.dropImg = function (i) {
+        var x = (dv.addImgs || [])[i];
+        if (!x) { return; }
+        dv.addImgs.splice(i, 1);
+        LicenceService.DeleteTmp(x.temp_path);
+        dv.page = Math.max(0, Math.min(dv.page, dv.addImgs.length - 1));
+    };
     dv.upDone = function ($flow) {
         var bad = ($flow.files || []).filter(function (f) { return U.upState(f) === 'bad'; });
         if (bad.length) { dv.err = U.upWhy(bad[0]) || 'A file didn’t upload. Try it again.'; $flow.cancel(); return; }
         var imgs = U.stagedImages($flow.files);
         $flow.cancel();
         if (!imgs.length) { return; }
-        if (dv.mode === 'add') { dv.addImgs = (dv.addImgs || []).concat(imgs); return; }
+        if (dv.mode === 'add') {
+            imgs.forEach(function (x) { x.st = 'loading'; x.url = null; });
+            dv.addImgs = (dv.addImgs || []).concat(imgs);
+            dv.page = dv.addImgs.length - imgs.length;          // the first of the new ones
+            dv.err = null;
+            showStaged(imgs);
+            return;
+        }
         var q = dv.q;
         dv.busy = true; dv.err = null;
         McMbrData.docWrite(vm.club, vm.mid, { kind: q.k, doc_id: dv.doc.id, mode: 'images', images: imgs.map(function (x) { return { temp_path: x.temp_path }; }), replace: dv.upMode === 'repl' }).then(function (d) {
@@ -328,23 +471,48 @@ function McMemberDocsController($scope, $q, $timeout, McMbrData, McMbrModel, McF
         });
     };
     /* ── add a document the member never uploaded ── */
-    dv.addOn = function () { refs(); dv.mode = 'add'; dv.f = draftOf(dv.q.k, null); dv.f0 = angular.copy(dv.f); dv.addImgs = null; dv.err = null; };
-    dv.addRating = function (id) { var r = (dv.refs.ratings || []).filter(function (x) { return x.v === +id; })[0]; if (r && !dv.f.ratings.some(function (x) { return x.id === r.v; })) { dv.f.ratings.push({ id: r.v, title: r.t, test_date: '', expiry_date: '' }); } dv.newRating = null; };
-    dv.addComp = function (id) { var c = (dv.refs.comps || []).filter(function (x) { return x.v === +id; })[0]; if (c && !dv.f.components.some(function (x) { return x.id === c.v; })) { dv.f.components.push({ id: c.v, title: c.t, expiry_date: '' }); } dv.newComp = null; };
+    dv.addOn = function () {
+        var k = dv.q.k;
+        start('add', null).then(function () {
+            /* a licence starts with SEP (land), as the member's own form does: the class rating most members fly on */
+            if (dv.mode !== 'add' || k !== 'licence' || !dv.q || dv.q.k !== 'licence' || !dv.f || !dv.f.ratings || dv.f.ratings.length) { return; }
+            var sep = (dv.refs.ratings || []).filter(function (x) { return /^SEP \(land\)$/i.test(x.t); })[0];
+            if (sep) { dv.addRating(sep.v); }
+        });
+    };
+    /* ratings (a licence): added from the picker, removed with ×, each with the date it is valid until or "It doesn't expire" */
+    dv.ratingNoExp = function (r) { if (r.noExp) { r.expiry_date = ''; r._st = ''; } };
+    dv.addRating = function (id) {
+        var r = ((dv.refs && dv.refs.ratings) || []).filter(function (x) { return x.v === +id; })[0];
+        if (r && !dv.f.ratings.some(function (x) { return x.id === r.v; })) { dv.f.ratings.push({ id: r.v, title: r.t, test_date: '', expiry_date: '', noExp: false }); }
+        dv.newRating = null;
+        lists();
+    };
+    dv.dropRating = function (r) { dv.f.ratings = dv.f.ratings.filter(function (x) { return x !== r; }); lists(); };
+    /* the classes of a medical (and the ECG / audiogram dates): ticks, each with its own date under it */
+    dv.hasComp = function (id) { return !!(dv.f && dv.f.components.some(function (x) { return x.id === +id; })); };
+    dv.toggleComp = function (id) {
+        var c = compRef(id);
+        if (!c) { return; }
+        if (dv.hasComp(id)) { dv.f.components = dv.f.components.filter(function (x) { return x.id !== c.v; }); return; }
+        dv.f.components.push({ id: c.v, title: c.t, expiry_date: '' });
+        /* straight to its date: the next thing to type */
+        $timeout(function () { var el = document.getElementById('rev-f-comp-' + c.v); if (el) { el.focus(); } }, 80);
+    };
     dv.addSave = function (checked) {
         var q = dv.q;
-        if (q.k !== 'differences' && !(dv.addImgs || []).length) { dv.err = 'Add the image of the document first.'; return; }
-        if (q.k === 'differences' && !dv.f.differences_id) { dv.err = 'Choose which differences training.'; return; }
+        if (refuse()) { return; }
         var fields = diff(q.k, dv.f, dv.f0, true);
         dv.busy = true; dv.err = null;
         McMbrData.docWrite(vm.club, vm.mid, { kind: q.k, mode: 'add', fields: fields, images: (dv.addImgs || []).map(function (x) { return { temp_path: x.temp_path }; }), save_as_checked: checked ? 1 : 0 }).then(function (d) {
             dv.busy = false;
             if (!d || d.success === false) { ToastService.handledInline(); dv.err = (d && d.message) || 'Not saved. Try again.'; return; }
             ToastService.success(q.name + ' added for ' + vm.first + (checked ? ' and checked' : ''), checked ? '' : 'It is yours to check.');
-            dv.cancel(); refresh();
+            reset(); refresh();
         });
     };
-    dv.addNames = function () { return (dv.addImgs || []).map(function (x) { return x.name; }).join(', '); };
+    /* where the details are printed: "as printed on the certificate" */
+    dv.paper = function (k) { return k === 'medical' ? 'the certificate' : k === 'licence' ? 'the licence' : k === 'poid' ? 'the document' : 'the logbook or certificate'; };
     dv.kindWord = function (k) { return KIND_WORDS[k] || 'documents'; };
     dv.what = function (k) { return k === 'poid' ? 'a proof of ID' : k === 'differences' ? 'differences training' : 'a ' + M.lc(M.docName(k)); };
 

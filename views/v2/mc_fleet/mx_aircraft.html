@@ -67,7 +67,7 @@
       <section class="ta-card"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-history"></i></span><div class="ta-card__ttl"><h3>The last check</h3><p>Everything is counted from here</p></div>
           <span class="ta-card__right" ng-if="vm.last && vm.can.manage"><button type="button" class="ta-btn ta-btn--sm" ng-click="vm.mxOpen('ev', vm.last)" no-busy-guard><i class="fas fa-pen"></i>Correct it</button></span></div>
         <dl class="mc-kv mc-kv--3" ng-if="vm.last">
-          <div><dt>Check</dt><dd>{{ vm.chk(vm.last.maintenance_type).t }}</dd></div><div><dt>Released</dt><dd>{{ vm.last.check_date | mcDate }}<span ng-if="vm.timeOf(vm.last.check_date)"> at {{ vm.timeOf(vm.last.check_date) }}</span></dd></div>
+          <div><dt>Check</dt><dd>{{ vm.chk(vm.last.maintenance_type).t }}</dd></div><div><dt>Released</dt><dd>{{ (vm.last.check_date_utc || vm.last.check_date) | mcDate }}<span ng-if="vm.timeOf(vm.last.check_date_utc || vm.last.check_date)"> at {{ vm.timeOf(vm.last.check_date_utc || vm.last.check_date) }} UTC</span></dd></div>
           <div><dt>By</dt><dd ng-class="{'mc-kv__v--quiet': !vm.last.checked_by}">{{ vm.last.checked_by || 'Not recorded' }}<span class="mc-kv__s" ng-if="vm.last.checked_by_licence">{{ vm.last.checked_by_licence }}</span></dd></div>
           <div><dt>Hours it allowed</dt><dd>{{ vm.last.hours_remaining !== null ? vm.last.hours_remaining + ' h' : '—' }}</dd></div><div><dt>Next due date it set</dt><dd>{{ vm.last.expiry_date ? vm.fmt.date(vm.last.expiry_date) : '—' }}</dd></div>
           <div><dt>Workpack</dt><dd ng-class="{'mc-kv__v--quiet': !vm.last.linked_workpack_number}"><button type="button" class="ta-ref flt-wpref" ng-if="vm.last.workpack_id" ng-click="vm.wpOpen(vm.last.workpack_id)" no-busy-guard><i class="fas fa-folder"></i>{{ vm.last.linked_workpack_number }}</button><span ng-if="!vm.last.workpack_id">None</span></dd></div>
@@ -233,8 +233,8 @@
         </div>
       </section>
       <section class="ta-card" ng-if="vm.p.requires_check_a"><div class="ta-card__hd"><span class="ta-card__icon"><i class="fas fa-clipboard-list"></i></span><div class="ta-card__ttl"><h3>Pilots’ pre-flight checks</h3><p>The Check A and transit checks done in the app before booking out</p></div></div>
-        <div class="ta-table-wrap" ng-if="vm.checks.length"><table class="ta-table"><thead><tr><th>When</th><th>Check</th><th>By</th><th class="ta-r">Fuel</th><th class="ta-r">Oil</th><th>Notes</th></tr></thead>
-          <tbody><tr ng-repeat="c in vm.checks"><td class="ta-nowrap">{{ c.checked_at | mcDay }}, {{ vm.fmt.time(c.checked_at) }}</td><td class="ta-nowrap">{{ c.check_type_name || c.check_type }}</td><td class="ta-nowrap">{{ c.first_name }} {{ c.last_name }}</td>
+        <div class="ta-table-wrap" ng-if="vm.checks.length"><table class="ta-table"><thead><tr><th>When, UTC</th><th>Check</th><th>By</th><th class="ta-r">Fuel</th><th class="ta-r">Oil</th><th>Notes</th></tr></thead>
+          <tbody><tr ng-repeat="c in vm.checks"><td class="ta-nowrap">{{ (c.checked_at_utc || c.checked_at) | mcDay }}, {{ vm.fmt.time(c.checked_at_utc || c.checked_at) }}</td><td class="ta-nowrap">{{ c.check_type_name || c.check_type }}</td><td class="ta-nowrap">{{ c.first_name }} {{ c.last_name }}</td>
             <td class="ta-r">{{ c.fuel_us_gallons !== null && c.fuel_us_gallons !== undefined ? (c.fuel_us_gallons | number:1) + ' US gal' : '—' }}</td><td class="ta-r">{{ c.oil_quarts !== null && c.oil_quarts !== undefined ? (c.oil_quarts | number:1) + ' qt' : '—' }}</td><td>{{ c.notes || '—' }}</td></tr></tbody></table></div>
         <span class="flt-line" ng-if="vm.checks && !vm.checks.length">No pre-flight checks recorded yet.</span>
       </section>

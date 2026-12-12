@@ -3082,8 +3082,32 @@ Contract: backend repo `FRONTEND_SCHEDULER_V2_GUIDE.md` (§1 reads, §2 waiting 
   drawn in the app. Leaving the booking panel now calls `syncUrl()` (a partial query was left in the address).
   `SchedulerV2::$frozen_now` is for tests. 31 days at The Pilot Centre: about 150 ms from today, 680 ms for staff over a
   fully booked past month. Tests `SchedulerAvailabilityListTest` (12); walk scratch `availlist/walk.js ABCDE` (83, Chrome +
-  WebKit; `fix.php make|clean`). Known, not changed: the day read's `now` is UTC while bookings are club wall-clock, so in
-  British Summer Time the timeline's now-line and "ended" checks are an hour out (the list uses Europe/London).
+  WebKit; `fix.php make|clean`).
+- **The club's clock (owner, 12 Dec 2026: "make 100% sure that this works perfectly").** A booking's time is the CLUB's wall-clock
+  time; the API runs in UTC. The day read stamped `now` in UTC and compared booking times with the UTC clock, as did the
+  edit-window rule behind Edit / Cancel: right all winter, an hour late in British Summer Time (the now-line, past shading and
+  finished chips; a booking "still to end" for an hour after it had; today = yesterday until 01:00). **Server:** `\ClubClock`
+  (backend `classes/club_clock.class.php`; Europe/London; `now()`, `today()`, `has_started($t)`, `has_ended($t)`,
+  `minutes_since($t)`, `instant($t)`, `wall_of($instant)`; comparisons are made on real moments, so they hold across a clock
+  change; `ClubClock::$frozen` = a wall-clock string or a Unix timestamp, tests only) is THE clock a booking's time is compared
+  with: `SchedulerV2::build / booking / day / month` and `Bookings::is_within_edit_window` (PUT / DELETE, both designs; the same
+  answer as before in winter). **Never compare a booking's time with `time()` / `date()` / `NOW()`.** **Page:**
+  `SchedulerV2Service.clubNow()` (since later the same day a call to `TaClock.club()`: see "Two clocks" below; a moment whose digits are the club's) replaces
+  `moment()` wherever the scheduler page compares a booking's time (the "+ New booking" start, the 30-minute rule on a move, the
+  edit-window mirror), so a device in another zone, or with a wrong clock, is right too. **The clock ticks** (library 1.5.1): the
+  library carries `now` forward itself (`_setClock / _tick / _moveNow / _clockMark`): every 15 s and when the tab is shown again
+  the line and the shading move in place; a full render only when a booking ends, the day turns over or the line enters / leaves
+  the hours shown; a drag in hand is never interrupted (`pendingRender`). Before 1.5.1 a page left open kept its line where it
+  was until someone changed the schedule. The page also re-reads quietly (`fetch(true)`: nothing dims, an error leaves what is
+  drawn) once the last answer is 10 minutes old (`REFRESH_MS`, checked on the 30 s poll and on returning to the tab), so what the
+  server works out from the clock (which bookings may still be changed, today's free time on the List view) stays fresh. Tests
+  `ClubClockTest` (13; with the zone set to UTC its ten summer cases fail and the winter control passes); walk scratch
+  `bstwalk/walk.js ABCDEFG` (66: Chrome + WebKit, browser zones New York / Tokyo / Auckland, midnight on 3 days, phone, List,
+  a drag in hand, today's real answer; fixture `availlist/fix.php make` + `bstwalk/addjuly.php`; the browser's clock is
+  Playwright's `page.clock`, the reads pass through with `now` set to the club's time of that moment). ⚠️ `PHPUnit\TestCase` has
+  a static `at()`: a test helper named `at` is a fatal error with no output (exit 255). NOT changed: the booking PANEL's own
+  checks (Bookings2Controller, shared with classic) still use the device's clock; the rest of the backend is surveyed in scratch
+  `bst/SURVEY.md`.
 - Library drag callbacks are not `ng-click`, so the busy guard does not cover them: the controller's own `inFlight` flag rejects
   a second move while one is saving. The lib reverts a chip when the promise rejects or resolves `{ok:false}`.
 - **Club filter** (2026-11-03): chips in the page bar (All clubs · one chip per club, only when the viewer has >1 club) → `club_id` on day/month/version calls; remembered in localStorage `toaviate_sv2_club` (0 = all); busy-dot caches reset on change.
@@ -3591,6 +3615,102 @@ endpoints `../backend/ops/design_endpoints/planned_maintenance.md`.
   over midnight); its chip fills whatever hours are shown. A booking that only reaches outside the hours (06:00–08:00,
   00:00–10:00) still widens them. `SchedulerV2Test::testAWholeDayBookingDoesNotWidenTheDay`; check scratch `planmx/wholeday.js`.
 - Tests `PlannedMaintenanceTest` (11), `OfflineMaintenanceBookingTest`, `BookoutSwitchTest`.
+
+## A date you can type: `<ta-date-type>` (owner, 12 Dec 2026; shared; not committed)
+
+Owner, on the club's document forms: "it would be nice if you could type the date / change the numbers by hand ie: 12/02/2028 for
+the expiry or just change the individual item rather than the cumbersome UI". [js/directives/taDateType.js](js/directives/taDateType.js)
+(`.ta-dtype` in css/ta-base.css; registered in index.html, globbed by the Gruntfile): day / month / year boxes in one field,
+`ng-model` = `'YYYY-MM-DD'` once they make a real date (`''` until then), the calendar (`ToAviateDatePicker.attach`) on a button.
+
+- **Use it where a date is copied from a document or known by heart** (an expiry, a date of issue, a date of birth). Keep
+  `<ta-date-picker>` where the day is CHOSEN (a booking's day, a day with busy dots).
+- Attributes: `state="vm.st.x"` (written back: `'' | ok | part | bad | range`: read it in the form's own check, an unfinished
+  date leaves the model `''`), `input-id` (the day box, for `<label for>`), `sr-label`, `min` / `max` (`max="{{ today }}"` reads
+  "That date is in the future"), `echo="true"` ("Thu 1 Feb 2029 · in 2 years 1 month" under the boxes), `past-note="it has run
+  out"`, `show-problem="vm.tried"` (say what is wrong before the field is left), `off`, `on-change`. It says what is wrong with
+  a date itself ("February 2026 has 28 days"); the form only adds "this is needed".
+- Typing: two digits move on; `/ . -` or a space moves on; Backspace in an empty box goes back; ↑ ↓ change one box; a click
+  selects the box (so the year alone is changed by clicking it and typing); a whole date typed or pasted into any box is read
+  (`12/02/2028`, `12.2.28`, `12 Feb 2028`, `2028-02-12`, `12022028`); day first; Tab skips the calendar button.
+- ⚠️ The box is selected ON the click (mouse-up), never after a wait: a selection that arrives late swallows the first digit.
+  No `ng-if` on the element (wrap it or use `ng-show`), as `<ta-date-picker>`.
+- First used by Manage Club v2 › Members › Documents (the club's add / correct forms, redone the same day: the uploaded scan
+  beside the form, Required and what is missing on each field, a medical's classes as ticks; notes in
+  `../mockups/v2-build/manage-club/members-fe.md`, walk `../backend/dev/harness/member_medical_e2e/`).
+- The members' own forms use it too (owner the same day: "lets fix them"): My Account › Licence (issued, expires, each
+  rating), Medical (examination, each class), Differences (signed off on), Proof of ID (expiry) and the profile's date of
+  birth. Pattern there: `state="vm.st.x"` (a repeated row: `state="r.$$st"`, the `$$` keeps it out of a JSON "has it changed"
+  snapshot), `show-problem="vm.tried"` (set in save), `on-change="vm.clearErr('x')"`, and the form's own message hidden while
+  the box says what is wrong itself (`ng-if="vm.errs.x && !vm.dOff(vm.st.x)"`). ⚠️ A half-typed date leaves the model `''`:
+  an OPTIONAL date (the date of birth) must check the state before saving, or it saves "no date". Walk:
+  `../backend/dev/harness/member_medical_e2e/own_forms_walk.js`.
+- ⚠️ A separator typed straight after a box filled itself ("14" → the month, then ".") belongs to what was just typed: it
+  must not move on again (`arrived` in the directive). Without it a date typed with separators over a date already there
+  skipped a box (14.3.32 became 14/03/332).
+- **A rating that doesn't expire** (owner, 12 Dec 2026): both licence forms ask ONE date per rating ("Valid until") or the tick
+  "It doesn't expire", sent as `ratings[].no_expiry: true` with no date. Never send an empty date without it (the server saves
+  that as today). The test date is no longer asked for. A rating or licence with no date reads "no expiry" / valid everywhere.
+
+## Two clocks: the diary is club local time, aircraft times are UTC (owner, 12 Dec 2026; reviewed; not committed; 2 migrations)
+
+The owner: everything is "based on 'local' time, but of course the aircraft times are ALWAYS UTC times ONLY". The API runs in UTC
+(`api.php`, the MySQL session), bookings are stored as club wall-clock time, and until this build most comparisons used the UTC
+clock: right all winter, an hour out in British Summer Time (and "today" was yesterday until 01:00). Everything below is kept in
+`../backend/ops/plans/two_clocks/` (the two contracts, the three maps, each package's build report, the walks).
+- **THE DIARY = club local time (Europe/London)**: a booking's start / end (maintenance bookings included), instructor time off,
+  opening hours, slots, offered times' `start`, voucher slots, and every calendar DAY a person means (membership, document
+  expiry, "today"). Server: `\ClubClock` (`classes/club_clock.class.php`): `now()`, `today()`, `has_started($t)`, `has_ended($t)`,
+  `minutes_since($t)`, `instant($t)`, `is_today($t)`, `to_utc($t)`, `from_utc($utc)`, `ics($t)`. `\MembershipLive::today()` and
+  `VoucherClaim::now()` now come from it.
+- **THE AIRCRAFT CLOCK = UTC**: brakes off / on, take-off, landing, tracker data, logbooks, maintenance check / correction /
+  release / pre-flight check times, swaps; and every stamp (`created_at`, `*_at`). Server: `\AircraftClock`
+  (`classes/aircraft_clock.class.php`): `now()`, `today()`, `instant($utc)`, `is_future($utc, $grace)`, `has_passed($utc)`,
+  `to_club($utc)`, `from_club($wall)`, `read($value, $marker)`, `moment($value, $marker)`.
+- **Never** compare a diary value with `time()` / `date()` / `NOW()` / `CURDATE()` (bind `\ClubClock::now()` / `::today()`), an
+  aircraft time with a local now, or one clock's value with the other's as they stand: carry one over, or compare real moments.
+  A UTC stamp column keeps `NOW()`. Both classes share ONE test clock: `\ClubClock::$frozen` = a Unix timestamp (how a test
+  stands in July) or a club wall-clock string.
+- **Markers (migrations `2026_12_12_100000_plane_log_sheets_times_clock`, `2026_12_12_110000_aircraft_moment_clocks`; both change NO
+  time; run before 28 March 2027).** `plane_log_sheets.times_clock` = `utc` | `club` | `unknown` (backfilled by the old
+  provenance rule; NULL = by provenance); `time_clock` (`utc` | `club`, NULL = club) on `plane_maintenance_checks`,
+  `logbook_hours_corrections`, `plane_crs`, `aircraft_checks` and their archive tables (book-out checks are stamped `utc` by the
+  migration). Code behaves as before while a column is missing (`SheetClock::has_marker()`, `MaintenanceClock`).
+- **Who stores what.** Tracker, splits of one, Add a flight, SkyDemon, matched workbook rows: UTC, `utc`. Workbook INSERTS:
+  `unknown` (shown "as recorded" in summer; any comparison with one keeps the import's own digit / season-offset rules, never
+  real moments). **v2 book-in typed times are UTC** when the page sends `times_utc: true` (an older copy of the page says "Club
+  time", sends none and is stored `club`). Classic book-in: as typed, `club`: the classic pages are frozen and send what they
+  always did. v2 Change a flight sends `times_utc: true`; the server carries the whole row to UTC (never a mixed row) and its
+  booking gets the CLUB time of the flight. A v2 maintenance write is stamped `utc` by the server where it can tell (a
+  `checked_by_licence` key, a check's own clock, v2-only routes); on three shared endpoints the page MUST send `utc: true`:
+  `POST logbook_hours_corrections/{type}`, `POST plane_crs` without a check, `POST aircraft_checks` without a booking.
+- **Reading a flight's times: `Models\SheetClock`** (`of_row`, `moments($row)` = the four times as real moments + `how` utc |
+  club | kept, `utc($row)`, `clocks($ids)` once for many rows, `stamp(&$cols, $clock)` on EVERY write of a sheet's times). Night,
+  night landings, weather, the CAA prefill, the examiner page, Today, matching ("Looks like yours", twins) all go through it.
+  `PersonalLogbook::build()` rows carry `*_utc` + `times_how` beside the stored keys (classic prints the stored ones). A v2 read
+  hands a page UTC under `<name>_utc` keys; a classic read is unchanged. A booking made or moved from a flight
+  (`booking_span_of_flight`, `FlightEdits`, the import) gets club time. The book-out's departure moment is the BOOKING's start
+  on the server (the v2 page no longer sends `flight_date`); `flight_date` = its UTC day; licence / medical / solo day gates
+  use the club's day (`PlaneLogSheets::bookout_uk_today()`).
+- **Pages: `TaClock`** (js/v2/core/clock.js). Every API answer carries `X-Server-Time` (Unix seconds) and `X-Club-Time`; the
+  interceptor keeps them and the service carries time forward: `club()` / `clubDate()` / `clubToday()` / `clubNowString()` (the
+  diary), `utc()` / `utcToday()` (aircraft), `clubOf(utc)` (how a stamp is SHOWN), `utcOf(wall)`, `every(scope, fn)` (pages that
+  draw "now"). Never `moment()` / `new Date()` against a diary time; never a `Date` object in a request body. Before the first
+  answer it is the device clock (classic unchanged). `McFmt.today()`, `InsCore.now()` and date pickers' "today" are the club's;
+  a day beside a UTC time field is the UTC day. A typed aircraft time is `<ta-time not-after-now utc-day>` labelled "UTC"
+  (`TaUtc` gives its default); where an aircraft time sits beside a booking the page says which is which.
+- **Tests:** `ClubClockTest` + ten `Clock*Test.php` (149 tests; with the club zone set to UTC in a copy, every file fails).
+  Whole suite 552 files: 3 fail, all before this build (`BookInCalculatorTest`'s golden check on real data, `ClubStatsEndpointTest`,
+  `MemberDatesTest`). ⚠️ HTTP auth tests collide when files run in parallel (they pass alone). **Walks** (in the folder above):
+  `e2e_real_writes.js` (28: real commits read back from the database), `f1_…` (115), `f2_…` (151), `f1_taclock_unit.js` (135 in
+  three zones). To stand in July a walk fakes the browser with `page.clock` and rewrites the two clock HEADERS.
+- **Known, not changed (owner's decisions):** old rows are not rewritten: 37 local bookings made from a tracker flight in summer
+  sit an hour early; 7,494 summer workbook rows have an unknown clock; a few classic part-fitted days are a day early.
+  G-BMTJ's live airframe hours rise 0.97 h to match its logbook once the migration runs (a correction typed in local time).
+  All 28 `club_cron_schedules` rows are 'UTC' (daily jobs run an hour later by the club's clock in summer). The BookedScheduler
+  sync fetches by UTC day but reconciles by local day (a booking wholly inside 00:00–01:00 on the window's first summer day
+  could be archived as cancelled; untested: the sync is never run here). The shared booking panel's classic drag path, classic
+  pages, SMS `reported_at`, My Schedule's "Out" time and the amend dialog's server-side "later than now" are as they were.
 
 ## Style reminders for edits
 

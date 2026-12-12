@@ -39,8 +39,8 @@
 // notice or preference the same way.
 // ─────────────────────────────────────────────────────────────────────────
 app.factory('WaitingRequestsService', WaitingRequestsService);
-WaitingRequestsService.$inject = ['$http', '$location'];
-function WaitingRequestsService($http, $location) {
+WaitingRequestsService.$inject = ['$http', '$location', 'TaClock'];
+function WaitingRequestsService($http, $location, TaClock) {
     var service = {};
     service.List = List;
     service.Get = Get;
@@ -97,11 +97,13 @@ function WaitingRequestsService($http, $location) {
     };
     service.isLiveStatus = function (s) { return !s || s === 'open' || s === 'contacted'; };
     // "Added 3 days ago" — how long the member has been in the queue (first come first served)
+    // created_at is a UTC stamp: aged against the server's clock (TaClock, 12 Dec 2026). Read as local time against the
+    // device's clock, a request made a minute ago read "Added 1 hour ago" all summer.
     service.addedAgo = function (created_at) {
         if (!created_at) { return ''; }
-        var m = moment(String(created_at).replace(' ', 'T'));
-        if (!m.isValid()) { return ''; }
-        var mins = moment().diff(m, 'minutes');
+        var at = TaClock.utcMs(created_at);
+        if (at === null) { return ''; }
+        var mins = Math.floor((TaClock.instant() - at) / 60000);
         if (mins < 1) { return 'Added just now'; }
         if (mins < 60) { return 'Added ' + mins + ' min ago'; }
         var hours = Math.round(mins / 60);
@@ -110,7 +112,7 @@ function WaitingRequestsService($http, $location) {
         if (days < 14) { return 'Added ' + days + (days === 1 ? ' day ago' : ' days ago'); }
         var weeks = Math.round(days / 7);
         if (days < 60) { return 'Added ' + weeks + ' weeks ago'; }
-        return 'Added ' + m.format('D MMM');
+        return 'Added ' + moment(TaClock.clubOf(created_at), 'YYYY-MM-DD HH:mm:ss').format('D MMM');
     };
     // the request's row for one day ('YYYY-MM-DD'); the backend sends it as `day` for a one-day list / a match,
     // this is the fallback (after a PUT, or an old backend without per-date status)

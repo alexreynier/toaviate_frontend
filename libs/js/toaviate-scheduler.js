@@ -88,11 +88,17 @@
  * then a block per aircraft with something on (its bookings and its FREE rows, each with "Book" → on.create {source: 'avail'},
  * at most an hour; a booking row → on.openBooking). States from the server: free_all_day | partly | full | maintenance |
  * closed | past | hidden. Tokens --tas-free* (light + night).
+ *
+ * 1.5.1 (2026-12-12): the clock ticks. `now` (the host's: the club's wall-clock time, never the browser's) used to move only
+ * when new data arrived, so a page left open kept its now-line, past shading and finished chips where they were. The library
+ * carries it forward itself (the time given + the real time gone by since): every 15 s, and when the tab is shown again, the
+ * line and the shading move in place; a full render only when a booking ends, the day turns over, or the line enters or
+ * leaves the hours shown. A drag in hand is never interrupted (the render waits for it, as any other).
  */
 (function (global) {
     'use strict';
 
-    var VERSION = '1.5.0';
+    var VERSION = '1.5.1';
     var ROOT = 'tas';
     var STORAGE_KEY = 'tas.groups';
     var LIST_BREAKPOINT = 700;
@@ -420,7 +426,9 @@
         this._availById = {};
         this._slots = {};               // name → a node the host owns, parked in the List view's tools (mountSlot)
         this.data = null;
-        this.now = opts.now ? parseDateTime(opts.now) : null;
+        this.now = null;
+        this._clockBase = null; this._clockAt = 0; this._clockTimer = null; this._clockVis = null;
+        this._setClock(opts.now);
         this.groups = loadGroups();
         this.list = { groupBy: 'aircraft', mine: false, collapsed: {} };
         this.index = null;
@@ -438,7 +446,65 @@
         this._resolveMode();
         this._build();
         this.render();
+        this._startClock();
     }
+
+    // ── 1.5.1: the clock ticks ──
+    // `now` is the host's (the server's club wall-clock time, never the browser's). Until 1.5.0 it only moved when the host
+    // handed over new data, so a page left open kept its now-line, its past shading and its finished chips where they were.
+    // The library now carries it forward itself: the time it was given plus the real time gone by since. Every CLOCK_MS
+    // (and when the tab is shown again) the now-line and the shading move in place; a full render happens only when
+    // something else changes with the time: a booking ends, the day turns over, the line enters or leaves the hours shown.
+    var CLOCK_MS = 15000;
+    Scheduler.prototype._setClock = function (nowStr) {
+        this.now = nowStr ? parseDateTime(nowStr) : null;
+        this._clockBase = this.now ? this.now.getTime() : null;
+        this._clockAt = Date.now();
+    };
+    Scheduler.prototype._startClock = function () {
+        var self = this;
+        if (this._clockTimer) { return; }
+        this._clockTimer = setInterval(function () { self._tick(); }, CLOCK_MS);
+        this._clockVis = function () { if (document.visibilityState === 'visible') { self._tick(); } };
+        document.addEventListener('visibilitychange', this._clockVis);
+    };
+    Scheduler.prototype._stopClock = function () {
+        if (this._clockTimer) { clearInterval(this._clockTimer); this._clockTimer = null; }
+        if (this._clockVis) { document.removeEventListener('visibilitychange', this._clockVis); this._clockVis = null; }
+    };
+    // what a render draws from the time, besides where the line is: the day, whether the line is inside the hours shown,
+    // and how many bookings have ended
+    Scheduler.prototype._clockMark = function (d) {
+        if (!d) { return ''; }
+        var g = this.geo || {}, m = minutesOfDay(d), done = 0, i, b, e;
+        var list = (this.index && this.index.list) || [];
+        for (i = 0; i < list.length; i++) { if (list[i]._e <= d) { done++; } }
+        for (i in this._availById) {
+            if (!Object.prototype.hasOwnProperty.call(this._availById, i)) { continue; }
+            b = this._availById[i]; e = b && b.end ? parseDateTime(b.end) : null;
+            if (e && e <= d) { done++; }
+        }
+        return fmtDate(d) + '|' + (m >= g.dayStart && m <= g.dayEnd ? 1 : 0) + '|' + done;
+    };
+    Scheduler.prototype._tick = function () {
+        if (this.destroyed || this._clockBase === null) { return; }
+        var prev = this.now, next = new Date(this._clockBase + (Date.now() - this._clockAt));
+        if (prev && Math.abs(next.getTime() - prev.getTime()) < 1000) { return; }
+        var before = this._clockMark(prev);
+        this.now = next;
+        if (this._clockMark(next) !== before) { this.render(); return; }      // (a drag in hand defers it: pendingRender)
+        this._moveNow();
+    };
+    // the now-line and the past shading of every row, moved in place (the markup render() writes as _nowHtml)
+    Scheduler.prototype._moveNow = function () {
+        if (this.state.view === 'avail' || this.state.mode !== 'timeline' || !this.now || !this.geo) { return; }
+        var g = this.geo, dn = dayDiff(g.date0, this.now);
+        if (dn < 0 || dn >= g.days) { return; }                               // another day is showing: nothing moves
+        var pn = this._pct(this._xMin(this.now)) + '%', i;
+        var past = this.el.querySelectorAll('.tas__past'), line = this.el.querySelectorAll('.tas__now');
+        for (i = 0; i < past.length; i++) { past[i].style.width = pn; }
+        for (i = 0; i < line.length; i++) { line[i].style.left = pn; }
+    };
 
     // ── public API ──
     Scheduler.prototype.setData = function (resp) {
@@ -458,7 +524,7 @@
         this._readHours(resp && resp.settings);
         if (resp && resp.date) { this.state.date = fmtDate(parseDate(resp.date)); }
         if (resp && [1, 3, 7].indexOf(+resp.days) > -1) { this.state.days = +resp.days; }
-        if (resp && resp.now) { this.now = parseDateTime(resp.now); }
+        if (resp && resp.now) { this._setClock(resp.now); }
         this._computeScale();
         this._reindex();
         this.render();
@@ -472,7 +538,7 @@
         this._resolveMode(true);
         return this;
     };
-    Scheduler.prototype.setNow = function (nowStr) { this.now = nowStr ? parseDateTime(nowStr) : null; this.render(); return this; };
+    Scheduler.prototype.setNow = function (nowStr) { this._setClock(nowStr); this.render(); return this; };
     Scheduler.prototype.setHideToggle = function (bool) { this.state.hide = !!bool; this.render(); return this; };
     Scheduler.prototype.setShowAll = function (bool) { return this.setHideToggle(!bool); };   // deprecated alias (inverted meaning)
     // ── 1.5.0: the List view ──
@@ -503,7 +569,7 @@
             if (st.user_id) { this.o.currentUserId = +st.user_id; }
             if (!this.data) { this._readHours(st); }      // the club titles, when no day has been read yet
         }
-        if (resp && resp.now) { this.now = parseDateTime(resp.now); }
+        if (resp && resp.now) { this._setClock(resp.now); }
         if (this.state.view === 'avail') { this.render(); }
         return this;
     };
@@ -593,6 +659,7 @@
     Scheduler.prototype.destroy = function () {
         this._cancelDrag();
         this._unbind();
+        this._stopClock();
         if (this._hlTimer) { clearTimeout(this._hlTimer); }
         this._nowRetry = null;
         if (this._nowRO) { try { this._nowRO.disconnect(); } catch (e) {} this._nowRO = null; }

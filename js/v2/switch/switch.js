@@ -114,8 +114,8 @@ app.directive('swaNotFlying', ['$document', '$timeout', function ($document, $ti
 // the page
 // ───────────────────────────────────────────────────────────────────────
 app.controller('SwitchV2Controller', SwitchV2Controller);
-SwitchV2Controller.$inject = ['SwitchV2Data', 'ToastService', '$rootScope', '$state', '$stateParams', '$timeout', '$window'];
-function SwitchV2Controller(SwitchV2Data, ToastService, $rootScope, $state, $stateParams, $timeout, $window) {
+SwitchV2Controller.$inject = ['SwitchV2Data', 'ToastService', '$rootScope', '$state', '$stateParams', '$timeout', '$window', 'TaClock'];
+function SwitchV2Controller(SwitchV2Data, ToastService, $rootScope, $state, $stateParams, $timeout, $window, TaClock) {
     var vm = this;
     var FOLD_FROM = 7;                 // groups fold only in a long list: a club of four never hides one row behind a button
     var bookingId = $stateParams.booking_id;
@@ -206,7 +206,8 @@ function SwitchV2Controller(SwitchV2Data, ToastService, $rootScope, $state, $sta
         else if (a.defects > 0) { f.push({ icon: 'fa-tools', text: a.defects + ' defect' + (a.defects > 1 ? 's' : '') + ' to read', tone: 'warn' }); }
         else { f.push({ icon: 'fa-check', text: 'No open defects', tone: 'good' }); }
         if (a.check && a.check.needed === 'transit') {
-            f.push({ icon: 'fa-clipboard-check', text: 'Transit check only (Check A done ' + (a.check.a_at ? 'at ' + a.check.a_at : 'today') + ')', tone: 'good' });
+            // a_at is UTC (the server reads the check through its own clock, 12 Dec 2026): said so
+            f.push({ icon: 'fa-clipboard-check', text: 'Transit check only (Check A done ' + (a.check.a_at ? 'at ' + a.check.a_at + ' UTC' : 'today') + ')', tone: 'good' });
         } else if (a.check && a.check.needed === 'check_a') {
             f.push({ icon: 'fa-clipboard-check', text: 'First flight today: Check A to do' });
         }
@@ -373,17 +374,19 @@ function SwitchV2Controller(SwitchV2Data, ToastService, $rootScope, $state, $sta
     function text(m) { if (!m) { return ''; } if (typeof m === 'string') { return m; } return m.message || m.error || ''; }
     function first(n) { return String(n || '').split(' ')[0]; }
     function hm(s) { return (typeof s === 'string' && s.length >= 16) ? s.substr(11, 5) : ''; }                 // club wall-clock: the digits as stored
-    function localHm(utc) { var m = utc ? moment.utc(utc) : null; return (m && m.isValid()) ? m.local().format('HH:mm') : ''; }
+    // a UTC stamp (when the other crew booked out) on the club's clock; today / tomorrow on it too (TaClock, 12 Dec 2026:
+    // these were the device's own zone and day)
+    function localHm(utc) { return utc ? TaClock.clubOf(utc).slice(11, 16) : ''; }
     function dayWord(s) {
-        var d = String(s || '').substr(0, 10), today = moment().format('YYYY-MM-DD');
+        var d = String(s || '').substr(0, 10), now = TaClock.club(), today = now.format('YYYY-MM-DD');
         if (d === today) { return 'today'; }
-        if (d === moment().add(1, 'day').format('YYYY-MM-DD')) { return 'tomorrow'; }
+        if (d === now.clone().add(1, 'day').format('YYYY-MM-DD')) { return 'tomorrow'; }
         var m = moment(d, 'YYYY-MM-DD');
         return m.isValid() ? 'on ' + m.format('ddd D MMM') : '';
     }
     function backWord(until) {
         var m = moment(String(until).replace(' ', 'T'));
         if (!m.isValid()) { return ''; }
-        return m.format('YYYY-MM-DD') === moment().format('YYYY-MM-DD') ? 'at ' + m.format('HH:mm') : m.format('ddd D MMM');
+        return m.format('YYYY-MM-DD') === TaClock.clubToday() ? 'at ' + m.format('HH:mm') : m.format('ddd D MMM');
     }
 }

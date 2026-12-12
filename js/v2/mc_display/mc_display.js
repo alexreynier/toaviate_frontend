@@ -343,8 +343,8 @@ function mcDspFrameDirective() {
    GET manage_club/v2/display/{club}/preview?date&set (signed in: the settings page's own session). Nothing is polled: the
    settings page posts { type: 'mc-display-preview', set, date } when its draft or the pinned day changes. */
 app.controller('McDisplayPreviewController', McDisplayPreviewController);
-McDisplayPreviewController.$inject = ['$scope', '$rootScope', '$stateParams', '$window', '$document', '$timeout', '$interval', 'McDspData'];
-function McDisplayPreviewController($scope, $rootScope, $stateParams, $window, $document, $timeout, $interval, McDspData) {
+McDisplayPreviewController.$inject = ['$scope', '$rootScope', '$stateParams', '$window', '$document', '$timeout', '$interval', 'McDspData', 'TaClock'];
+function McDisplayPreviewController($scope, $rootScope, $stateParams, $window, $document, $timeout, $interval, McDspData, TaClock) {
     var vm = this, doc = $document[0], html = doc.documentElement, body = doc.body;
     var club = +$stateParams.club || 0, date = /^\d{4}-\d{2}-\d{2}$/.test($stateParams.date || '') ? $stateParams.date : '';
     var set = parse($stateParams.set), day = null, base = null, tv = null, seq = 0, refetch = null, hadNight = body.classList.contains('night-mode');
@@ -362,7 +362,7 @@ function McDisplayPreviewController($scope, $rootScope, $stateParams, $window, $
         body.classList.toggle('night-mode', st.theme === 'dark');
         vm.dark = st.theme === 'dark';
         if (!tv) { var el = doc.getElementById('mdp-host'); if (!el) { return; } tv = ToAviateDisplay.create(el); }
-        var n = new Date(), mode = !date || date === day.today ? 'today' : 'day';
+        var n = TaClock.clubDate(), mode = !date || date === day.today ? 'today' : 'day';   // the club's clock (TaClock), as the real TV's
         tv.render(day, st, { mode: mode, now: mode === 'today' ? ToAviateDisplay.utils.minutesOn(day.date + ' ' + hm(n), day.date) : null, clock: hm(n), offline: null, updated: hms(n) });
     }
     function load() {

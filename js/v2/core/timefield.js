@@ -38,20 +38,23 @@
  * A value that is off the step (a tracker's 09:58 in a 5-minute field) is shown as it is and only rounded when a new
  * time is typed over it.
  * Owner's rule (11 Nov 2026): BRAKES off / on and logbook OFF / ON BLOCKS in 5-minute steps; TAKE-OFF and LANDING to the
- * minute. Used by: v2 book-in (all four 5 minutes — club times), the amend-times dialog (brakes 5, take-off / landing 1),
- * the logbook entry and the SkyDemon import cards (blocks, 5).
+ * minute. Used by: v2 book-in (all four UTC, with not-after-now since 12 Dec 2026), the amend-times dialog (brakes 5, take-off /
+ * landing 1; UTC), the logbook entry and the SkyDemon import cards (blocks, 5).
  */
 /* TaUtc: UTC "now" and the UK clock, for pages whose times are UTC (owner, 22 Nov 2026: "all times are UTC"). ES5; the UK
    offset comes from the browser's Europe/London rules (Intl), so a device set to another zone still gets it right; no Intl
-   = no offset (the question never shows, the plain refusal still does). */
-app.factory('TaUtc', function TaUtcFactory() {
+   = no offset (the question never shows, the plain refusal still does).
+   "Now" is the SERVER's moment carried forward (TaClock.instant(), 12 Dec 2026): the same as the device's on a device whose
+   clock is right, and right on one whose clock is not; before the first API answer it is the device's, as it always was. */
+app.factory('TaUtc', ['TaClock', function TaUtcFactory(TaClock) {
     function p2(n) { return ('0' + n).slice(-2); }
     function dayOf(d) { return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
     function hm(d) { return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); }
+    function nowMs() { return TaClock.instant(); }
     /* now in UTC: {day: 'YYYY-MM-DD', time: 'HH:mm'} */
-    function now() { var d = new Date(); return { day: dayOf(d), time: hm(d) }; }
+    function now() { var d = new Date(nowMs()); return { day: dayOf(d), time: hm(d) }; }
     /* now in UTC, down to the 5 minutes before it ('HH:mm'): a default for a 5-minute field that is never later than now */
-    function now5() { var d = new Date(), m = d.getUTCMinutes(); return p2(d.getUTCHours()) + ':' + p2(m - m % 5); }
+    function now5() { var d = new Date(nowMs()), m = d.getUTCMinutes(); return p2(d.getUTCHours()) + ':' + p2(m - m % 5); }
     function ms(day, time) {
         var a = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(day || '')), b = /^(\d{1,2}):(\d{2})/.exec(String(time || ''));
         return (a && b) ? Date.UTC(+a[1], +a[2] - 1, +a[3], +b[1], +b[2]) : null;
@@ -76,7 +79,7 @@ app.factory('TaUtc', function TaUtcFactory() {
         return { day: dayOf(d), time: hm(d), offset: off };
     }
     /* that UTC day + time is later than now (+ skew minutes) */
-    function later(day, time, skew) { var t = ms(day, time); return t !== null && t > Date.now() + (skew || 0) * 60000; }
+    function later(day, time, skew) { var t = ms(day, time); return t !== null && t > nowMs() + (skew || 0) * 60000; }
     /* null (not later than now), {kind: 'ask', utc} (later in UTC, but not as UK local time), or {kind: 'refuse'} */
     function late(day, time, skew) {
         if (!later(day, time, skew)) { return null; }
@@ -84,7 +87,7 @@ app.factory('TaUtc', function TaUtcFactory() {
         return (u && u.offset > 0 && !later(u.day, u.time, skew)) ? { kind: 'ask', utc: u } : { kind: 'refuse' };
     }
     return { now: now, now5: now5, ukOffset: ukOffset, fromUk: fromUk, later: later, late: late };
-});
+}]);
 app.directive('taTime', ['$timeout', 'TaUtc', function ($timeout, TaUtc) {
     var GRID = 5;      // the list is always the 5-minute times; `step` decides what a typed time is rounded to
     function pad(n) { return ('0' + n).slice(-2); }

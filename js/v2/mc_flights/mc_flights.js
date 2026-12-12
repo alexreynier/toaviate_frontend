@@ -178,9 +178,9 @@ function McFlightWords(McFmt) {
 /* ═════════════ the Flights page: the list (+ Needs a look) and "Changes made" ═════════════ */
 app.controller('McFlightsController', McFlightsController);
 McFlightsController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$q', '$window', 'McFlightsV2Data', 'McFlightWords', 'McClub', 'McRoles', 'McFmt', 'McFleet',
-    'TimeDisplayService', 'ToastService', 'ManualFlightService', 'BookoutService', 'DesignService'];
+    'TimeDisplayService', 'ToastService', 'ManualFlightService', 'BookoutService', 'DesignService', 'TaClock'];
 function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window, McFlightsV2Data, McFlightWords, McClub, McRoles, McFmt, McFleet,
-    TimeDisplayService, ToastService, ManualFlightService, BookoutService, DesignService) {
+    TimeDisplayService, ToastService, ManualFlightService, BookoutService, DesignService, TaClock) {
     var vm = this, D = McFlightsV2Data, W = McFlightWords, data = $state.current.data || {};
     var undoTimer = null, alive = true, PER = 8;
 
@@ -281,8 +281,11 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
     /* a list row, drawn once per read (what does not depend on the time mode) */
     function deco(f) {
         if (!f || f._k) { return f; }
-        var c = f.crew || {}, t = f.times || {};
+        // the times in UTC (12 Dec 2026, the two clocks): times_utc is the row's four times read through its clock (a sheet kept in
+        // club time carried over; 'kept' = a workbook row in summer, as recorded); an older backend sends only `times`
+        var c = f.crew || {}, t = f.times_utc || f.times || {};
         f._k = 'f:' + f.id;
+        f._asRec = f.times_how === 'kept';
         f._t = t;
         f._who = c.pilot ? c.pilot.name : null;
         f._sub = !c.pilot ? 'The tracker’s own record' : c.instructor && !c.solo ? 'with ' + c.instructor.name : 'Solo';
@@ -755,7 +758,8 @@ function McFlightsController($scope, $state, $stateParams, $timeout, $q, $window
     /* ─────────── Add a flight (a dialog) ─────────── */
     function blankAdd() {
         return { step: 'choose', mode: '', file: '', err: {}, more: false, dup: null, read: null,
-            v: { plane: '', date: McFmt.today(), off: '', tko: '', ldg: '', on: '', from: '', to: '', fs: 1, tng: 0, away: 0, tacho0: '', tacho1: '', fuel: '', oil: '', notes: '' } };
+            // the date of UTC times: the UTC day today (TaClock, 12 Dec 2026; McFmt.today() is the club's day)
+            v: { plane: '', date: TaClock.utcToday(), off: '', tko: '', ldg: '', on: '', from: '', to: '', fs: 1, tng: 0, away: 0, tacho0: '', tacho1: '', fuel: '', oil: '', notes: '' } };
     }
     vm.addOpen = function () { vm.add = blankAdd(); vm.afList = []; vm.dlg = 'add'; vm.menu = null; };
     vm.addClose = function () { if (vm.add && vm.add.step === 'saving') { return; } vm.dlg = null; vm.add = null; };
@@ -1001,14 +1005,18 @@ function McFlightChangeController($scope, $state, $stateParams, $timeout, $q, $w
     }
     vm.reload = load;
     function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
+    // a sheet's time in UTC (12 Dec 2026): the read's <key>_utc (SheetClock: a sheet kept in club time is carried over), else the
+    // kept value (an older backend)
+    function utcOf(pls, k) { return Object.prototype.hasOwnProperty.call(pls, k + '_utc') ? pls[k + '_utc'] : pls[k]; }
     function start() {
         var r = vm.r, e = r.edit || {}, pls = (e.plane_log_sheets && e.plane_log_sheets[0]) || e.plane_log_sheet || {}, b = e.booking || {}, f = vm.f, c = f.crew || {};
         vm.pls = pls;
+        vm.timesHow = pls.times_how || 'utc';
         var v = {
             who: String(e.student_user_id || b.user_id || pls.user_id || ''), ins: String(b.instructor_id || pls.instructor_id || ''),
             pic: String(pls.pic_id || ''), put: pls.put_id ? String(pls.put_id) : '', solo: +pls.authorised_solo === 1, picus: +pls.is_picus === 1,
             course: pls.course_id ? String(pls.course_id) : '', tuition: pls.tuition_id ? String(pls.tuition_id) : '',
-            date: pls.flight_date || f.date || '', off: hhmm(pls.brakes_off), tko: hhmm(pls.takeoff_time), ldg: hhmm(pls.landing_time), on: hhmm(pls.brakes_on),
+            date: pls.flight_date_utc || pls.flight_date || f.date || '', off: hhmm(utcOf(pls, 'brakes_off')), tko: hhmm(utcOf(pls, 'takeoff_time')), ldg: hhmm(utcOf(pls, 'landing_time')), on: hhmm(utcOf(pls, 'brakes_on')),
             tacho0: pls.tacho_start == null ? '' : String(pls.tacho_start), tacho1: pls.tacho_end == null ? '' : String(pls.tacho_end),
             from: pls.from_airport_id ? String(pls.from_airport_id) : '', to: pls.to_airport_id ? String(pls.to_airport_id) : '',
             fs: +pls.full_stop_landings || 0, tng: +pls.touch_and_go || 0, notes: pls.flight_notes || '', pay: r.pay || 'member', why: r.free && r.free.reason || '',
@@ -1143,7 +1151,9 @@ function McFlightChangeController($scope, $state, $stateParams, $timeout, $q, $w
         if (diff('tacho1')) { pc.tacho_end = v.tacho1 === '' ? null : parseFloat(v.tacho1); }
         if (diff('from')) { pc.from_airport_id = +v.from || null; }
         if (diff('to')) { pc.to_airport_id = +v.to || null; }
-        var out = { booking_changes: bc, pls_changes: pc };
+        // the times and the day on this page are UTC (12 Dec 2026, as1): the server stores them so, carries a club-time sheet's other
+        // times over, and moves the booking in club time
+        var out = { booking_changes: bc, pls_changes: pc, times_utc: true };
         if (vm.booked) { out.pay = v.pay; if (v.pay === 'free' || v.pay === 'maint') { out.why = (v.why || '').trim(); } }
         if (vm.booked && v.pay === 'voucher') { if (+v.vid) { out.voucher_id = +v.vid; } out.voucher_round = v.vround !== false; }
         return out;
@@ -1168,6 +1178,8 @@ function McFlightChangeController($scope, $state, $stateParams, $timeout, $q, $w
         previewTimer = $timeout(preview, now ? 0 : 300);
     }
     vm.changed = function () { vm.sure = false; vm.e = {}; vm.saveErr = null; refresh(); };
+    // "Is this local time? Yes, change it to UTC" can move the day past midnight (<ta-time utc-day>): the day is part of the change
+    $scope.$watch(function () { return vm.v && vm.v.date; }, function (n, o) { if (vm.v && vm.o && n !== o) { vm.changed(); } });
     function preview() {
         var n = ++seq;
         D.preview(vm.club, vm.id, body()).then(function (r) {

@@ -6,8 +6,8 @@
 // conflict and override rules. Contract: backend FRONTEND_SCHEDULER_V2_GUIDE.md §1 / §5.
 // ─────────────────────────────────────────────────────────────────────────
 app.factory('SchedulerV2Service', SchedulerV2Service);
-SchedulerV2Service.$inject = ['$http', '$location', '$q'];
-function SchedulerV2Service($http, $location, $q) {
+SchedulerV2Service.$inject = ['$http', '$location', '$q', 'TaClock'];
+function SchedulerV2Service($http, $location, $q, TaClock) {
     var service = {};
 
     // localStorage / sessionStorage keys (one place, read by the v1 toggle too)
@@ -21,6 +21,8 @@ function SchedulerV2Service($http, $location, $q) {
     service.lastSettings = null;                            // settings of the last day response (day_start/day_end, clubs[] with opening_hours…)
     service.openingHoursFor = openingHoursFor;
     service.openingHoursOn = openingHoursOn;
+    service.clubNow = clubNow;                            // a moment of "now" on the club's clock: compare booking times with THIS (TaClock.club())
+    service.clockKnown = function () { return TaClock.synced(); };   // the server's clock has been seen (before it, clubNow() is the device's)
     service.GetDay = GetDay;
     service.GetAvailability = GetAvailability;            // GET scheduler/v2/availability — the List view (10 Dec 2026)
     service.GetBooking = GetBooking;
@@ -70,8 +72,23 @@ function SchedulerV2Service($http, $location, $q) {
             var data = handleSuccess(res);
             // the booking panel (a child state) reads the hours the scheduler shows (day_start / day_end) from here
             if (data && data.success && data.settings) { service.lastSettings = data.settings; }
+            clubNowInto(data);
             return data;
         }, handleError2);
+    }
+
+    // ── The club's clock (owner, 12 Dec 2026: the now-line and the "has this ended" checks were an hour out in summer) ──
+    // A booking's time is the CLUB's wall-clock time. clubNow() = TaClock.club() (js/v2/core/clock.js): the server's moment from
+    // the X-Server-Time header of every answer plus the real time gone by since, as a moment whose digits are the club's. Compare
+    // a booking's time with clubNow(), never with moment(): the browser's own clock is another zone for anyone abroad, and a
+    // device clock can simply be wrong. Before the first answer it is the browser's clock.
+    function clubNow() {
+        return TaClock.club();
+    }
+    // the read's `now` (what the library draws the now-line from) becomes the club's clock of this very answer (its headers),
+    // so the page never depends on which clock an endpoint wrote into its body
+    function clubNowInto(data) {
+        if (data && data.success && TaClock.synced()) { data.now = TaClock.clubNowString(); }
     }
 
     // GET scheduler/v2/availability?date&days(1..31)&club_id&plane_ids — the List view (owner, 10 Dec 2026): per day and aircraft
@@ -82,6 +99,7 @@ function SchedulerV2Service($http, $location, $q) {
         return $http.get('/api/v1/scheduler/v2/availability' + query(params)).then(function (res) {
             var data = handleSuccess(res);
             if (data && data.success && data.settings) { service.lastSettings = data.settings; }
+            clubNowInto(data);
             return data;
         }, handleError2);
     }

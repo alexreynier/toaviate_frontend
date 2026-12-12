@@ -25,7 +25,7 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 
 
 /* ═══ SecurityV2Words — the one wording helper per domain (two-factor, passkeys, email addresses) ═══ */
-app.factory('SecurityV2Words', ['ProfileV2Util', function (U) {
+app.factory('SecurityV2Words', ['ProfileV2Util', 'TaClock', function (U, TaClock) {
     var W = {};
     W.LOW_CODES = 3;   /* one "running low" rule: 3 or fewer (decided 7 Nov) */
     /* AAGUID → where the passkey lives (a small table, decided 7 Nov) */
@@ -52,15 +52,17 @@ app.factory('SecurityV2Words', ['ProfileV2Util', function (U) {
         return { name: 'Passkey', ic: 'fas fa-fingerprint', works: +pk.is_discoverable ? 'Signs in without typing your email' : 'Asks for your email first' };
     };
     /* "today 08:12" · "yesterday 17:48" · "2 Nov 2026" */
+    // a passkey's / address's stamp is UTC: shown on the club's clock (TaClock.clubOf, 12 Dec 2026)
     W.when = function (s) {
         if (!s) { return null; }
+        s = TaClock.clubOf(s) || s;
         var d = U.day(s), t = U.fTime(s), n = U.daysBetween(d, U.today());
         if (n === 0) { return 'today ' + t; }
         if (n === 1) { return 'yesterday ' + t; }
         return U.fDate(s);
     };
     W.Cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; };
-    W.hoursLeft = function (s) { return s ? moment(s).diff(moment(), 'minutes', true) / 60 : null; };
+    W.hoursLeft = function (s) { var t = s ? TaClock.utcMs(s) : null; return t !== null ? (t - TaClock.instant()) / 3600000 : null; };   // a UTC expiry, on the server's clock
     W.expires = function (r) {
         if (!r.verify_expires_at) { return 'awaiting confirmation'; }
         var h = W.hoursLeft(r.verify_expires_at);

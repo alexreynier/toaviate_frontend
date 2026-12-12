@@ -74,7 +74,7 @@
                     if(data.success){
                         vm.licence = data.licence;
                         vm.licence.licence_issue_date = new Date(vm.licence.licence_issue_date);
-                        vm.licence.licence_expiry_date = new Date(vm.licence.licence_expiry_date);
+                        vm.licence.licence_expiry_date = vm.licence.licence_expiry_date ? new Date(vm.licence.licence_expiry_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
                         // //console.log("licence", vm.licence);
 
                         vm.licence.licence_type = $.grep(vm.licence_types, function(e){ return e.id == vm.licence.licence_id; })[0];
@@ -87,8 +87,8 @@
                             delete vm.licence.ratings[i].id;
                             vm.licence.ratings[i].id = vm.licence.ratings[i].rating_id;
                             delete vm.licence.ratings[i].rating_id;
-                            vm.licence.ratings[i].test_date = new Date(vm.licence.ratings[i].test_date);
-                            vm.licence.ratings[i].expiry_date = new Date(vm.licence.ratings[i].expiry_date);
+                            vm.licence.ratings[i].test_date = vm.licence.ratings[i].test_date ? new Date(vm.licence.ratings[i].test_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
+                            vm.licence.ratings[i].expiry_date = vm.licence.ratings[i].expiry_date ? new Date(vm.licence.ratings[i].expiry_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
 
                             //need to remove the rating from the ratings lists too :)
                             vm.ratings = $.grep(vm.ratings, function(e){ 
@@ -385,7 +385,7 @@ OLD VERSION FOR LEGACY PURPOSES
                         if(data.success){
                             vm.licence = data.licence;
                             vm.licence.licence_issue_date = new Date(vm.licence.licence_issue_date);
-                            vm.licence.licence_expiry_date = new Date(vm.licence.licence_expiry_date);
+                            vm.licence.licence_expiry_date = vm.licence.licence_expiry_date ? new Date(vm.licence.licence_expiry_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
                             // //console.log("licence", vm.licence);
 
                             vm.licence.licence_type = $.grep(vm.licence_types, function(e){ return e.id == vm.licence.licence_id; })[0];
@@ -398,8 +398,8 @@ OLD VERSION FOR LEGACY PURPOSES
                                 delete vm.licence.ratings[i].id;
                                 vm.licence.ratings[i].id = vm.licence.ratings[i].rating_id;
                                 delete vm.licence.ratings[i].rating_id;
-                                vm.licence.ratings[i].test_date = new Date(vm.licence.ratings[i].test_date);
-                                vm.licence.ratings[i].expiry_date = new Date(vm.licence.ratings[i].expiry_date);
+                                vm.licence.ratings[i].test_date = vm.licence.ratings[i].test_date ? new Date(vm.licence.ratings[i].test_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
+                                vm.licence.ratings[i].expiry_date = vm.licence.ratings[i].expiry_date ? new Date(vm.licence.ratings[i].expiry_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
 
                                 //need to remove the rating from the ratings lists too :)
                                 vm.ratings = $.grep(vm.ratings, function(e){ 

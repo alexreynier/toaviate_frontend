@@ -471,8 +471,14 @@ function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS,
         vm.dCk = {};
         vm.dSaved.forEach(function (r) { vm.dCk[r.differences_id] = r.udid ? (Checks.rows(vm.ck, 'differences', r.udid) || []) : []; });
         vm.dErr = {};
+        vm.dSt = {}; vm.dTried = false;
         vm.dOpen = vm.dd.rows.length ? vm.dd.rows[0].differences_id : null;
     }
+    /* the sign-off date is typed (<ta-date-type>, 12 Dec 2026). vm.dSt[differences id]: its box's state; vm.dTried: Save
+       was pressed; vm.dOff: the box is saying what is wrong itself. */
+    vm.today = U.today();
+    vm.dSt = {}; vm.dTried = false;
+    vm.dOff = function (st) { return st === 'part' || st === 'bad' || st === 'range'; };
     // C28 "Needed to fly G-XXXX solo at <club>" — computed once per load (an ng-repeat over a fresh array never settles)
     vm.dNeed = {};
     function loadNeeds() {
@@ -486,7 +492,7 @@ function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS,
     vm.dSavedRow = function (df) { for (var i = 0; i < (vm.dSaved || []).length; i++) { if (vm.dSaved[i].differences_id === +df.id) { return vm.dSaved[i]; } } return null; };
     vm.dToggle = function (df) { vm.dOpen = vm.dOpen === +df.id ? null : +df.id; };
     vm.dAdd = function (df) { vm.dd.rows.push({ differences_id: +df.id, sign: '', day: true, night: false, vfr: true, ifr: false, by: '' }); };
-    vm.dRemove = function (df) { vm.dd.rows = vm.dd.rows.filter(function (r) { return r.differences_id !== +df.id; }); delete vm.dErr['d' + df.id]; };
+    vm.dRemove = function (df) { vm.dd.rows = vm.dd.rows.filter(function (r) { return r.differences_id !== +df.id; }); delete vm.dErr['d' + df.id]; delete vm.dSt[df.id]; };
     vm.dCond = function (row, k) { row[k] = !row[k]; };
     vm.dConds = function (row) { return vm.COND.filter(function (c) { return row[c[0]]; }); };
     vm.dSub = function (df) {
@@ -525,7 +531,14 @@ function DocsHubV2Controller($rootScope, $scope, $state, $q, $timeout, Data, LS,
     };
     vm.dSave = function ($flow) {
         var er = {}, first = null;
-        vm.dd.rows.forEach(function (r) { if (!r.sign) { er['d' + r.differences_id] = 'Pick the sign-off date'; if (first === null) { first = r.differences_id; } } else if (U.daysLeft(r.sign) > 0) { er['d' + r.differences_id] = 'That date is in the future'; if (first === null) { first = r.differences_id; } } });
+        vm.dTried = true;
+        vm.dd.rows.forEach(function (r) {
+            var k = 'd' + r.differences_id;
+            if (vm.dOff(vm.dSt[r.differences_id])) { er[k] = 'Check the sign-off date: it isn\'t finished, or isn\'t a real date'; }
+            else if (!r.sign) { er[k] = 'Type the sign-off date'; }
+            else if (U.daysLeft(r.sign) > 0) { er[k] = 'That date is in the future'; }
+            if (er[k] && first === null) { first = r.differences_id; }
+        });
         var files = ($flow && $flow.files) || [];
         if (vm.dd.rows.length && !vm.dd.images.length && !files.length) { er.scans = 'Add a photo of the differences page in your logbook'; }
         else if (U.upBad($flow)) { er.scans = 'A photo didn\'t upload — remove it (×) and add it again'; }
@@ -586,6 +599,13 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
     vm.dlg = null;
     vm.pastOptions = { shortcuts: false, dots: false, max: U.today() };
     vm.anyOptions = { shortcuts: false, dots: false };
+    /* dates are typed (<ta-date-type>, 12 Dec 2026). vm.st: each date box's state ('' | ok | part | bad | range; a
+       rating's / class's is on its row as $$st); vm.tried: Save was pressed, so a box says what is wrong with it;
+       vm.dOff: the box is saying so itself (the form's own message steps aside). */
+    vm.today = U.today();
+    vm.st = {};
+    vm.tried = false;
+    vm.dOff = function (st) { return st === 'part' || st === 'bad' || st === 'range'; };
     var Svc = vm.lic ? LicenceService : MedicalService;
     var recId = vm.lic ? $stateParams.licence_id : $stateParams.medical_id;
 
@@ -614,7 +634,9 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
             vm.f = vm.lic ? {
                 id: rec.id, licence_id: rec.licence_id ? +rec.licence_id : '', authority_id: rec.authority_id ? +rec.authority_id : '', licence_number: rec.licence_number || '',
                 issued: U.day(rec.licence_issue_date), expiry: U.day(rec.licence_expiry_date), noExpiry: !U.day(rec.licence_expiry_date),
-                ratings: (rec.ratings || []).map(function (x) { return { id: +x.rating_id, test: U.day(x.test_date), expiry: U.day(x.expiry_date) }; }),
+                /* noExp: a rating on file with no "valid until" date is one that does not expire (a night rating). test: no
+                   longer asked for (nothing reads it); what is on file rides along, so an edit keeps it. */
+                ratings: (rec.ratings || []).map(function (x) { return { id: +x.rating_id, test: U.day(x.test_date), expiry: U.day(x.expiry_date), noExp: !U.day(x.expiry_date) }; }),
                 images: (rec.images || []).map(function (i) { return { id: i.id }; })
             } : {
                 id: rec.id, authority_id: rec.authority_id ? +rec.authority_id : '', certificate_number: rec.certificate_number || '', exam: U.day(rec.examination_date),
@@ -624,7 +646,7 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
             };
         } else {
             vm.f = vm.lic
-                ? { licence_id: '', authority_id: '', licence_number: '', issued: '', expiry: '', noExpiry: false, ratings: [{ id: 7, test: '', expiry: '' }], images: [] }   // SEP (land) pre-added, as today
+                ? { licence_id: '', authority_id: '', licence_number: '', issued: '', expiry: '', noExpiry: false, ratings: [{ id: 7, test: '', expiry: '', noExp: false }], images: [] }   // SEP (land) pre-added, as today
                 : { authority_id: '', certificate_number: '', exam: '', limitations: '', comps: [], images: [] };
         }
         vm.f0 = fSnap(vm.f);
@@ -634,7 +656,7 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
     vm.availComps = function () { return vm.refs.comps.filter(function (c) { return !(vm.f && vm.f.comps.some(function (x) { return x.id === +c.id; })); }); };
     vm.addRow = function () {
         if (!vm.add.id) { return; }
-        if (vm.lic) { vm.f.ratings.push({ id: +vm.add.id, test: '', expiry: '' }); vm.clearErr('ratings'); }
+        if (vm.lic) { vm.f.ratings.push({ id: +vm.add.id, test: '', expiry: '', noExp: false }); vm.clearErr('ratings'); }
         else { vm.f.comps.push({ id: +vm.add.id, expiry: '' }); vm.clearErr('comps'); }
         vm.add.id = '';
     };
@@ -642,7 +664,9 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
         (vm.lic ? vm.f.ratings : vm.f.comps).splice(i, 1);
         Object.keys(vm.errs).forEach(function (k) { if (/^(r|c)\d/.test(k)) { delete vm.errs[k]; } });
     };
-    vm.noExp = function () { if (vm.f.noExpiry) { vm.f.expiry = ''; } vm.clearErr('expiry'); };
+    vm.noExp = function () { if (vm.f.noExpiry) { vm.f.expiry = ''; vm.st.expiry = ''; } vm.clearErr('expiry'); };
+    /* a rating: "It doesn't expire" (a night rating) takes the place of its date */
+    vm.ratingNoExp = function (r, i) { if (r.noExp) { r.expiry = ''; r.$$st = ''; } vm.clearErr('r' + i + 'exp'); };
 
     /* scans — a photo or a PDF (12 Nov 2026: upload.php turns each page of a PDF into its own scan) */
     vm.flowAdded = U.docOnly;
@@ -687,21 +711,29 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
             if (!f.licence_id) { er.type = 'Choose the licence type'; }
             if (!f.authority_id) { er.authority = 'Choose the country that issued it'; }
             if (!String(f.licence_number || '').trim()) { er.number = 'Enter the licence number'; }
-            if (!f.issued) { er.issued = 'Pick the date it was issued'; } else if (f.issued > today) { er.issued = 'That date is in the future'; }
-            if (!f.noExpiry && !f.expiry) { er.expiry = 'Pick the expiry date, or tick “It doesn\'t expire”'; }
+            /* a date box that is half typed or not a real date holds no date: it says what is wrong itself (FIX) */
+            var FIX = 'Check the date: it isn\'t finished, or isn\'t a real date';
+            if (vm.dOff(vm.st.issued)) { er.issued = FIX; } else if (!f.issued) { er.issued = 'Type the date it was issued'; } else if (f.issued > today) { er.issued = 'That date is in the future'; }
+            if (!f.noExpiry && vm.dOff(vm.st.expiry)) { er.expiry = FIX; }
+            else if (!f.noExpiry && !f.expiry) { er.expiry = 'Type the expiry date, or tick “It doesn\'t expire”'; }
             else if (!f.noExpiry && f.issued && f.expiry <= f.issued) { er.expiry = 'It can\'t expire before it was issued'; }
             if (!f.ratings.length) { er.ratings = 'Add at least one rating — usually SEP (land)'; }
             f.ratings.forEach(function (r, i) {
-                if (!r.test) { er['r' + i + 'test'] = 'Pick the test date'; } else if (r.test > today) { er['r' + i + 'test'] = 'That date is in the future'; }
-                if (!r.expiry) { er['r' + i + 'exp'] = 'Pick the expiry date'; } else if (r.test && r.expiry <= r.test) { er['r' + i + 'exp'] = 'It can\'t expire before the test'; }
+                if (r.noExp) { return; }
+                if (vm.dOff(r.$$st)) { er['r' + i + 'exp'] = FIX; }
+                else if (!r.expiry) { er['r' + i + 'exp'] = 'Type the date it is valid until, or tick “It doesn\'t expire”'; }
             });
         } else {
+            var FIXM = 'Check the date: it isn\'t finished, or isn\'t a real date';
             if (!f.authority_id) { er.authority = 'Choose the country that issued it'; }
             if (!String(f.certificate_number || '').trim()) { er.number = 'Enter the certificate number'; }
-            if (!f.exam) { er.exam = 'Pick the examination date'; } else if (f.exam > today) { er.exam = 'That date is in the future'; }
+            if (vm.dOff(vm.st.exam)) { er.exam = FIXM; } else if (!f.exam) { er.exam = 'Type the examination date'; } else if (f.exam > today) { er.exam = 'That date is in the future'; }
             if (String(f.limitations || '').trim().length > 120) { er.limitations = 'Keep it to 120 characters — the codes as printed, such as VML'; }
             if (!f.comps.length) { er.comps = 'Add at least one class, such as Class 2'; }
-            f.comps.forEach(function (c, i) { if (!c.expiry) { er['c' + i] = +vm.compOf(c.id).is_certificate === 1 ? 'Pick the expiry date' : 'Pick the date it was done'; } });
+            f.comps.forEach(function (c, i) {
+                if (vm.dOff(c.$$st)) { er['c' + i] = FIXM; }
+                else if (!c.expiry) { er['c' + i] = +vm.compOf(c.id).is_certificate === 1 ? 'Type the expiry date' : 'Type the date it was done'; }
+            });
         }
         if (!f.images.length && !files.length) { er.scans = vm.lic ? 'Add at least one scan of your licence' : 'Add at least one scan of your certificate'; }
         else if (U.upBad($flow)) { er.scans = 'A scan didn\'t upload — remove it (×) and add it again'; }
@@ -711,6 +743,7 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
 
     vm.save = function ($flow) {
         if (vm.saving) { return; }
+        vm.tried = true;
         vm.errs = validate($flow);
         var ks = Object.keys(vm.errs);
         if (ks.length) { ToastService.warning('Check the highlighted fields', vm.errs[ks[0]]); U.scrollToError(); return; }
@@ -719,7 +752,8 @@ function DocFormV2Controller($rootScope, $scope, $state, $stateParams, $q, $time
         var body = vm.lic ? {
             licence_id: +f.licence_id, authority_id: +f.authority_id, licence_number: String(f.licence_number).trim(),
             licence_issue_date: f.issued, licence_expiry_date: f.noExpiry ? '' : f.expiry,
-            ratings: f.ratings.map(function (r) { return { id: r.id, test_date: r.test, expiry_date: r.expiry }; }),
+            /* no_expiry: said with the tick, never read from an empty date (the server saves a date left empty as today) */
+            ratings: f.ratings.map(function (r) { return { id: r.id, test_date: r.test || '', expiry_date: r.noExp ? '' : r.expiry, no_expiry: !!r.noExp }; }),
             images: images, user_id: vm.me.id
         } : {
             authority_id: +f.authority_id, certificate_number: String(f.certificate_number).trim(), examination_date: f.exam,

@@ -33,8 +33,8 @@
 //   exam unmet            Enter result (staff) → before-leave(), bo_return, student record
 //   manual unmet          Sign off now (staff) → inline sign-off, same-day by default
 // ─────────────────────────────────────────────────────────────────────────
-app.directive('boPresolo', ['SoloRequirementsService', 'MemberService', 'ToastService', '$rootScope', '$state', '$q', '$timeout', '$uibModal',
-    function (SoloRequirementsService, MemberService, ToastService, $rootScope, $state, $q, $timeout, $uibModal) {
+app.directive('boPresolo', ['SoloRequirementsService', 'MemberService', 'ToastService', '$rootScope', '$state', '$q', '$timeout', '$uibModal', 'TaClock',
+    function (SoloRequirementsService, MemberService, ToastService, $rootScope, $state, $q, $timeout, $uibModal, TaClock) {
 
     var RETURN_KEY = 'bo_return';
 
@@ -68,7 +68,7 @@ app.directive('boPresolo', ['SoloRequirementsService', 'MemberService', 'ToastSe
         return null;
     }
 
-    function todayIso() { return isoOf(new Date()); }
+    function todayIso() { return TaClock.clubToday(); }     // the club's day (TaClock, 12 Dec 2026), never the device's
 
     function dateObj(iso) {
         var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');

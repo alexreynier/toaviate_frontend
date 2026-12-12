@@ -708,7 +708,7 @@ function QrvReviewController($scope, $rootScope, $state, $stateParams, $timeout,
                 d.step = d.saving.length - 1;
                 take(res.review);
                 var nd = fresh(), out = res.review.attempt.outcome;
-                nd.done = { outcome: out, decision: body.decision, at: McFmt.ymd(new Date()) + ' ' + McFmt.p2(new Date().getHours()) + ':' + McFmt.p2(new Date().getMinutes()), by: (res.review.attempt.by && res.review.attempt.by.name) || myName(), retake: !!(res.retake && res.retake.set), changed: changed, was: was };
+                nd.done = { outcome: out, decision: body.decision, at: McFmt.ymd(McFmt.nowDate()) + ' ' + McFmt.p2(McFmt.nowDate().getHours()) + ':' + McFmt.p2(McFmt.nowDate().getMinutes()), by: (res.review.attempt.by && res.review.attempt.by.name) || myName(), retake: !!(res.retake && res.retake.set), changed: changed, was: was };
                 vm.d = nd; vm.sheet = false;
                 oneRender('anim', 'done');
                 refresh();

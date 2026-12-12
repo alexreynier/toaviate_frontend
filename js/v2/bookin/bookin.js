@@ -92,8 +92,8 @@ app.directive('bkiPickField', function () {
 });
  app.controller('BookinV2Controller', BookinV2Controller);
 
-    BookinV2Controller.$inject = ['$sce', 'UserService', 'MemberService', 'FoxService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'PlaneService', 'InstructorCharges', 'PaymentService', 'InvoicesService', 'PackageService', 'CourseService', '$anchorScroll', 'smoothScroll', 'EnvConfig', 'ToastService', 'DefectMediaService', 'FoxTrackService', 'ClubService', 'TimeDisplayService', 'BookinV2Payment', 'BookinV2Data', 'ClaimV2Data', '$q', 'BookinCheckFlight'];
-    function BookinV2Controller($sce, UserService, MemberService, FoxService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, PlaneService, InstructorCharges, PaymentService, InvoicesService, PackageService, CourseService, $anchorScroll, smoothScroll, EnvConfig, ToastService, DefectMediaService, FoxTrackService, ClubService, TimeDisplayService, BookinV2Payment, BookinV2Data, ClaimV2Data, $q, BookinCheckFlight) {
+    BookinV2Controller.$inject = ['$sce', 'UserService', 'MemberService', 'FoxService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'PlaneService', 'InstructorCharges', 'PaymentService', 'InvoicesService', 'PackageService', 'CourseService', '$anchorScroll', 'smoothScroll', 'EnvConfig', 'ToastService', 'DefectMediaService', 'FoxTrackService', 'ClubService', 'TimeDisplayService', 'BookinV2Payment', 'BookinV2Data', 'ClaimV2Data', '$q', 'BookinCheckFlight', 'TaClock'];
+    function BookinV2Controller($sce, UserService, MemberService, FoxService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, PlaneService, InstructorCharges, PaymentService, InvoicesService, PackageService, CourseService, $anchorScroll, smoothScroll, EnvConfig, ToastService, DefectMediaService, FoxTrackService, ClubService, TimeDisplayService, BookinV2Payment, BookinV2Data, ClaimV2Data, $q, BookinCheckFlight, TaClock) {
         
         var vm = this;
 
@@ -4040,6 +4040,8 @@ app.directive('bkiPickField', function () {
                 // "a lesson is always on a course" (23 Nov 2026): a v2 page asks, so the server refuses a lesson with no
                 // course on this route too (a split flight saves here; a classic page sends no such key)
                 course_rule: 1,
+                // the times on this page are UTC (12 Dec 2026): a split the v2 page saves here is stored and stamped as UTC
+                times_utc: true,
                 plane_log_sheet: {
                     dual_flight: is_dual_flight,
                     authorised_solo: authorised_solo,
@@ -5294,6 +5296,7 @@ app.directive('bkiPickField', function () {
             noLand: false, startAck: false, landEdited: false,
             defMode: null, mine: {}, delDef: null, delUp: null,
             t: { off: '', to: '', ld: '', on: '' },
+            utcDay: '',               // the flight's UTC day for the typed times' "later than now" question (<ta-time utc-day>)
             pk: null,                 // the open picker { f, q, hi, chip, limit, model }
             pick: null,               // the tracker flight highlighted in the claim panel
             dlg: null,                // 'mismatch' | 'defect' | 'machine' | 'free'
@@ -5507,6 +5510,7 @@ app.directive('bkiPickField', function () {
             vm.ctx = ctx;
             apply_link(ctx);
             apply_kept();
+            fill_times_utc(ctx);
             if(ctx && ctx.club){
                 vm.club = vm.club || { id: ctx.club.id, title: '' };
                 vm.club.vat_registered = !!ctx.club.vat_registered;
@@ -5514,6 +5518,27 @@ app.directive('bkiPickField', function () {
                 if(ctx.club.currency && !vm.club_currency){ vm.club_currency = ctx.club.currency; }
             }
         }
+        /* 12 Dec 2026 (the two clocks): a sheet that already holds times (part 2 of a split, a hand book-in opened here) shows and
+           sends them in UTC: the context's sheet.times_utc (SheetClock: carried over from club time when the row was kept in it;
+           'kept' = a workbook row in summer, as recorded). Once, into empty fields only, never over a tracker flight's own times */
+        var times_filled = false;
+        function hm_of_utc(t){ var m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return (m && !/^0?0:00(:00)?$/.test(String(t))) ? (+m[1]) + ':' + m[2] : ''; }
+        function fill_times_utc(ctx){
+            var tu = ctx && ctx.sheet && ctx.sheet.times_utc;
+            if(times_filled || !tu || vm.has_used_claimed_flight){ return; }
+            var t = vm.bk.t;
+            if(t.off || t.to || t.ld || t.on){ times_filled = true; return; }
+            var v = { off: hm_of_utc(tu.brakes_off), to: hm_of_utc(tu.takeoff_time), ld: hm_of_utc(tu.landing_time), on: hm_of_utc(tu.brakes_on) };
+            if(!(v.off || v.to || v.ld || v.on)){ return; }
+            times_filled = true;
+            vm.bk.timesHow = tu.how || 'utc';
+            if(tu.flight_date){ vm.bk.utcDay = String(tu.flight_date).slice(0, 10); }
+            ['off', 'to', 'ld', 'on'].forEach(function(k){ if(v[k]){ t[k] = v[k]; vm.bk_time_changed(k); } });
+        }
+        vm.bk_times_kept = function(){ return vm.bk.timesHow === 'kept' && !vm.has_used_claimed_flight; };
+        // the UTC day the typed times are on: the sheet's flight_date (the UTC day of the booking's start, written at book-out),
+        // as the server judges them; a copy, so the "Is this local time?" question moving it past midnight touches nothing sent
+        $scope.$watch(function(){ return vm.bookout && vm.bookout.flight_date; }, function(d){ if(d && !times_filled){ vm.bk.utcDay = String(d).slice(0, 10); } });
         var ctx_timer = null, ctx_seq = 0;
         function load_context(){
             if(!vm.bookout || !vm.bookout.id){ return; }
@@ -5598,6 +5623,9 @@ app.directive('bkiPickField', function () {
             var b = vm.bookout;
             return {
                 times: { brakes_off: pad_time(b.brakes_off), takeoff: pad_time(b.takeoff_time), landing: pad_time(b.landing_time), brakes_on: pad_time(b.brakes_on) },
+                // the times this page types and shows are UTC (12 Dec 2026, as1): the server stores them so and judges a typed one
+                // against now. The commit sends the same key (its body is built from these inputs)
+                times_utc: true,
                 tacho_end: (b.end_tacho === null || b.end_tacho === undefined || b.end_tacho === '') ? null : b.end_tacho,
                 tacho_start: (b.start_tacho === null || b.start_tacho === undefined || isNaN(b.start_tacho)) ? null : b.start_tacho,   // not in C4.2 yet: asked for (fe-bookin.md)
                 full_stop_landings: parseInt(b.landings, 10) || 0, touch_and_go: parseInt(b.tng, 10) || 0,
@@ -6007,10 +6035,10 @@ app.directive('bkiPickField', function () {
         function bt_raw(){ var e = vm.bk_eff(); var a = shown(e.off, e.off_r), b = shown(e.on, e.on_r); if(/after brakes off/.test(time_errs(false).on || '')){ return null; }
             // a voucher flight rounded to the voucher (vouchers_customer): the recorded brakes to brakes, never the airborne time
             var vq = vm.quote && vm.quote.voucher;
-            if(a && b && vq && vq.rounded && vq.brakes_off && vq.brakes_on_recorded){ var ro = String(vq.brakes_off).slice(0, 5), rb = String(vq.brakes_on_recorded).slice(0, 5); return { v: span_hm(ro, rb), s: ro + ' to ' + rb + ', rounded to the voucher' }; }
-            return (a && b) ? { v: span_hm(a, b), s: a + ' to ' + b + (vm.bk_rounded() ? ', to 5 min' : '') } : null; };
+            if(a && b && vq && vq.rounded && vq.brakes_off && vq.brakes_on_recorded){ var ro = String(vq.brakes_off).slice(0, 5), rb = String(vq.brakes_on_recorded).slice(0, 5); return { v: span_hm(ro, rb), s: ro + ' to ' + rb + ' UTC, rounded to the voucher' }; }
+            return (a && b) ? { v: span_hm(a, b), s: a + ' to ' + b + ' UTC' + (vm.bk_rounded() ? ', to 5 min' : '') } : null; };
         vm.bk_air_tile = function(){ return stable('at', at_raw()); };
-        function at_raw(){ var e = vm.bk_eff(); var a = shown(e.to, e.to_r), b = shown(e.ld, e.ld_r); if(/after takeoff/.test(time_errs(false).ld || '')){ return null; } return (a && b) ? { v: span_hm(a, b), s: a + ' to ' + b + (vm.bk_rounded() ? ', to 5 min' : '') } : null; };
+        function at_raw(){ var e = vm.bk_eff(); var a = shown(e.to, e.to_r), b = shown(e.ld, e.ld_r); if(/after takeoff/.test(time_errs(false).ld || '')){ return null; } return (a && b) ? { v: span_hm(a, b), s: a + ' to ' + b + ' UTC' + (vm.bk_rounded() ? ', to 5 min' : '') } : null; };
         vm.bk_charged_tile = function(){
             var q = vm.quote; if(!q || !q.complete || q.units.hours === null){ return null; }
             return (q.units.basis === 'tacho' || q.units.basis === 'hobbs') ? dec1(q.units.hours) + ' h' : hm(q.units.hours);
@@ -6074,7 +6102,9 @@ app.directive('bkiPickField', function () {
         // minute (step="1", owner 22 Nov 2026, E10), v1's value format ('H:mm' in
         // {time}) so every v1 calculation reads them unchanged. (Until 11 Nov 2026: four native selects of 288 options.)
         // Where a field's list opens while it is still empty: at the time before it; brakes off at the booked-out time,
-        // else the booking's start, else now.
+        // else the booking's start, else now. The fields are UTC (12 Dec 2026), so every start is a UTC time: created_at is a
+        // UTC stamp already (and flight_date the flight's UTC day); the booking's start is club time, carried to UTC
+        // (TaClock.utcOf); now is the server's moment in UTC (TaClock), never the device's own clock.
         vm.bk_time_near = function(f){
             var t = vm.bk.t;
             if(f === 'to'){ return t.off || ''; }
@@ -6082,8 +6112,9 @@ app.directive('bkiPickField', function () {
             if(f === 'on'){ return t.ld || t.to || t.off || ''; }
             var b = vm.bookout || {}, c = b.created_at ? String(b.created_at) : '';
             if(c && b.flight_date && c.slice(0, 10) === String(b.flight_date).slice(0, 10) && /^\d{2}:\d{2}/.test(c.slice(11, 16))){ return c.slice(11, 16); }
-            if(b.booking && b.booking.start && /^\d{2}:\d{2}/.test(String(b.booking.start).slice(11, 16))){ return String(b.booking.start).slice(11, 16); }
-            var now = new Date(); return now.getHours() + ':' + ('0' + now.getMinutes()).slice(-2);
+            var su = (b.booking && b.booking.start) ? TaClock.utcOf(b.booking.start) : '';
+            if(su && /^\d{2}:\d{2}/.test(su.slice(11, 16))){ return su.slice(11, 16); }
+            return TaClock.utc().format('H:mm');
         };
         // the gap since the time before, said under the field ("10 min after brakes off") — it used to sit inside every
         // option of the lists. Nothing when either time is missing or they are out of order (the error says that).
@@ -6117,6 +6148,10 @@ app.directive('bkiPickField', function () {
                 else if(ld !== null && on !== null && ld > on){ e.ld = 'Landing can\'t be after brakes on'; }
                 if((to === null) !== (ld === null) && !e.to && !e.ld){ if(to === null){ e.to = 'Choose the takeoff time too'; } else { e.ld = 'Choose the landing time too'; } }
             }
+            // the server refused a typed time as later than now (times_utc; VALIDATION_ERROR field times.<key>): its sentence on
+            // that field (12 Dec 2026)
+            var q = vm.quote, TF = { 'times.brakes_off': 'off', 'times.takeoff': 'to', 'times.landing': 'ld', 'times.brakes_on': 'on' };
+            if(q && q.error === 'VALIDATION_ERROR'){ (q.fields || []).forEach(function(k){ if(TF[k] && !e[TF[k]]){ e[TF[k]] = q.message || 'That is later than now. The times are UTC.'; } }); }
             return e;
         }
         vm.bk_time_err = function(f){ return time_errs(vm.bk.showErr)[f] || ''; };
@@ -6557,10 +6592,12 @@ app.directive('bkiPickField', function () {
                     if(vm.quote && bad.length){ vm.quote.error = 'VALIDATION_ERROR'; vm.quote.fields = bad; vm.quote.complete = false; }
                     // the server's message names fields ("tacho_end must be …"): say it in the pilot's words, the fields turn red
                     var FW = { tacho_start: 'the start meter reading', tacho_end: 'the end meter reading', brakes_off: 'the brakes-off time', brakes_on: 'the brakes-on time', takeoff: 'the takeoff time', landing: 'the landing time',
-                               full_stop_landings: 'the landings', touch_and_go: 'the touch & goes', free_reason: 'why the flight is free', free_flight: 'the free flight', payer_id: 'who pays', tuition_id: 'the tuition', pic_id: 'the pilot in command', put_id: 'the student', instructor_id: 'the instructor' };
+                               full_stop_landings: 'the landings', touch_and_go: 'the touch & goes', free_reason: 'why the flight is free', free_flight: 'the free flight', payer_id: 'who pays', tuition_id: 'the tuition', pic_id: 'the pilot in command', put_id: 'the student', instructor_id: 'the instructor',
+                               'times.brakes_off': 'the brakes-off time (UTC)', 'times.brakes_on': 'the brakes-on time (UTC)', 'times.takeoff': 'the takeoff time (UTC)', 'times.landing': 'the landing time (UTC)' };
                     var words = bad.map(function(f){ return FW[f] || null; }).filter(Boolean);
                     ToastService.warning('Check the flight', 'Nothing was saved: check ' + (words.length ? words.join(' and ') : 'the details') + ', then finish again.');
                     if(bad.indexOf('tacho_start') > -1 || bad.indexOf('tacho_end') > -1){ vm.bk.showErr = true; vm.bk_goto('meters'); }
+                    if(bad.some(function(f){ return /^times\./.test(f); })){ if(vm.quote){ vm.quote.message = msg || vm.quote.message; } vm.bk.showErr = true; vm.bk_goto('times'); }
                     if(bad.indexOf('free_reason') > -1 || bad.indexOf('free_flight') > -1){ vm.bk_goto('charges'); }
                     return { ok: false, error: code };
                 }
@@ -6808,19 +6845,42 @@ app.directive('bkiPickField', function () {
         function title_case(s){ return String(s || '').toLowerCase().replace(/\b[a-z]/g, function(c){ return c.toUpperCase(); }); }
         vm.bk_ac_colour = function(){ var a = (vm.bookout && vm.bookout.aircraft) || {}; return a.colour || 'var(--ta-brand-2)'; };
         // "Fri 6 Nov, 09:00–11:00" (the claim panel's best matches)
-        vm.bk_booking_when = function(){ var s = vm.bk_booking_slot(); return fday(vm.bookout && vm.bookout.flight_date) + (s ? ', ' + s.replace(/^Booking /, '') : ''); };
+        // (the booking's own club day: flight_date is the flight's UTC day since 12 Dec 2026)
+        vm.bk_booking_when = function(){ var s = vm.bk_booking_slot(); return fday(booking_day()) + (s ? ', ' + s.replace(/^Booking /, '') : ''); };
         vm.bk_booking_slot = function(){
             var bk = vm.bookout && vm.bookout.booking; if(!bk || !bk.start){ return ''; }
             return 'Booking ' + String(bk.start).slice(11, 16) + '–' + String(bk.end || '').slice(11, 16);
         };
+        // created_at is a UTC stamp (when it was booked out): shown on the club's clock, as the booking beside it (TaClock, 12 Dec 2026)
+        // (its club day is compared with the booking's club day: flight_date is the UTC day, 12 Dec 2026)
         vm.bk_booked_out_at = function(){
-            var b = vm.bookout || {}, c = b.created_at ? String(b.created_at) : '';
-            if(c && b.flight_date && c.slice(0, 10) === String(b.flight_date).slice(0, 10)){ return c.slice(11, 16); }
-            return b.flight_date ? fday(b.flight_date) : '—';
+            var b = vm.bookout || {}, c = b.created_at ? (TaClock.clubOf(b.created_at) || String(b.created_at)) : '', bd = booking_day();
+            if(c && bd && c.slice(0, 10) === bd){ return c.slice(11, 16); }
+            return bd ? fday(bd) : '—';
         };
+        /* the two clocks side by side (12 Dec 2026): the booking is club time, the flight's times are UTC. Said once in the Times
+           card, with the booking in UTC too so the times can be typed against it: "Your booking: 10:00–11:30 club time, which is
+           09:00–10:30 UTC." In winter the two read the same, and the line says so */
+        var clock_note_key = null, clock_note = '';
+        vm.bk_clock_note = function(){
+            var bk = vm.bookout && vm.bookout.booking; if(!bk || !bk.start){ return ''; }
+            var key = bk.start + '|' + bk.end;
+            if(key === clock_note_key){ return clock_note; }
+            clock_note_key = key; clock_note = clock_note_of(bk);
+            return clock_note;
+        };
+        function clock_note_of(bk){
+            var a = String(bk.start).slice(11, 16), z = String(bk.end || '').slice(11, 16);
+            var ua = (TaClock.utcOf(bk.start) || '').slice(11, 16), uz = bk.end ? (TaClock.utcOf(bk.end) || '').slice(11, 16) : '';
+            if(!/^\d{2}:\d{2}$/.test(a) || !ua){ return ''; }
+            var club = a + (z ? '–' + z : ''), utc = ua + (uz ? '–' + uz : '');
+            return club === utc ? 'Your booking: ' + club + ', club time (the same as UTC on this day). The flight\'s times are UTC.'
+                                : 'Your booking: ' + club + ' club time, which is ' + utc + ' UTC. The flight\'s times are UTC.';
+        }
         function bk_return_raw(){
             var bk = vm.bookout && vm.bookout.booking; if(!bk || !bk.end){ return null; }
-            var end = new Date(String(bk.end).replace(' ', 'T')), now = new Date();
+            // the booking's end is club time: compared with the club's clock now (TaClock), never the device's
+            var end = new Date(String(bk.end).replace(' ', 'T')), now = TaClock.clubDate();
             if(isNaN(end.getTime())){ return null; }
             var mins = Math.round((end - now) / 60000), sameDay = iso_day(end) === iso_day(now);
             var d = function(m){ m = Math.abs(m); var h = Math.floor(m / 60), mm = m % 60; return h ? h + 'h ' + ('0' + mm).slice(-2) + 'm' : mm + ' min'; };
@@ -6828,6 +6888,8 @@ app.directive('bkiPickField', function () {
                      s: !sameDay ? fday(String(bk.end).slice(0, 10)) : (mins < 0 ? d(mins) + ' late' : 'in ' + d(mins)) };
         }
         vm.bk_return = function(){ return stable('bk_return' + '', bk_return_raw()); };
+        // "Return by … in 1h 05m / late" moves on with the page open: a digest every 30 s and when the tab is shown again
+        TaClock.every($scope, angular.noop);
         function bk_crew_fact_raw(){
             var b = vm.bookout || {};
             if(!(b.pic && b.pic.user_id > 0)){ return { v: '—', s: 'Choose the crew below' }; }
@@ -6839,19 +6901,33 @@ app.directive('bkiPickField', function () {
 
         /* ═════ the tracker: unclaimed flights on this aircraft ═════ */
         function booking_day(){ var bk = vm.bookout && vm.bookout.booking; return (bk && bk.start) ? String(bk.start).slice(0, 10) : String((vm.bookout && vm.bookout.flight_date) || '').slice(0, 10); }
-        function booking_start_min(){ var bk = vm.bookout && vm.bookout.booking; return (bk && bk.start) ? to_min(String(bk.start).slice(11, 19)) : null; }
+        /* 12 Dec 2026 (the two clocks): a tracker flight's times are UTC on its UTC flight_date; the booking is club time. They are
+           compared as REAL MOMENTS (TaClock), and a tracker flight's "day" beside the booking is the club's day of its brakes off */
+        function booking_start_ms(){ var bk = vm.bookout && vm.bookout.booking; return (bk && bk.start) ? TaClock.utcMs(TaClock.utcOf(bk.start)) : null; }
+        function flight_ms(f){
+            var t = time_str(f && f.brakes_off) || time_str(f && f.takeoff_time), d = String((f && f.flight_date) || '').slice(0, 10);
+            return (t && /^\d{4}-\d{2}-\d{2}$/.test(d)) ? TaClock.utcMs(d + ' ' + t) : null;
+        }
+        function flight_day(f){
+            if(!f){ return ''; }
+            var key = String(f.flight_date) + '|' + time_str(f.brakes_off) + '|' + time_str(f.takeoff_time);
+            if(f._bkDayKey === key){ return f._bkDay; }   // worked out once per flight (the search picker filters every flight on each key)
+            var ms = flight_ms(f), c = ms !== null ? TaClock.clubOf(ms) : '';
+            f._bkDayKey = key; f._bkDay = c ? c.slice(0, 10) : String(f.flight_date || '').slice(0, 10);
+            return f._bkDay;
+        }
         function best_matches(){
-            var bd = booking_day(), st = booking_start_min(), all = vm.claim_a_flight || [];
+            var bd = booking_day(), st = booking_start_ms(), all = vm.claim_a_flight || [];
             var key = all.length + '|' + bd + '|' + st;
             if(vm.bk._best_key === key){ return vm.bk._best; }
-            var day = all.filter(function(f){ return String(f.flight_date).slice(0, 10) === bd; });
-            if(st !== null){ day.sort(function(a, b){ return Math.abs((to_min(a.brakes_off) || 0) - st) - Math.abs((to_min(b.brakes_off) || 0) - st); }); }
+            var day = all.filter(function(f){ return flight_day(f) === bd; });
+            if(st !== null){ day.sort(function(a, b){ var x = flight_ms(a), y = flight_ms(b); return Math.abs((x === null ? st : x) - st) - Math.abs((y === null ? st : y) - st); }); }
             vm.bk._best_key = key; vm.bk._best = day.slice(0, 3);
             return vm.bk._best;
         }
         vm.bk_flight_cards = function(){ var all = vm.claim_a_flight || []; return all.length > 5 ? best_matches() : all; };
         vm.bk_many_flights = function(){ return (vm.claim_a_flight || []).length > 5; };
-        vm.bk_other_day = function(f){ return String(f.flight_date).slice(0, 10) !== booking_day(); };
+        vm.bk_other_day = function(f){ return flight_day(f) !== booking_day(); };
         var flight_txt_cache = {};
         vm.bk_flight_txt = function(f){
             var key = f.id + '|' + (vm.td && vm.td.mode);
@@ -6862,9 +6938,9 @@ app.directive('bkiPickField', function () {
             var other = v.window === 'airborne' ? ('block ' + (span_hm(roundTimeToMinute(f.brakes_off), roundTimeToMinute(f.brakes_on)) || '—'))
                                                 : ('airborne ' + (span_hm(roundTimeToMinute(f.takeoff_time), roundTimeToMinute(f.landing_time)) || '—'));
             var stops = (f.stops || []).length;
-            var out = { t: fday(f.flight_date) + ' · ' + (v.window === 'airborne' ? 'airborne' : 'block') + ' ' + v.from + '–' + v.to,
+            var out = { t: fday(f.flight_date) + ' · ' + (v.window === 'airborne' ? 'airborne' : 'block') + ' ' + v.from + '–' + v.to + ' UTC',
                         s: (local ? (from.code || '') + ' ' + af_name(from) + ', local' : (from.code || '') + ' → ' + (to.code || '') + ' ' + af_name(to)) + ' · ' + plural(n, 'landing') + ' · ' + other + (stops ? ' · ' + plural(stops, 'ground stop') : ''),
-                        tip: (f.times_amended ? 'Amended times: brakes ' : 'Recorded: brakes ') + (roundTimeToMinute(f.brakes_off) || '—') + '–' + (roundTimeToMinute(f.brakes_on) || '—') + ', airborne ' + (roundTimeToMinute(f.takeoff_time) || '—') + '–' + (roundTimeToMinute(f.landing_time) || '—') };
+                        tip: (f.times_amended ? 'Amended times (UTC): brakes ' : 'Recorded (UTC): brakes ') + (roundTimeToMinute(f.brakes_off) || '—') + '–' + (roundTimeToMinute(f.brakes_on) || '—') + ', airborne ' + (roundTimeToMinute(f.takeoff_time) || '—') + '–' + (roundTimeToMinute(f.landing_time) || '—') };
             flight_txt_cache[key] = out;
             return out;
         };
@@ -7305,10 +7381,10 @@ app.directive('bkiPickField', function () {
             } else if(pk.f === 'flight'){
                 var bd = booking_day(), weekAgo = (function(){ var d = parse_date(bd) || new Date(); d.setDate(d.getDate() - 6); return iso_day(d); })();
                 var all = vm.claim_a_flight || [];
-                var fpool = all.filter(function(f){ var d = String(f.flight_date).slice(0, 10); return pk.chip === 'day' ? d === bd : pk.chip === 'week' ? (d >= weekAgo && d <= bd) : true; })
+                var fpool = all.filter(function(f){ var d = flight_day(f); return pk.chip === 'day' ? d === bd : pk.chip === 'week' ? (d >= weekAgo && d <= bd) : true; })
                                .filter(function(f){ return flight_match(f, ql); });
-                pk.counts = { day: all.filter(function(f){ return String(f.flight_date).slice(0, 10) === bd; }).length,
-                              week: all.filter(function(f){ var d = String(f.flight_date).slice(0, 10); return d >= weekAgo && d <= bd; }).length, all: all.length };
+                pk.counts = { day: all.filter(function(f){ return flight_day(f) === bd; }).length,
+                              week: all.filter(function(f){ var d = flight_day(f); return d >= weekAgo && d <= bd; }).length, all: all.length };
                 if(fpool.length){
                     groups.push({ label: '', items: fpool.slice(0, pk.limit).map(function(f){ var tx = vm.bk_flight_txt(f); return { id: f.id, kind: 'flight', f: f, t: tx.t, sub: tx.s, tip: tx.tip, other: vm.bk_other_day(f) }; }) });
                     foot = 'Showing ' + Math.min(pk.limit, fpool.length) + ' of ' + fpool.length.toLocaleString('en-GB'); more = fpool.length > pk.limit;
@@ -7456,7 +7532,7 @@ app.directive('bkiPickField', function () {
             var w = { brakes_off: 'brakes off', brakes_on: 'brakes on', takeoff: 'takeoff', landing: 'landing', tacho_end: 'the end meter reading', tuition_id: vm.bk_course_missing() ? 'the course' : 'the tuition',
                       payer_id: 'the pilot in command', previous_legs: 'the earlier legs', units: 'the charged time', claimed_flight: 'the tracker flight',
                       tacho_start: 'a start meter reading the club can take' };
-            var TIMES = { brakes_off: 1, brakes_on: 1, takeoff: 1, landing: 1, units: 1 }, out = [];
+            var TIMES = { brakes_off: 1, brakes_on: 1, takeoff: 1, landing: 1, units: 1, 'times.brakes_off': 1, 'times.brakes_on': 1, 'times.takeoff': 1, 'times.landing': 1 }, out = [];
             q.missing.forEach(function(k){ var t = TIMES[k] ? 'the times' : (w[k] || k); if(out.indexOf(t) < 0){ out.push(t); } });
             return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : (out[0] || '');
         };

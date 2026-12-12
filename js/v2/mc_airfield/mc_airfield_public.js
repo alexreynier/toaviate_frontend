@@ -361,7 +361,12 @@ function AirfieldBoardV2Controller($scope, $rootScope, $stateParams, $timeout, $
         });
     }
     function walk(lines, fn) { (lines || []).forEach(function (l) { fn(l); (l.kids || []).forEach(fn); }); }
-    function nowHm() { var d = new Date(Date.now() + offset); return McFmt.p2(d.getHours()) + ':' + McFmt.p2(d.getMinutes()); }
+    /* "lost since 14:05": the airfield's own time, as the clock beside it (12 Dec 2026: it was the device's zone) */
+    function nowHm() {
+        var d = new Date(Date.now() + offset);
+        try { return new Intl.DateTimeFormat('en-GB', { timeZone: (vm.d && vm.d.airfield && vm.d.airfield.timezone) || 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d).replace(/^24/, '00'); }
+        catch (e) { return McFmt.p2(d.getHours()) + ':' + McFmt.p2(d.getMinutes()); }
+    }
     /* the airfield's own time (its time zone), from the server's clock */
     function tickClock() {
         if (!vm.d) { return; }

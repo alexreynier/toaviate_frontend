@@ -49,7 +49,7 @@ function FindASlotV2Data($http, $location) {
 
 /* ── the From date: the mockup's own middle button opens the app's date picker (ToAviateDatePicker.attach) ──
    <button fsl-date-pick="vm.S.from" fsl-on-pick="vm.setFrom(date)"> */
-app.directive('fslDatePick', ['$window', function ($window) {
+app.directive('fslDatePick', ['$window', 'TaClock', function ($window, TaClock) {
     return {
         restrict: 'A',
         scope: { value: '=fslDatePick', onPick: '&fslOnPick' },
@@ -57,7 +57,7 @@ app.directive('fslDatePick', ['$window', function ($window) {
             var P = $window.ToAviateDatePicker, att = null;
             if (!P || !P.attach) { return; }
             att = P.attach(el[0], {
-                value: scope.value || null, allowPast: false,
+                value: scope.value || null, allowPast: false, today: function () { return TaClock.clubToday(); },   // the club's day
                 onPick: function (d) { scope.$evalAsync(function () { scope.onPick({ date: d }); }); }
             });
             scope.$watch('value', function (v) { if (att && att.picker && v) { att.picker.setValue(v); } });
@@ -67,8 +67,8 @@ app.directive('fslDatePick', ['$window', function ($window) {
 }]);
 
 app.controller('FindASlotV2Controller', FindASlotV2Controller);
-FindASlotV2Controller.$inject = ['$rootScope', '$scope', '$state', '$timeout', '$document', '$window', 'FindASlotV2Data', 'MemberService', 'CourseService', 'BookingService', 'WaitingRequestsService', 'ToastService', 'LgbFmt'];
-function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, $window, FindASlotV2Data, MemberService, CourseService, BookingService, WaitingRequestsService, ToastService, LgbFmt) {
+FindASlotV2Controller.$inject = ['$rootScope', '$scope', '$state', '$timeout', '$document', '$window', 'FindASlotV2Data', 'MemberService', 'CourseService', 'BookingService', 'WaitingRequestsService', 'ToastService', 'LgbFmt', 'TaClock'];
+function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, $window, FindASlotV2Data, MemberService, CourseService, BookingService, WaitingRequestsService, ToastService, LgbFmt, TaClock) {
     var vm = this;
     var F = LgbFmt;
 
@@ -86,7 +86,7 @@ function FindASlotV2Controller($rootScope, $scope, $state, $timeout, $document, 
     vm.user = $rootScope.globals.currentUser;
     vm.RANGES = RANGES;
     vm.WAITING_LIST = WAITING_LIST;
-    vm.today = F.today();
+    vm.today = TaClock.clubToday();       // the club's day (TaClock, 12 Dec 2026): searching for slots starts on it
     vm.load = 'loading';          // loading | ready | error | noclub
     vm.err = null;                // { code, title, text } when the read fails
     vm.clubs = [];                // [{ id, title }]

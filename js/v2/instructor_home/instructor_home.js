@@ -182,7 +182,10 @@ function InsHomeV2Data(InsCore) {
             lessonId: b.lesson && b.lesson.id ? +b.lesson.id : 0,
             // the booking's lesson; a lesson not chosen yet shows its course
             lessonT: b.lesson && b.lesson.title ? b.lesson.title : (b.course && b.course.title ? b.course.title : ''),
-            sheetId: +b.sheet_id || 0, outAt: b.out_at || null, landedAt: b.landed_at || null, mine: !!b.authorised_by_me,
+            // "Out … · back by …" and "Landed …" sit beside the booking's club times: the server's same moments on the CLUB's clock
+            // (out_at_club / landed_at_club, 12 Dec 2026: out_at is a sheet's brakes off in its own clock, or a UTC stamp); an older
+            // backend sends only out_at / landed_at
+            sheetId: +b.sheet_id || 0, outAt: b.out_at_club || b.out_at || null, landedAt: b.landed_at_club || b.landed_at || null, mine: !!b.authorised_by_me,
             canApprove: !!b.can_approve,
             canBookIn: !!b.can_book_in,   // the server's rule (the booking's own pilot or instructor), as My schedule
             range: hhmm(b.start) + '–' + hhmm(b.end), dur: C.len(C.minutesBetween(b.start, b.end)),
@@ -279,8 +282,8 @@ function InsHomeV2Data(InsCore) {
 
 /* ═════ the page ═════ */
 app.controller('InstructorHomeV2Controller', InstructorHomeV2Controller);
-InstructorHomeV2Controller.$inject = ['$scope', '$state', '$q', '$timeout', 'InsCore', 'InsHomeV2Data', 'InsScheduleV2Data', 'ToastService', 'DesignService', 'DesignRoutes', 'BriefFlowData', 'BookoutService', 'SwitchV2Data'];
-function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHomeV2Data, InsScheduleV2Data, ToastService, DesignService, DesignRoutes, BriefFlowData, BookoutService, SwitchV2Data) {
+InstructorHomeV2Controller.$inject = ['$scope', '$state', '$q', '$timeout', 'InsCore', 'InsHomeV2Data', 'InsScheduleV2Data', 'ToastService', 'DesignService', 'DesignRoutes', 'BriefFlowData', 'BookoutService', 'SwitchV2Data', 'TaClock'];
+function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHomeV2Data, InsScheduleV2Data, ToastService, DesignService, DesignRoutes, BriefFlowData, BookoutService, SwitchV2Data, TaClock) {
     var vm = this, C = InsCore, D = InsHomeV2Data;
     var QUIET = { confetti: false };
     var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -353,7 +356,7 @@ function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHo
         vm.up = (res.coming_up || []).map(D.upRow);
         vm.newbie = !vm.rows.length && vm.attn.some(function (a) { return a.key === 'availability'; });
         vm.groups = D.tilesOf(res);
-        vm.dayLabel = C.fDay(res.now || C.now());
+        vm.dayLabel = C.fDay(C.now());      // the club's day (TaClock), which moves on at midnight while the page is open
         if (vm.decline && !vm.rows.some(function (r) { return r.id === vm.decline && r.act === 'answer'; })) { vm.decline = null; }
         relead();
         vm.st = 'ready';
@@ -540,4 +543,11 @@ function InstructorHomeV2Controller($scope, $state, $q, $timeout, InsCore, InsHo
     $scope.$on('$destroy', function () { document.removeEventListener('keydown', onKey); });
 
     load(false);
+    // the club's clock (TaClock, 12 Dec 2026): the Today line's day moves on at the club's midnight with the page open. The
+    // rows' states are the server's (a refresh after any action), so nothing else here is worked out from the time.
+    TaClock.every($scope, function () {
+        if (vm.st !== 'ready') { return; }
+        var d = C.fDay(C.now());
+        if (d !== vm.dayLabel) { vm.dayLabel = d; relead(); }
+    });
 }

@@ -72,9 +72,9 @@ function AircraftV2Data(PlaneService, SchedulerV2Service, $q) {
 
 app.controller('AircraftV2Controller', AircraftV2Controller);
 AircraftV2Controller.$inject = ['AircraftV2Data', 'BookoutService', 'PlaneService', 'AircraftChecksService', 'DefectMediaService', 'TimeDisplayService', 'LogbookExportService',
-    'ManualFlightService', 'ToastService', '$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$q', '$http', '$uibModal', '$window', '$log'];
+    'ManualFlightService', 'ToastService', '$rootScope', '$scope', '$state', '$stateParams', '$timeout', '$q', '$http', '$uibModal', '$window', '$log', 'TaClock', 'TaUtc'];
 function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, AircraftChecksService, DefectMediaService, TimeDisplayService, LogbookExportService,
-    ManualFlightService, ToastService, $rootScope, $scope, $state, $stateParams, $timeout, $q, $http, $uibModal, $window, $log) {
+    ManualFlightService, ToastService, $rootScope, $scope, $state, $stateParams, $timeout, $q, $http, $uibModal, $window, $log, TaClock, TaUtc) {
     var vm = this;
     vm.screen = $state.current.data.screen;
     vm.user = $rootScope.globals.currentUser;
@@ -94,7 +94,14 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
         return new Date(d[0], d[1] - 1, d[2], t[0] || 0, t[1] || 0);
     }
     function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
-    var TODAY = ymd(new Date());                     // local date — v1 used the UTC date (wrong 00:00–01:00 in summer)
+    // the club's day (TaClock, 12 Dec 2026: the server's moment on the club's clock, never the device's): "today's" checks, the
+    // check needed, "Today ·" labels. A CHECK's own date and time are UTC (the dialog below)
+    var TODAY = TaClock.clubToday();
+    /* a pre-flight check's moment in UTC (checked_at_utc: read through its own clock by the server, 12 Dec 2026; an older backend
+       sends only checked_at) and the club's day it fell on (what "today's check" means) */
+    function chkUtc(c) { return c ? String(c.checked_at_utc || c.checked_at || '') : ''; }
+    function chkDay(c) { var u = chkUtc(c), k = u ? TaClock.clubOf(u) : ''; return k ? k.slice(0, 10) : u.slice(0, 10); }
+    vm.chkWhen = function (c) { var u = chkUtc(c); return (chkDay(c) === TODAY ? 'Today' : vm.fDayY(u)) + ' at ' + vm.fTime(u) + ' UTC'; };
     vm.fDate = function (s) { var d = pd(s); return d ? d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
     vm.fDay = function (s) { var d = pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] : ''; };
     vm.fDayLong = function (s) { var d = pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
@@ -187,7 +194,8 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
         if (p.crs && p.crs.certificate) { L.push({ k: 'crs', t: 'Certificate of release to service (CRS)', ic: 'fa-file-signature', doc: p.crs, route: 'plane_crs', crs: true }); }
         L.forEach(function (d) {
             d.file = d.doc && d.doc.certificate;
-            if (d.crs) { d.tone = 'good'; d.pill = pill('good', 'Released', 'fa-check'); d.sub = 'Released ' + vm.fDate(d.doc.release_date) + (d.doc.release_time ? ' at ' + String(d.doc.release_time).slice(0, 5) : ''); return; }
+            // the release in UTC (release_date_utc / release_time_utc, read through the certificate's own clock, 12 Dec 2026)
+            if (d.crs) { var rt = d.doc.release_time_utc || d.doc.release_time; d.tone = 'good'; d.pill = pill('good', 'Released', 'fa-check'); d.sub = 'Released ' + vm.fDate(d.doc.release_date_utc || d.doc.release_date) + (rt && !/^00:00(:00)?$/.test(String(rt)) ? ' at ' + String(rt).slice(0, 5) + ' UTC' : ''); return; }
             if (d.noExpiry || (d.doc && d.doc.expires === false)) { d.tone = 'good'; d.pill = pill('muted', 'No expiry'); d.sub = d.sub0 || 'Doesn’t expire'; return; }
             if (!d.doc || !d.doc.date_expiry || !realDate(d.doc.date_expiry)) {
                 // a blank expiry is "not on file", never "expired" (backend B8 does the same)
@@ -395,13 +403,13 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
         if (bad.length) { p._lnDoc = { tone: 'bad', b: docShort(bad[0]) + ' expired', rest: vm.fDate(bad[0].expiry || bad[0].doc.date_expiry) }; }
         else if (soon.length) { p._lnDoc = { tone: 'warn', b: docShort(soon[0]) + ' expires in ' + plural(soon[0].days, 'day'), rest: vm.fDate(soon[0].expiry || soon[0].doc.date_expiry) }; }
         else { p._lnDoc = { rest: 'All in date' + (ren ? ' · ' + docShort(ren) + ' next, ' + vm.fDate(ren.expiry || ren.doc.date_expiry) : '') }; }
-        var c = (p._checks || []).filter(function (x) { return String(x.checked_at || '').slice(0, 10) === TODAY; })[0];
+        var c = (p._checks || []).filter(function (x) { return chkDay(x) === TODAY; })[0];
         if (!c) { p._lnChk = { rest: isGrounded(p) ? 'None today · out of service' : 'None yet today' }; }
-        else { p._lnChk = { b: vm.checkName(c), rest: (c.first_name ? initial(c.first_name) + ' ' + (c.last_name || '') + ' at ' : 'At ') + vm.fTime(c.checked_at) + ' · ' + nf1(c.fuel_us_gallons) + ' US gal, ' + nf1(c.oil_quarts) + ' qt' }; }
+        else { p._lnChk = { b: vm.checkName(c), rest: (c.first_name ? initial(c.first_name) + ' ' + (c.last_name || '') + ' at ' : 'At ') + vm.fTime(chkUtc(c)) + ' UTC · ' + nf1(c.fuel_us_gallons) + ' US gal, ' + nf1(c.oil_quarts) + ' qt' }; }
         // the check button says WHICH check is next (owner, 3 Dec 2026): the day's first is the A check, after it a transit
         // check: the server's own rule (AircraftChecks::get_required_check: no A check today = check_a, else transit_check).
         // Lit (acs-go) to nudge the pilot, except on an aircraft that is out of service.
-        var hadA = (p._checks || []).some(function (x) { return String(x.checked_at || '').slice(0, 10) === TODAY && (x.role === 'a_check' || x.check_type === 'check_a'); });
+        var hadA = (p._checks || []).some(function (x) { return chkDay(x) === TODAY && (x.role === 'a_check' || x.check_type === 'check_a'); });
         p._chkBtn = hadA ? { t: 'Transit Check', ic: 'fa-sync-alt', lit: !isGrounded(p) } : { t: 'A Check', ic: 'fa-clipboard-check', lit: !isGrounded(p) };
         var l = p._logs[0];
         if (p._out && p._out.k === 'flying') { p._lnFlt = { b: 'Out flying', rest: (p._out.at ? 'since ' + p._out.at : '') + (p._out.with ? (p._out.at ? ' ' : '') + 'with ' + p._out.with : '') }; }
@@ -427,8 +435,8 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
     vm.today = TODAY;
     vm.pastOnly = { allowPast: true, max: TODAY };
     vm.$stateRegistration = $stateParams.registration || '';
-    vm.hasA = function (p) { return (p._checks || []).some(function (c) { return vm.isToday(c.checked_at) && (c.role === 'a_check' || c.check_type === 'check_a'); }); };
-    vm.checksShown = function (p) { return p._checksAll ? (p._checks || []) : (p._checks || []).filter(function (c) { return vm.isToday(c.checked_at); }); };
+    vm.hasA = function (p) { return (p._checks || []).some(function (c) { return chkDay(c) === TODAY && (c.role === 'a_check' || c.check_type === 'check_a'); }); };
+    vm.checksShown = function (p) { return p._checksAll ? (p._checks || []) : (p._checks || []).filter(function (c) { return chkDay(c) === TODAY; }); };
     vm.defectNames = function (p) { return p._live.map(function (d) { return d.defect; }).join(' · '); };
     vm.curIcon = function (p) { var c = p && p._club && (p._club.currency || p._club.account_currency); return c === 'EUR' ? 'fa-euro-sign' : c === 'USD' ? 'fa-dollar-sign' : 'fa-pound-sign'; };
     vm.maintPill = function (p) { return p._maintPill; };
@@ -709,8 +717,11 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
     var typesByClub = {};
     vm.openCheck = function (p) {
         vm.dp = p; vm.err = {}; vm.closeAsk = false;
-        var now = new Date();
-        vm.form = { date: TODAY, time: new Date(1970, 0, 1, now.getHours(), now.getMinutes()), fuel: null, oil: null, notes: '', confirm: false, typeId: null };
+        // the check's date and time are UTC (12 Dec 2026, the owner: "the aircraft times are ALWAYS UTC times ONLY"): now in UTC
+        // from the server's moment (TaUtc / TaClock), never the device's; the field asks "Is this local time?" in the summer hour
+        var now = TaUtc.now();
+        vm.form = { date: now.day, time: now.time, fuel: null, oil: null, notes: '', confirm: false, typeId: null };
+        vm.pastUtc = { allowPast: true, max: now.day };
         vm.checkTypes = []; vm.offered = null; vm.checkLoading = true;
         vm.dlg = 'check';
         var cid = p._club.id;
@@ -734,10 +745,15 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
         if (!(parseFloat(F.fuel) > 0)) { vm.err.fuel = 'Enter the fuel on board'; }
         if (!(parseFloat(F.oil) > 0)) { vm.err.oil = 'Enter the oil level'; }
         if (!F.confirm) { vm.err.confirm = 'Confirm you did the check'; }
+        var day = F.date || TaUtc.now().day, tm = /^\d{2}:\d{2}$/.test(String(F.time || '')) ? F.time : '';
+        if (!tm) { vm.err.time = 'Enter the time of the check (UTC)'; }
+        else if (TaUtc.later(day, tm, 5)) { vm.err.time = 'That is later than now (' + TaUtc.now().time + ' UTC).'; }
         if (Object.keys(vm.err).length) { return; }
-        var tm = F.time instanceof Date ? pad2(F.time.getHours()) + ':' + pad2(F.time.getMinutes()) : '12:00';
+        // utc: true = the time is UTC (the server stores it so; without the key it is kept as club time, am revision 1). The check's
+        // flight_date is the club's day of that moment ("today's" A check is the club's day)
         var obj = { club_id: p._club.id, plane_id: p.plane_id, booking_id: null, check_type: t.code, check_type_id: t.id, performed_by: vm.user_id,
-            checked_at: (F.date || TODAY) + 'T' + tm, fuel_us_gallons: parseFloat(F.fuel), oil_quarts: parseFloat(F.oil), flight_date: F.date || TODAY, notes: F.notes || '' };
+            checked_at: day + 'T' + tm, utc: true, fuel_us_gallons: parseFloat(F.fuel), oil_quarts: parseFloat(F.oil),
+            flight_date: (TaClock.clubOf(day + ' ' + tm + ':00') || day).slice(0, 10), notes: F.notes || '' };
         vm.busy = true;
         AircraftChecksService.CreateCheck(obj).then(function (data) {
             vm.busy = false;
@@ -750,7 +766,7 @@ function AircraftV2Controller(AircraftV2Data, BookoutService, PlaneService, Airc
             AircraftChecksService.GetRequiredCheck(p.plane_id, TODAY).then(function (r) { if (r && !r.required) { p.requires_check_a = 0; p._needA = false; } });
         });
     };
-    $scope.$watch(function () { return vm.form && vm.form.date; }, function (v) { if (vm.dlg === 'check' && v && v > TODAY) { vm.form.date = TODAY; } });
+    $scope.$watch(function () { return vm.form && vm.form.date; }, function (v) { var u = TaUtc.now().day; if (vm.dlg === 'check' && v && v > u) { vm.form.date = u; } });
 
     /* add fuel / oil (outside a flight) */
     var curByClub = {};

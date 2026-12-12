@@ -323,7 +323,11 @@ function VchModel(McFmt) {
         var d = McFmt.pd(c.date);
         if (d) { when = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
         var off = c.off, on = c.on;
-        if (off && on && clubTime) { off = toUtc(c.date, off); on = toUtc(c.date, on); }
+        // off_utc / on_utc (12 Dec 2026, the two clocks) are the sheet's own times read through its clock: a tracker flight is UTC
+        // already, a hand book-in club time carried over. Converting off / on "as club time" put a tracker flight an hour early in
+        // summer; only an older backend (no off_utc) is still converted, as before
+        if (c.off_utc && c.on_utc) { off = String(c.off_utc).slice(0, 5); on = String(c.on_utc).slice(0, 5); }
+        else if (off && on && clubTime) { off = toUtc(c.date, off); on = toUtc(c.date, on); }
         if (off && on) { off = round5(off); on = round5(on); }
         var time = c.time;
         if (off && on) { var a = off.split(':'), b = on.split(':'), mm = ((+b[0]) * 60 + (+b[1])) - ((+a[0]) * 60 + (+a[1])); if (mm < 0) { mm += 1440; } time = Math.floor(mm / 60) + ':' + McFmt.p2(mm % 60); }
@@ -334,7 +338,7 @@ function VchModel(McFmt) {
         var log = look.log !== false && off && on ? [['Date', McFmt.date(c.date)], ['Aircraft', model], ['Registration', reg], ['From', from], ['To', to],
             ['Brakes off', off], ['Brakes on', on], ['Time', time], ['Captain', c.inst || ''], ['Ldg', c.ldg == null ? '' : String(c.ldg)]] : null;
         var sig = c.sig || null;
-        return { first: first(c.who), when: when, did: did, log: log, sigImg: sig && String(sig).indexOf('data:image') === 0 ? sig : null,
+        return { first: first(c.who), when: when, did: did, log: log, asRec: c.times_how === 'kept', sigImg: sig && String(sig).indexOf('data:image') === 0 ? sig : null,
             sigPath: sig && String(sig).indexOf('data:image') !== 0 ? sig : null, from: from, to: to };
     }
     /* the Setup previews' samples (VW.certSample): sample data, labelled as a sample on the page */

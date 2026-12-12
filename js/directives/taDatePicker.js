@@ -17,12 +17,15 @@
 //                   on-month-change="vm.load(month)" 'YYYY-MM' when the visible month changes (fetch busy counts)>
 //   </ta-date-picker>
 //
+// "Today" (allowPast, dimPast, the today ring, the Today / Tomorrow shortcuts) is the CLUB's day, TaClock.clubToday()
+// (12 Dec 2026), unless `options.today` names another: the device's own date is another day for anyone abroad near midnight.
+//
 // Button mode opens the library popover (bottom sheet under 480px). The
 // model is only written on a pick; the picker follows the model on $render.
 // No ng-if on this element (Angular 1.4.7 trap, see CLAUDE.md) — it is safe
 // inside ng-repeat; everything is torn down on $destroy.
 // ─────────────────────────────────────────────────────────────────────────
-app.directive('taDatePicker', ['$timeout', function ($timeout) {
+app.directive('taDatePicker', ['$timeout', 'TaClock', function ($timeout, TaClock) {
     return {
         restrict: 'E',
         require: 'ngModel',
@@ -68,10 +71,12 @@ app.directive('taDatePicker', ['$timeout', function ($timeout) {
             scope.display = '';
             function named() { return scope.label || scope.srLabel || ''; }
             scope.ariaLabel = named() || null;
+            function clubToday() { return TaClock.clubToday(); }
 
             function buildOptions() {
                 var o = angular.extend({}, scope.options || {});
                 delete o.value; delete o.onPick; delete o.getBusy; delete o.onMonthChange; delete o.onEscape; delete o.inline;
+                if (!o.today) { o.today = clubToday; }
                 o.value = ngModel.$viewValue || null;
                 if (hasBusy) {
                     o.getBusy = function (dateStr) { return scope.getBusy({ date: dateStr }); };
@@ -115,6 +120,7 @@ app.directive('taDatePicker', ['$timeout', function ($timeout) {
                 if (!picker || n === old) { return; }
                 var o = angular.extend({}, n || {});
                 delete o.value; delete o.onPick; delete o.getBusy; delete o.onMonthChange; delete o.onEscape; delete o.inline;
+                if (!o.today) { o.today = clubToday; }
                 picker.setOptions(o);
             }, true);
 

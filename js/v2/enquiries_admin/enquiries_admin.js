@@ -31,8 +31,8 @@ app.config(['$stateProvider', function ($stateProvider) {
 // SalesEnquiriesAdminData — the four calls + the words (one helper per domain)
 // ═══════════════════════════════════════════════════════════════════════
 app.factory('SalesEnquiriesAdminData', SalesEnquiriesAdminData);
-SalesEnquiriesAdminData.$inject = ['$http', '$location'];
-function SalesEnquiriesAdminData($http, $location) {
+SalesEnquiriesAdminData.$inject = ['$http', '$location', 'TaClock'];
+function SalesEnquiriesAdminData($http, $location, TaClock) {
     var STATUS = {
         open: { tone: 'warn', label: 'Open', icon: 'fa-inbox' },
         answered: { tone: 'good', label: 'Answered', icon: 'fa-reply' },
@@ -150,11 +150,12 @@ function SalesEnquiriesAdminData($http, $location) {
         });
         return rows;
     }
-    function parse(s) { return s ? moment(String(s).slice(0, 19).replace('T', ' '), 'YYYY-MM-DD HH:mm:ss') : moment.invalid(); }
+    // a message's stamp is UTC: shown on the club's clock (TaClock.clubOf), aged on the server's (TaClock; 12 Dec 2026)
+    function parse(s) { var c = s ? TaClock.clubOf(s) : ''; return c ? moment(c, 'YYYY-MM-DD HH:mm:ss') : moment.invalid(); }
     // "now", "12 min", "3 h", "2 d", then "4 Nov"
     function age(s) {
         var m = parse(s); if (!m.isValid()) { return ''; }
-        var min = moment().diff(m, 'minutes');
+        var min = Math.floor((TaClock.instant() - TaClock.utcMs(s)) / 60000);
         if (min < 1) { return 'now'; }
         if (min < 60) { return min + ' min'; }
         if (min < 24 * 60) { return Math.floor(min / 60) + ' h'; }

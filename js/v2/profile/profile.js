@@ -74,8 +74,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 /* ═══ ProfileV2Util — the helpers every people screen shares (dates, the proof-of-ID status helper, the
    password rules, copy-to-clipboard). Also used by js/v2/security and js/v2/licences. ═══ */
 app.factory('ProfileV2Util', ProfileV2Util);
-ProfileV2Util.$inject = ['$timeout', '$state', '$window', 'ToastService', 'DesignRoutes', 'DesignService'];
-function ProfileV2Util($timeout, $state, $window, ToastService, DesignRoutes, DesignService) {
+ProfileV2Util.$inject = ['$timeout', '$state', '$window', 'ToastService', 'DesignRoutes', 'DesignService', 'TaClock'];
+function ProfileV2Util($timeout, $state, $window, ToastService, DesignRoutes, DesignService, TaClock) {
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var u = {};
     u.flash = null;          // { kind, id } — the card to flash once after a save (set by a form, read by its list)
@@ -87,7 +87,7 @@ function ProfileV2Util($timeout, $state, $window, ToastService, DesignRoutes, De
         if (!m || m[1] === '0000' || s === '1970-01-01') { return ''; }
         return m[1] + '-' + m[2] + '-' + m[3];
     };
-    u.today = function () { return moment().format('YYYY-MM-DD'); };
+    u.today = function () { return TaClock.clubToday(); };     /* the club's day (TaClock, 12 Dec 2026), never the device's */
     /* '4 Nov 2026' — never shifted by the device's timezone */
     u.fDate = function (s) {
         var d = u.day(s); if (!d) { return ''; }
@@ -344,6 +344,12 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, $interval,
     vm.phoneNow = null;         // the stored number as the Contact card shows it: {has_number, confirmed, mobile} (same GET), or null
     vm.pc = null;               // the code dialog: {to, state: sent | before | resent | unsent | expired | locked, code, err, busy, wait, …}
     vm.dobOptions = { max: U.today(), shortcuts: false, dots: false, value: '1990-01-01' };
+    /* the date of birth is typed (<ta-date-type>, 12 Dec 2026). vm.dobSt: its box's state; a half-typed or impossible
+       date holds no date, so Save is refused then (it would otherwise save "no date of birth"). */
+    vm.todayYmd = U.today();
+    vm.dobSt = '';
+    vm.dobTried = false;
+    vm.dobOff = function () { return vm.dobSt === 'part' || vm.dobSt === 'bad' || vm.dobSt === 'range'; };
     vm.rules = U.PW_RULES;
 
     vm.reload = load;
@@ -561,7 +567,9 @@ function ProfileV2Controller($rootScope, $scope, $q, $state, $window, $interval,
         var phone = phoneOut(d);
         if (!phone) { e.phone_number = typed ? 'That number doesn\'t look right — pick the country, then type the whole number, e.g. +44 7700 900123.' : 'Add a mobile number — your club uses it to reach you.'; }
         else if (U.digits(phone) < 7) { e.phone_number = 'That number looks too short — include the country code, e.g. +44 7700 900123.'; }
-        if (d.dob && U.daysBetween(d.dob, U.today()) < 365 * 5) { e.dob = 'Check the year — that date is too recent.'; }
+        vm.dobTried = true;
+        if (vm.dobOff()) { e.dob = 'Check your date of birth: it isn\'t finished, or isn\'t a real date.'; }
+        else if (d.dob && U.daysBetween(d.dob, U.today()) < 365 * 5) { e.dob = 'Check the year — that date is too recent.'; }
         return e;
     }
 
@@ -974,6 +982,11 @@ function PoidV2Controller($rootScope, $scope, $state, $stateParams, $q, $timeout
     vm.dlg = null;           // 'reveal'
     vm.types = ['UK passport', 'UK driving licence', 'Passport (other country)', 'National ID card'];
     vm.expOptions = { shortcuts: false, dots: false, allowPast: false };
+    /* the expiry date is typed (<ta-date-type>, 12 Dec 2026). vm.st.exp: its box's state; vm.tried: Save was pressed;
+       vm.dOff: the box is saying what is wrong itself. */
+    vm.st = {};
+    vm.tried = false;
+    vm.dOff = function (st) { return st === 'part' || st === 'bad' || st === 'range'; };
 
     vm.pill = U.poidPill;
     vm.state = U.poidState;
@@ -1123,7 +1136,9 @@ function PoidV2Controller($rootScope, $scope, $state, $stateParams, $q, $timeout
         else if (U.upBad($flow)) { e.images = 'A photo didn\'t upload — remove it (×) and add it again.'; }
         else if (vm.uploading($flow)) { e.images = 'Wait for the upload to finish.'; }
         if (!p.title || !String(p.title).trim()) { e.title = 'Say what kind of ID this is.'; }
-        if (!p.expiry_date) { e.exp = 'Add the expiry date.'; }
+        vm.tried = true;
+        if (vm.dOff(vm.st.exp)) { e.exp = 'Check the expiry date: it isn\'t finished, or isn\'t a real date.'; }
+        else if (!p.expiry_date) { e.exp = 'Type the expiry date.'; }
         else if (U.daysLeft(p.expiry_date) < 0) { e.exp = 'This date has passed — add an ID that\'s still valid.'; }
         vm.errs = e;
         var ks = Object.keys(e);

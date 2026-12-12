@@ -83,8 +83,8 @@ function mcTrnImportsClosed(d, $state) {
 
 /* ═════════════ Imports + Move records (dashboard.v2.mc_data_import, ?view=move) ═════════════ */
 app.controller('McTrnImportsController', McTrnImportsController);
-McTrnImportsController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$interval', 'McTrnHub', 'McTrnData', 'McFmt', 'TpcImportService', 'ToastService', 'McPickLists'];
-function McTrnImportsController($scope, $state, $stateParams, $timeout, $interval, McTrnHub, McTrnData, McFmt, TpcImportService, ToastService, McPickLists) {
+McTrnImportsController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$interval', 'McTrnHub', 'McTrnData', 'McFmt', 'TpcImportService', 'ToastService', 'McPickLists', 'TaClock'];
+function McTrnImportsController($scope, $state, $stateParams, $timeout, $interval, McTrnHub, McTrnData, McFmt, TpcImportService, ToastService, McPickLists, TaClock) {
     var vm = this, poll = null, wTimer = null;
     vm.club = McTrnHub.club();
     vm.who = McTrnHub.who();
@@ -113,16 +113,19 @@ function McTrnImportsController($scope, $state, $stateParams, $timeout, $interva
             return d;
         });
     }
-    /* one status per import: Being read · Going in · Could not be read · To review · All in (stuck after 30 min without news) */
+    /* one status per import: Being read · Going in · Could not be read · To review · All in (stuck after 30 min without news).
+       updated_at / created_at are UTC stamps: aged on the server's clock and shown on the club's (TaClock, 12 Dec 2026; read
+       as local time, every running import read as stuck the moment it started, all summer) */
     function runOf(r) {
-        var c = r.counts || {}, left = (+c.ready || 0) + (+c.need || 0), age = r.updated_at ? (Date.now() - McFmt.pd(r.updated_at).getTime()) / 60000 : 0;
+        var upd = r.updated_at ? TaClock.utcMs(r.updated_at) : null;
+        var c = r.counts || {}, left = (+c.ready || 0) + (+c.need || 0), age = upd !== null ? (TaClock.instant() - upd) / 60000 : 0;
         r._busy = r.status === 'processing' || r.status === 'uploaded' || r.status === 'applying';
         r._stuck = r._busy && age > 30;
         r._st = r._stuck ? ['bad', 'Stopped', 'fa-exclamation-triangle'] : r.status === 'failed' ? ['bad', 'Could not be read', 'fa-times-circle'] : r.status === 'applying' ? ['info', 'Going in', 'fa-spinner']
             : r._busy ? ['info', 'Being read', 'fa-spinner'] : left ? ['warn', 'To review', 'fa-search'] : ['good', 'All in', 'fa-check'];
         r._ic = r.status === 'failed' || r._stuck ? 'ta-ic--bad' : left || r._busy ? 'ta-ic--warn' : 'ta-ic--good';
         r._by = r.created_by_name || McTrnHub.name({ first_name: r.created_by_first_name, last_name: r.created_by_last_name }) || 'Someone';
-        r._when = McFmt.date(r.created_at) + ', ' + McFmt.time(r.created_at);
+        r._when = McFmt.date(TaClock.clubOf(r.created_at) || r.created_at) + ', ' + McFmt.time(TaClock.clubOf(r.created_at) || r.created_at);
         r._left = left;
         r._inWords = mcTrnInWords(+c['in'] || 0, mcTrnRecCounts(c.records)['in'].made).toLowerCase();
         return r;

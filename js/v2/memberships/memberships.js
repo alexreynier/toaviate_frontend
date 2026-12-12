@@ -73,8 +73,8 @@ app.directive('memPortal', function () {
 
 /* ═════ shared words, helpers and reads ═════ */
 app.factory('MembershipsV2Data', MembershipsV2Data);
-MembershipsV2Data.$inject = ['$http', '$location', '$q', '$timeout', '$cookies', 'MemberService', 'MembershipService', 'PaymentService', 'GoCardService', 'ToastService', 'McMbrModel'];
-function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberService, MembershipService, PaymentService, GoCardService, ToastService, McMbrModel) {
+MembershipsV2Data.$inject = ['$http', '$location', '$q', '$timeout', '$cookies', 'MemberService', 'MembershipService', 'PaymentService', 'GoCardService', 'ToastService', 'McMbrModel', 'TaClock'];
+function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberService, MembershipService, PaymentService, GoCardService, ToastService, McMbrModel, TaClock) {
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var SYM = { GBP: '£', EUR: '€', USD: '$' };
@@ -109,7 +109,8 @@ function MembershipsV2Data($http, $location, $q, $timeout, $cookies, MemberServi
         var sym = SYM[cur || 'GBP'], txt = Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         return (n < 0 ? '−' : '') + (sym != null ? sym + txt : txt + ' ' + (cur || ''));
     };
-    S.today = function () { var t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+    // the club's day (TaClock, 12 Dec 2026): a membership's end day is the club's ("ends in N days"), never the device's
+    S.today = function () { var t = TaClock.clubDate(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
     S.daysTo = function (s) { var d = S.pd(s); return d ? Math.round((d - S.today()) / 86400000) : null; };
     S.daysTxt = function (d) { return d === 0 ? 'Ends today' : d === 1 ? '1 day left' : d >= 730 ? Math.floor(d / 365) + ' years left' : d + ' days left'; };
     S.agoTxt = function (d) { d = -d; return d === 1 ? 'yesterday' : d + ' days ago'; };

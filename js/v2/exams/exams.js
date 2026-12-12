@@ -72,8 +72,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 
 /* ═════ words, dates and statuses for this screen (one helper per domain) ═════ */
 app.factory('QxV2Data', QxV2Data);
-QxV2Data.$inject = ['$rootScope', 'CourseAssignmentService', 'CaaFormsService'];
-function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
+QxV2Data.$inject = ['$rootScope', 'CourseAssignmentService', 'CaaFormsService', 'TaClock'];
+function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService, TaClock) {
     var X = {};
     var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -87,7 +87,7 @@ function QxV2Data($rootScope, CourseAssignmentService, CaaFormsService) {
         return new Date(d[0], d[1] - 1, d[2], t[0] || 0, t[1] || 0);
     };
     X.ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-    X.today = function () { return X.ymd(new Date()); };
+    X.today = function () { return TaClock.clubToday(); };     // the club's day (TaClock, 12 Dec 2026), never the device's
     X.fDate = function (s) { var d = X.pd(s); return d ? d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
     X.fDay = function (s) { var d = X.pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] : ''; };
     X.fDayLong = function (s) { var d = X.pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };

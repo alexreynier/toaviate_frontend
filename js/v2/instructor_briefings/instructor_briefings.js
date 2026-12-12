@@ -49,8 +49,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
 
 /* ═════ BriefingsV2Data: reads, the write, and the words (raw values never reach the screen) ═════ */
 app.factory('BriefingsV2Data', BriefingsV2Data);
-BriefingsV2Data.$inject = ['$window', 'InsCore', 'DebriefV2Data', 'BookingService', 'QuestionnaireService', 'StudentSnapshotService'];
-function BriefingsV2Data($window, InsCore, DebriefV2Data, BookingService, QuestionnaireService, StudentSnapshotService) {
+BriefingsV2Data.$inject = ['$window', 'InsCore', 'DebriefV2Data', 'BookingService', 'QuestionnaireService', 'StudentSnapshotService', 'TaClock'];
+function BriefingsV2Data($window, InsCore, DebriefV2Data, BookingService, QuestionnaireService, StudentSnapshotService, TaClock) {
     var plural = InsCore.plural;
     var JUST_KEY = 'toaviate_brf_just_briefed';   // the lesson Go flying just briefed: the list shows it leaving, once
     var HISTORY = /^(next_lesson_id|repeat_incomplete|after_completed|course_complete)$/;
@@ -151,7 +151,8 @@ function BriefingsV2Data($window, InsCore, DebriefV2Data, BookingService, Questi
         var L = lessonLite(b.lesson), start = String(b.start || ''), end = String(b.end || ''), date = start.slice(0, 10);
         var who = st ? first(st) : 'the student';
         var w = why(L ? (b.lesson_reason || 'booking') : (co ? 'no_lessons' : 'no_course'), b.lesson_from || null, who, co ? co.t : '');
-        var out = b.booked_out === true || +b.booked_out === 1, outAt = b.booked_out_at ? InsCore.fTime(b.booked_out_at) : '';
+        // the book-out stamp is UTC: shown on the club's clock beside the booking's times (TaClock, 12 Dec 2026)
+        var out = b.booked_out === true || +b.booked_out === 1, outAt = b.booked_out_at ? InsCore.fTime(TaClock.clubOf(b.booked_out_at) || b.booked_out_at) : '';
         var minutes = b.minutes != null ? +b.minutes : InsCore.minutesBetween(start, end);
         var r = {
             id: +b.booking_id || +b.id, clubId: +b.club_id || 0, club: b.club_title || '', clubShort: clubShort(b.club_title), start: start, end: end, date: date,
@@ -359,9 +360,10 @@ function BriefingSnapshotV2Controller($scope, $timeout, $document, $state, InsCo
    the club switch, the chips and rows that open in place.
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('BriefingsV2Controller', BriefingsV2Controller);
-BriefingsV2Controller.$inject = ['$scope', '$state', '$timeout', '$window', '$sce', 'InsCore', 'BriefingsV2Data', 'TaComboMatch', 'ToastService'];
-function BriefingsV2Controller($scope, $state, $timeout, $window, $sce, InsCore, X, M, ToastService) {
+BriefingsV2Controller.$inject = ['$scope', '$state', '$timeout', '$window', '$sce', 'InsCore', 'BriefingsV2Data', 'TaComboMatch', 'ToastService', 'TaClock'];
+function BriefingsV2Controller($scope, $state, $timeout, $window, $sce, InsCore, X, M, ToastService, TaClock) {
     var vm = this, plural = InsCore.plural;
+    var clockKey = '';          // the club's day + the next lesson the hint names (the tick rebuilds only when it moves on)
     var phoneMq = $window.matchMedia ? $window.matchMedia('(max-width: 768px)') : null;
     var reduce = $window.matchMedia ? $window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     var CHIPS = [['all', 'All'], ['today', 'Today'], ['week', 'Next 7 days'], ['choose', 'Needs choosing']];
@@ -434,8 +436,19 @@ function BriefingsV2Controller($scope, $state, $timeout, $window, $sce, InsCore,
         return best;
     }
 
+    // the hint's "next … with …" and the Today / This week chips on the club's clock (InsCore.now / today = TaClock, 12 Dec
+    // 2026), moving on with the page open: every 30 s, and when the tab is shown again, a rebuild once the next lesson starts
+    function clockKeyOf(all, now) {
+        var next = all.filter(function (r) { return !r.out && r.start >= now; })[0];
+        return InsCore.today() + '|' + (next ? next.start + '|' + next.name : '');
+    }
+    TaClock.every($scope, function () {
+        if (vm.load === 'ready' && clockKeyOf(live(), InsCore.now()) !== clockKey) { rebuild(); }
+    });
+
     function rebuild() {
         var S = vm.S, all = live(), now = InsCore.now();
+        clockKey = clockKeyOf(all, now);
         vm.live = all;
         vm.clubs = clubsIn(all);
         if (S.club && !vm.clubs.some(function (c) { return c.id === S.club; })) { S.club = 0; }

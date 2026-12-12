@@ -58,8 +58,8 @@ function SafetyV2Data($http, $location) {
 }
 
 app.controller('SafetyV2Controller', SafetyV2Controller);
-SafetyV2Controller.$inject = ['SmsService', 'SafetyV2Data', 'AircraftV2Data', 'PlaneService', 'ClubService', 'BookoutService', 'ToastService', '$rootScope', '$scope', '$state', '$timeout', '$q', '$window', 'SfyData'];
-function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneService, ClubService, BookoutService, ToastService, $rootScope, $scope, $state, $timeout, $q, $window, SfyData) {
+SafetyV2Controller.$inject = ['SmsService', 'SafetyV2Data', 'AircraftV2Data', 'PlaneService', 'ClubService', 'BookoutService', 'ToastService', '$rootScope', '$scope', '$state', '$timeout', '$q', '$window', 'SfyData', 'TaClock'];
+function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneService, ClubService, BookoutService, ToastService, $rootScope, $scope, $state, $timeout, $q, $window, SfyData, TaClock) {
     var vm = this;
     var SMS_CLUB_KEY = 'toaviate_sms_club_id';          // shared with v1 (the remembered club)
     var READ_KEY = 'toaviate_sms_read_bulletins';       // v2: per-browser read receipts { club_id: { bulletin_id: 1 } }
@@ -121,15 +121,18 @@ function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneServi
         return new Date(d[0], d[1] - 1, d[2], t[0] || 0, t[1] || 0);
     }
     function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
-    function nowStr() { var d = new Date(); return ymd(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+    // "When did you notice it?" today = the club's time now (TaClock, 12 Dec 2026): what the person reports is local, and the page
+    // shows its DAY ("Noticed Fri 14 Jul"); it was the device's own clock (the same on a UK device, wrong abroad)
+    function nowStr() { return TaClock.clubNowString(); }
     vm.fDate = function (s) { var d = pd(s); return d ? d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
     vm.fDay = function (s) { var d = pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] : ''; };
     vm.fDayLong = function (s) { var d = pd(s); return d ? DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
     vm.fTime = function (s) { var t = String(s || '').replace('T', ' ').split(' ')[1]; return t ? t.slice(0, 5) : ''; };
     vm.whenText = function (s) { return vm.fDayLong(s) + (vm.fTime(s) ? ', ' + vm.fTime(s) : ''); };
     function daysAgo(s) { var d = pd(s); return d ? Math.floor((new Date() - d) / 86400000) : 9999; }
-    var TODAY = ymd(new Date());
-    var YESTERDAY = (function () { var d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })();
+    // the club's days (TaClock, 12 Dec 2026): "today" / "yesterday" on the report form are the club's, never the device's
+    var TODAY = TaClock.clubToday();
+    var YESTERDAY = moment(TODAY, 'YYYY-MM-DD').subtract(1, 'day').format('YYYY-MM-DD');
 
     /* ═════════ clubs (same rule as v1: every club in the access lists + the selected admin club) ═════════ */
     var access = vm.user.access || {}, myClubIds = {};
@@ -690,7 +693,7 @@ function SafetyV2Controller(SmsService, SafetyV2Data, AircraftV2Data, PlaneServi
         vm.form.when = w;
         if (w === 'today') { vm.form.date = TODAY; }
         else if (w === 'yesterday') { vm.form.date = YESTERDAY; }
-        else if (vm.form.date === TODAY || vm.form.date === YESTERDAY) { var d = new Date(); d.setDate(d.getDate() - 2); vm.form.date = ymd(d); }
+        else if (vm.form.date === TODAY || vm.form.date === YESTERDAY) { vm.form.date = moment(TODAY, 'YYYY-MM-DD').subtract(2, 'days').format('YYYY-MM-DD'); }
     };
     vm.onDatePicked = function () {
         if (!vm.form.date) { vm.form.date = TODAY; }

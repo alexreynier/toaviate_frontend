@@ -341,12 +341,11 @@ app.directive('mscToBody', ['$animate', function ($animate) {
    The page
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 app.controller('InsScheduleV2Controller', InsScheduleV2Controller);
-InsScheduleV2Controller.$inject = ['$scope', '$state', '$timeout', '$interval', '$document', '$window', '$q', 'InsCore', 'InsScheduleV2Data', 'TaComboMatch', 'ToastService'];
-function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document, $window, $q, InsCore, InsScheduleV2Data, TaComboMatch, ToastService) {
+InsScheduleV2Controller.$inject = ['$scope', '$state', '$timeout', '$interval', '$document', '$window', '$q', 'InsCore', 'InsScheduleV2Data', 'TaComboMatch', 'ToastService', 'TaClock'];
+function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document, $window, $q, InsCore, InsScheduleV2Data, TaComboMatch, ToastService, TaClock) {
     var vm = this, C = InsCore, D = InsScheduleV2Data, M = TaComboMatch;
     var QUIET = { confetti: false };
     var reduce = $window.matchMedia ? $window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    var offset = 0;              // server now − device now (ms): the page clock is the club's
     var lastMin = '', seq = 0, dead = false, opener = null, schedCache = {}, prevCache = {};
 
     vm.load = 'loading';         // loading | ready | error
@@ -372,12 +371,14 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
     load(true);
 
     /* ════════ the clock ════════ */
-    function nowStr() { return C.stamp(new Date(Date.now() + offset)); }
+    // the club's clock (TaClock, 12 Dec 2026: the server's X-Server-Time + the time gone by, on Europe/London): the read's
+    // `now` was UTC, an hour behind the bookings' club times in summer (now-line, "next", "That time has already started")
+    function nowStr() { return TaClock.clubNowString(); }
     vm.today = function () { return nowStr().slice(0, 10); };
-    var tick = $interval(function () {
+    TaClock.every($scope, function () {
         if (vm.load === 'ready' && nowStr().slice(0, 16) !== lastMin && !(vm.sug && vm.sug.busy) && !(vm.dlg && vm.dlg.busy)) { rebuild(); }
     }, 30000);
-    $scope.$on('$destroy', function () { dead = true; $interval.cancel(tick); $document.off('keydown', onKey); });
+    $scope.$on('$destroy', function () { dead = true; $document.off('keydown', onKey); });
 
     /* ════════ load ════════ */
     function load(first, quiet) {
@@ -393,7 +394,6 @@ function InsScheduleV2Controller($scope, $state, $timeout, $interval, $document,
                 }
                 return;
             }
-            if (d.now) { offset = C.pd(d.now) - new Date(); }
             var rows = d.bookings.map(D.normBooking), ended = [], taken = {};
             (d.offers || []).forEach(function (o) {
                 var st = o.offer && o.offer.state;

@@ -51,8 +51,8 @@ app.config(['$stateProvider', 'DesignRoutesProvider', function ($stateProvider, 
    instructors only on the v2 book-in of that flight — the book-in passes `bookIn` (its own sheet id) in the dialog's state,
    sent as `book_in`; this page's list never sends one, so an instructor's rows carry can_amend_times false here. */
 app.factory('ClaimV2Data', ClaimV2Data);
-ClaimV2Data.$inject = ['$http', '$window', 'LgbFmt'];
-function ClaimV2Data($http, $window, LgbFmt) {
+ClaimV2Data.$inject = ['$http', '$window', 'LgbFmt', 'TaClock', 'TaUtc'];
+function ClaimV2Data($http, $window, LgbFmt, TaClock, TaUtc) {
     var service = {}, F = LgbFmt;
     // the refusals, in the user's words (declared BEFORE `return service`: a var after it is hoisted but never assigned)
     var WHY = {
@@ -90,11 +90,12 @@ function ClaimV2Data($http, $window, LgbFmt) {
     function dOf(hm) { var m = /^(\d{1,2}):(\d{2})/.exec(hm || ''); return m ? new Date(1970, 0, 1, +m[1], +m[2], 0, 0) : null; }
     function hmD(d) { return (d instanceof Date && !isNaN(d.getTime())) ? F.p2(d.getHours()) + ':' + F.p2(d.getMinutes()) : ''; }
     function addMin(hm, n) { var m = minsOf(hm); if (m === null) { return ''; } m += n; if (m < 0 || m >= 1440) { return ''; } return F.p2(Math.floor(m / 60)) + ':' + F.p2(m % 60); }
-    /* the audit stamps are UTC "Y-m-d H:i:s": shown in the viewer's local time, "Tue 10 Nov, 11:40" */
+    /* the audit stamps are UTC "Y-m-d H:i:s": shown on the CLUB's clock (TaClock.clubOf, 12 Dec 2026: it was the viewer's own
+       zone), "Tue 10 Nov, 11:40" */
     function whenLocal(at) {
-        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(at || '')); if (!m) { return ''; }
-        var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
-        return F.fDay(F.ymd(d)) + ', ' + F.p2(d.getHours()) + ':' + F.p2(d.getMinutes());
+        if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(String(at || ''))) { return ''; }
+        var c = TaClock.clubOf(at);
+        return c ? F.fDay(c.slice(0, 10)) + ', ' + c.slice(11, 16) : '';
     }
     /* staff changed this flight's times (times_amended): who, when, why, and what the tracker recorded */
     function amendedOf(f, tpc) {
@@ -110,6 +111,8 @@ function ClaimV2Data($http, $window, LgbFmt) {
     function form(f, tpc, pad, extra) {
         var am = { f: f, pls: f.plane_log_sheet_id || f.id, tpc: !!tpc, pad: pad > 0 ? +pad : 5,
             reg: f.registration || '', day: f.flight_date ? F.fDay(String(f.flight_date).slice(0, 10)) : '', edge: f._ac || f.aircraft_colour || null,
+            // the tracker's times are UTC on the flight's UTC day (12 Dec 2026): the day the fields' "later than now" question reads
+            utcDay: /^\d{4}-\d{2}-\d{2}/.test(String(f.flight_date || '')) ? String(f.flight_date).slice(0, 10) : '',
             orig: (amendedOf(f, tpc) || {}).orig || '',
             to: dOf(hmOf(f.takeoff_time)), ld: dOf(hmOf(f.landing_time)), off: dOf(hmOf(f.brakes_off)), on: dOf(hmOf(f.brakes_on)),
             reason: '', errs: {}, err: null, busy: false };
@@ -128,6 +131,12 @@ function ClaimV2Data($http, $window, LgbFmt) {
         if (!am.tpc && on && ld && minsOf(on) < minsOf(ld)) { e.on = 'Brakes on can’t be before the landing'; }
         if (am.tpc && to && !addMin(to, -am.pad)) { e.to = 'With ' + am.pad + ' minutes before take-off this would start the day before'; }
         if (am.tpc && ld && !addMin(ld, am.pad)) { e.ld = 'With ' + am.pad + ' minutes after landing this would end the next day'; }
+        // a tracker flight has happened: none of its times (UTC) can be later than now (12 Dec 2026; the server's 5 minutes' grace)
+        if (am.utcDay) {
+            [['off', off], ['to', to], ['ld', ld], ['on', on]].forEach(function (x) {
+                if (x[1] && !e[x[0]] && TaUtc.later(am.utcDay, x[1], 5)) { e[x[0]] = 'That is later than now (' + TaUtc.now().time + ' UTC). The times are UTC.'; }
+            });
+        }
         var same = to === hmOf(f.takeoff_time) && ld === hmOf(f.landing_time) && (am.tpc || (off === hmOf(f.brakes_off) && on === hmOf(f.brakes_on)));
         if (!Object.keys(e).length && same) { e.form = 'These are the times already recorded. Change at least one of them.'; }
         var r = String(am.reason || '').trim();
@@ -211,8 +220,8 @@ function claimTimesDialog(ClaimV2Data, ToastService, $document, $timeout) {
 
 app.controller('ClaimV2Controller', ClaimV2Controller);
 
-ClaimV2Controller.$inject = ['FoxService', 'ClaimV2Data', 'TimeDisplayService', 'ToastService', 'TaComboMatch', 'LgbFmt', 'SalesEnquiryService', 'DesignService', '$rootScope', '$scope', '$state', '$q', '$timeout', '$window', '$document', '$sce'];
-function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastService, TaComboMatch, LgbFmt, SalesEnquiryService, DesignService, $rootScope, $scope, $state, $q, $timeout, $window, $document, $sce) {
+ClaimV2Controller.$inject = ['FoxService', 'ClaimV2Data', 'TimeDisplayService', 'ToastService', 'TaComboMatch', 'LgbFmt', 'SalesEnquiryService', 'DesignService', '$rootScope', '$scope', '$state', '$q', '$timeout', '$window', '$document', '$sce', 'TaClock'];
+function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastService, TaComboMatch, LgbFmt, SalesEnquiryService, DesignService, $rootScope, $scope, $state, $q, $timeout, $window, $document, $sce, TaClock) {
     var vm = this, F = LgbFmt, M = TaComboMatch;
     var LOAD_MORE = 20, FIRST_PAGE = 10;
 
@@ -312,9 +321,13 @@ function ClaimV2Controller(FoxService, ClaimV2Data, TimeDisplayService, ToastSer
         if (!m || !m.booking_id) { return null; }
         var hm = function (s) { var x = /(\d{1,2}):(\d{2})(?::\d{2})?\s*$/.exec(String(s || '')); return x ? (x[1].length === 1 ? '0' : '') + x[1] + ':' + x[2] : ''; };
         var from = hm(m.start), to = hm(m.end), day = String(m.start || '').slice(0, 10);
-        var other = /^\d{4}-\d{2}-\d{2}$/.test(day) && day !== f.flight_date;   // a booking that started the day before
+        // a booking that started the day before: the booking's day (club time) against the club's day of the flight's brakes off
+        // (the flight's times and flight_date are UTC, 12 Dec 2026)
+        var fday = (TaClock.clubOf(f.flight_date + ' ' + (clean(f.brakes_off) || clean(f.takeoff_time) || '00:00:00')) || String(f.flight_date)).slice(0, 10);
+        var other = /^\d{4}-\d{2}-\d{2}$/.test(day) && day !== fday;
         var words = (other ? F.fDay(day) + ' ' : '') + (from && to ? from + '–' + to + ' ' : '') + 'booking';
-        return { id: m.booking_id, kind: m.kind || '', instructor: m.instructor || null, label: 'Your ' + words, inText: 'your ' + words };
+        return { id: m.booking_id, kind: m.kind || '', instructor: m.instructor || null, label: 'Your ' + words, inText: 'your ' + words,
+            tip: 'Your booking’s times are club time; the flight’s times are UTC' };
     }
     function amendedOf(f) { return ClaimV2Data.amendedOf(f, f._tpc); }
     /* the route line, built once per row (escaped) — the mockup puts it straight into .ta-row__sub, no wrapper span */

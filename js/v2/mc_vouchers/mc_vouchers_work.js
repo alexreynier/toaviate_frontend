@@ -304,7 +304,7 @@ function McVoucherController($scope, $rootScope, $state, $stateParams, $timeout,
         if (vm.busy) { return; } vm.busy = true;
         VchData.flown(vm.club, vm.id).then(function (d) { if (d && d.success) { done('Marked as flown'); return; } failInline(d, 'It could not be marked.'); });
     };
-    vm.notflown = function () { var b = vm.v.booking; open('notflown', { why: null, used: false, gone: !!(b && b.end && McFmt.pd(b.end) < new Date()) }); vm.notFx(); };
+    vm.notflown = function () { var b = vm.v.booking; open('notflown', { why: null, used: false, gone: !!(b && b.end && McFmt.pd(b.end) < McFmt.nowDate()) });   /* the club's clock (TaClock) */ vm.notFx(); };
     vm.why = function (r) { vm.x.why = r; vm.x.errWhy = false; if (r !== 'They did not turn up') { vm.x.used = false; } vm.notFx(); };
     vm.notFx = function () { vm.x.fx = notEffects(); };
     function notEffects() {

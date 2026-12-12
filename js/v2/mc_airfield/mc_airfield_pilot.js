@@ -28,8 +28,8 @@ function aprKnowDirective() {
         controller: AprKnowController
     };
 }
-AprKnowController.$inject = ['$scope', '$timeout', 'McAirfieldV2Data', 'ArfWords'];
-function AprKnowController($scope, $timeout, McAirfieldV2Data, ArfWords) {
+AprKnowController.$inject = ['$scope', '$timeout', 'McAirfieldV2Data', 'ArfWords', 'TaClock'];
+function AprKnowController($scope, $timeout, McAirfieldV2Data, ArfWords, TaClock) {
     var kn = this, D = McAirfieldV2Data, W = ArfWords, seq = 0, wait = null, lastKey = null;
     kn.plan = null;        // the server's plan for this booking and route
     kn.failed = false;
@@ -65,7 +65,8 @@ function AprKnowController($scope, $timeout, McAirfieldV2Data, ArfWords) {
     function hm(m) { return W.hm(m); }
     kn.telLink = function (n) { return 'tel:' + String(n || '').replace(/[^0-9+]/g, ''); };
     function offMins() {
-        var d = kn.off instanceof Date && !isNaN(kn.off.getTime()) ? kn.off : null, now = new Date();
+        // now on the club's clock (TaClock, 12 Dec 2026), as the booking's start beside it; never the device's
+        var d = kn.off instanceof Date && !isNaN(kn.off.getTime()) ? kn.off : null, now = TaClock.clubDate();
         var start = d ? d.getHours() * 60 + d.getMinutes() : 0, n = now.getHours() * 60 + now.getMinutes();
         /* a book-out made after the booking started leaves now; round up to the next 5 minutes */
         var sameDay = d && d.toDateString() === now.toDateString();

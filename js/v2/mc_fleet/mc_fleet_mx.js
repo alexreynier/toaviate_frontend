@@ -70,8 +70,10 @@ function FltMx($q, McFleetV2Data, FltCore, FltFiles, McFmt, ToastService, Defect
             }
             if (kind === 'doc') { X.doc = arg; X.x = { until: '', issued: '', noise: '', time: nowTime(), release: utcToday() }; }
             if (kind === 'ev') {
-                var e = arg; X.ev = e;
-                X.x = { type: e.maintenance_type, date: String(e.check_date || '').slice(0, 10), time: String(e.check_date || '').slice(11, 16), hours: e.hours_remaining,
+                // the check's moment in UTC (check_date_utc: read through its own clock, 12 Dec 2026; a classic check was typed in
+                // club time), so the "Time UTC" field holds UTC; the save says utc: true (McFleetV2Data)
+                var e = arg, cd = String(e.check_date_utc || e.check_date || ''); X.ev = e;
+                X.x = { type: e.maintenance_type, date: cd.slice(0, 10), time: cd.slice(11, 16), hours: e.hours_remaining,
                     expiry: e.expiry_date ? String(e.expiry_date).slice(0, 10) : '', by: e.checked_by || '', lic: e.checked_by_licence || '', notes: e.description || '' };
                 loadEngineers();
             }
@@ -101,6 +103,9 @@ function FltMx($q, McFleetV2Data, FltCore, FltFiles, McFmt, ToastService, Defect
         vm.checkListAll = vm.checkListAll || FltCore.checkList(null);
         vm.mxP = function () { return P() || {}; };
         vm.pastOpts = vm.pastOpts || { max: McFmt.today() };
+        // a day that goes with a UTC time (a sign-off, a release, a check's date): no later than the UTC day (12 Dec 2026); a part's
+        // fitting / removal day and a document's issue day stay the club's day (pastOpts: the server's rule for those)
+        vm.pastUtcOpts = vm.pastUtcOpts || { max: TaUtc.now().day };
         vm.futureOpts = vm.futureOpts || { min: McFmt.today() };
         vm.mxChoose = function (id) { FltFiles.choose(id); };
         /* one file → the temp store at once */
@@ -688,6 +693,7 @@ function McFleetRecordController($scope, $state, $stateParams, $q, $document, Mc
     load();
     vm.checkList = function () { return FltCore.memo(vm, 'checkList', FltCore.checkList(vm.p && vm.p.m.next_check_type)); };
     vm.pastOpts = { max: McFmt.today() };
+    vm.pastUtcOpts = { max: TaUtc.now().day };   // the release's date goes with its UTC time (12 Dec 2026)
     vm.tc = function () { return FltCore.CHECK[vm.r && vm.r.type]; };
     vm.dirty = function () { return vm.r && JSON.stringify(vm.r) !== vm.r0; };
     vm.hopTo = function (id) {

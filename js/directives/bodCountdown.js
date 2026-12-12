@@ -21,6 +21,9 @@
 // wall-clock and is read as LOCAL time field by field — never via
 // Date.parse, which older Safari rejects for the space-separated form
 // (new Date(booking.end) can be an Invalid Date there; the fallback covers it).
+// "Now" is the CLUB's clock, TaClock.clubDate() (12 Dec 2026): a Date whose local fields are the club's time, like the
+// return time read above; the device's own clock is another zone for anyone abroad. Until the first API answer it is the
+// device's, as before.
 // ─────────────────────────────────────────────────────────────────────────
 app.factory('BodTime', function () {
     var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -92,7 +95,7 @@ app.factory('BodTime', function () {
     };
 });
 
-app.directive('bodCountdown', ['$interval', '$document', 'BodTime', function ($interval, $document, BodTime) {
+app.directive('bodCountdown', ['$interval', '$document', 'BodTime', 'TaClock', function ($interval, $document, BodTime, TaClock) {
     var TONES = 'bod-countdown--ok bod-countdown--soon bod-countdown--over bod-countdown--none';
     return {
         restrict: 'A',
@@ -104,7 +107,7 @@ app.directive('bodCountdown', ['$interval', '$document', 'BodTime', function ($i
             element.addClass('bod-countdown');
 
             function render() {
-                var c = BodTime.countdown(target, new Date());
+                var c = BodTime.countdown(target, TaClock.clubDate());
                 element.removeClass(TONES);
                 if (!c) {
                     element.text('');
@@ -155,11 +158,11 @@ app.directive('bodCountdown', ['$interval', '$document', 'BodTime', function ($i
     };
 }]);
 
-app.filter('bodWhen', ['$filter', 'BodTime', function ($filter, BodTime) {
+app.filter('bodWhen', ['$filter', 'BodTime', 'TaClock', function ($filter, BodTime, TaClock) {
     return function (value, mode, fallback) {
         var d = BodTime.pick(value, fallback);
         if (!d) { return ''; }
-        if (mode === 'day') { return BodTime.dayLabel(d, new Date()); }
+        if (mode === 'day') { return BodTime.dayLabel(d, TaClock.clubDate()); }
         if (mode === 'full') { return $filter('date')(d, "HH:mm 'on' dd/MM/yyyy"); }
         return $filter('date')(d, 'HH:mm');
     };

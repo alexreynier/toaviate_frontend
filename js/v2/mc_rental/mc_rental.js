@@ -164,8 +164,8 @@ function mcRentalFileDirective() {
 
 /* ═════════════ the hub: Items, Who has what ═════════════ */
 app.controller('McRentalController', McRentalController);
-McRentalController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$q', '$window', '$document', '$templateRequest', 'McRentalV2Data', 'McRentalWords', 'McClub', 'McFmt', 'ToastService'];
-function McRentalController($scope, $state, $stateParams, $timeout, $q, $window, $document, $templateRequest, McRentalV2Data, McRentalWords, McClub, McFmt, ToastService) {
+McRentalController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$q', '$window', '$document', '$templateRequest', 'McRentalV2Data', 'McRentalWords', 'McClub', 'McFmt', 'ToastService', 'TaClock'];
+function McRentalController($scope, $state, $stateParams, $timeout, $q, $window, $document, $templateRequest, McRentalV2Data, McRentalWords, McClub, McFmt, ToastService, TaClock) {
     var vm = this, D = McRentalV2Data, W = McRentalWords, data = $state.current.data || {}, alive = true, timers = [];
     var HOLD_MS = 10000;       /* a removal waits this long for Undo before it is sent (then it e-mails the members) */
     var FRESH_MS = 60000;      /* the page reads itself again this often while it is looked at ("Now is…", "Not back yet", the now line) */
@@ -951,7 +951,8 @@ function McRentalController($scope, $state, $stateParams, $timeout, $q, $window,
     vm.fewer = function (b) { vm.dlg = retDialog(b, 'fewer', tookOf(b, true)); };
     function retDialog(b, opt, took) {
         var o = { k: 'ret', b: b, opt: opt, took: took, things: (b.items || []).filter(function (x) { return x.booked > 0; }), unflown: !!b.ask_first,
-            early: vm.now < b.end, nowHm: String(vm.now).slice(11, 16), sub: b.day_word + ' · ' + b.from + '–' + b.to + (b.reg ? ' · ' + b.reg : '') };
+            /* "early": the club's clock now (TaClock, 12 Dec 2026), not the read's `now`, which stands still until the next read */
+            early: TaClock.clubNowString() < String(b.end), nowHm: TaClock.clubNowString().slice(11, 16), sub: b.day_word + ' · ' + b.from + '–' + b.to + (b.reg ? ' · ' + b.reg : '') };
         retFx(o);
         return o;
     }

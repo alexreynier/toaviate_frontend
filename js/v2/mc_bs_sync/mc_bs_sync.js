@@ -66,8 +66,8 @@ function McBsData($http) {
 
 /* ═════════════ The page ═════════════ */
 app.controller('McBsSyncController', McBsSyncController);
-McBsSyncController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$interval', '$q', 'McClub', 'McRoles', 'McFmt', 'McFleet', 'McPickLists', 'McBsData', 'BsSyncService', 'MembershipService', 'ToastService'];
-function McBsSyncController($scope, $state, $stateParams, $timeout, $interval, $q, McClub, McRoles, McFmt, McFleet, McPickLists, McBsData, BsSyncService, MembershipService, ToastService) {
+McBsSyncController.$inject = ['$scope', '$state', '$stateParams', '$timeout', '$interval', '$q', 'McClub', 'McRoles', 'McFmt', 'McFleet', 'McPickLists', 'McBsData', 'BsSyncService', 'MembershipService', 'ToastService', 'TaClock'];
+function McBsSyncController($scope, $state, $stateParams, $timeout, $interval, $q, McClub, McRoles, McFmt, McFleet, McPickLists, McBsData, BsSyncService, MembershipService, ToastService, TaClock) {
     var vm = this, poll = null, qTimer = null, TABS = ['status', 'match', 'people', 'sync', 'setup'];
     var LKIND = { incr: 'Changes only', full: 'Everything', manual: 'By hand' };
     var CH = { refused: ['bad', 'BookedScheduler refused it', 'fa-times-circle'], kept: ['muted', 'Kept here', 'fa-thumbtack'], queued: ['info', 'Goes at the next sync', 'fa-paper-plane'],
@@ -138,9 +138,10 @@ function McBsSyncController($scope, $state, $stateParams, $timeout, $interval, $
         return { icon: 'fa-exclamation-triangle', title: 'This could not be loaded', text: (d && d.message) || 'Something went wrong. Try again in a moment.', retry: true };
     }
     function goWord(g) { return g === 'syncs' || g === 'changes' ? 'See why' : g === 'match' || g === 'people:none' ? 'Match' : 'Look'; }
+    // a sync's stamp is UTC: aged on the server's clock (TaClock, 12 Dec 2026; read as local time it was an hour old at once)
     function ago(at) {
-        var t = McFmt.pd(at); if (!t) { return ''; }
-        var m = Math.max(1, Math.round((Date.now() - t.getTime()) / 60000));
+        var t = TaClock.utcMs(at); if (t === null) { return ''; }
+        var m = Math.max(1, Math.round((TaClock.instant() - t) / 60000));
         return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : McFmt.plural(Math.round(m / 1440), 'day') + ' ago';
     }
     function watch() {

@@ -231,10 +231,12 @@ app.directive('sqnRow', function () {
 /* ═════ the page ═════ */
 app.controller('InstructorQuestionnairesV2Controller', InstructorQuestionnairesV2Controller);
 InstructorQuestionnairesV2Controller.$inject = ['$scope', '$state', '$stateParams', '$location', '$timeout', '$window', '$document', '$sce', '$q',
-    'QuestionnairesV2Data', 'InsCore', 'TaComboMatch', 'ToastService'];
+    'QuestionnairesV2Data', 'InsCore', 'TaComboMatch', 'ToastService', 'TaClock'];
 function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $location, $timeout, $window, $document, $sce, $q,
-    QuestionnairesV2Data, InsCore, TaComboMatch, ToastService) {
+    QuestionnairesV2Data, InsCore, TaComboMatch, ToastService, TaClock) {
     var vm = this, D = QuestionnairesV2Data, C = InsCore, M = TaComboMatch, P = C.plural;
+    // reminded_at / next_remind_at are UTC stamps: kept here on the club's clock, as C.now() and the words beside them (12 Dec 2026)
+    function clubAt(s) { return s ? (TaClock.clubOf(s) || s) : null; }
     var STATE = 'dashboard.v2.instructor_questionnaires';
     var reduce = $window.matchMedia ? $window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     var CAP = 12;                       // the queue shows the oldest 12, then "Show all"
@@ -641,7 +643,7 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
             by: byMe ? 'you' : (by || 'an instructor'), byName: by || 'An instructor', byMe: byMe, byColour: x.assigned_by_colour || null,
             overdue: x.overdue !== undefined && x.overdue !== null ? !!x.overdue : (!!x.due_date && x.due_date < C.today()),
             emailed: x.emailed !== undefined && x.emailed !== null ? !!x.emailed : !!x.email_sent_at, muted: !!x.emails_muted,
-            remindedAt: x.reminded_at || null, nextRemind: x.next_remind_at || null, canRemind: x.can_remind === undefined || x.can_remind === null ? !x.next_remind_at : !!x.can_remind,
+            remindedAt: clubAt(x.reminded_at), nextRemind: clubAt(x.next_remind_at), canRemind: x.can_remind === undefined || x.can_remind === null ? !x.next_remind_at : !!x.can_remind,
             attemptId: +x.attempt_id || 0, attemptStarted: x.attempt_started === false ? false : x.attempt_started === true ? true : null,
             answered: +x.answered_count || 0, qn: +x.question_count || 0, limit: +x.time_limit_minutes || 0,
             forW: D.target(x.attach_type, x.target_title, x.course_reference, x.course_title, x.timing),
@@ -848,8 +850,8 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
                 var c = D.code(d), dd = d.data || d;
                 if (c === 'TOO_SOON') {
                     s.canRemind = false;
-                    s.nextRemind = dd.next_allowed_at || dd.next_remind_at || s.nextRemind;
-                    s.remindedAt = dd.reminded_at || s.remindedAt;
+                    s.nextRemind = clubAt(dd.next_allowed_at || dd.next_remind_at) || s.nextRemind;
+                    s.remindedAt = clubAt(dd.reminded_at) || s.remindedAt;
                     remindOf(s);
                     S.err = { key: r.key, warn: true, t: (s.remindedAt ? first + ' was reminded ' + C.fDay(s.remindedAt) + '. ' : 'A reminder went this week. ') + (s.nextRemind ? 'You can ask again from ' + C.fDay(s.nextRemind) + '.' : 'You can ask again next week.') };
                 } else if (c === 'NO_EMAIL') {
@@ -863,8 +865,8 @@ function InstructorQuestionnairesV2Controller($scope, $state, $stateParams, $loc
                 ToastService.handledInline();
                 return;
             }
-            s.remindedAt = d.reminded_at || C.now();
-            s.nextRemind = d.next_remind_at || C.addDays(C.today(), 7) + ' 00:00:00';
+            s.remindedAt = clubAt(d.reminded_at) || C.now();
+            s.nextRemind = clubAt(d.next_remind_at) || C.addDays(C.today(), 7) + ' 00:00:00';
             s.canRemind = false;
             remindOf(s);
             var again = ' You can ask again from ' + C.fDay(s.nextRemind) + '.';

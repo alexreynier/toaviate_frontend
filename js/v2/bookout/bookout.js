@@ -59,8 +59,8 @@ app.filter('bov2PlaneModel', function () {
 
  app.controller('BookoutV2Controller', BookoutV2Controller);
 
-    BookoutV2Controller.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'InstructorCharges', 'PlaneService', '$http', '$cookieStore', 'AuthenticationService', 'CourseService', 'ToastService', 'AircraftChecksService', 'SoloRequirementsService', 'AirfieldHubService', 'CancellationFeesService', '$q', 'BriefFlowData'];
-    function BookoutV2Controller(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, InstructorCharges, PlaneService, $http, $cookieStore, AuthenticationService, CourseService, ToastService, AircraftChecksService, SoloRequirementsService, AirfieldHubService, CancellationFeesService, $q, BriefFlowData) {
+    BookoutV2Controller.$inject = ['UserService', 'MemberService', 'InstructorService', 'MembershipService', 'HolidayService', '$rootScope', '$location', '$scope', '$state', '$stateParams', '$uibModal', '$log', '$window', '$compile', '$interval', '$timeout', 'uiCalendarConfig', 'BookingService', 'LicenceService', 'BookoutService', '$filter', 'InstructorCharges', 'PlaneService', '$http', '$cookieStore', 'AuthenticationService', 'CourseService', 'ToastService', 'AircraftChecksService', 'SoloRequirementsService', 'AirfieldHubService', 'CancellationFeesService', '$q', 'BriefFlowData', 'TaClock'];
+    function BookoutV2Controller(UserService, MemberService, InstructorService, MembershipService, HolidayService, $rootScope, $location, $scope, $state, $stateParams, $uibModal, $log, $window, $compile, $interval, $timeout, uiCalendarConfig, BookingService, LicenceService, BookoutService, $filter, InstructorCharges, PlaneService, $http, $cookieStore, AuthenticationService, CourseService, ToastService, AircraftChecksService, SoloRequirementsService, AirfieldHubService, CancellationFeesService, $q, BriefFlowData, TaClock) {
         
         var vm = this;
 
@@ -189,6 +189,14 @@ app.filter('bov2PlaneModel', function () {
         // Date object for the datetime-local input (which binds a Date, NOT a string —
         // a string throws [ngModel:datefmt]). Seconds zeroed for minute precision.
         // Returns null if it can't be parsed. Uses moment (available globally).
+        // a book-out with no booking (none today, kept for safety): the booking start the page holds (its local fields are the
+        // club's digits, boParseDate) as a UTC instant 'YYYY-MM-DDTHH:mm:ssZ' (12 Dec 2026), or null as before
+        function boDepartureUtc() {
+            var d = vm.bookout && vm.bookout.booking_start;
+            if (!(d instanceof Date) || isNaN(d.getTime())) { return null; }
+            var u = TaClock.utcOf($filter('date')(d, 'yyyy-MM-dd HH:mm:ss'));
+            return u ? u.replace(' ', 'T') + 'Z' : null;
+        }
         function parseCheckDateTime(ts) {
             if (!ts) { return null; }
             var m = moment.utc(ts, 'YYYY-MM-DD HH:mm:ss', true);
@@ -1054,9 +1062,11 @@ app.filter('bov2PlaneModel', function () {
 
             var compare_date;
 
+            // "today" is the club's clock (TaClock, 12 Dec 2026: the departure list hid times by the device's clock, another
+            // zone for anyone abroad); a Date whose local fields are the club's digits, as the list's own times are
             switch(which){
                 case 'today':
-                    compare_date = new Date();
+                    compare_date = TaClock.clubDate();
                 break;
                 case 'past':
                     //we need to consider the back-dating as possible issue...
@@ -1075,7 +1085,7 @@ app.filter('bov2PlaneModel', function () {
                 break;
             }
 
-            var this_date = new Date();
+            var this_date = TaClock.clubDate();
 
 
             vm[start_end].forEach(function(time, i){
@@ -1219,7 +1229,7 @@ app.filter('bov2PlaneModel', function () {
                     if(data.success){
                         vm.licence = data.licence;
                         vm.licence.licence_issue_date = new Date(vm.licence.licence_issue_date);
-                        vm.licence.licence_expiry_date = new Date(vm.licence.licence_expiry_date);
+                        vm.licence.licence_expiry_date = vm.licence.licence_expiry_date ? new Date(vm.licence.licence_expiry_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
                         // //console.log("licence", vm.licence);
 
                         vm.licence.licence_type = $.grep(vm.licence_types, function(e){ return e.id == vm.licence.licence_id; })[0];
@@ -1232,8 +1242,8 @@ app.filter('bov2PlaneModel', function () {
                             delete vm.licence.ratings[i].id;
                             vm.licence.ratings[i].id = vm.licence.ratings[i].rating_id;
                             delete vm.licence.ratings[i].rating_id;
-                            vm.licence.ratings[i].test_date = new Date(vm.licence.ratings[i].test_date);
-                            vm.licence.ratings[i].expiry_date = new Date(vm.licence.ratings[i].expiry_date);
+                            vm.licence.ratings[i].test_date = vm.licence.ratings[i].test_date ? new Date(vm.licence.ratings[i].test_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
+                            vm.licence.ratings[i].expiry_date = vm.licence.ratings[i].expiry_date ? new Date(vm.licence.ratings[i].expiry_date) : null;   // no date stays no date (12 Dec 2026): it does not expire
 
                             //need to remove the rating from the ratings lists too :)
                             vm.ratings = $.grep(vm.ratings, function(e){ 
@@ -1865,7 +1875,9 @@ app.filter('bov2PlaneModel', function () {
                         // binds a DATE object in AngularJS 1.x (a string throws
                         // [ngModel:datefmt]); seconds/ms zeroed for minute precision.
                         if (!vm.check_form.checked_at) {
-                            var now = new Date();
+                            // the real moment now (the server's, TaClock: right whatever the device's clock says); the input
+                            // shows it in UTC (ng-model-options timezone UTC)
+                            var now = new Date(TaClock.instant());
                             now.setSeconds(0, 0);
                             vm.check_form.checked_at = now;
                         }
@@ -1890,7 +1902,9 @@ app.filter('bov2PlaneModel', function () {
                             // Also carry the A-Check's original date/time across
                             // (editable). The backend sends UTC "YYYY-MM-DD HH:MM:SS";
                             // the datetime-local input needs "yyyy-MM-ddTHH:mm".
-                            var priorTime = prior.checked_at || prior.checked_at_utc;
+                            // checked_at_utc first (12 Dec 2026): an A check from Aircraft status may be kept in club time;
+                            // the server reads every check through its own clock
+                            var priorTime = prior.checked_at_utc || prior.checked_at;
                             var parsedTime = parseCheckDateTime(priorTime);
                             if (parsedTime) { vm.check_form.checked_at = parsedTime; }
                             vm.aircraft_check.prefilled = true;
@@ -2187,7 +2201,11 @@ app.filter('bov2PlaneModel', function () {
                     to_airport_id: (vm.bookout.flight_type.id == 1 || vm.bookout.flight_type.id == 3) ? vm.bookout.from_airfield.id : vm.bookout.to_airfield.id,
                     booked_out: 1,
                     booked_in: 0,
-                    flight_date: new Date(vm.bookout.booking_start),
+                    // 12 Dec 2026 (the two clocks): no Date the browser made of the booking's start any more (it carried the DEVICE's
+                    // zone into the departure sent to the airfield and the flight's day). With a booking the server takes the
+                    // departure from the booking itself (PlaneLogSheets::bookout_departure); without one, the booking time on the
+                    // page carried to UTC by the club's rules (TaClock), never by the device's
+                    flight_date: vm.bookout.booking_id > 0 ? undefined : boDepartureUtc(),
                     passengers: vm.bookout.passengers,
                     authorised_solo: (vm.bookout.authorised_solo)? true : false,
                     authorised_by: (vm.bookout.authorised_solo)? vm.user.id : 0,
@@ -2979,14 +2997,15 @@ OLD VERSION FOR LEGACY PURPOSES
             vm.bo_doc_opening = null;        // key of the document whose file is being fetched
             vm.bo_lesson_id = parseInt($stateParams.lesson_id, 10) || 0;   // <bo-presolo lesson-id>
             vm.bo_flight_date = vm.bo_flight_date || null;                 // 'YYYY-MM-DD' (<bo-presolo flight-date>)
-            vm.bo_now = new Date();
+            vm.bo_now = TaClock.clubDate();     // the club's clock: "Return by" compares the booking's (club) end with it
 
             var BO_DRAFT_TTL = 3 * 60 * 60 * 1000;   // a draft older than this is stale (fuel/oil change)
             var BO_RING_C = 2 * Math.PI * 23;        // the rail's progress ring (r = 23)
             vm.bo_ring_c = BO_RING_C.toFixed(2);
 
-            // "in 1h 58m" on the return-by tile — a 30 s tick is plenty
-            var bo_clock = $interval(function(){ vm.bo_now = new Date(); }, 30000);
+            // "in 1h 58m" on the return-by tile — a 30 s tick is plenty (and when the tab is shown again); the departure list
+            // drops the times that have gone (it was worked out once, at load). The club's clock, TaClock (12 Dec 2026).
+            var bo_clock = TaClock.every($scope, function(){ vm.bo_now = TaClock.clubDate(); clean_times('today', 'start_times'); }, 30000);
             var bo_flash_timer = null;
 
             // Escape closes the top-most dialog (never one that is mid-request)
@@ -3011,7 +3030,7 @@ OLD VERSION FOR LEGACY PURPOSES
             $window.document.addEventListener('keydown', boOnKey);
 
             $scope.$on('$destroy', function(){
-                $interval.cancel(bo_clock);
+                bo_clock();
                 if (bo_flash_timer) { $timeout.cancel(bo_flash_timer); }
                 $window.document.removeEventListener('keydown', boOnKey);
             });
@@ -3113,6 +3132,9 @@ OLD VERSION FOR LEGACY PURPOSES
                 return b.instructor_id > 0 && !!b.pic && b.pic.user_id == b.instructor_id;
             };
 
+            // a UTC stamp (a defect's created_at) as the club's time, "DD/MM/YYYY HH:mm" (myDateTime's shape; TaClock, 12 Dec 2026)
+            vm.bo_stamp = function(s){ var c = s ? TaClock.clubOf(s) : ''; return c ? moment(c, 'YYYY-MM-DD HH:mm:ss').format('DD/MM/YYYY HH:mm') : ''; };
+
             // ── slot / return-by ──
             vm.bo_slot_sub = function(){
                 var s = vm.bookout.booking_start, e = vm.bookout.return;
@@ -3209,7 +3231,7 @@ OLD VERSION FOR LEGACY PURPOSES
                 }
                 var days = boNum(doc.days_to_expiry);
                 if (days === null && doc.date_expiry && moment(doc.date_expiry).isValid()) {
-                    days = moment(doc.date_expiry).startOf('day').diff(moment().startOf('day'), 'days');
+                    days = moment(doc.date_expiry).startOf('day').diff(moment(TaClock.clubToday(), 'YYYY-MM-DD'), 'days');   // the club's today
                 }
                 var expired = doc.status ? String(doc.status).toLowerCase() === 'expired' : (days !== null && days < 0);
                 var when = boFmtDate(doc.date_expiry);
@@ -3252,10 +3274,13 @@ OLD VERSION FOR LEGACY PURPOSES
                 // expiry — shows when it was released. Only when a CRS exists.
                 if (plane.crs && plane.crs.certificate) {
                     var rel = boFmtDate(plane.crs.release_date);
-                    var rel_time = plane.crs.release_time ? String(plane.crs.release_time).slice(0, 5) : '';
+                    // the release time in UTC (release_time_utc: read through the certificate's own clock, 12 Dec 2026)
+                    var rel_raw = plane.crs.release_time_utc || plane.crs.release_time;
+                    var rel_time = rel_raw && !/^00:00(:00)?$/.test(String(rel_raw)) ? String(rel_raw).slice(0, 5) : '';
+                    if (plane.crs.release_date_utc) { rel = boFmtDate(plane.crs.release_date_utc); }
                     list.push({ key: 'crs', type: 'crs', title: 'Certificate of Release to Service', icon: 'fa-file-signature', file: plane.crs.certificate,
                                 tone: 'ok', chip: 'Released', chip_icon: 'fa-check',
-                                sub: rel ? 'Released ' + rel + (rel_time ? ' at ' + rel_time : '') : 'Released to service', days: null });
+                                sub: rel ? 'Released ' + rel + (rel_time ? ' at ' + rel_time + ' UTC' : '') : 'Released to service', days: null });
                 }
                 vm.bo_doc_list = list;
 

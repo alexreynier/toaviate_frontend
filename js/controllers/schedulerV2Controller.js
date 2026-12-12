@@ -18,6 +18,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     var vm = this;
     var STATE = 'dashboard.scheduler_v2';
     var POLL_MS = 30000;
+    var REFRESH_MS = 10 * 60 * 1000;    // a quiet re-read of a page left open (see checkVersion)
     var page_left = false;
 
     vm.user = $rootScope.globals.currentUser;
@@ -48,7 +49,18 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     // URL params win; else the view remembered for the add-booking round trip;
     // else today + the remembered day count.
     var remembered = readJson(sessionStorage, SchedulerV2Service.VIEW_KEY) || {};
-    vm.date = validDate($stateParams.date) || validDate(remembered.date) || moment().format('YYYY-MM-DD');
+    vm.date = validDate($stateParams.date) || validDate(remembered.date) || SchedulerV2Service.clubNow().format('YYYY-MM-DD');   // the club's today (TaClock)
+    // a day chosen before any answer brought the server's clock (this page loaded first) is the DEVICE's today: put right on the
+    // first answer when the club's day is another one (a device abroad near midnight; 12 Dec 2026)
+    var dateGuessed = !validDate($stateParams.date) && !validDate(remembered.date) && !SchedulerV2Service.clockKnown();
+    function redateAfterClock() {
+        if (!dateGuessed) { return false; }
+        dateGuessed = false;
+        var d = SchedulerV2Service.clubNow().format('YYYY-MM-DD');
+        if (d === vm.date) { return false; }
+        vm.onDateChange(d);
+        return true;
+    }
     vm.days = validDays($stateParams.days) || validDays(remembered.days) || validDays(readLocal(SchedulerV2Service.DAYS_KEY)) || 1;
     // ── The List view (owner, 10 Dec 2026: "view aircraft availability as a list … all the bookings on 1 or more aircraft (or
     // all?)", for everyone). Drawn by the library (toaviate-scheduler.js 1.5.0, view 'avail') from GET scheduler/v2/availability.
@@ -118,11 +130,16 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     }
 
     var fetchSeq = 0;
-    function fetch() {
+    var lastAnswerAt = 0;       // when the last good read arrived (the quiet refresh below)
+    // quiet = the refresh of a page left open: nothing dims, and an error leaves what is drawn alone
+    function fetch(quiet) {
         var seq = ++fetchSeq;
-        vm.loading = true;
-        vm.error = null;
-        if (vm.view === 'list') { return fetchList(seq); }
+        quiet = quiet === true;
+        if (!quiet) {
+            vm.loading = true;
+            vm.error = null;
+        }
+        if (vm.view === 'list') { return fetchList(seq, quiet); }
         // hide_unavailable=1 applies the one availability rule whatever the club setting;
         // show_all_instructors=1 is the viewer's override of a club that hides them.
         var params = { date: vm.date, days: vm.days };
@@ -133,11 +150,13 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
             .then(function (data) {
                 if (seq !== fetchSeq || page_left) { return data; }
                 vm.loading = false;
+                if (quiet && (!data || !data.success)) { return data; }
                 if (!data || !data.success) {
                     vm.error = textOf(data && data.message) || 'The schedule could not be loaded.';
                     vm.booting = false;      // the error card, not the runway
                     return data;
                 }
+                if (redateAfterClock()) { return data; }
                 markPotentialSolos(data);
                 vm.day = data;
                 bootDone();
@@ -147,7 +166,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     }
     // The List view's read (the same club filter; plane_ids = the picker's choice, ids and 'type:<type>')
     var askedAc = null;         // the aircraft choice the last list read asked for ('' = every aircraft)
-    function fetchList(seq) {
+    function fetchList(seq, quiet) {
         var params = { date: vm.date, days: vm.listRange };
         if (vm.clubFilter) { params.club_id = vm.clubFilter; }
         askedAc = vm.listAc.join(',');
@@ -156,12 +175,14 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
             .then(function (data) {
                 if (seq !== fetchSeq || page_left) { return data; }
                 vm.loading = false;
+                if (quiet && (!data || !data.success)) { return data; }
                 if (!data || !data.success) {
                     // the last list stays drawn under the error card ("Try again")
                     vm.error = textOf(data && data.message) || 'The list could not be loaded.';
                     vm.booting = false;
                     return data;
                 }
+                if (redateAfterClock()) { return data; }
                 // a potential solo with its instructor reads "Dual lesson · potential solo", as its chip on the timeline
                 angular.forEach(data.dates || [], function (d) { angular.forEach(d.aircraft || [], function (a) { markPotentialSolos(a); }); });
                 vm.avail = data;
@@ -173,6 +194,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     }
     // what both reads carry: settings, the version, the clubs (chips), the waiting-list badge
     function applyAnswer(data) {
+                lastAnswerAt = Date.now();
                 vm.settings = data.settings || {};
                 vm.version = data.schedule_version;
                 if (typeof vm.settings.is_staff !== 'undefined') { vm.isStaff = !!vm.settings.is_staff; }
@@ -300,6 +322,11 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
     function onVisibility() { if (document.visibilityState === 'visible') { checkVersion(); } }
     function checkVersion() {
         if (page_left || document.visibilityState !== 'visible' || vm.loading || !(vm.view === 'list' ? vm.avail : vm.day)) { return; }
+        // A page left open (12 Dec 2026): the library moves its own now-line, but what the SERVER works out from the clock
+        // (which bookings may still be changed, today's free time on the List view, the day itself) is only as fresh as
+        // the last read. With nothing changing on the schedule nothing asked again, so after REFRESH_MS the page reads
+        // quietly; coming back to the tab after that long does the same at once (onVisibility).
+        if (lastAnswerAt && Date.now() - lastAnswerAt > REFRESH_MS) { fetch(true); return; }
         SchedulerV2Service.GetVersion(vm.clubFilter || undefined).then(function (data) {
             if (page_left || !data || !data.success) { return; }
             if (typeof vm.version !== 'undefined' && String(data.schedule_version) !== String(vm.version)) {
@@ -347,6 +374,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
                 value: vm.date,
                 weekStart: parseInt(vm.settings.week_start, 10) === 0 ? 0 : 1,
                 dots: true,
+                today: function () { return SchedulerV2Service.clubNow().format('YYYY-MM-DD'); },     // the club's day, not the device's
                 getBusy: vm.busyFor,
                 onMonthChange: function (yyyyMm) { loadMonth(yyyyMm); },
                 onPick: function (dateStr) { $scope.$evalAsync(function () { vm.onDateChange(dateStr); }); }
@@ -395,10 +423,12 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
         if (draft.source === 'button' || !draft.start) {
             start = vm.date + 'T' + dayStart + ':00';
             // today: the next half hour, never a start that has already gone (07:00 at 11:10 → "Booking in the past")
-            if (vm.date === moment().format('YYYY-MM-DD')) {
-                var next = moment().startOf('minute');
+            // (the club's clock, SchedulerV2Service.clubNow(): the browser's own is another zone for anyone abroad)
+            var clubNow = SchedulerV2Service.clubNow();
+            if (vm.date === clubNow.format('YYYY-MM-DD')) {
+                var next = clubNow.clone().startOf('minute');
                 next.add((30 - (next.minutes() % 30)) % 30 || 30, 'minutes');
-                if (next.format('HH:mm') > dayStart && next.isSame(moment(), 'day')) { start = next.format('YYYY-MM-DD[T]HH:mm:00'); }
+                if (next.format('HH:mm') > dayStart && next.isSame(clubNow, 'day')) { start = next.format('YYYY-MM-DD[T]HH:mm:00'); }
             }
             duration = 60;
         } else {
@@ -500,7 +530,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
             // v1 guard 2: a booking that started > 30 min ago keeps its start time
             // (v1 asked with confirm(); here it is the same question, restyled)
             var pre = $q.when(evnt);
-            if (moment(SchedulerV2Service.toWallClock(change.start)).add(30, 'minutes') < moment()) {
+            if (moment(SchedulerV2Service.toWallClock(change.start)).add(30, 'minutes') < SchedulerV2Service.clubNow()) {
                 pre = openDialog({
                     mode: 'question',
                     title: 'This booking has already started',
@@ -750,8 +780,9 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
 
     // Mirrors bookingsController.isWithinEditWindow (backend is_within_edit_window).
     function isWithinEditWindow(bookingEnd) {
-        var endMoment = moment(SchedulerV2Service.toWallClock(bookingEnd));
-        if (endMoment.isAfter(moment())) { return true; }
+        // on the club's clock (12 Dec 2026): the server's rule reads the end as club time against \ClubClock
+        var endMoment = moment(SchedulerV2Service.toWallClock(bookingEnd)), nowMoment = SchedulerV2Service.clubNow();
+        if (endMoment.isAfter(nowMoment)) { return true; }
         var club = vm.user.current_club_admin;
         if (!club) { return false; }
         if (vm.user.access.super_admin && vm.user.access.super_admin.indexOf(parseInt(club.id)) > -1) { return true; }
@@ -767,7 +798,7 @@ function SchedulerV2Controller($rootScope, $scope, $state, $stateParams, $uibMod
             if (isNaN(windowMinutes)) { windowMinutes = 60; }
         }
         if (windowMinutes === 0) { return true; }
-        return moment().isSameOrBefore(endMoment.clone().add(windowMinutes, 'minutes'));
+        return nowMoment.isSameOrBefore(endMoment.clone().add(windowMinutes, 'minutes'));
     }
 
     // ═══════════════════════════════════════════════════════════════════

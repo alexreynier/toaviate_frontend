@@ -10,33 +10,33 @@
       <button type="button" class="ta-dlg__x" ng-click="close()" aria-label="Close" no-busy-guard>×</button>
       <div class="ta-dlg__eyebrow"><i class="fas fa-pen" aria-hidden="true"></i>{{ am.reg }} · {{ am.day }}</div>
       <div class="ta-dlg__title" id="cj-am-t">Amend the flight times</div>
-      <div class="ta-dlg__sub">The tracker’s own times are kept with the flight. You can put them back until the flight is claimed.</div>
+      <div class="ta-dlg__sub">The times are UTC, as the tracker records them. The tracker’s own times are kept with the flight: you can put them back until the flight is claimed.</div>
     </div>
     <div class="ta-dlg__body">
-      <div class="ta-note ta-note--info" ng-if="am.orig"><i class="fas fa-history" aria-hidden="true"></i><div>The tracker recorded {{ am.orig }}.</div></div>
+      <div class="ta-note ta-note--info" ng-if="am.orig"><i class="fas fa-history" aria-hidden="true"></i><div>The tracker recorded {{ am.orig }} (UTC).</div></div>
       <div class="ta-grid-2">
         <div class="ta-field" ng-if="!am.tpc" ng-class="{'ta-field--error': am.errs.off}">
-          <label class="ta-label" for="cj-am-off">Brakes off</label>
-          <ta-time ng-model="am.off" ng-change="amTyped('off')" input-id="cj-am-off" label="Brakes off" step="5" format="date" near="am.to"></ta-time>
+          <label class="ta-label" for="cj-am-off">Brakes off <em>UTC</em></label>
+          <ta-time ng-model="am.off" ng-change="amTyped('off')" input-id="cj-am-off" label="Brakes off, UTC" step="5" format="date" near="am.to" not-after-now utc-day="am.utcDay"></ta-time>
           <span class="ta-field__msg" ng-if="am.errs.off">{{ am.errs.off }}</span>
         </div>
         <div class="ta-field" ng-if="!am.tpc" ng-class="{'ta-field--error': am.errs.on}">
-          <label class="ta-label" for="cj-am-on">Brakes on</label>
-          <ta-time ng-model="am.on" ng-change="amTyped('on')" input-id="cj-am-on" label="Brakes on" step="5" format="date" near="am.ld || am.to || am.off" min="am.ld || am.to || am.off"></ta-time>
+          <label class="ta-label" for="cj-am-on">Brakes on <em>UTC</em></label>
+          <ta-time ng-model="am.on" ng-change="amTyped('on')" input-id="cj-am-on" label="Brakes on, UTC" step="5" format="date" near="am.ld || am.to || am.off" min="am.ld || am.to || am.off" not-after-now utc-day="am.utcDay"></ta-time>
           <span class="ta-field__msg" ng-if="am.errs.on">{{ am.errs.on }}</span>
         </div>
         <div class="ta-field" ng-class="{'ta-field--error': am.errs.to}">
-          <label class="ta-label" for="cj-am-to">Take-off time</label>
-          <ta-time ng-model="am.to" ng-change="amTyped('to')" input-id="cj-am-to" label="Take-off time" step="1" format="date" near="am.off" min="am.off"></ta-time>
+          <label class="ta-label" for="cj-am-to">Take-off time <em>UTC</em></label>
+          <ta-time ng-model="am.to" ng-change="amTyped('to')" input-id="cj-am-to" label="Take-off time, UTC" step="1" format="date" near="am.off" min="am.off" not-after-now utc-day="am.utcDay"></ta-time>
           <span class="ta-field__msg" ng-if="am.errs.to">{{ am.errs.to }}</span>
         </div>
         <div class="ta-field" ng-class="{'ta-field--error': am.errs.ld}">
-          <label class="ta-label" for="cj-am-ld">Landing time</label>
-          <ta-time ng-model="am.ld" ng-change="amTyped('ld')" input-id="cj-am-ld" label="Landing time" step="1" format="date" near="am.to || am.off" min="am.to || am.off"></ta-time>
+          <label class="ta-label" for="cj-am-ld">Landing time <em>UTC</em></label>
+          <ta-time ng-model="am.ld" ng-change="amTyped('ld')" input-id="cj-am-ld" label="Landing time, UTC" step="1" format="date" near="am.to || am.off" min="am.to || am.off" not-after-now utc-day="am.utcDay"></ta-time>
           <span class="ta-field__msg" ng-if="am.errs.ld">{{ am.errs.ld }}</span>
         </div>
       </div>
-      <p class="ta-hint cj-am__pad" ng-if="am.tpc"><i class="fas fa-stopwatch" aria-hidden="true"></i><span>{{ am.pad }} minutes are added either side for the club’s charge<span ng-if="amBrakes().off && amBrakes().on">: brakes off <b>{{ amBrakes().off }}</b>, brakes on <b>{{ amBrakes().on }}</b></span>.</span></p>
+      <p class="ta-hint cj-am__pad" ng-if="am.tpc"><i class="fas fa-stopwatch" aria-hidden="true"></i><span>{{ am.pad }} minutes are added either side for the club’s charge<span ng-if="amBrakes().off && amBrakes().on">: brakes off <b>{{ amBrakes().off }}</b>, brakes on <b>{{ amBrakes().on }}</b> UTC</span>.</span></p>
       <div class="ta-field" ng-class="{'ta-field--error': am.errs.reason}">
         <label class="ta-label" for="cj-am-why">Why are they changing? <em>(kept with the flight)</em></label>
         <textarea class="ta-textarea" id="cj-am-why" rows="2" maxlength="240" ng-model="am.reason" ng-change="amTyped('reason')" placeholder="e.g. The tracker started late — the paper log shows take-off 10:02"></textarea>
